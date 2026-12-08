@@ -1,0 +1,504 @@
+"use client";
+// Day / week grid: hours scroll inside the card, now-line, today highlighted, work hours shaded,
+// optional second time zone, click-drag to create, drop tasks to time-block, drag events to move.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { cn } from "@/lib/cn";
+import { hhmm, parseYmd, zonedParts } from "@/server/calendar/time";
+import type { FreeSlot } from "@/server/calendar/pure";
+import type { CalendarView, Occurrence, TaskBar } from "./types";
+import { dayMinuteToIso, formatRange, tint } from "./format";
+
+export const HOUR_H = 48;
+const SNAP = 15;
+const DAY_NAMES = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+type Seg = { occ: Occurrence; top: number; height: number; col: number; cols: number; startsBefore: boolean };
+
+export type GridHandlers = {
+  onOpen: (o: Occurrence) => void;
+  onCreate: (startIso: string, endIso: string) => void;
+  onDropTask: (taskId: number, startIso: string) => void;
+  onMoveTime: (o: Occurrence, startIso: string, endIso: string) => void;
+  onHover: (o: Occurrence, el: HTMLElement) => void;
+  onLeave: () => void;
+};
+
+export function TimeGrid({
+  days,
+  today,
+  tz,
+  secondTz,
+  workHours,
+  occurrences,
+  calendars,
+  highlightCal,
+  selectedKey,
+  taskBars,
+  freeSlots,
+  onSlotClick,
+  handlers,
+}: {
+  days: string[];
+  today: string;
+  tz: string;
+  secondTz: string | null;
+  workHours: { days: number[]; start: number; end: number };
+  occurrences: Occurrence[];
+  calendars: CalendarView[];
+  highlightCal: number | null;
+  selectedKey: string | null;
+  taskBars: TaskBar[];
+  freeSlots: FreeSlot[];
+  onSlotClick: (s: FreeSlot) => void;
+  handlers: GridHandlers;
+}) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const calMap = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars]);
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clock starts after hydration
+    setNow(new Date());
+    const t = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+
+  // Scroll to one hour before work starts (or now) once.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const startMin = Math.max(0, workHours.start - 60);
+    el.scrollTop = (startMin / 60) * HOUR_H;
+  }, [workHours.start]);
+
+  const dayInfo = useMemo(
+    () =>
+      days.map((d) => {
+        const start = parseYmd(d, tz)!;
+        const p = zonedParts(start, tz);
+        const next = parseYmd(nextYmd(d), tz)!;
+        return { ymd: d, start, end: next, weekday: p.weekday, num: p.d };
+      }),
+    [days, tz],
+  );
+
+  const [allDay, timed] = useMemo(() => {
+    const a = occurrences.filter((o) => o.allDay || Date.parse(o.end) - Date.parse(o.start) >= 86400000);
+    return [a, occurrences.filter((o) => !a.includes(o))];
+  }, [occurrences]);
+
+  const segsByDay = useMemo(
+    () =>
+      dayInfo.map((d) => {
+        const list = timed
+          .filter((o) => Date.parse(o.start) < d.end.getTime() && Date.parse(o.end) > d.start.getTime())
+          .map((o) => {
+            const s = Math.max(Date.parse(o.start), d.start.getTime());
+            const e = Math.min(Date.parse(o.end), d.end.getTime());
+            const top = ((s - d.start.getTime()) / 3600000) * HOUR_H;
+            const height = Math.max(((e - s) / 3600000) * HOUR_H, 20);
+            return { occ: o, top, height, col: 0, cols: 1, startsBefore: Date.parse(o.start) < d.start.getTime() } as Seg;
+          });
+        return layout(list);
+      }),
+    [dayInfo, timed],
+  );
+
+  const hours = Array.from({ length: 24 }, (_, h) => h);
+  const nowMin = now ? zonedParts(now, tz).h * 60 + zonedParts(now, tz).mi : null;
+
+  // ---- click-drag to create ----
+  const [draft, setDraft] = useState<{ day: number; a: number; b: number } | null>(null);
+  const dragRef = useRef<{ day: number; a: number; moved: boolean } | null>(null);
+  const minuteAt = (e: React.PointerEvent | React.DragEvent, el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    const m = ((e.clientY - r.top) / HOUR_H) * 60;
+    return Math.max(0, Math.min(1440, Math.round(m / SNAP) * SNAP));
+  };
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>, day: number) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest("[data-event],[data-slot]")) return;
+    const m = minuteAt(e, e.currentTarget);
+    dragRef.current = { day, a: m, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDraft({ day, a: m, b: m + 30 });
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const m = minuteAt(e, e.currentTarget);
+    if (Math.abs(m - d.a) >= SNAP) d.moved = true;
+    setDraft({ day: d.day, a: Math.min(d.a, m), b: Math.max(d.a + SNAP, m) });
+  };
+  const onPointerUp = () => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    if (!d || !draft) return setDraft(null);
+    const day = dayInfo[d.day].ymd;
+    const a = d.moved ? draft.a : Math.floor(d.a / 30) * 30;
+    const b = d.moved ? draft.b : a + 60;
+    setDraft(null);
+    handlers.onCreate(dayMinuteToIso(day, a, tz), dayMinuteToIso(day, Math.min(b, 1440), tz));
+  };
+
+  // ---- drop tasks / events onto the grid ----
+  const [dropAt, setDropAt] = useState<{ day: number; m: number } | null>(null);
+  const onDragOver = (e: React.DragEvent<HTMLDivElement>, day: number) => {
+    if (!e.dataTransfer.types.includes("text/x-task-id") && !e.dataTransfer.types.includes("text/x-event-key")) return;
+    e.preventDefault();
+    setDropAt({ day, m: minuteAt(e, e.currentTarget) });
+  };
+  const onDrop = (e: React.DragEvent<HTMLDivElement>, day: number) => {
+    e.preventDefault();
+    setDropAt(null);
+    const m = minuteAt(e, e.currentTarget);
+    const iso = dayMinuteToIso(dayInfo[day].ymd, m, tz);
+    const task = e.dataTransfer.getData("text/x-task-id");
+    if (task) return handlers.onDropTask(Number(task), iso);
+    const key = e.dataTransfer.getData("text/x-event-key");
+    const occ = occurrences.find((o) => o.key === key);
+    if (occ && !occ.allDay) {
+      const offset = Number(e.dataTransfer.getData("text/x-grab-offset") || 0);
+      const start = Date.parse(iso) - offset * 60000;
+      const snapped = Math.round(start / (SNAP * 60000)) * SNAP * 60000;
+      handlers.onMoveTime(occ, new Date(snapped).toISOString(), new Date(snapped + Date.parse(occ.end) - Date.parse(occ.start)).toISOString());
+    }
+  };
+
+  const cols = `${secondTz ? "88px" : "48px"} repeat(${days.length}, minmax(0, 1fr))`;
+  const wh = (weekday: number) => workHours.days.includes(weekday);
+
+  return (
+    <div className="flex min-h-0 flex-col gap-1">
+      {/* Day header */}
+      <div className="grid gap-1" style={{ gridTemplateColumns: cols }}>
+        <span className="text-faint self-end pb-1 font-mono text-[10px]">{secondTz ? `${short(tz)} · ${short(secondTz)}` : ""}</span>
+        {dayInfo.map((d) => {
+          const isToday = d.ymd === today;
+          return (
+            <div key={d.ymd} className={cn("rounded-xl py-1.5 text-center", isToday && "bg-text")} aria-current={isToday ? "date" : undefined}>
+              <span className={cn("lbl", isToday && "text-ground")}>{DAY_NAMES[d.weekday]}</span>{" "}
+              <span className={cn("text-[15px]", isToday ? "text-ground" : "text-[#C9C6BE]")}>{d.num}</span>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* All-day row */}
+      {allDay.length > 0 && (
+        <div className="grid gap-1" style={{ gridTemplateColumns: cols }}>
+          <span className="text-faint pt-1 font-mono text-[10px]">all-day</span>
+          {dayInfo.map((d) => (
+            <div key={d.ymd} className="flex min-w-0 flex-col gap-1">
+              {allDay
+                .filter((o) => coversDay(o, d))
+                .map((o) => (
+                  <EventChip key={o.key} o={o} cal={calMap.get(o.calendarId)} calMap={calMap} dim={highlightCal != null && !o.sources.some((s) => s.calendarId === highlightCal)} selected={selectedKey === o.key} handlers={handlers} tz={tz} compact />
+                ))}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Hours */}
+      <div ref={scroller} className="max-h-[560px] min-h-0 overflow-y-auto overscroll-contain pr-1" tabIndex={0} aria-label="Hours">
+        <div className="grid gap-1" style={{ gridTemplateColumns: cols }}>
+          <div className="relative" style={{ height: 24 * HOUR_H }}>
+            {hours.map((h) => (
+              <span key={h} className="text-faint absolute left-0 font-mono text-[10px]" style={{ top: h * HOUR_H - 6 }}>
+                {h > 0 && String(h).padStart(2, "0")}
+                {h > 0 && secondTz && <span className="text-[#4F4E4A]"> · {secondHour(dayInfo[0].start, h, tz, secondTz)}</span>}
+              </span>
+            ))}
+          </div>
+          {dayInfo.map((d, di) => {
+            const isToday = d.ymd === today;
+            return (
+              <div
+                key={d.ymd}
+                className={cn("relative cursor-crosshair touch-none rounded-xl select-none", isToday && "bg-[#1A1A19]")}
+                style={{
+                  height: 24 * HOUR_H,
+                  backgroundImage: `repeating-linear-gradient(to bottom, #232321 0 1px, transparent 1px ${HOUR_H}px)`,
+                }}
+                onPointerDown={(e) => onPointerDown(e, di)}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerUp}
+                onPointerCancel={() => {
+                  dragRef.current = null;
+                  setDraft(null);
+                }}
+                onDragOver={(e) => onDragOver(e, di)}
+                onDragLeave={() => setDropAt(null)}
+                onDrop={(e) => onDrop(e, di)}
+                aria-label={`${DAY_NAMES[d.weekday]} ${d.num}`}
+              >
+                {/* Work hours shaded: outside work hours darker */}
+                {wh(d.weekday) ? (
+                  <>
+                    <div className="pointer-events-none absolute inset-x-0 top-0 rounded-t-xl bg-black/25" style={{ height: (workHours.start / 60) * HOUR_H }} />
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 rounded-b-xl bg-black/25" style={{ top: (workHours.end / 60) * HOUR_H }} />
+                  </>
+                ) : (
+                  <div className="pointer-events-none absolute inset-0 rounded-xl bg-black/25" />
+                )}
+
+                {/* Free slots from "Find time" */}
+                {freeSlots
+                  .filter((s) => Date.parse(s.gapStart) < d.end.getTime() && Date.parse(s.gapEnd) > d.start.getTime())
+                  .map((s) => {
+                    const a = Math.max(Date.parse(s.gapStart), d.start.getTime());
+                    const b = Math.min(Date.parse(s.gapEnd), d.end.getTime());
+                    return (
+                      <button
+                        key={s.gapStart}
+                        data-slot
+                        onClick={() => onSlotClick(s)}
+                        className="border-ok/60 bg-ok/10 hover:bg-ok/20 absolute inset-x-1 z-[1] cursor-pointer rounded-[10px] border border-dashed text-left transition-colors"
+                        style={{ top: ((a - d.start.getTime()) / 3600000) * HOUR_H, height: ((b - a) / 3600000) * HOUR_H }}
+                        title={`Free ${hhmm(new Date(a), tz)}–${hhmm(new Date(b), tz)} · click to book ${hhmm(new Date(s.start), tz)}`}
+                      >
+                        <span className="text-ok px-2 font-mono text-[10px]">free · {hhmm(new Date(s.start), tz)}</span>
+                      </button>
+                    );
+                  })}
+
+                {/* Task bars (tasks with a due time; not events) */}
+                {taskBars
+                  .filter((t) => Date.parse(t.dueAt) >= d.start.getTime() && Date.parse(t.dueAt) < d.end.getTime())
+                  .map((t) => (
+                    <div
+                      key={t.id}
+                      className="pointer-events-none absolute inset-x-1 z-[3] flex items-center gap-1"
+                      style={{ top: ((Date.parse(t.dueAt) - d.start.getTime()) / 3600000) * HOUR_H - 1 }}
+                      title={`Task due ${hhmm(new Date(t.dueAt), tz)}: ${t.title}`}
+                    >
+                      <span className="h-[3px] flex-1 rounded-full bg-[#C9C6BE]" />
+                      <span className="bg-ground text-text-soft max-w-[70%] truncate rounded px-1 font-mono text-[9px]">task · {t.title}</span>
+                    </div>
+                  ))}
+
+                {segsByDay[di].map((s) => (
+                  <EventBlock
+                    key={s.occ.key}
+                    seg={s}
+                    cal={calMap.get(s.occ.calendarId)}
+                    calMap={calMap}
+                    dim={highlightCal != null && !s.occ.sources.some((x) => x.calendarId === highlightCal)}
+                    selected={selectedKey === s.occ.key}
+                    handlers={handlers}
+                    tz={tz}
+                  />
+                ))}
+
+                {draft && draft.day === di && (
+                  <div className="border-text/70 bg-text/10 pointer-events-none absolute inset-x-1 z-[4] rounded-[10px] border px-2 py-1" style={{ top: (draft.a / 60) * HOUR_H, height: ((draft.b - draft.a) / 60) * HOUR_H }}>
+                    <span className="font-mono text-[10px]">
+                      {fmtMin(draft.a)}–{fmtMin(draft.b)}
+                    </span>
+                  </div>
+                )}
+                {dropAt && dropAt.day === di && (
+                  <div className="bg-accent pointer-events-none absolute inset-x-0 z-[4] h-0.5" style={{ top: (dropAt.m / 60) * HOUR_H }}>
+                    <span className="bg-accent text-ground absolute -top-2.5 left-1 rounded px-1 font-mono text-[9px]">{fmtMin(dropAt.m)}</span>
+                  </div>
+                )}
+                {isToday && nowMin != null && (
+                  <div className="bg-accent pointer-events-none absolute inset-x-0 z-[5] h-0.5" style={{ top: (nowMin / 60) * HOUR_H }} aria-label="Now">
+                    <span className="bg-accent absolute -top-[3px] -left-1 h-2 w-2 rounded-full" />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EventBlock({
+  seg,
+  cal,
+  calMap,
+  dim,
+  selected,
+  handlers,
+  tz,
+}: {
+  seg: Seg;
+  cal?: CalendarView;
+  calMap: Map<number, CalendarView>;
+  dim: boolean;
+  selected: boolean;
+  handlers: GridHandlers;
+  tz: string;
+}) {
+  const o = seg.occ;
+  const color = cal?.color ?? "#9B9890";
+  const conflict = o.conflictWith.length > 0;
+  const blocker = o.busyBlockerOf != null;
+  const declined = o.myResponse === "declined";
+  const widthPct = 100 / seg.cols;
+  return (
+    <div
+      data-event
+      role="button"
+      tabIndex={0}
+      draggable={o.canWrite && !o.allDay}
+      onDragStart={(e) => {
+        e.dataTransfer.setData("text/x-event-key", o.key);
+        e.dataTransfer.setData("text/x-event-id", String(o.eventId));
+        const r = e.currentTarget.getBoundingClientRect();
+        e.dataTransfer.setData("text/x-grab-offset", String(Math.round(((e.clientY - r.top) / HOUR_H) * 60)));
+        e.dataTransfer.effectAllowed = "move";
+        handlers.onLeave();
+      }}
+      onClick={() => handlers.onOpen(o)}
+      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), handlers.onOpen(o))}
+      onMouseEnter={(e) => handlers.onHover(o, e.currentTarget)}
+      onMouseLeave={handlers.onLeave}
+      onFocus={(e) => handlers.onHover(o, e.currentTarget)}
+      onBlur={handlers.onLeave}
+      aria-label={`${o.title}, ${formatRange(o.start, o.end, tz, false)}, ${cal?.fullName ?? ""}${conflict ? ", conflict" : ""}${!o.canWrite ? ", read-only" : ""}`}
+      className={cn(
+        "absolute z-[2] box-border flex cursor-pointer flex-col gap-px overflow-hidden rounded-[10px] px-2 py-1 transition-opacity duration-200",
+        dim && "opacity-35",
+        selected && "ring-text ring-2",
+        conflict && !selected && "outline-accent outline outline-[1.5px] -outline-offset-1",
+        blocker && "border border-dashed",
+        declined && "line-through decoration-[#9B9890]",
+      )}
+      style={{
+        top: seg.top + 1,
+        height: seg.height - 3,
+        left: `calc(${seg.col * widthPct}% + 3px)`,
+        width: `calc(${widthPct}% - 6px)`,
+        background: blocker ? "transparent" : tint(color, declined ? 0.1 : 0.22),
+        borderColor: blocker ? color : undefined,
+        borderLeft: blocker ? undefined : `3px solid ${color}`,
+      }}
+    >
+      <span className="flex min-w-0 items-center gap-1 text-[12px] leading-[1.3] font-medium">
+        {!o.canWrite && <Lock />}
+        <span className="truncate">{o.title}</span>
+      </span>
+      {seg.height > 34 && (
+        <span className="truncate font-mono text-[10px] text-[#C9C6BE]">
+          {formatRange(o.start, o.end, tz, false)} · {o.sources.length > 1 ? o.sources.map((s) => calMap.get(s.calendarId)?.providerLabel).join(" + ") : (cal?.displayName ?? "")}
+          {o.syncState === "pending" ? " · saving…" : o.syncState === "error" ? " · not saved" : ""}
+        </span>
+      )}
+      {seg.height > 52 && (o.sources.length > 1 || conflict) && (
+        <span className="flex flex-wrap items-center gap-1">
+          {o.sources.length > 1 &&
+            o.sources.map((s) => <span key={s.calendarId} title={calMap.get(s.calendarId)?.fullName} className="h-2 w-2 rounded-[2px]" style={{ background: calMap.get(s.calendarId)?.color }} />)}
+          {conflict && <span className="text-accent font-mono text-[9px] tracking-wider uppercase">Conflict</span>}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function EventChip({
+  o,
+  cal,
+  calMap,
+  dim,
+  selected,
+  handlers,
+  tz,
+  compact,
+}: {
+  o: Occurrence;
+  cal?: CalendarView;
+  calMap: Map<number, CalendarView>;
+  dim: boolean;
+  selected: boolean;
+  handlers: Pick<GridHandlers, "onOpen" | "onHover" | "onLeave">;
+  tz: string;
+  compact?: boolean;
+}) {
+  const color = cal?.color ?? "#9B9890";
+  return (
+    <button
+      data-event
+      draggable={o.canWrite}
+      onDragStart={(e) => {
+        e.dataTransfer.setData("text/x-event-key", o.key);
+        e.dataTransfer.setData("text/x-event-id", String(o.eventId));
+        handlers.onLeave();
+      }}
+      onClick={() => handlers.onOpen(o)}
+      onMouseEnter={(e) => handlers.onHover(o, e.currentTarget)}
+      onMouseLeave={handlers.onLeave}
+      className={cn(
+        "flex w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-[11px] transition-opacity duration-200",
+        dim && "opacity-35",
+        selected && "ring-text ring-1",
+        o.conflictWith.length > 0 && "outline-accent outline outline-1",
+        o.myResponse === "declined" && "text-muted line-through",
+      )}
+      style={{ background: o.allDay ? tint(color, 0.22) : undefined }}
+    >
+      {!o.allDay && <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} />}
+      {!o.canWrite && <Lock />}
+      {!compact && !o.allDay && <span className="text-muted shrink-0 font-mono text-[10px]">{hhmm(new Date(o.start), tz)}</span>}
+      <span className="truncate">{o.title}</span>
+      {o.sources.length > 1 && <span className="text-muted shrink-0 font-mono text-[9px]">×{o.sources.map((s) => calMap.get(s.calendarId)?.providerLabel[0]).join("")}</span>}
+    </button>
+  );
+}
+
+export function Lock({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" width="10" height="10" aria-label="Read-only" role="img" className={cn("shrink-0", className)}>
+      <path fill="currentColor" d="M4 7V5a4 4 0 1 1 8 0v2h.5A1.5 1.5 0 0 1 14 8.5v5A1.5 1.5 0 0 1 12.5 15h-9A1.5 1.5 0 0 1 2 13.5v-5A1.5 1.5 0 0 1 3.5 7H4Zm2 0h4V5a2 2 0 1 0-4 0v2Z" />
+    </svg>
+  );
+}
+
+/** Overlapping events share the column width. */
+function layout(segs: Seg[]): Seg[] {
+  segs.sort((a, b) => a.top - b.top || b.height - a.height);
+  let cluster: Seg[] = [];
+  let clusterEnd = -1;
+  const flush = () => {
+    const colsEnd: number[] = [];
+    for (const s of cluster) {
+      let c = colsEnd.findIndex((end) => end <= s.top + 0.5);
+      if (c === -1) c = colsEnd.length;
+      colsEnd[c] = s.top + s.height;
+      s.col = c;
+    }
+    for (const s of cluster) s.cols = colsEnd.length;
+    cluster = [];
+  };
+  for (const s of segs) {
+    if (cluster.length && s.top >= clusterEnd) flush();
+    cluster.push(s);
+    clusterEnd = Math.max(clusterEnd, s.top + s.height);
+  }
+  if (cluster.length) flush();
+  return segs;
+}
+
+function coversDay(o: Occurrence, d: { ymd: string; start: Date; end: Date }) {
+  if (o.allDay) return o.start.slice(0, 10) <= d.ymd && o.end.slice(0, 10) > d.ymd;
+  return Date.parse(o.start) < d.end.getTime() && Date.parse(o.end) > d.start.getTime();
+}
+
+function nextYmd(d: string) {
+  const [y, m, dd] = d.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, dd + 1)).toISOString().slice(0, 10);
+}
+
+const fmtMin = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+function short(tz: string) {
+  return tz.split("/").pop()!.replace(/_/g, " ").slice(0, 8);
+}
+
+function secondHour(dayStart: Date, h: number, tz: string, second: string) {
+  const at = new Date(dayStart.getTime() + h * 3600000);
+  void tz;
+  return String(zonedParts(at, second).h).padStart(2, "0");
+}

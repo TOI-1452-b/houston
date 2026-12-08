@@ -8,6 +8,8 @@ export const PALETTE_ACTIONS: PaletteAction[] = [
   { label: "Change time zone", href: "/settings#profile" },
   { label: "Rotate MCP token", href: "/settings#mcp", keywords: "claude desktop" },
   { label: "New task", href: "/projects?new=1", module: "projects" },
+  { label: "New calendar event", href: "/calendar?new=1", module: "calendar", keywords: "meeting appointment" },
+  { label: "Connect calendar", href: "/calendar?connect=1", module: "calendar", keywords: "google microsoft outlook icloud proton" },
   { label: "Upload PDF", href: "/reading?upload=1", module: "reading" },
   { label: "Add RSS source", href: "/assistant#sources", module: "news" },
   { label: "Send test WhatsApp message", href: "/settings#notifications", module: "reminders" },
