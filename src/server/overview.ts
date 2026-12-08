@@ -6,7 +6,7 @@ import { MODULES, type ModuleId } from "@/lib/modules";
 
 export type OverviewNumbers = {
   generatedAt: string;
-  /** The number in the headline: urgent news + overdue tasks + projects at risk (active modules only). */
+  /** The number in the headline (VITA-105): urgent news items, not dismissed; 0 while News is off. */
   urgent: number;
   activeModules: ModuleId[];
   news: { urgent: number; newToday: number; important: number };
@@ -86,7 +86,7 @@ async function loadOverviewNumbers(): Promise<OverviewNumbers> {
   const r = (res as unknown as Row[])[0];
   const active = new Set<string>(r.active ?? []);
   for (const m of MODULES) if (m.alwaysOn) active.add(m.id);
-  const urgent = (active.has("news") ? r.news_urgent : 0) + (active.has("projects") ? r.overdue + r.at_risk : 0);
+  const urgent = active.has("news") ? r.news_urgent : 0;
   const weekTotal = r.week_done + r.week_open;
   const days = r.days ?? [];
   return {
