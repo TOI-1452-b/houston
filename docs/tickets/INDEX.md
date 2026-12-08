@@ -83,3 +83,20 @@
 - [VITA-136](VITA-136.md) — Reminders: overview widget + Reminders page with date, time, repeat, alerts and channel per reminder (Backlog)
 - [VITA-137](VITA-137.md) — Telegram as a full notification channel: own bot, linked chat, reply buttons (Done · Snooze · Tomorrow) (Backlog)
 - [VITA-138](VITA-138.md) — MCP tools: Reminders – create, repeat, snooze and choose channels from Claude (Backlog)
+
+## 12 · UX polish
+
+Rule set: [`docs/design/ux-rules.md`](../design/ux-rules.md). Tickets live in Linear (audit 2026-12-09); VITA-140 goes first.
+
+- VITA-140 — UX foundation: one page edge, one-row header, tile anatomy, chips, focus, text rules
+- VITA-141 — UX: Overview – headline must name the three things, tiles stop contradicting each other
+- VITA-142 — UX: Notes – filter chips work and are structured, editor toolbar fits, no empty notes
+- VITA-143 — UX: ⌘K palette and header – loading state, readable results, one search everywhere
+- VITA-144 — UX: News & urgent – clear urgent vs. important, actions in the title row
+- VITA-145 — UX: Projects list and board – same edge, readable dates, less chrome
+- VITA-146 — UX: Calendar – readable overlapping events, controls in the page, phone layout
+- VITA-147 — UX: Mail – one-row header, useful reading pane, calmer list
+- VITA-148 — UX: Reading – consistent progress numbers, loading state, clearer goal panel
+- VITA-149 — UX: Reminders – one warning instead of one per row, honest channel toggles
+- VITA-150 — UX: Assistant – collapse the 148-tool list, one control style for rules
+- VITA-151 — UX: Settings – save state, empty profile, field alignment
