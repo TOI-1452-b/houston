@@ -2,7 +2,8 @@
 import { seedAnalytics } from "./analytics";
 import { seedProjects } from "./projects";
 import { seedNews } from "./news";
+import { seedAuth } from "./auth";
 
 export type SeedFn = (opts: { sample: boolean }) => Promise<void>;
 
-export const moduleSeeds: SeedFn[] = [seedAnalytics, seedProjects, seedNews];
+export const moduleSeeds: SeedFn[] = [seedAnalytics, seedProjects, seedNews, seedAuth];

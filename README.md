@@ -1,6 +1,48 @@
 # Command Center
 
-A calm, private dashboard: projects & tasks, an AI-ranked news feed, PDF reading with goals, calendar, mail, notes and reminders, all reachable from Claude Desktop through an MCP server. Self-hosted on Coolify with zero manual env vars.
+A calm, private dashboard: projects & tasks, an AI-ranked news feed, PDF reading with goals, calendar, mail, notes and reminders, all reachable from Claude Desktop through an MCP server. Self-hosted, one owner, zero manual env vars on Coolify.
+
+<!-- Screenshot: docs/screenshot.png (overview, desktop) -->
+
+## Deploy on Coolify
+
+1. Coolify → **New resource** → **Public repository** → paste this repository's URL → build pack **Docker Compose** → **Deploy**.
+2. Open the domain Coolify assigns. The app sends you to `/setup`.
+3. Sign in with **`admin` / `admin`**. This login only opens `/setup` and only works for **30 minutes** after the container starts (restart the `web` container for a new window). The container log shows `Setup open until hh:mm`.
+4. Follow the wizard: your account → email delivery (Resend, Gmail or any SMTP server; a test email must arrive) → verify your email (link or 6-digit code) → time zone and language → optional Anthropic API key → done. The `admin` account is deleted, sign-up closes for good and your MCP token is shown once.
+
+No `.env`, no keys in the Coolify UI. All infrastructure secrets come from Coolify magic variables that are generated on the first deploy and kept across redeploys:
+
+| Variable | Used for |
+| -- | -- |
+| `SERVICE_FQDN_WEB_3000` | Public URL, Better Auth base URL and trusted origin |
+| `SERVICE_USER_POSTGRES`, `SERVICE_PASSWORD_POSTGRES` | Database |
+| `SERVICE_USER_RUSTFS`, `SERVICE_PASSWORD_RUSTFS` | Object storage (PDFs) |
+| `SERVICE_BASE64_64_AUTH` | `BETTER_AUTH_SECRET` |
+| `SERVICE_BASE64_64_ENCRYPTION` | `ENCRYPTION_KEY`, encrypts secrets stored in Postgres (SMTP password, API keys) |
+
+Everything else (mail, Anthropic key, time zone, name) lives in the app's settings, encrypted where secret.
+
+**Prebuilt image:** tagged releases are published as a multi-arch image (`linux/amd64`, `linux/arm64`) to `ghcr.io/toi-1452-b/houston`. To deploy the image instead of building, point Coolify's *Docker Compose Location* to `/docker-compose.image.yml` (optionally pin `HOUSTON_VERSION`).
+
+### Upgrades and backups
+
+Redeploy (or pull a newer image). Migrations run automatically on start, then the idempotent seed. **Back up the Postgres volume before upgrading**, e.g. in Coolify via *Backups* on the postgres service, or:
+
+```bash
+docker compose exec postgres pg_dump -U "$SERVICE_USER_POSTGRES" houston > houston-$(date +%F).sql
+```
+
+### Lost password
+
+- With email access: *Forgot password?* on the login page sends a reset link (valid 1 hour, works once).
+- Without email access: open the `web` container's terminal in Coolify and run
+
+```bash
+cli reset-owner
+```
+
+It prints a new password, signs out every session and turns off two-factor. `cli reset-owner --email new@example.com --password '…'` also changes the email or sets a password you choose.
 
 ## Local development
 
@@ -12,27 +54,39 @@ pnpm db:migrate && pnpm db:seed --sample
 pnpm dev               # http://localhost:3000   (and `pnpm worker` in a second terminal)
 ```
 
-## Deploy on Coolify
-
-New resource → Public repository → this repo → build pack **Docker Compose** → Deploy. Open the assigned domain; the app walks you through setup. Secrets come from Coolify magic variables (`SERVICE_*`). Back up the Postgres volume before upgrading; migrations run on boot.
+`DEV_AUTH_BYPASS=true` (default in `.env.example`) skips the login in development; it is ignored when `NODE_ENV=production`. Set it to `false` to work on login and setup. For email, a local SMTP catcher like Mailpit (`localhost:1025`, Custom SMTP) is enough. Contribution guide: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Architecture
 
-- `src/app` – Next.js App Router. L1 overview (`/`), L2 sections, L3 details. `/mcp` is the MCP endpoint (bearer token).
-- `src/server` – service layer shared by UI and MCP.
+- `src/app` – Next.js App Router. L1 overview (`/`), L2 sections, L3 details. `/login`, `/setup`, password reset in `src/app/(auth)`.
+- `src/proxy.ts` – auth gate in front of every page and `/api/*`; `/mcp` and `/api/health` are outside session auth.
+- `src/server` – service layer shared by UI and MCP (`src/server/auth` = Better Auth, setup state, mail).
 - `src/widgets` – overview widgets; a module is active only while its widget is on the dashboard.
-- `src/mcp` – MCP server, guardrails, tools per module.
-- `worker/` – scheduled jobs (feeds, scoring, sync), same codebase, separate process.
+- `src/mcp` – MCP server, guardrails, tools per module. Secrets are never returned.
+- `worker/` – scheduled jobs (feeds, scoring, sync), same image, separate process.
 - `src/db` – Drizzle schema, one file per module; migrations in `drizzle/`.
+- `scripts/cli.ts` – admin CLI (`reset-owner`, `mcp-token`), available as `cli` in the container.
 
-## Claude Desktop
+## Claude Desktop (MCP)
 
-Settings › Claude & MCP shows the endpoint and lets you rotate the token. Config:
+The setup wizard shows your MCP token once; rotate it any time in **Settings › Claude & MCP**. Add this to `claude_desktop_config.json`:
 
 ```json
-"command-center": { "url": "https://<your-domain>/mcp", "headers": { "Authorization": "Bearer <token>" } }
+{
+  "mcpServers": {
+    "command-center": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://<your-domain>/mcp", "--header", "Authorization:${AUTH_HEADER}"],
+      "env": { "AUTH_HEADER": "Bearer <token>" }
+    }
+  }
+}
 ```
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 
 ## License
 
-MIT
+[MIT](LICENSE)

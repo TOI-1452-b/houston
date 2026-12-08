@@ -1,16 +1,26 @@
 // Admin CLI. `pnpm cli <command>` (dev) or `node dist/cli.mjs <command>` (container).
-// Commands are added by the Auth & Setup milestone (e.g. reset-owner).
-import { rotateMcpTokenPlain } from "./cli-helpers";
+import { resetOwner, rotateMcpTokenPlain } from "./cli-helpers";
 
 try {
   process.loadEnvFile?.(".env");
 } catch {}
 
-const [cmd] = process.argv.slice(2);
+const [cmd, ...rest] = process.argv.slice(2);
+const flag = (name: string) => {
+  const i = rest.indexOf(`--${name}`);
+  return i >= 0 ? rest[i + 1] : undefined;
+};
 
 const commands: Record<string, () => Promise<void>> = {
   "mcp-token": async () => {
     console.log(await rotateMcpTokenPlain());
+  },
+  // Lost password without email access: `cli reset-owner [--email new@example.com] [--password ...]`
+  "reset-owner": async () => {
+    const r = await resetOwner({ email: flag("email"), password: flag("password") });
+    console.log(`Owner reset. All sessions were signed out and two-factor is off.`);
+    console.log(`Email:    ${r.email}`);
+    if (r.generated) console.log(`Password: ${r.password}   (change it in Settings › Security)`);
   },
 };
 

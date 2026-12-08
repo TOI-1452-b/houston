@@ -1,0 +1,56 @@
+// Pure access rules (VITA-93 / VITA-114), shared by src/proxy.ts and server code. Unit-tested.
+
+export type Viewer = "none" | "bootstrap" | "owner";
+
+export type Decision =
+  | { action: "allow" }
+  | { action: "redirect"; to: string }
+  | { action: "deny"; status: 401 | 403 | 404 };
+
+/** Reachable without a session. `/mcp` has its own bearer token, `/api/health` is for Docker. */
+export function isPublicPath(p: string): boolean {
+  return (
+    p === "/mcp" ||
+    p.startsWith("/mcp/") ||
+    p === "/api/health" ||
+    p.startsWith("/api/auth/") ||
+    p === "/login" ||
+    p === "/forgot-password" ||
+    p === "/reset-password"
+  );
+}
+
+const isApi = (p: string) => p.startsWith("/api/");
+const isSetup = (p: string) => p === "/setup" || p.startsWith("/setup/");
+
+export function decide(path: string, viewer: Viewer, setupComplete: boolean, search = ""): Decision {
+  if (isPublicPath(path)) {
+    // Signed-in owner doesn't need the login page.
+    if (path === "/login" && viewer === "owner" && setupComplete) return { action: "redirect", to: "/" };
+    return { action: "allow" };
+  }
+
+  if (!setupComplete) {
+    if (isSetup(path)) return viewer === "none" ? { action: "redirect", to: "/login?next=/setup" } : { action: "allow" };
+    if (isApi(path)) return { action: "deny", status: viewer === "none" ? 401 : 403 };
+    return { action: "redirect", to: viewer === "none" ? "/login?next=/setup" : "/setup" };
+  }
+
+  // Setup is done: /setup no longer exists, the bootstrap account is gone.
+  if (isSetup(path)) return { action: "deny", status: 404 };
+  if (viewer === "owner") return { action: "allow" };
+  if (isApi(path)) return { action: "deny", status: viewer === "none" ? 401 : 403 };
+  if (viewer === "bootstrap") return { action: "deny", status: 403 };
+  const next = path === "/" ? "" : `?next=${encodeURIComponent(path + search)}`;
+  return { action: "redirect", to: `/login${next}` };
+}
+
+/** Only same-site relative paths are allowed as post-login targets. */
+export function safeNext(next: string | null | undefined, fallback = "/"): string {
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
+  return next;
+}
+
+export function devBypass(): boolean {
+  return process.env.NODE_ENV !== "production" && process.env.DEV_AUTH_BYPASS === "true";
+}
