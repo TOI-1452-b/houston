@@ -1,0 +1,115 @@
+"use server";
+// Server actions for the Reminders page and widget. All go through the service layer.
+import { revalidatePath } from "next/cache";
+import type { ReminderChannel, ReminderLink } from "@/db/schema/reminders";
+import { parseWithFallback } from "@/server/reminders/ai-parse";
+import {
+  completeReminder,
+  createReminder,
+  deleteReminder,
+  duplicateReminder,
+  getReminder,
+  setPaused,
+  snoozeReminder,
+  updateReminder,
+  type SnoozeSpec,
+  type Via,
+} from "@/server/reminders/service";
+import { getTimeZone, sendNow, type Channel } from "@/server/notify";
+
+type Result<T = unknown> = { ok: true; data?: T } | { ok: false; error: string };
+
+async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
+  try {
+    const data = await fn();
+    revalidatePath("/reminders", "layout");
+    revalidatePath("/");
+    return { ok: true, data };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+export type QuickParse = { title: string; startAt: string; rrule: string | null; chip: string; alerts: number[]; channels?: ReminderChannel[]; source: "local" | "ai" };
+
+export async function parseQuickAdd(text: string): Promise<QuickParse | null> {
+  if (!text.trim()) return null;
+  const tz = await getTimeZone();
+  const p = await parseWithFallback(text, tz);
+  return p ? { ...p, startAt: p.startAt.toISOString() } : null;
+}
+
+export async function quickAdd(text: string): Promise<Result<{ id: number }>> {
+  return run(async () => {
+    const tz = await getTimeZone();
+    const p = await parseWithFallback(text, tz);
+    if (!p) throw new Error('Could not find a time. Try "tomorrow at 9 call the bank".');
+    const r = await createReminder({ title: p.title, startAt: p.startAt, rrule: p.rrule, alerts: p.alerts, channels: p.channels, timeZone: tz });
+    return { id: r.id };
+  });
+}
+
+export type ReminderForm = {
+  title: string;
+  message: string | null;
+  startAt: string; // ISO instant
+  timeZone: string;
+  rrule: string | null;
+  channels: ReminderChannel[];
+  alerts: number[];
+  nagEveryMinutes: number | null;
+  nagMax: number | null;
+  alwaysSend: boolean;
+  link: ReminderLink | null;
+};
+
+export async function saveReminder(id: number, f: ReminderForm): Promise<Result> {
+  return run(() =>
+    updateReminder(id, { ...f, startAt: new Date(f.startAt) }, "user").then(() => undefined),
+  );
+}
+
+export async function createBlankReminder(): Promise<Result<{ id: number }>> {
+  return run(async () => {
+    const start = new Date(Math.ceil((Date.now() + 3600000) / 3600000) * 3600000);
+    const r = await createReminder({ title: "New reminder", startAt: start });
+    return { id: r.id };
+  });
+}
+
+export async function completeAction(id: number, via: Via = "page") {
+  return run(() => completeReminder(id, "user", via).then(() => undefined));
+}
+
+export async function snoozeAction(id: number, spec: { preset?: SnoozeSpec["preset"]; until?: string; minutes?: number }, via: Via = "page") {
+  return run(() =>
+    snoozeReminder(id, { preset: spec.preset, minutes: spec.minutes, until: spec.until ? new Date(spec.until) : undefined }, "user", via).then(() => undefined),
+  );
+}
+
+export async function pauseAction(id: number, paused: boolean) {
+  return run(() => setPaused(id, paused, "user", "page").then(() => undefined));
+}
+
+export async function duplicateAction(id: number) {
+  return run(async () => ({ id: (await duplicateReminder(id)).id }));
+}
+
+export async function deleteAction(id: number) {
+  return run(() => deleteReminder(id).then(() => undefined));
+}
+
+export async function testSendAction(id: number, channel: Channel) {
+  return run(async () => {
+    const r = await getReminder(id);
+    if (!r) throw new Error("Reminder not found.");
+    await sendNow(channel, {
+      type: "test",
+      title: r.reminder.title,
+      body: `Test · due ${r.reminder.whenText}`,
+      link: `/reminders/${id}`,
+      actions: [{ kind: "reminder", id }],
+      reminderId: id,
+    });
+  });
+}

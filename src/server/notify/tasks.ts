@@ -1,0 +1,180 @@
+// Task/project/news notifications (VITA-117). Reads tasks, projects and news read-only;
+// the only write is `completeTask` for the signed "Mark done" link and Telegram "Done".
+// TODO(integration): switch completeTask to the Projects service once it exists.
+import { and, desc, eq, gt, gte, inArray, isNotNull, lt, lte, ne, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { activity, itemScores, items, projects, tasks, urgencySettings } from "@/db/schema";
+import { getSetting, setSetting } from "@/lib/settings";
+import { fmtTime, inQuietHours, parseHHMM, startOfLocalDay, zonedParts, fmtDateInput } from "@/server/reminders/lib/time";
+import { notify } from "./index";
+import { getPrefs, getTimeZone } from "./prefs";
+
+export async function completeTask(id: number): Promise<"done" | "already" | "missing"> {
+  const [t] = await db.select({ id: tasks.id, status: tasks.status, title: tasks.title, projectId: tasks.projectId }).from(tasks).where(eq(tasks.id, id));
+  if (!t) return "missing";
+  if (t.status === "done") return "already";
+  const now = new Date();
+  await db.update(tasks).set({ status: "done", completedAt: now, updatedAt: now, updatedBy: "system" }).where(eq(tasks.id, id));
+  if (t.projectId) await db.insert(activity).values({ projectId: t.projectId, text: `Task "${t.title}" marked done from a notification`, actor: "system" });
+  return "done";
+}
+
+const taskLink = (t: { id: number; projectId: number | null }) => (t.projectId ? `/projects/${t.projectId}?task=${t.id}` : `/projects?task=${t.id}`);
+
+export async function runTaskNotifications(now = new Date()) {
+  const prefs = await getPrefs();
+  const tz = await getTimeZone();
+  const quiet = inQuietHours(now, tz, prefs.quietStart, prefs.quietEnd);
+  const open = ne(tasks.status, "done");
+
+  // Morning digest
+  const dt = parseHHMM(prefs.digestTime);
+  if (dt && prefs.matrix.digest !== "off") {
+    const p = zonedParts(now, tz);
+    const minutes = p.h * 60 + p.mi;
+    const target = dt.h * 60 + dt.mi;
+    if (minutes >= target && minutes < target + 120) {
+      const sod = startOfLocalDay(now, tz);
+      const eod = startOfLocalDay(now, tz, 1);
+      const rows = await db
+        .select({ id: tasks.id, title: tasks.title, dueAt: tasks.dueAt, dueHasTime: tasks.dueHasTime, projectId: tasks.projectId, project: projects.name })
+        .from(tasks)
+        .leftJoin(projects, eq(projects.id, tasks.projectId))
+        .where(and(open, isNotNull(tasks.dueAt), lt(tasks.dueAt, eod)))
+        .orderBy(tasks.dueAt)
+        .limit(50);
+      const today = rows.filter((r) => r.dueAt! >= sod);
+      const overdue = rows.filter((r) => r.dueAt! < sod);
+      if (rows.length) {
+        const line = (r: (typeof rows)[number]) => `• ${r.dueHasTime ? fmtTime(r.dueAt!, tz) + " " : ""}${r.title}${r.project ? ` (${r.project})` : ""}`;
+        const summary = `${today.length} task${today.length === 1 ? "" : "s"} due today${overdue.length ? `, ${overdue.length} overdue` : ""}`;
+        await notify({
+          type: "digest",
+          key: `digest:${fmtDateInput(now, tz)}`,
+          title: summary,
+          body: [...(today.length ? ["Today", ...today.map(line)] : []), ...(overdue.length ? ["Overdue", ...overdue.map(line)] : [])].join("\n"),
+          shortText: summary,
+          link: "/projects",
+          urgent: true,
+        });
+      }
+    }
+  }
+
+  // Due soon / overdue: skipped during quiet hours (they show up in the next digest).
+  if (!quiet) {
+    if (prefs.matrix.due_soon !== "off") {
+      const horizon = new Date(now.getTime() + (prefs.leadMinutes + 5) * 60000); // 5-min look-ahead batches neighbours
+      const soon = await db
+        .select({ id: tasks.id, title: tasks.title, dueAt: tasks.dueAt, projectId: tasks.projectId })
+        .from(tasks)
+        .where(and(open, eq(tasks.dueHasTime, true), gt(tasks.dueAt, now), lte(tasks.dueAt, horizon)));
+      for (const t of soon) {
+        await notify({
+          type: "due_soon",
+          key: `due_soon:${t.id}:${t.dueAt!.toISOString()}`,
+          title: t.title,
+          body: `Due at ${fmtTime(t.dueAt!, tz)}`,
+          shortText: `A task is due at ${fmtTime(t.dueAt!, tz)}`,
+          link: taskLink(t),
+          taskId: t.id,
+          projectId: t.projectId ?? undefined,
+          actions: [{ kind: "task", id: t.id }],
+          urgent: true,
+        });
+      }
+    }
+    if (prefs.matrix.overdue !== "off") {
+      const late = await db
+        .select({ id: tasks.id, title: tasks.title, dueAt: tasks.dueAt, projectId: tasks.projectId })
+        .from(tasks)
+        .where(and(open, eq(tasks.dueHasTime, true), lte(tasks.dueAt, now), gte(tasks.dueAt, new Date(now.getTime() - 15 * 60000))));
+      for (const t of late) {
+        await notify({
+          type: "overdue",
+          key: `overdue:${t.id}:${t.dueAt!.toISOString()}`,
+          title: t.title,
+          body: `Was due at ${fmtTime(t.dueAt!, tz)}`,
+          shortText: "A task is overdue",
+          link: taskLink(t),
+          taskId: t.id,
+          projectId: t.projectId ?? undefined,
+          actions: [{ kind: "task", id: t.id }],
+          urgent: true,
+        });
+      }
+    }
+  }
+
+  // Project at risk: notify when a project switches to at_risk.
+  const atRisk = await db.select({ id: projects.id, name: projects.name }).from(projects).where(eq(projects.status, "at_risk"));
+  const seen = await getSetting<number[] | null>("notify.atRiskSeen", null);
+  if (seen && prefs.matrix.project_at_risk !== "off") {
+    for (const p of atRisk.filter((p) => !seen.includes(p.id))) {
+      await notify({
+        type: "project_at_risk",
+        key: `project_at_risk:${p.id}:${fmtDateInput(now, tz)}`,
+        title: p.name,
+        body: "Switched to at risk.",
+        shortText: "A project is at risk",
+        link: `/projects/${p.id}`,
+        projectId: p.id,
+      });
+    }
+  }
+  const ids = atRisk.map((p) => p.id).sort((a, b) => a - b);
+  if (!seen || seen.join() !== ids.join()) await setSetting("notify.atRiskSeen", ids);
+
+  // Tasks added by Claude (MCP) since the last run.
+  const wmKey = "notify.claudeTaskWatermark";
+  const wm = await getSetting<string | null>(wmKey, null);
+  if (wm && prefs.matrix.task_by_claude !== "off") {
+    const added = await db
+      .select({ id: tasks.id, title: tasks.title, projectId: tasks.projectId, createdAt: tasks.createdAt })
+      .from(tasks)
+      .where(and(eq(tasks.createdBy, "claude_mcp"), gt(tasks.createdAt, new Date(wm))))
+      .limit(20);
+    for (const t of added)
+      await notify({
+        type: "task_by_claude",
+        key: `task_by_claude:${t.id}`,
+        title: t.title,
+        body: "Added by Claude · MCP",
+        shortText: "Claude added a task",
+        link: taskLink(t),
+        taskId: t.id,
+        actions: [{ kind: "task", id: t.id }],
+      });
+  }
+  if (!wm || Date.now() - new Date(wm).getTime() > 30000) await setSetting(wmKey, now.toISOString());
+
+  // Urgent news (reuses the urgency engine's scores).
+  const nwKey = "notify.newsWatermark";
+  const nw = await getSetting<string | null>(nwKey, null);
+  if (nw && prefs.matrix.urgent_news !== "off") {
+    const [s] = await db.select({ threshold: urgencySettings.threshold }).from(urgencySettings).limit(1);
+    const threshold = s?.threshold ?? 80;
+    const hits = await db
+      .select({ id: items.id, title: items.title, url: items.url, score: itemScores.score })
+      .from(itemScores)
+      .innerJoin(items, eq(items.id, itemScores.itemId))
+      .where(and(gte(itemScores.score, threshold), gt(itemScores.createdAt, new Date(nw)), sql`${itemScores.dismissedAt} is null`))
+      .orderBy(desc(itemScores.score))
+      .limit(10);
+    for (const h of hits)
+      await notify({
+        type: "urgent_news",
+        key: `urgent_news:${h.id}`,
+        title: h.title,
+        body: `Score ${h.score}`,
+        shortText: `Urgent news (score ${h.score})`,
+        link: `/news?item=${h.id}`,
+      });
+  }
+  if (!nw || Date.now() - new Date(nw).getTime() > 30000) await setSetting(nwKey, now.toISOString());
+}
+
+export async function tasksByIds(ids: number[]) {
+  if (!ids.length) return [];
+  return db.select({ id: tasks.id, title: tasks.title, status: tasks.status }).from(tasks).where(inArray(tasks.id, ids));
+}

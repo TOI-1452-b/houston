@@ -1,0 +1,76 @@
+"use server";
+// Server actions for Settings › Notifications. Secrets are write-only: they are stored
+// encrypted via setSetting and never sent back to the browser.
+import { revalidatePath } from "next/cache";
+import { getSetting, setSetting } from "@/lib/settings";
+import { normalizePhone } from "./senders";
+import { sendNow } from "./queue";
+import { clearChannelError, updatePrefs, type Channel, type NotifyPrefs } from "./prefs";
+import { saveBotToken, startLinking, unlinkChat } from "./telegram";
+
+type Result<T = unknown> = { ok: true; data?: T } | { ok: false; error: string };
+
+async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
+  try {
+    const data = await fn();
+    revalidatePath("/settings");
+    revalidatePath("/reminders", "layout");
+    return { ok: true, data };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+export async function savePrefsAction(patch: Partial<NotifyPrefs>) {
+  return run(() => updatePrefs(patch).then(() => undefined));
+}
+
+export async function saveWhatsAppAction(phone: string, apiKey: string) {
+  return run(async () => {
+    const p = phone.trim();
+    if (p && !/^\+?[\d\s()\-/]{7,20}$/.test(p)) throw new Error("Phone must be in international format, e.g. +49 151 2345678.");
+    await setSetting("whatsapp.phone", p ? normalizePhone(p) : null);
+    if (apiKey.trim()) await setSetting("callmebot.apiKey", apiKey.trim());
+    await clearChannelError("whatsapp");
+  });
+}
+
+export async function saveMailRecipientAction(email: string) {
+  return run(async () => {
+    const e = email.trim();
+    if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Error("That is not an email address.");
+    await setSetting("notify.email", e || null);
+  });
+}
+
+export async function saveTelegramTokenAction(token: string) {
+  return run(async () => {
+    const r = await saveBotToken(token);
+    await clearChannelError("telegram");
+    return r;
+  });
+}
+
+export async function linkTelegramAction() {
+  return run(() => startLinking());
+}
+
+export async function unlinkTelegramAction() {
+  return run(() => unlinkChat());
+}
+
+export async function telegramLinkStatus(): Promise<{ linked: boolean; label: string | null }> {
+  const [id, label] = await Promise.all([getSetting<string | null>("telegram.chatId", null), getSetting<string | null>("telegram.chatLabel", null)]);
+  return { linked: !!id, label };
+}
+
+export async function sendTestAction(channel: Channel) {
+  return run(async () => {
+    await sendNow(channel, {
+      type: "test",
+      title: "Test from your Command Center",
+      body: "If you can read this, notifications work.",
+      link: "/settings#notifications",
+    });
+  });
+}
