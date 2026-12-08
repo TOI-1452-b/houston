@@ -11,6 +11,8 @@ import { appUrl } from "@/server/auth/url";
 import { db } from "@/db";
 import { user } from "@/db/schema";
 import { eq } from "drizzle-orm";
+
+const DATE_FORMATS = ["DD.MM.YYYY", "YYYY-MM-DD", "MM/DD/YYYY"];
 import { loadStatus } from "./status";
 
 async function actor(): Promise<"bootstrap" | "owner"> {
@@ -105,7 +107,7 @@ export async function saveBasics(input: { timezone: string; language: string; da
     }
     await setSetting("profile.timezone", tz);
     await setSetting("profile.language", input.language === "de" ? "de" : "en");
-    await setSetting("profile.dateFormat", input.dateFormat === "yyyy-MM-dd" ? "yyyy-MM-dd" : "dd.MM.yyyy");
+    await setSetting("profile.dateFormat", DATE_FORMATS.includes(input.dateFormat) ? input.dateFormat : "DD.MM.YYYY");
     await setSetting("setup.basicsDone", true);
     return { ok: true };
   });

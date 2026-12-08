@@ -35,11 +35,18 @@ export async function SecuritySection() {
           .map((s) => ({
             id: s.id,
             device: describeUserAgent(s.userAgent),
-            ip: s.ipAddress && /^(::1|127\.0\.0\.1|(0{1,4}:){7}0{0,3}1)$/.test(s.ipAddress) ? "localhost" : s.ipAddress,
+            ip: formatIp(s.ipAddress),
             lastSeen: s.updatedAt.toISOString(),
             current: s.id === current.session.id,
           }))}
       />
     </Card>
   );
+}
+
+/** Loopback and unspecified addresses read as "localhost"; long IPv6 forms are shortened. */
+function formatIp(ip: string | null): string | null {
+  if (!ip) return null;
+  if (/^(::1?|127\.0\.0\.1|::ffff:127\.0\.0\.1|(0{1,4}:){7}0{0,3}[01])$/.test(ip)) return "localhost";
+  return ip.replace(/\b0{1,3}([0-9a-f])/gi, "$1");
 }

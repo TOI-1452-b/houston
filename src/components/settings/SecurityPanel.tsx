@@ -129,8 +129,8 @@ export function SecurityPanel({
               {s.device}
               {s.current && <Chip tone="ok">this device</Chip>}
             </span>
-            <span className="flex items-center gap-3">
-              <span className="text-muted font-mono text-[12px]">
+            <span className="flex min-w-0 flex-wrap items-center gap-3">
+              <span className="text-muted font-mono text-[12px] break-all">
                 {[s.ip, ago(s.lastSeen)].filter(Boolean).join(" · ")}
               </span>
               {!s.current && (

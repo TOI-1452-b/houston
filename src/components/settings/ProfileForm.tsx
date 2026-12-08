@@ -98,8 +98,9 @@ export function ProfileForm({
         </Field>
         <Field label="Date format" className="flex-[1_1_140px]">
           <select className={fieldClass} value={v.dateFormat} onChange={set("dateFormat")}>
-            <option value="dd.MM.yyyy">08.12.2026</option>
-            <option value="yyyy-MM-dd">2026-12-08</option>
+            <option value="DD.MM.YYYY">08.12.2026</option>
+            <option value="YYYY-MM-DD">2026-12-08</option>
+            <option value="MM/DD/YYYY">12/08/2026</option>
           </select>
         </Field>
         <Field label="Week starts" className="flex-[1_1_120px]">

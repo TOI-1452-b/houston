@@ -24,7 +24,7 @@ export async function loadStatus() {
   const [timezone, language, dateFormat] = await Promise.all([
     getSetting<string | null>("profile.timezone", null),
     getSetting<string>("profile.language", "en"),
-    getSetting<string>("profile.dateFormat", "dd.MM.yyyy"),
+    getSetting<string>("profile.dateFormat", "DD.MM.YYYY"),
   ]);
   const step = !owner ? 1 : !smtp?.verifiedAt ? 2 : !owner.emailVerified ? 3 : !basicsDone ? 4 : !aiDone ? 5 : 6;
   return {

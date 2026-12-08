@@ -11,7 +11,7 @@ export async function ProfileSection() {
     getSetting<string>("profile.name", ""),
     getSetting<string>("profile.timezone", "Europe/Berlin"),
     getSetting<string>("profile.language", "en"),
-    getSetting<string>("profile.dateFormat", "dd.MM.yyyy"),
+    getSetting<string>("profile.dateFormat", "DD.MM.YYYY"),
     getSetting<string>("profile.weekStart", "monday"),
   ]);
   return (

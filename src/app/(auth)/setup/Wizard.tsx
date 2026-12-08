@@ -282,8 +282,9 @@ function OwnerSignIn({ email }: { email: string }) {
 }
 
 const DATE_FORMATS = [
-  { value: "dd.MM.yyyy", label: "08.12.2026" },
-  { value: "yyyy-MM-dd", label: "2026-12-08" },
+  { value: "DD.MM.YYYY", label: "08.12.2026" },
+  { value: "YYYY-MM-DD", label: "2026-12-08" },
+  { value: "MM/DD/YYYY", label: "12/08/2026" },
 ];
 
 const noopSubscribe = () => () => {};

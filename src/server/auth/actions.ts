@@ -18,6 +18,8 @@ async function run<T>(fn: () => Promise<ActionResult<T>>): Promise<ActionResult<
   }
 }
 
+const DATE_FORMATS = ["DD.MM.YYYY", "YYYY-MM-DD", "MM/DD/YYYY"];
+
 export type ProfileInput = {
   name: string;
   timezone: string;
@@ -29,7 +31,7 @@ export type ProfileInput = {
 const PROFILE_DEFAULTS: Partial<Record<keyof ProfileInput, string>> = {
   timezone: "Europe/Berlin",
   language: "en",
-  dateFormat: "dd.MM.yyyy",
+  dateFormat: "DD.MM.YYYY",
   weekStart: "monday",
 };
 
@@ -55,7 +57,7 @@ export async function saveProfile(input: ProfileInput): Promise<ActionResult> {
       name,
       timezone: input.timezone,
       language: input.language === "de" ? "de" : "en",
-      dateFormat: input.dateFormat === "yyyy-MM-dd" ? "yyyy-MM-dd" : "dd.MM.yyyy",
+      dateFormat: DATE_FORMATS.includes(input.dateFormat) ? input.dateFormat : "DD.MM.YYYY",
       weekStart: input.weekStart === "sunday" ? "sunday" : "monday",
     };
     const changed: string[] = [];
