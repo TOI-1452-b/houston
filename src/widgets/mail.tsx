@@ -1,4 +1,5 @@
 // Owned by milestone "9 · Mail" (VITA-128). Mail tile on the overview (design: Main.dc.html).
+// Sizes (VITA-132): S = unread count; M = + box chips; L = + longest waiting and the next two.
 import { Chip, EmptyState, Tile } from "@/components/ui/primitives";
 import { Avatar } from "@/components/mail/bits";
 import { since } from "@/components/mail/format";
@@ -50,7 +51,7 @@ async function MailTile({ size }: WidgetProps) {
           ))}
         </div>
       )}
-      {size !== "S" && w && (
+      {(size === "L" || size === "XL") && w && (
         <div className="bg-inner mt-auto flex items-center gap-2.5 rounded-[14px] px-3.5 py-3">
           <Avatar name={w.name} color={w.avatarColor} size={28} />
           <span className="flex min-w-0 flex-1 flex-col">
@@ -82,6 +83,6 @@ export const mailWidget: WidgetDef = {
   title: "Mail",
   description: "Unread in Focus, who is waiting on you, your boxes.",
   sizes: ["S", "M", "L"],
-  needs: "A connected mailbox (Gmail, Outlook, iCloud or Proton).",
+  needs: "a connected mailbox (Gmail, Outlook, iCloud or Proton)",
   component: (p) => <MailTile {...p} />,
 };

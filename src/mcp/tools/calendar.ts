@@ -356,6 +356,25 @@ export const calendarTools: ToolDef[] = [
     description: "Delete an event (whole series for recurring). Needs confirm: true. With attendees, ask whether to notify them and pass notify_attendees.",
     input: { id: z.number(), notify_attendees: z.boolean().optional() },
     destructive: true,
+    preview: async (a) => {
+      const tz = await getUserTz();
+      const d = await detail(a.id, tz);
+      if (!d) return { error: `Event ${a.id} not found.` };
+      const cur = await getEvent(a.id);
+      return {
+        data: {
+          id: d.id,
+          title: d.title,
+          calendar: d.calendar,
+          start: d.start,
+          end: d.end,
+          recurring: d.recurring ? "the whole series is deleted" : false,
+          attendees: cur?.attendees.map((x) => x.email) ?? [],
+          readOnly: cur ? !cur.canWrite : false,
+        },
+        link: eventLink(d.id, d.start, tz),
+      };
+    },
     handler: async (a) => {
       const cur = await getEvent(a.id);
       if (!cur) return { error: `Event ${a.id} not found.` };

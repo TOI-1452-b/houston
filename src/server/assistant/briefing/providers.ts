@@ -1,8 +1,8 @@
 import "server-only";
 // Snapshot loaders per category. News, Projects, Reading, Reminders, Notes and Assistant read their
 // tables directly (read-only); Calendar uses the calendar module's own read path (recurrences
-// expanded). Mail plugs in via EXTRA_PROVIDERS once that module lands: one line returning short
-// lines (titles, times, names only, never bodies).
+// expanded). Mail plugs in via EXTRA_PROVIDERS through the mail module's own read path: short
+// lines (counts and sender names only, never subjects or bodies).
 import { and, asc, count, desc, eq, gte, isNull, lt, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
@@ -18,6 +18,7 @@ import {
   reminders,
   tasks,
 } from "@/db/schema";
+import { mailBriefing } from "@/server/mail/stats";
 import { getUrgencySettings } from "../urgency";
 import { zonedDateKey, zonedDayStart } from "../time";
 import type { BriefingCategory } from "./settings-core";
@@ -37,7 +38,19 @@ import {
 export type Provider = (ctx: Ctx) => Promise<SnapshotSection | null>;
 
 /** Modules without a built-in provider register here: `calendar: async (ctx) => ({ title, lines })`. */
-export const EXTRA_PROVIDERS: Partial<Record<BriefingCategory, (ctx: Ctx) => Promise<{ title: string; lines: string[] } | null>>> = {};
+export const EXTRA_PROVIDERS: Partial<Record<BriefingCategory, (ctx: Ctx) => Promise<{ title: string; lines: string[] } | null>>> = {
+  mail: async () => {
+    const m = await mailBriefing();
+    const from = m.topSenders.map((s) => (s.count > 1 ? `${s.name} (${s.count})` : s.name)).join(", ");
+    return {
+      title: "Mail",
+      lines: [
+        m.unreadFocus ? `${m.unreadFocus} unread in Focus${from ? `, most from ${from}` : ""}` : "Focus inbox is clear",
+        ...(m.waitingOnMe ? [`${m.waitingOnMe} waiting on your reply${m.longestWaiting ? `, longest from ${m.longestWaiting}` : ""}`] : []),
+      ],
+    };
+  },
+};
 
 export const PROVIDERS: Partial<Record<BriefingCategory, Provider>> = {
   news: async () => {

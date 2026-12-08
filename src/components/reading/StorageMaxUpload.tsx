@@ -1,31 +1,30 @@
 "use client";
-import { useState, useTransition } from "react";
-import { fieldClass, PillButton } from "@/components/ui/primitives";
+// Max upload size; saved by the Settings page-level "Save changes" pill (VITA-113).
+import { useState } from "react";
+import { fieldClass } from "@/components/ui/primitives";
+import { useSectionSave } from "@/components/settings/save-context";
 import { setMaxUploadMb } from "@/app/(app)/reading/actions";
 
 export function StorageMaxUpload({ initialMb }: { initialMb: number }) {
   const [v, setV] = useState(String(initialMb));
-  const [msg, setMsg] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const [saved, setSaved] = useState(initialMb);
+  const [error, setError] = useState<string | null>(null);
+  useSectionSave("storage", Number(v) !== saved, async () => {
+    const r = await setMaxUploadMb(Number(v));
+    if (!r.ok) {
+      setError(r.error);
+      return r.error;
+    }
+    setError(null);
+    setSaved(Number(v));
+  });
   return (
-    <form
-      className="flex flex-wrap items-end gap-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        start(async () => {
-          const r = await setMaxUploadMb(Number(v));
-          setMsg(r.ok ? "Saved" : r.error);
-        });
-      }}
-    >
+    <div className="flex flex-wrap items-end gap-3">
       <label className="flex w-40 flex-col gap-1">
         <span className="lbl">Max upload (MB)</span>
         <input className={fieldClass} type="number" min={1} max={2000} value={v} onChange={(e) => setV(e.target.value)} />
       </label>
-      <PillButton size="sm" type="submit" disabled={pending || Number(v) === initialMb}>
-        Save
-      </PillButton>
-      {msg && <span className={msg === "Saved" ? "text-ok text-xs" : "text-accent text-xs"}>{msg}</span>}
-    </form>
+      {error && <span className="text-accent text-xs">{error}</span>}
+    </div>
   );
 }

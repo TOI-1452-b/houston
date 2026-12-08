@@ -1,8 +1,9 @@
-// Owned by milestone "11 · Reminders" (VITA-136). S: due today + next 2. M: + next 5 and
+// Owned by milestone "11 · Reminders" (VITA-136). S: due today + next 2. M: + next 10 (scrolls) and
 // quick add. L: today as a small timeline. The whole tile opens /reminders.
 import Link from "next/link";
 import type { WidgetDef, WidgetProps } from "./types";
 import { Chip } from "@/components/ui/primitives";
+import { ScrollArea } from "@/components/ui/layout";
 import { WidgetQuickAdd } from "@/components/reminders/WidgetQuickAdd";
 import { listReminders, reminderKpis, todayTimeline, type ReminderView } from "@/server/reminders/service";
 import { getTimeZone } from "@/server/notify/prefs";
@@ -14,13 +15,24 @@ const chs = (c: string[]) => c.map((x) => CH[x] ?? x).join(" · ");
 
 function Row({ r }: { r: ReminderView }) {
   return (
-    <span className="flex items-baseline gap-2 text-[13px]">
+    <Link href={`/reminders/${r.id}`} className="hover:text-text flex items-baseline gap-2 text-[13px] no-underline">
       <span className={cn("shrink-0 font-mono text-[11px]", r.group === "overdue" ? "text-accent" : "text-muted")}>
         {r.group === "today" || r.group === "overdue" ? r.time : r.whenText}
       </span>
       <span className="min-w-0 truncate">{r.title}</span>
       <span className="text-faint ml-auto shrink-0 font-mono text-[10px]">{chs(r.channels)}</span>
-    </span>
+    </Link>
+  );
+}
+
+/** Lists scroll inside the tile instead of being clipped (VITA-118); above the tile link so the wheel works. */
+function List({ children, maxHeight, label }: { children: React.ReactNode; maxHeight: number; label: string }) {
+  return (
+    <div className="relative z-10 flex min-h-0 flex-col">
+      <ScrollArea maxHeight={maxHeight} label={label}>
+        <div className="flex flex-col gap-1.5">{children}</div>
+      </ScrollArea>
+    </div>
   );
 }
 
@@ -28,11 +40,10 @@ async function RemindersTile({ size }: WidgetProps) {
   const now = new Date();
   const [k, list, tz] = await Promise.all([reminderKpis(now), listReminders({ status: "active", limit: 50 }, now), getTimeZone()]);
   const upcoming = list.filter((r) => !r.paused);
-  const shown = upcoming.slice(0, size === "S" ? 2 : 5);
+  const shown = upcoming.slice(0, size === "S" ? 2 : 10);
   const timeline = size === "L" ? await todayTimeline(now) : [];
-  // Show what's next plus the most recent past items, max 6.
-  const nextUp = timeline.filter((t) => !t.past);
-  const timelineList = [...timeline.filter((t) => t.past).slice(-Math.max(1, 6 - nextUp.length)), ...nextUp].slice(0, 6);
+  // What's next first, then what already went out today (scrolls).
+  const timelineList = [...timeline.filter((t) => !t.past), ...timeline.filter((t) => t.past).reverse()];
   const np = zonedParts(now, tz);
   const nowPct = ((np.h * 60 + np.mi - 360) / (18 * 60)) * 100;
 
@@ -72,26 +83,29 @@ async function RemindersTile({ size }: WidgetProps) {
             <span>18</span>
             <span>24</span>
           </div>
-          <div className="flex max-h-[132px] flex-col gap-1.5 overflow-hidden">
-            {timeline.length === 0 && <span className="text-muted text-[13px]">Nothing else today.</span>}
-            {timelineList.map((t, i) => (
-              <span key={i} className={cn("flex items-baseline gap-2 text-[13px]", t.past && "text-muted")}>
-                <span className="text-muted shrink-0 font-mono text-[11px]">{t.time}</span>
-                <span className="min-w-0 truncate">{t.title}</span>
-                <span className="text-faint ml-auto shrink-0 font-mono text-[10px]">{chs(t.channels)}</span>
-              </span>
-            ))}
-          </div>
         </div>
       )}
 
+      {size === "L" && (
+        <List maxHeight={132} label="Today's reminders">
+          {timeline.length === 0 && <span className="text-muted text-[13px]">Nothing else today.</span>}
+          {timelineList.map((t, i) => (
+            <Link key={i} href={`/reminders/${t.id}`} className={cn("hover:text-text flex items-baseline gap-2 text-[13px] no-underline", t.past && "text-muted")}>
+              <span className="text-muted shrink-0 font-mono text-[11px]">{t.time}</span>
+              <span className="min-w-0 truncate">{t.title}</span>
+              <span className="text-faint ml-auto shrink-0 font-mono text-[10px]">{chs(t.channels)}</span>
+            </Link>
+          ))}
+        </List>
+      )}
+
       {size !== "L" && (
-        <div className="pointer-events-none flex flex-col gap-1.5">
+        <List maxHeight={size === "S" ? 60 : 132} label="Next reminders">
           {shown.length === 0 && <span className="text-muted text-[13px]">No reminders. Add one.</span>}
           {shown.map((r) => (
             <Row key={r.id} r={r} />
           ))}
-        </div>
+        </List>
       )}
 
       {size !== "S" && (
@@ -109,6 +123,6 @@ export const remindersWidget: WidgetDef = {
   title: "Reminders",
   description: "Due today, what's next, quick add.",
   sizes: ["S", "M", "L"],
-  needs: "Optional: WhatsApp (CallMeBot) or Telegram in Settings › Notifications; mail works with SMTP.",
+  needs: "nothing for mail (SMTP); WhatsApp (CallMeBot) or Telegram in Settings › Notifications are optional",
   component: (p) => <RemindersTile {...p} />,
 };

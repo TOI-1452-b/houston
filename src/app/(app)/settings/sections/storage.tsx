@@ -1,7 +1,8 @@
 // Owned by "5 · Reading". Settings › Storage: PDFs in RustFS (VITA-115).
-import { Card, CardHeader, Chip, KpiCard } from "@/components/ui/primitives";
+import { Card, CardHeader, Chip } from "@/components/ui/primitives";
 import { storage, storageConfig } from "@/lib/storage";
 import { maxUploadBytes } from "@/server/reading/upload";
+import { isPaper, listBooks } from "@/server/reading/books";
 import { StorageMaxUpload } from "@/components/reading/StorageMaxUpload";
 
 function mb(n: number) {
@@ -19,7 +20,21 @@ export async function StorageSection() {
     error = e instanceof Error ? e.message : String(e);
   }
   const used = objects.reduce((n, o) => n + o.size, 0);
-  const pdfs = objects.filter((o) => o.key.endsWith("/original.pdf")).length;
+  // Usage bar: book PDFs, paper PDFs, and everything else (covers, page text, summaries).
+  const pdfSize = new Map(objects.filter((o) => o.key.endsWith("/original.pdf")).map((o) => [Number(o.key.split("/")[1]), o.size]));
+  const all = await listBooks().catch(() => []);
+  const papers = all.filter(isPaper);
+  const bookCount = all.length - papers.length;
+  const bytesOf = (list: typeof all) => list.reduce((n, b) => n + (pdfSize.get(b.id) ?? 0), 0);
+  const paperBytes = bytesOf(papers);
+  const bookBytes = bytesOf(all.filter((b) => !isPaper(b)));
+  const otherBytes = Math.max(0, used - paperBytes - bookBytes);
+  const pct = (n: number) => (used ? (n / used) * 100 : 0);
+  const segments = [
+    { label: "Books", bytes: bookBytes, color: "var(--color-text)" },
+    { label: "Papers", bytes: paperBytes, color: "var(--color-ok)" },
+    { label: "Covers, text, summaries", bytes: otherBytes, color: "var(--color-muted)" },
+  ];
   const endpoint = cfg.endpoint.replace(/\/\/[^@/]*@/, "//");
   return (
     <Card>
@@ -39,10 +54,30 @@ export async function StorageSection() {
         {error ? (
           <p className="text-accent m-0 text-sm">{error}</p>
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-4">
-            <KpiCard label="Used" value={mb(used)} />
-            <KpiCard label="PDFs" value={pdfs} />
-            <KpiCard label="Files" value={objects.length} />
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="font-display text-[32px] leading-none font-light">{mb(used)}</span>
+              <span className="text-muted font-mono text-xs">
+                {bookCount} book{bookCount === 1 ? "" : "s"} · {papers.length} paper{papers.length === 1 ? "" : "s"} · {objects.length} files · RustFS
+              </span>
+            </div>
+            <div
+              className="bg-line flex h-1.5 overflow-hidden rounded-[3px]"
+              role="img"
+              aria-label={segments.map((g) => `${g.label} ${mb(g.bytes)}`).join(", ")}
+            >
+              {segments.map((g) => (
+                <span key={g.label} className="block h-full" style={{ width: `${pct(g.bytes)}%`, background: g.color }} />
+              ))}
+            </div>
+            <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 font-mono text-[11px]">
+              {segments.map((g) => (
+                <li key={g.label} className="text-muted flex items-center gap-1.5">
+                  <span className="inline-block size-2 rounded-full" style={{ background: g.color }} />
+                  {g.label} <span className="text-text-soft">{mb(g.bytes)}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
         <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 font-mono text-xs">

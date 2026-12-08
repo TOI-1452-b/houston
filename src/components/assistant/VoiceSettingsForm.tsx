@@ -1,11 +1,12 @@
 "use client";
 // Settings › Voice briefing (VITA-139).
-import { useEffect, useMemo, useState, useTransition } from "react";
-import { Card, Chip, PillButton, Segmented, fieldClass } from "@/components/ui/primitives";
+import { useEffect, useMemo, useState } from "react";
+import { Card, Chip, PillButton, PillLink, Segmented, fieldClass } from "@/components/ui/primitives";
 import { ScrollArea } from "@/components/ui/layout";
 import { cn } from "@/lib/cn";
 import { saveBriefingSettingsAction, saveElevenLabsKeyAction } from "@/server/assistant/actions";
 import { DEFAULT_PROMPT, PROMPT_VARIABLES, type BriefingSettings } from "@/server/assistant/briefing/settings-core";
+import { useSectionSave } from "@/components/settings/save-context";
 import { BriefingCaption } from "./BriefingCaption";
 import { useBriefingPlayer } from "./useBriefingPlayer";
 
@@ -32,7 +33,6 @@ export function VoiceSettingsForm({
   const [msg, setMsg] = useState<string | null>(null);
   const [browserVoices, setBrowserVoices] = useState<SpeechSynthesisVoice[] | null>(null);
   const [eleven, setEleven] = useState<{ voices: { id: string; name: string }[]; error: string | null } | null>(null);
-  const [pending, start] = useTransition();
   const { snap, start: play, stop } = useBriefingPlayer();
   const dirty = useMemo(() => JSON.stringify(s) !== JSON.stringify(saved) || key !== "", [s, saved, key]);
 
@@ -75,21 +75,23 @@ export function VoiceSettingsForm({
     voiceNote = eleven?.error ?? (eleven ? null : "Loading voices…");
   }
 
-  const save = () =>
-    start(async () => {
-      if (key !== "") {
-        const r = await saveElevenLabsKeyAction(key);
-        if (!r.ok) return setMsg(r.error);
-        setKeySet(key.trim() !== "");
-        setKey("");
+  // Saved by the page-level "Save changes" pill (VITA-113).
+  useSectionSave("voice", dirty, async () => {
+    if (key !== "") {
+      const r = await saveElevenLabsKeyAction(key);
+      if (!r.ok) {
+        setMsg(r.error);
+        return r.error;
       }
-      const r = await saveBriefingSettingsAction(s);
-      if (r.ok && r.data) {
-        setSaved(r.data);
-        setS(r.data);
-        setMsg("Saved");
-      }
-    });
+      setKeySet(key.trim() !== "");
+      setKey("");
+    }
+    const r = await saveBriefingSettingsAction(s);
+    if (!r.ok || !r.data) return "Saving the voice briefing failed";
+    setSaved(r.data);
+    setS(r.data);
+    setMsg(null);
+  });
 
   const toggleCat = (c: Cat) => c.available && setS({ ...s, categories: { ...s.categories, [c.id]: !s.categories[c.id] } });
 
@@ -181,7 +183,12 @@ export function VoiceSettingsForm({
             );
           })}
         </div>
-        <span className="text-faint text-xs">Greyed out: the widget is not on your dashboard. Add it in Edit dashboard to include it here.</span>
+        <span className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-faint text-xs">Greyed out: the widget is not on your dashboard. Add it in Edit dashboard to include it here.</span>
+          <PillLink href="/?edit=1" size="sm" variant="soft" className="shrink-0">
+            Edit dashboard
+          </PillLink>
+        </span>
       </div>
 
       <div className="flex flex-wrap gap-3.5">
@@ -272,12 +279,11 @@ export function VoiceSettingsForm({
         <span>Show the text as live caption while it speaks</span>
       </label>
 
-      <div className="flex items-center gap-3">
-        <PillButton variant="primary" type="button" onClick={save} disabled={!dirty || pending}>
-          {pending ? "Saving…" : "Save voice briefing"}
-        </PillButton>
-        {dirty ? <Chip tone="muted">Unsaved changes</Chip> : msg && <Chip tone={msg === "Saved" ? "ok" : "accent"}>{msg}</Chip>}
-      </div>
+      {msg && (
+        <span role="alert" className="text-accent text-sm">
+          {msg}
+        </span>
+      )}
 
       <div className="flex flex-col">
         <span className="lbl pb-2">Recent briefings</span>

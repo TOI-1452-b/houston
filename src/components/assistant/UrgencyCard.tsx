@@ -2,6 +2,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { Trash2 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/layout";
+import { useLoadMore } from "@/components/ui/LoadMoreList";
 import { Card, Chip, PillButton, fieldClass } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import { saveUrgencyAction, testUrgencyAction } from "@/server/assistant/actions";
@@ -31,10 +32,13 @@ export function UrgencyCard({
     [s, rules, base],
   );
   const visible = rules.filter((r) => !r.deleted);
+  const page = useLoadMore(visible, 20);
   const patchRule = (key: string, p: Partial<Rule>) => setRules((rs) => rs.map((r) => (r.key === key ? { ...r, ...p } : r)));
 
-  const addRule = () =>
+  const addRule = () => {
+    page.showAll(); // the new row is at the end
     setRules((rs) => [...rs, { key: `n${Date.now()}`, name: "", matchTerms: "", weight: 1, active: true }]);
+  };
 
   const save = () =>
     start(async () => {
@@ -86,7 +90,7 @@ export function UrgencyCard({
         </div>
         <ScrollArea maxHeight={230} label="Urgency rules" className="pb-5">
           {visible.length === 0 && <p className="text-muted border-line border-t py-4 text-sm">No rules yet. Add one to weight topics you care about.</p>}
-          {visible.map((r) => (
+          {page.visible.map((r) => (
             <div key={r.key} className="border-line grid grid-cols-[minmax(0,1fr)_70px_40px_28px] items-center gap-4 border-t py-3">
               <span className="flex min-w-0 flex-col gap-0.5">
                 <input
@@ -134,6 +138,7 @@ export function UrgencyCard({
               </button>
             </div>
           ))}
+          {page.more}
         </ScrollArea>
         <PillButton size="sm" type="button" onClick={addRule} className="mt-3.5 self-start">
           + Add rule

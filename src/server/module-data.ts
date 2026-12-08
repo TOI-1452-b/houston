@@ -2,7 +2,7 @@ import "server-only";
 import { count } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { activity, books, items, milestones, projects, tasks } from "@/db/schema";
+import { activity, books, items, mailAccounts, mailActivity, mailConversations, mailMessages, mailOutbox, mailThreads, milestones, projects, tasks } from "@/db/schema";
 import type { ModuleId } from "@/lib/modules";
 
 /**
@@ -31,6 +31,20 @@ export const MODULE_DATA: Partial<Record<ModuleId, ModuleData>> = {
         await tx.delete(milestones);
         await tx.delete(activity);
         await tx.delete(projects);
+      });
+    },
+  },
+  mail: {
+    what: "synced mail, threads, conversations, drafts and the mail log (mailboxes, boxes, contacts and VIPs stay; the next sync fetches mail again)",
+    count: () => rows(mailMessages),
+    remove: async () => {
+      await db.transaction(async (tx) => {
+        await tx.delete(mailOutbox);
+        await tx.delete(mailActivity);
+        await tx.delete(mailMessages); // box memberships and classifications cascade
+        await tx.delete(mailThreads);
+        await tx.delete(mailConversations);
+        await tx.update(mailAccounts).set({ syncState: {} }); // start a fresh initial sync
       });
     },
   },

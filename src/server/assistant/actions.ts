@@ -50,6 +50,8 @@ export async function deleteSourceAction(id: number) {
 /** Rotates the MCP token; the old one stops at once. Returns the new token and ready-made configs (shown once). */
 export async function rotateTokenAction(): Promise<Res<{ token: string; desktop: string; claudeCode: string }>> {
   const token = await rotateToken();
+  const { logSettingsChange } = await import("./profile");
+  await logSettingsChange(["MCP token rotated"], "user");
   revalidatePath("/assistant");
   revalidatePath("/settings");
   return { ok: true, data: { token, desktop: desktopConfig(token), claudeCode: claudeCodeCommand(token) } };

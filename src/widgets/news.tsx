@@ -70,6 +70,6 @@ export const newsWidget: WidgetDef = {
   title: "News & urgent",
   description: "Urgent items, top 3 now and today's feed by category.",
   sizes: ["M", "L", "XL"],
-  needs: "RSS sources (defaults included); an Anthropic API key for urgency scores.",
+  needs: "RSS sources (defaults included) and an Anthropic API key for urgency scores",
   component: (p) => <NewsTile {...p} />,
 };

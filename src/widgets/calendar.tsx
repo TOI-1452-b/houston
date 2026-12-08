@@ -13,7 +13,7 @@ export const calendarWidget: WidgetDef = {
   title: "Calendar",
   description: "Today's events, free time, next meeting and conflicts across Google, Microsoft, iCloud and Proton.",
   sizes: ["S", "M", "L", "XL"],
-  needs: "At least one connected calendar.",
+  needs: "at least one connected calendar",
   component: (p) => <CalendarTile {...p} />,
 };
 

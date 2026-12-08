@@ -14,6 +14,7 @@ import {
 } from "@/server/notify/actions";
 import { fieldClass } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
+import { useSectionSave } from "@/components/settings/save-context";
 import { InfoTip } from "./InfoTip";
 
 type Props = {
@@ -90,6 +91,32 @@ export function NotificationsForm(p: Props) {
     return () => clearInterval(t);
   }, [link, router]);
 
+  // Text fields (number, keys, token, recipient, times) are drafts saved by the page-level
+  // "Save changes" pill (VITA-113). Switches, the matrix and the checkbox apply at once.
+  const [times, setTimes] = useState({ digestTime: p.prefs.digestTime, leadMinutes: p.prefs.leadMinutes, quietStart: p.prefs.quietStart, quietEnd: p.prefs.quietEnd });
+  const timesDirty = (Object.keys(times) as (keyof typeof times)[]).some((k) => times[k] !== prefs[k]);
+  const waDirty = phone !== p.phone || apiKey.trim() !== "";
+  const dirty = waDirty || token.trim() !== "" || mailTo !== p.mailTo || timesDirty;
+  useSectionSave("notifications", dirty, async () => {
+    const steps: [boolean, () => Promise<{ ok: boolean; error?: string }>, () => void][] = [
+      [waDirty, () => saveWhatsAppAction(phone, apiKey), () => setApiKey("")],
+      [token.trim() !== "", () => saveTelegramTokenAction(token), () => setToken("")],
+      [mailTo !== p.mailTo, () => saveMailRecipientAction(mailTo), () => {}],
+      [timesDirty, () => savePrefsAction(times), () => setPrefs((s) => ({ ...s, ...times }))],
+    ];
+    for (const [needed, run, after] of steps) {
+      if (!needed) continue;
+      const r = await run();
+      if (!r.ok) {
+        setMsg({ text: r.error ?? "Failed", error: true });
+        return r.error ?? "Saving notifications failed";
+      }
+      after();
+    }
+    setMsg(null);
+    router.refresh();
+  });
+
   const savePrefs = (patch: Partial<NotifyPrefs>) => {
     setPrefs((s) => ({ ...s, ...patch, matrix: { ...s.matrix, ...(patch.matrix ?? {}) }, enabled: { ...s.enabled, ...(patch.enabled ?? {}) } }));
     act(() => savePrefsAction(patch), "Saved");
@@ -160,9 +187,6 @@ export function NotificationsForm(p: Props) {
                   Setup guide &amp; docs ↗
                 </a>
               </InfoTip>
-              <button type="button" className={btn} disabled={pending} onClick={() => act(() => saveWhatsAppAction(phone, apiKey), "WhatsApp saved", () => setApiKey(""))}>
-                Save
-              </button>
               {testBtn("whatsapp")}
             </div>
             <span className="text-muted text-xs">Free for personal use. Messages pass through CallMeBot.</span>
@@ -201,9 +225,6 @@ export function NotificationsForm(p: Props) {
                   Bot tutorial ↗
                 </a>
               </InfoTip>
-              <button type="button" className={btn} disabled={pending || !token.trim()} onClick={() => act(() => saveTelegramTokenAction(token), "Bot token saved. Now link your chat.", () => setToken(""))}>
-                Save
-              </button>
               {testBtn("telegram")}
             </div>
             <span className="text-muted text-xs">Free. Reply buttons: Done, Snooze, Tomorrow.</span>
@@ -257,9 +278,6 @@ export function NotificationsForm(p: Props) {
             <span className="lbl">Send to</span>
             <span className="flex items-center gap-2">
               <input className={cn(fieldClass, "flex-1")} type="email" value={mailTo} onChange={(e) => setMailTo(e.target.value)} placeholder="you@example.com" />
-              <button type="button" className={btn} disabled={pending} onClick={() => act(() => saveMailRecipientAction(mailTo), "Saved")}>
-                Save
-              </button>
               {testBtn("mail")}
             </span>
             <span className="text-muted text-xs">Uses the SMTP setup from Settings › Email &amp; API keys. {p.status.mail.detail}</span>
@@ -312,14 +330,26 @@ export function NotificationsForm(p: Props) {
       </div>
 
       {/* Timing */}
-      <PrefsTiming prefs={prefs} pending={pending} onSave={savePrefs} timeZone={p.timeZone} />
+      <PrefsTiming v={times} setV={setTimes} shortContent={prefs.shortContent} onSave={savePrefs} timeZone={p.timeZone} />
     </div>
   );
 }
 
-function PrefsTiming({ prefs, pending, onSave, timeZone }: { prefs: NotifyPrefs; pending: boolean; onSave: (p: Partial<NotifyPrefs>) => void; timeZone: string }) {
-  const [v, setV] = useState({ digestTime: prefs.digestTime, leadMinutes: prefs.leadMinutes, quietStart: prefs.quietStart, quietEnd: prefs.quietEnd });
-  const dirty = v.digestTime !== prefs.digestTime || v.leadMinutes !== prefs.leadMinutes || v.quietStart !== prefs.quietStart || v.quietEnd !== prefs.quietEnd;
+type Times = Pick<NotifyPrefs, "digestTime" | "leadMinutes" | "quietStart" | "quietEnd">;
+
+function PrefsTiming({
+  v,
+  setV,
+  shortContent,
+  onSave,
+  timeZone,
+}: {
+  v: Times;
+  setV: (v: Times) => void;
+  shortContent: boolean;
+  onSave: (p: Partial<NotifyPrefs>) => void;
+  timeZone: string;
+}) {
   return (
     <div className="border-border flex flex-col gap-3 border-t pt-5">
       <div className="flex flex-wrap items-end gap-4">
@@ -339,15 +369,12 @@ function PrefsTiming({ prefs, pending, onSave, timeZone }: { prefs: NotifyPrefs;
             <input aria-label="Quiet hours end" type="time" className={fieldClass} value={v.quietEnd} onChange={(e) => setV({ ...v, quietEnd: e.target.value })} />
           </span>
         </div>
-        <button type="button" className={btn} disabled={pending || !dirty} onClick={() => onSave(v)}>
-          Save times
-        </button>
       </div>
       <span className="text-muted text-xs">
         Times are in your time zone ({timeZone}). During quiet hours nothing is sent; reminders are held until they end, task alerts move to the next digest.
       </span>
       <label className="flex items-center gap-2.5 text-sm">
-        <input type="checkbox" checked={prefs.shortContent} onChange={(e) => onSave({ shortContent: e.target.checked })} className="h-4 w-4 accent-[#EDEBE6]" />
+        <input type="checkbox" checked={shortContent} onChange={(e) => onSave({ shortContent: e.target.checked })} className="h-4 w-4 accent-[#EDEBE6]" />
         Short content on WhatsApp and Telegram (no titles, just e.g. &ldquo;3 tasks due today&rdquo; and a link)
       </label>
     </div>
