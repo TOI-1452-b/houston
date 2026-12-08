@@ -14,6 +14,7 @@ services:
       - S3_ACCESS_KEY=${SERVICE_USER_RUSTFS:-houston}
       - S3_SECRET_KEY=${SERVICE_PASSWORD_RUSTFS:-houston-secret}
       - S3_BUCKET=houston
+      - PROTON_BRIDGE_HOST=proton-bridge
     depends_on:
       postgres:
         condition: service_healthy
@@ -35,6 +36,7 @@ services:
       - S3_ACCESS_KEY=${SERVICE_USER_RUSTFS:-houston}
       - S3_SECRET_KEY=${SERVICE_PASSWORD_RUSTFS:-houston-secret}
       - S3_BUCKET=houston
+      - PROTON_BRIDGE_HOST=proton-bridge
     depends_on:
       postgres:
         condition: service_healthy
@@ -69,6 +71,48 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+  # Optional Proton Mail Bridge (VITA-127). Enable the "proton" profile, then log in once
+  # from the container terminal with `bridge-cli` -> docs/mail/proton-bridge.md.
+  # Community image (no official headless image exists), builds Bridge from source and
+  # tracks upstream releases; pinned to an immutable build tag.
+  # Deliberately NO `ports:` — IMAP (143, STARTTLS) and SMTP (25, STARTTLS) are only
+  # reachable inside the compose network as proton-bridge:143 / proton-bridge:25.
+  proton-bridge:
+    image: dancwilliams/protonmail-bridge:v3.27.2-5
+    profiles: ["proton"]
+    restart: unless-stopped
+    stdin_open: true
+    tty: true
+    expose:
+      - "25"
+      - "143"
+    environment:
+      # Encrypts the Bridge keychain on the volume (Coolify generates it).
+      - KEYRING_PASSPHRASE=${SERVICE_PASSWORD_PROTONBRIDGE:-}
+    volumes:
+      - protonbridge:/root
+    # The image runs the bridge as PID 1, so its interactive CLI (`login`, `info`) can't be
+    # opened next to it. This small supervisor keeps the bridge running and installs
+    # `bridge-cli`, which pauses the bridge, opens the CLI and resumes it afterwards.
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        cat > /usr/local/bin/bridge-cli <<'EOF'
+        #!/bin/bash
+        # Pause the background bridge, open the Bridge CLI (login / info / exit), resume.
+        trap 'rm -f /tmp/bridge-paused' EXIT
+        touch /tmp/bridge-paused
+        pkill -f -- '--nonintera[c]tive'; pkill socat; sleep 2
+        mode=init
+        bash /protonmail/entrypoint.sh "$$mode"
+        EOF
+        chmod +x /usr/local/bin/bridge-cli
+        trap 'pkill -TERM -f -- "--nonintera[c]tive"; exit 0' TERM INT
+        while true; do
+          if [ ! -f /tmp/bridge-paused ]; then bash /protonmail/entrypoint.sh & wait $$!; fi
+          sleep 3
+        done
 volumes:
   pgdata:
   rustfsdata:
+  protonbridge:
