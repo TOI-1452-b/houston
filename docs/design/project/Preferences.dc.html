@@ -164,7 +164,7 @@ Name people and times. No lists, no markdown, no filler. End with the one thing 
 <div class="seg"><sc-for list="{{engines}}" as="e" hint-placeholder-count="2"><button class="sg" onClick="{{e.on}}" style="background: {{e.bg}}; color: {{e.fg}}">{{e.n}}</button></sc-for></div>
 <span style="font-size: 12px; color: #9B9890">{{engineNote}}</span>
 </div>
-<label sc-if="{{eleven}}" style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">ElevenLabs API key</span><input class="fld mono" value="sk_••••••••••••a91c" style="font-size: 13px"></label>
+<label sc-if="{{openai}}" style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">OpenAI API key</span><input class="fld mono" value="sk-••••••••••••a91c" style="font-size: 13px"></label>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 14px">
 <label style="flex: 1 1 160px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Voice</span><input class="fld" value="{{voiceName}}"></label>
@@ -220,13 +220,13 @@ class Component extends DCLogic {
         fg: dis ? '#55554F' : '#EDEBE6', sub: dis ? '#55554F' : '#9B9890', swbg: dis ? '#232321' : (v ? '#8DB8A9' : '#34342F'), swl: v ? '17px' : '3px', knob: dis ? '#34342F' : '#0F0F0E',
         on: () => { if (!dis) this.setState({ sel: { ...S.sel, [name]: !S.sel[name] } }); } };
     });
-    const eng = ['Browser', 'ElevenLabs'].map((n) => ({ n: n === 'Browser' ? 'Browser voice (free)' : 'ElevenLabs', bg: S.eng === n ? '#EDEBE6' : '#222220', fg: S.eng === n ? '#0F0F0E' : '#C9C6BE', on: () => this.setState({ eng: n }) }));
+    const eng = ['Browser', 'OpenAI'].map((n) => ({ n: n === 'Browser' ? 'Browser voice (free)' : 'OpenAI TTS', bg: S.eng === n ? '#EDEBE6' : '#222220', fg: S.eng === n ? '#0F0F0E' : '#C9C6BE', on: () => this.setState({ eng: n }) }));
     const on = { ring: '#EDEBE6', fill: '#EDEBE6' }, off = { ring: '#44443F', fill: 'transparent' };
     const pick = (i) => [0, 1, 2, 3].map((k) => (k === i ? on : off));
     return {
-      cats, engines: eng, eleven: S.eng === 'ElevenLabs',
-      engineNote: S.eng === 'ElevenLabs' ? 'Natural voices, needs an ElevenLabs key; billed by ElevenLabs per character.' : 'Uses the voices built into your browser and OS. No key, no cost.',
-      voiceName: S.eng === 'ElevenLabs' ? 'Rachel (ElevenLabs)' : 'Daniel (system voice)',
+      cats, engines: eng, openai: S.eng === 'OpenAI',
+      engineNote: S.eng === 'OpenAI' ? 'Natural voices (gpt-4o-mini-tts), needs an OpenAI key; billed by OpenAI, about $0.015 per minute of speech.' : 'Uses the voices built into your browser and OS. No key, no cost.',
+      voiceName: S.eng === 'OpenAI' ? 'Marin (OpenAI)' : 'Daniel (system voice)',
       vars: ['{today}', '{time}', '{name}', '{categories}'],
       sections: [
         { id: 'profile', label: 'Profile', bg: '#1C1C1B', fg: '#EDEBE6' },

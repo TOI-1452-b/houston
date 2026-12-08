@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/db", () => ({ db: {} }));
-vi.mock("@/lib/settings", () => ({ SECRET_SETTING_KEYS: new Set(["anthropic.apiKey"]) }));
+vi.mock("@/lib/settings", () => ({ SECRET_SETTING_KEYS: new Set(["anthropic.apiKey", "openai.apiKey"]) }));
 import {
   absolutizeLinks,
+  isSecretEnvName,
+  isSecretSettingKey,
   rateLimit,
   redact,
   RefError,
@@ -90,5 +92,13 @@ describe("absolutizeLinks", () => {
       "https://cc.test",
     );
     expect(out).toEqual({ items: [{ id: 1, link: "https://cc.test/reading?book=1&page=142" }], link: "https://example.com/x", at: new Date(0), url: "/not-a-link" });
+  });
+});
+
+describe("secrets denylist", () => {
+  it("covers the OpenAI TTS key (setting and env)", () => {
+    expect(isSecretSettingKey("openai.apiKey")).toBe(true);
+    expect(isSecretEnvName("OPENAI_API_KEY")).toBe(true);
+    expect(redact({ engine: "openai", "openai.apiKey": "sk-x", openaiApiKey: "sk-y" })).toEqual({ engine: "openai" });
   });
 });

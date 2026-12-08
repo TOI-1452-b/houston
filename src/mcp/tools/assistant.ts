@@ -9,6 +9,7 @@ import {
   BriefingError,
   categoryStates,
   ENGINES,
+  OPENAI_VOICES,
   getBriefingSettings,
   updateBriefingSettings,
 } from "@/server/assistant/briefing";
@@ -62,8 +63,8 @@ export const assistantTools: ToolDef[] = [
     input: {
       prompt: z.string().min(10).max(4000).optional().describe("Summary prompt; variables {today} {time} {name} {categories}."),
       categories: z.partialRecord(z.enum(BRIEFING_CATEGORIES), z.boolean()).optional(),
-      engine: z.enum(ENGINES).optional().describe("browser (free) or elevenlabs (needs a key set in the UI)."),
-      voice: z.string().max(120).optional().describe("Browser voice name or ElevenLabs voice id; '' = default."),
+      engine: z.enum(ENGINES).optional().describe("browser (free) or openai (OpenAI TTS; needs an OpenAI key set in the UI, never via MCP)."),
+      voice: z.string().max(120).optional().describe(`Browser voice name, or for openai one of ${OPENAI_VOICES.join(", ")}; '' = default.`),
       language: z.enum(["en", "de"]).optional(),
       lengthSec: z.union([z.literal(30), z.literal(60), z.literal(120)]).optional().describe("Target length in seconds."),
       speed: z.number().min(0.7).max(1.5).optional(),

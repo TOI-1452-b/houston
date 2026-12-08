@@ -2,13 +2,13 @@
 import { VoiceSettingsForm } from "@/components/assistant/VoiceSettingsForm";
 import { hasSetting } from "@/lib/settings";
 import { categoryStates, getBriefingSettings, recentBriefings } from "@/server/assistant/briefing";
-import { hasElevenLabsKey } from "@/server/assistant/elevenlabs";
+import { hasOpenAIKey } from "@/server/assistant/openai-tts";
 
 export async function VoiceSection() {
   const s = await getBriefingSettings();
-  const [categories, elevenKeySet, anthropicKeySet, recent] = await Promise.all([
+  const [categories, openaiKeySet, anthropicKeySet, recent] = await Promise.all([
     categoryStates(s),
-    hasElevenLabsKey(),
+    hasOpenAIKey(),
     hasSetting("anthropic.apiKey"),
     recentBriefings(20),
   ]);
@@ -16,7 +16,7 @@ export async function VoiceSection() {
     <VoiceSettingsForm
       initial={s}
       categories={categories}
-      elevenKeySet={elevenKeySet}
+      openaiKeySet={openaiKeySet}
       anthropicKeySet={anthropicKeySet}
       recent={recent.map((b) => ({
         id: b.id,

@@ -12,7 +12,7 @@ export const SECRET_SETTING_KEYS = new Set([
   "anthropic.apiKey",
   "smtp.password",
   "smtp.resendKey",
-  "elevenlabs.apiKey",
+  "openai.apiKey",
   "telegram.botToken",
   "callmebot.apiKey",
   // Mail (VITA-126/127): OAuth client secrets. Account credentials live encrypted in mail_accounts.

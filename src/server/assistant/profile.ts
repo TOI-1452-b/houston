@@ -75,7 +75,7 @@ export const SECRET_LABELS: Record<string, string> = {
   "anthropic.apiKey": "Anthropic API key",
   "smtp.password": "SMTP password",
   "smtp.resendKey": "Resend API key",
-  "elevenlabs.apiKey": "ElevenLabs API key",
+  "openai.apiKey": "OpenAI API key",
   "telegram.botToken": "Telegram bot token",
   "callmebot.apiKey": "CallMeBot API key",
 };
