@@ -3,7 +3,7 @@
 // Rules: drafts are the default, send needs confirm: true, no credentials / raw HTML /
 // remote images in responses, a deep link in every response.
 import { z } from "zod";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { mailAccounts, mailMessages, type MailAddress, type MailFolder } from "@/db/schema/mail";
 import { archive, makeTaskFromMail, moveMessages, resolveMessageIds, setSeen } from "@/server/mail/actions";
@@ -374,6 +374,15 @@ export const mailTools: ToolDef[] = [
     description: "Move mails or whole threads to the trash.",
     input: ids,
     destructive: true,
+    preview: async (a) => {
+      const msgIds = await resolveMessageIds({ messageIds: a.message_ids, threadIds: a.thread_ids });
+      if (!msgIds.length) return { error: "No matching mails found." };
+      const rows = await db
+        .select({ id: mailMessages.id, subject: mailMessages.subject, from: mailMessages.fromAddress, folder: mailMessages.folder })
+        .from(mailMessages)
+        .where(inArray(mailMessages.id, msgIds));
+      return { data: { wouldMoveToTrash: rows.length, mails: rows.slice(0, 20) }, link: "/mail?box=focus" };
+    },
     handler: async (a) => {
       const msgIds = await resolveMessageIds({ messageIds: a.message_ids, threadIds: a.thread_ids });
       const n = await moveMessages(msgIds, "trash", ACTOR);
