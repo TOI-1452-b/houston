@@ -9,3 +9,4 @@ export * from "./calendar";
 export * from "./mail";
 export * from "./notes";
 export * from "./reminders";
+export * from "./assistant";

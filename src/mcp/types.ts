@@ -16,6 +16,8 @@ export type ToolDef<S extends z.ZodRawShape = z.ZodRawShape> = {
   input: S;
   /** Destructive tools must require `confirm: true` in input (guardrails enforce it). */
   destructive?: boolean;
+  /** For destructive tools: what would be deleted. Returned when `confirm` is not true. */
+  preview?: (args: z.infer<z.ZodObject<S>>) => Promise<ToolResult>;
   readOnly?: boolean;
   handler: (args: z.infer<z.ZodObject<S>>) => Promise<ToolResult>;
 };

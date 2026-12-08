@@ -7,48 +7,126 @@ import { mcpCalls, mcpTokens } from "@/db/schema";
 import { sha256, randomToken } from "@/lib/crypto";
 import { getActiveModules } from "@/server/dashboard";
 import { TOOL_GROUPS } from "./registry";
-import { redact, summarizeArgs } from "./guardrails";
+import {
+  collectSecretValues,
+  rateLimit,
+  RATE_LIMIT_PER_MINUTE,
+  redact,
+  scrubSecrets,
+  shortError,
+  summarizeArgs,
+  toolPolicyViolation,
+} from "./guardrails";
 import type { ToolDef } from "./types";
 import { registerReadingResources } from "./tools/reading-resources";
 
 const appUrl = () => (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
 
-/** Builds a fresh MCP server exposing only tools of active modules. */
-export async function buildMcpServer() {
-  const server = new McpServer({ name: "command-center", version: "0.1.0" });
+/** Tools exposed right now: core + tools of active modules, minus anything the guardrails forbid. */
+export async function exposedTools(): Promise<{ module: string; tool: ToolDef }[]> {
   const active = await getActiveModules();
+  const out: { module: string; tool: ToolDef }[] = [];
+  const seen = new Set<string>();
   for (const g of TOOL_GROUPS) {
     if (g.module !== "core" && !active.has(g.module)) continue;
-    for (const t of g.tools) register(server, t);
+    for (const t of g.tools) {
+      const why = toolPolicyViolation(t);
+      if (why) {
+        console.warn(`[mcp] not exposing ${t.name}: ${why}`);
+        continue;
+      }
+      if (seen.has(t.name)) continue;
+      seen.add(t.name);
+      out.push({ module: g.module, tool: t });
+    }
   }
-  if (active.has("reading")) registerReadingResources(server);
+  return out;
+}
+
+/** Builds a fresh MCP server exposing only tools of active modules. */
+export async function buildMcpServer() {
+  const server = new McpServer(
+    { name: "command-center", version: "0.2.0" },
+    {
+      instructions:
+        "Lenny's Command Center dashboard. Start with get_overview. IDs can also be unique names. " +
+        "Deletes need confirm: true (ask the user first). Responses include `link` to open the item in the dashboard.",
+    },
+  );
+  for (const { tool } of await exposedTools()) register(server, tool);
+  if ((await getActiveModules()).has("reading")) registerReadingResources(server);
   return server;
 }
 
+function inputShape(t: ToolDef) {
+  return t.destructive
+    ? { ...t.input, confirm: z.boolean().optional().describe("Must be true to delete. Without it you get a preview.") }
+    : t.input;
+}
+
+export type ToolCallOutcome = { payload: Record<string, unknown>; isError: boolean };
+
+/**
+ * Runs one tool through every guardrail: rate limit, confirm-on-delete (preview), redaction,
+ * secret scrubbing, deep links and the mcp_calls log. Used by the MCP server and the secrets test.
+ */
+export async function runTool(t: ToolDef, args: Record<string, unknown>): Promise<ToolCallOutcome> {
+  const secrets = await collectSecretValues();
+  const finish = async (payload: Record<string, unknown>, status: "ok" | "error" | "denied") => {
+    await log(t.name, args, status, secrets);
+    const clean = JSON.parse(scrubSecrets(JSON.stringify(payload), secrets)) as Record<string, unknown>;
+    return { payload: clean, isError: status !== "ok" };
+  };
+
+  const wait = rateLimit();
+  if (wait) return finish({ error: `Rate limit: ${RATE_LIMIT_PER_MINUTE} calls per minute. Try again in ${wait} s.` }, "denied");
+
+  if (t.destructive && args.confirm !== true) {
+    let preview: unknown = undefined;
+    let link: string | undefined;
+    if (t.preview) {
+      try {
+        const p = await t.preview(args as never);
+        if (p.error) return finish({ error: p.error }, "error");
+        preview = redact(p.data);
+        link = p.link;
+      } catch (e) {
+        return finish({ error: shortError(e) }, "error");
+      }
+    }
+    return finish(
+      {
+        error: "Not deleted yet. Show the user what would be deleted, ask, then call again with confirm: true.",
+        wouldDelete: preview ?? "see arguments",
+        ...(link ? { link: absolute(link) } : {}),
+      },
+      "denied",
+    );
+  }
+
+  try {
+    const res = await t.handler(args as never);
+    const payload: Record<string, unknown> = { ...(res.error ? { error: res.error } : {}), data: redact(res.data) };
+    if (res.link) payload.link = absolute(res.link);
+    return finish(payload, res.error ? "error" : "ok");
+  } catch (e) {
+    return finish({ error: shortError(e) }, "error");
+  }
+}
+
+const absolute = (link: string) => (link.startsWith("http") ? link : `${appUrl()}${link}`);
+
 function register(server: McpServer, t: ToolDef) {
-  const shape = t.destructive ? { ...t.input, confirm: z.boolean().optional().describe("Must be true to run.") } : t.input;
   server.registerTool(
     t.name,
     {
       description: t.description,
-      inputSchema: shape,
+      inputSchema: inputShape(t),
       annotations: { readOnlyHint: !!t.readOnly, destructiveHint: !!t.destructive },
     },
     async (args: Record<string, unknown>) => {
-      if (t.destructive && args.confirm !== true) {
-        await log(t.name, args, "denied");
-        return text({ error: "This action deletes data. Ask the user, then call again with confirm: true." }, true);
-      }
-      try {
-        const res = await t.handler(args as never);
-        await log(t.name, args, res.error ? "error" : "ok");
-        const payload: Record<string, unknown> = { ...(res.error ? { error: res.error } : {}), data: redact(res.data) };
-        if (res.link) payload.link = res.link.startsWith("http") ? res.link : `${appUrl()}${res.link}`;
-        return text(payload, !!res.error);
-      } catch (e) {
-        await log(t.name, args, "error");
-        return text({ error: e instanceof Error ? e.message : String(e) }, true);
-      }
+      const { payload, isError } = await runTool(t, args ?? {});
+      return text(payload, isError);
     },
   );
 }
@@ -57,9 +135,9 @@ function text(obj: unknown, isError = false) {
   return { content: [{ type: "text" as const, text: JSON.stringify(obj, null, 2) }], isError };
 }
 
-async function log(tool: string, args: unknown, status: "ok" | "error" | "denied") {
+async function log(tool: string, args: unknown, status: "ok" | "error" | "denied", secrets: string[]) {
   try {
-    await db.insert(mcpCalls).values({ tool, argsSummary: summarizeArgs(args), resultStatus: status });
+    await db.insert(mcpCalls).values({ tool, argsSummary: summarizeArgs(args, secrets), resultStatus: status });
   } catch {}
 }
 

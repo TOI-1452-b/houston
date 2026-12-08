@@ -83,7 +83,9 @@ Email uses the SMTP settings (`smtp.host`, `smtp.port`, `smtp.secure`, `smtp.use
 
 ## Claude Desktop (MCP)
 
-The setup wizard shows your MCP token once; rotate it any time in **Settings › Claude & MCP**. Add this to `claude_desktop_config.json`:
+The MCP server lives at `https://<your-domain>/mcp` (Streamable HTTP, `Authorization: Bearer <token>`). Settings › Claude & MCP (or Assistant › MCP server) shows the endpoint, rotates the token (the old one stops at once; the new one is shown once) and copies a ready config. On the server you can also print a fresh token with `node dist/cli.mjs mcp-token` (`pnpm cli mcp-token` locally).
+
+Claude Desktop (`Settings › Developer › Edit config` → `claude_desktop_config.json`, then restart; needs Node.js for `npx`):
 
 ```json
 {
@@ -96,6 +98,14 @@ The setup wizard shows your MCP token once; rotate it any time in **Settings ›
   }
 }
 ```
+
+Claude Code:
+
+```bash
+claude mcp add --transport http command-center https://<your-domain>/mcp --header "Authorization: Bearer <token>"
+```
+
+Guardrails (`src/mcp/guardrails.ts`): secrets (API keys, SMTP/Resend, MCP token, auth/encryption secrets, DB/RustFS credentials) are never returned, set or logged; deletes need `confirm: true` and otherwise return a preview; IDs or unique names are accepted; 60 calls per minute; every call is logged in `mcp_calls`.
 
 ## Security
 
