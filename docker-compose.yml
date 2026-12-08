@@ -44,6 +44,14 @@ services:
         condition: service_healthy
       rustfs:
         condition: service_healthy
+    # The image's default health check probes the web port; the worker has none, so it proves
+    # liveness with a heartbeat file it touches every minute after a successful DB write.
+    healthcheck:
+      test: ["CMD", "node", "-e", "const s=require('fs').statSync('/tmp/houston-worker-heartbeat');process.exit(Date.now()-s.mtimeMs<180000?0:1)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
   postgres:
     image: postgres:17.6-alpine
     environment:

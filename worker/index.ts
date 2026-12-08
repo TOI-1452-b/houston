@@ -1,5 +1,8 @@
 // Worker process: runs scheduled jobs of active modules. Same codebase, separate process.
 // Dev: `pnpm worker`. Prod: bundled to dist/worker.mjs.
+import { writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { db } from "../src/db";
 import { workerHeartbeats } from "../src/db/schema";
@@ -28,6 +31,7 @@ const GROUPS: { module: ModuleId; jobs: Job[] }[] = [
   { module: "analytics", jobs: analyticsJobs },
 ];
 
+const HEALTH_FILE = join(tmpdir(), "houston-worker-heartbeat");
 const lastRun = new Map<string, number>();
 const running = new Set<string>();
 
@@ -71,7 +75,10 @@ async function tick() {
 
 async function heartbeat() {
   console.log(`[worker] heartbeat ${new Date().toISOString()}`);
-  await beat("heartbeat", "ok").catch((e) => console.error("[worker] heartbeat failed", e));
+  await beat("heartbeat", "ok")
+    // Container health check (docker-compose.yml) reads this file's age; only touched when the DB write worked.
+    .then(() => writeFile(HEALTH_FILE, new Date().toISOString()))
+    .catch((e) => console.error("[worker] heartbeat failed", e));
 }
 
 console.log("[worker] started");
