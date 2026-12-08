@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { callMeBotUrl, normalizePhone, sendMail, sendTelegram, sendWhatsApp, telegramCall } from "./senders";
-import { renderChat, renderMail, telegramButtons, type OutItem } from "./format";
+import { occToken, renderChat, renderMail, telegramButtons, type OutItem } from "./format";
 import { signAction, verifyAction } from "./links";
 import { parseReply } from "./reply";
 import { zonedToUtc, fmtTime } from "@/server/reminders/lib/time";
@@ -51,7 +51,7 @@ describe("Mail", () => {
 
 describe("formatting", () => {
   const items: OutItem[] = [
-    { type: "reminder", title: "Call the notary", body: "Due Today 16:00", shortText: "Reminder due 16:00", link: "https://cc.example/reminders/1", actions: [{ kind: "reminder", id: 1 }] },
+    { type: "reminder", title: "Call the notary", body: "Due Today 16:00", shortText: "Reminder due 16:00", link: "https://cc.example/reminders/1", actions: [{ kind: "reminder", id: 1, occ: "2026-12-08T15:00:00.000Z" }] },
     { type: "reminder", title: "Send report", body: "Due Today 16:00", shortText: "Reminder due 16:00", link: "https://cc.example/reminders/2", actions: [{ kind: "reminder", id: 2 }] },
   ];
   it("WhatsApp uses *bold* and batches", () => {
@@ -71,11 +71,14 @@ describe("formatting", () => {
     const t = renderChat([{ ...items[0], title: "a<b" }], { short: false, style: "telegram" });
     expect(t).toContain("a&lt;b");
     const b = telegramButtons([items[0]], { short: false, httpsLinks: true });
+    const occ = items[0].actions?.[0]?.occ;
+    const o = occ ? `:${occToken(occ)}` : "";
+    for (const btn of b[0]) expect(new TextEncoder().encode(btn.callback_data!).length).toBeLessThanOrEqual(64);
     expect(b).toEqual([
       [
-        { text: "Done", callback_data: "r:done:1" },
-        { text: "Snooze 1 h", callback_data: "r:snooze:1" },
-        { text: "Tomorrow 09:00", callback_data: "r:tmrw:1" },
+        { text: "Done", callback_data: `r:done:1${o}` },
+        { text: "Snooze 1 h", callback_data: `r:snooze:1${o}` },
+        { text: "Tomorrow 09:00", callback_data: `r:tmrw:1${o}` },
       ],
     ]);
     const task = telegramButtons([{ type: "due_soon", title: "T", link: "https://cc.example/projects?task=3", actions: [{ kind: "task", id: 3 }] }], { short: false, httpsLinks: true });

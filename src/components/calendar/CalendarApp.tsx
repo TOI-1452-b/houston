@@ -156,8 +156,8 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
   // Keyboard: T today, D / W / M view, ← → prev / next, N new, / search, Esc close.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if (e.metaKey || e.ctrlKey || e.altKey || t.closest("input,textarea,select,[contenteditable=true]") || document.querySelector("[aria-modal=true]")) return;
+      const t = e.target instanceof Element ? e.target : null;
+      if (e.metaKey || e.ctrlKey || e.altKey || t?.closest("input,textarea,select,[contenteditable=true]") || document.querySelector("[aria-modal=true]")) return;
       const k = e.key;
       if (k === "t" || k === "T") go(data.view, data.today);
       else if (k === "d" || k === "D") go("day", data.date);

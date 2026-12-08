@@ -67,6 +67,23 @@ pnpm dev               # http://localhost:3000   (and `pnpm worker` in a second 
 - `src/db` – Drizzle schema, one file per module; migrations in `drizzle/`.
 - `scripts/cli.ts` – admin CLI (`reset-owner`, `mcp-token`), available as `cli` in the container.
 
+## Calendars
+
+The Calendar page (**+ Connect calendar**) brings Google, Microsoft, iCloud and Proton into one view. Every connect dialog has the same steps behind its ⓘ. Credentials are stored encrypted and never returned by MCP. The worker (`pnpm worker`) syncs: Google every 2 min, Microsoft live via webhooks (polling every 2 min as fallback), iCloud every 5 min, Proton every 15 min.
+
+**Google** (two-way, your own OAuth client, because this is open source):
+
+1. [Google Cloud console](https://console.cloud.google.com/): create a project, then *APIs & Services › Library* → enable the **Google Calendar API**.
+2. *OAuth consent screen*: user type **External**, then set the publishing status to **In production**. In "Testing" the refresh token expires after 7 days and the calendar shows "Reconnect".
+3. *Credentials › Create credentials › OAuth client ID*, type **Web application**, authorized redirect URI `https://<your-domain>/api/calendar/google/callback` (locally `http://localhost:3000/api/calendar/google/callback`).
+4. Paste the client ID and secret into the connect dialog, press **Connect Google** and accept the "Google hasn't verified this app" screen once (*Advanced › Go to …*). Pick the calendars to sync.
+
+**Microsoft** (Outlook.com and Microsoft 365, two-way, live): Entra admin center › *App registrations › New registration*, account type "Accounts in any organizational directory and personal Microsoft accounts", redirect URI `https://<your-domain>/api/calendar/microsoft/callback`; *Certificates & secrets › New client secret*; paste client ID and secret, **Connect Microsoft**. If a work account is blocked, your IT admin has to approve the app. Live updates need an `https://` `APP_URL`, and `/api/calendar/microsoft/notify` must stay reachable without a login.
+
+**iCloud** (CalDAV, two-way): [account.apple.com](https://account.apple.com) › *Sign-In and Security › App-Specific Passwords* → generate one and paste it with your Apple ID email. Never use your normal Apple password.
+
+**Proton** (read-only, paid plan): Proton Calendar › *Settings › Calendars › Share with anyone › Create link* → **Full view** → copy and paste the link. Anyone with the link can read the calendar; revoke it in Proton at any time.
+
 ## Notifications & reminders
 
 Settings › Notifications chooses per notification type (morning digest, due soon, overdue, project at risk, task added by Claude, urgent news, reminders) whether it goes by **email**, **WhatsApp**, **Telegram** or nowhere. Everything is free. The worker (`pnpm worker`) sends; removing the Reminders widget from the dashboard stops all sends.

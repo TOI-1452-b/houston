@@ -5,7 +5,8 @@ import { boolean, index, integer, jsonb, pgTable, serial, text, timestamp } from
 import { actorEnum } from "./projects";
 
 export type ReminderChannel = "mail" | "whatsapp" | "telegram";
-export type NotifyAction = { kind: "reminder" | "task"; id: number; occ?: string };
+/** occ = series occurrence the message is about; due = effective due time when queued (differs when snoozed). */
+export type NotifyAction = { kind: "reminder" | "task"; id: number; occ?: string; due?: string };
 export type ReminderLink = { type: "task" | "note" | "event" | "mail" | "project"; id: number; label: string };
 
 export const reminders = pgTable(
@@ -70,7 +71,7 @@ export const notifications = pgTable(
     scheduledFor: timestamp("scheduled_for", { withTimezone: true }).notNull().defaultNow(),
     nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
     attempts: integer("attempts").notNull().default(0),
-    status: text("status").notNull().default("pending"), // pending | sent | failed | skipped | batched
+    status: text("status").notNull().default("pending"), // pending | sending (claimed) | sent | failed | skipped
     /** Row this one was batched into. */
     batchId: integer("batch_id"),
     error: text("error"),

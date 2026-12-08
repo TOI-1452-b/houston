@@ -9,6 +9,7 @@ import {
   deleteReminder,
   duplicateReminder,
   getReminder,
+  remindersVersion,
   setPaused,
   snoozeReminder,
   updateReminder,
@@ -112,4 +113,9 @@ export async function testSendAction(id: number, channel: Channel) {
       reminderId: id,
     });
   });
+}
+
+/** Polled by the page so changes from Telegram / mail / MCP show up within seconds. */
+export async function versionAction(): Promise<string> {
+  return remindersVersion();
 }

@@ -274,8 +274,11 @@ export async function updateNote(id: number, patch: NoteInput, actor: NoteActor 
     Object.assign(set, derived(doc, patch.tags ?? cur.tags));
   }
   const [r] = await db.update(notes).set(set).where(eq(notes.id, id)).returning();
+  // Locking: earlier versions hold the content in clear text, so they go. The lock version is the new history start.
+  if (locked && !cur.locked) await db.delete(noteVersions).where(and(eq(noteVersions.noteId, id), isNull(noteVersions.cipher)));
   const contentChanged = patch.doc !== undefined || patch.cipher !== undefined || patch.title !== undefined;
-  if (contentChanged) await recordVersion(r, actor, actor !== "user");
+  // Every MCP write lands in the history ("edited by Claude · MCP"), metadata-only changes too.
+  if (contentChanged || actor === "claude_mcp") await recordVersion(r, actor, actor !== "user");
   return full(r);
 }
 

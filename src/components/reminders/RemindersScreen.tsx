@@ -9,6 +9,7 @@ import { QuickAdd } from "./QuickAdd";
 import { ReminderList } from "./ReminderList";
 import { FILTERS, type Filter } from "./filters";
 import { ReminderDetail } from "./ReminderDetail";
+import { LiveRefresh } from "./LiveRefresh";
 
 export async function RemindersScreen({ selectedId, filter, isNew }: { selectedId?: number; filter?: string; isNew?: boolean }) {
   const now = new Date();
@@ -21,6 +22,7 @@ export async function RemindersScreen({ selectedId, filter, isNew }: { selectedI
   return (
     <Shell crumbs={[{ label: "Reminders", href: "/reminders" }]} actions={<QuickAdd autoFocus={isNew} />}>
       <Page wide className="gap-4">
+        <LiveRefresh />
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <KpiCard label="overdue" value={<span className={kpis.overdue ? "text-accent" : undefined}>{kpis.overdue}</span>} accent={kpis.overdue > 0} />
           <KpiCard label="due today" value={kpis.dueToday} />

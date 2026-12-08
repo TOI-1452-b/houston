@@ -80,6 +80,13 @@ export function renderChat(items: OutItem[], opts: { short: boolean; style: "wha
   return lines.join("\n").slice(0, 3900);
 }
 
+/** Compact occurrence id for Telegram callback data (64-byte limit): epoch minutes, base 36. */
+export function occToken(occ: string | Date | null | undefined): string | null {
+  if (!occ) return null;
+  const t = new Date(occ).getTime();
+  return Number.isFinite(t) ? Math.floor(t / 60000).toString(36) : null;
+}
+
 /** Inline keyboard: Done · Snooze 1 h · Tomorrow 09:00 for reminders; Done · Open for tasks. */
 export function telegramButtons(items: OutItem[], opts: { short: boolean; httpsLinks: boolean }): TelegramButton[][] {
   const rows: TelegramButton[][] = [];
@@ -88,10 +95,13 @@ export function telegramButtons(items: OutItem[], opts: { short: boolean; httpsL
     for (const a of i.actions ?? []) {
       const label = multi ? (opts.short ? ` #${n + 1}` : ` · ${i.title.slice(0, 16)}`) : "";
       if (a.kind === "reminder") {
+        // The occurrence is part of the data so an old message can't complete a newer one.
+        const o = occToken(a.occ);
+        const suffix = o ? `:${o}` : "";
         rows.push([
-          { text: `Done${label}`, callback_data: `r:done:${a.id}` },
-          { text: "Snooze 1 h", callback_data: `r:snooze:${a.id}` },
-          { text: "Tomorrow 09:00", callback_data: `r:tmrw:${a.id}` },
+          { text: `Done${label}`, callback_data: `r:done:${a.id}${suffix}` },
+          { text: "Snooze 1 h", callback_data: `r:snooze:${a.id}${suffix}` },
+          { text: "Tomorrow 09:00", callback_data: `r:tmrw:${a.id}${suffix}` },
         ]);
       } else {
         const row: TelegramButton[] = [{ text: `Done${label}`, callback_data: `t:done:${a.id}` }];
