@@ -9,6 +9,7 @@ import { getActiveModules } from "@/server/dashboard";
 import { TOOL_GROUPS } from "./registry";
 import { redact, summarizeArgs } from "./guardrails";
 import type { ToolDef } from "./types";
+import { registerReadingResources } from "./tools/reading-resources";
 
 const appUrl = () => (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
 
@@ -20,6 +21,7 @@ export async function buildMcpServer() {
     if (g.module !== "core" && !active.has(g.module)) continue;
     for (const t of g.tools) register(server, t);
   }
+  if (active.has("reading")) registerReadingResources(server);
   return server;
 }
 
