@@ -24,5 +24,9 @@ export type WidgetDef = {
   sizes: WidgetSize[];
   /** What the module needs to be useful, shown in the widget library. */
   needs?: string;
+  /** What adding the widget switches on, shown in the widget library (e.g. "Mail sync, inbox, chat view"). */
+  switchesOn?: string;
+  /** Heights in row units (160 px) the widget supports. Default [1]. */
+  heights?: (1 | 2)[];
   component: (props: WidgetProps) => Promise<React.ReactNode> | React.ReactNode;
 };

@@ -10,7 +10,9 @@ import { notesWidget } from "./notes";
 import { remindersWidget } from "./reminders";
 import { analyticsWidget } from "./analytics";
 
-export const WIDGET_LIST: WidgetDef[] = [
+// Read lazily: widgets that import DB code are async modules under Turbopack (postgres is an
+// ESM external), and an eagerly built array can capture them before they finish loading.
+const list = (): WidgetDef[] => [
   newsWidget,
   projectsWidget,
   calendarWidget,
@@ -22,4 +24,6 @@ export const WIDGET_LIST: WidgetDef[] = [
   analyticsWidget,
 ];
 
-export const widgetById = (id: string) => WIDGET_LIST.find((w) => w.id === id);
+/** All widgets, in library order. */
+export const widgetList = (): WidgetDef[] => list().filter(Boolean);
+export const widgetById = (id: string) => widgetList().find((w) => w.id === id);

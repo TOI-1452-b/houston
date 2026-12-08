@@ -1,25 +1,27 @@
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { dashboardWidgets } from "@/db/schema";
+import { dashboardWidgets, settings } from "@/db/schema";
 import { MODULES, moduleById, type ModuleId } from "@/lib/modules";
+import {
+  DEFAULT_DESKTOP,
+  defaultLayout,
+  type Device,
+  type LayoutEntry,
+  type Size,
+} from "@/components/overview/layout-model";
 
-export type LayoutItem = { widget: string; size: string; cols: number; rows: number; position: number };
+// Kept free of React/widget imports: the worker and seed scripts import this file.
+
+export type { Device, LayoutEntry };
+export type LayoutItem = LayoutEntry & { position: number };
 
 /** Default layout from the design (VITA-132): 3 rows on a 12-col grid. */
-export const DEFAULT_LAYOUT: Omit<LayoutItem, "position">[] = [
-  { widget: "news", size: "XL", cols: 7, rows: 1 },
-  { widget: "projects", size: "L", cols: 5, rows: 1 },
-  { widget: "calendar", size: "L", cols: 6, rows: 1 },
-  { widget: "reading", size: "S", cols: 2, rows: 1 },
-  { widget: "assistant", size: "S", cols: 2, rows: 1 },
-  { widget: "reminders", size: "S", cols: 2, rows: 1 },
-  { widget: "mail", size: "L", cols: 5, rows: 1 },
-  { widget: "notes", size: "S", cols: 3, rows: 1 },
-  { widget: "analytics", size: "M", cols: 4, rows: 1 },
-];
+export const DEFAULT_LAYOUT = DEFAULT_DESKTOP;
 
-export async function getLayout(device: "desktop" | "phone" = "desktop"): Promise<LayoutItem[]> {
-  return db
+const SEEDED_KEY = "dashboard.seeded";
+
+export async function getLayout(device: Device = "desktop"): Promise<LayoutItem[]> {
+  const rows = await db
     .select({
       widget: dashboardWidgets.widget,
       size: dashboardWidgets.size,
@@ -30,25 +32,45 @@ export async function getLayout(device: "desktop" | "phone" = "desktop"): Promis
     .from(dashboardWidgets)
     .where(eq(dashboardWidgets.device, device))
     .orderBy(asc(dashboardWidgets.position));
+  return rows.map((r) => ({ ...r, size: r.size as Size }));
 }
 
-export async function saveLayout(device: "desktop" | "phone", items: Omit<LayoutItem, "position">[]) {
+export async function saveLayout(device: Device, items: LayoutEntry[]) {
   await db.transaction(async (tx) => {
     await tx.delete(dashboardWidgets).where(eq(dashboardWidgets.device, device));
     if (items.length)
-      await tx.insert(dashboardWidgets).values(items.map((it, i) => ({ ...it, device, position: i })));
+      await tx.insert(dashboardWidgets).values(
+        items.map((it, i) => ({ widget: it.widget, size: it.size, cols: it.cols, rows: it.rows, device, position: i })),
+      );
   });
 }
 
-/** Seeds the default layout for both devices if none exists. Idempotent. */
+/** Restores the seeded layout. `device` omitted = both. */
+export async function resetLayout(device?: Device) {
+  for (const d of device ? [device] : (["desktop", "phone"] as const)) await saveLayout(d, defaultLayout(d));
+  await markSeeded();
+}
+
+async function markSeeded() {
+  await db
+    .insert(settings)
+    .values({ key: SEEDED_KEY, value: true })
+    .onConflictDoNothing();
+}
+
+/**
+ * Seeds the default layout for both devices on first start. Idempotent, and never
+ * re-seeds once seeded, so a dashboard the user emptied stays empty.
+ */
 export async function ensureDefaultLayout() {
+  const [flag] = await db.select({ k: settings.key }).from(settings).where(eq(settings.key, SEEDED_KEY));
+  if (flag) return;
   const existing = await db.select({ id: dashboardWidgets.id }).from(dashboardWidgets).limit(1);
-  if (existing.length) return;
-  await saveLayout("desktop", DEFAULT_LAYOUT);
-  await saveLayout(
-    "phone",
-    DEFAULT_LAYOUT.map((i) => ({ ...i, cols: 12 })),
-  );
+  if (!existing.length) {
+    await saveLayout("desktop", defaultLayout("desktop"));
+    await saveLayout("phone", defaultLayout("phone"));
+  }
+  await markSeeded();
 }
 
 /** Module on/off rule: active while its widget is on desktop or phone layout, or alwaysOn. */
@@ -66,4 +88,14 @@ export async function getActiveModules(): Promise<Set<ModuleId>> {
 
 export async function isModuleActive(id: ModuleId): Promise<boolean> {
   return (await getActiveModules()).has(id);
+}
+
+/** Where each widget is placed, per device. */
+export async function getPlacement(): Promise<Record<string, Device[]>> {
+  const rows = await db
+    .selectDistinct({ widget: dashboardWidgets.widget, device: dashboardWidgets.device })
+    .from(dashboardWidgets);
+  const out: Record<string, Device[]> = {};
+  for (const r of rows) (out[r.widget] ??= []).push(r.device as Device);
+  return out;
 }

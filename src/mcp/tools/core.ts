@@ -2,6 +2,7 @@
 import { getActiveModules } from "@/server/dashboard";
 import { MODULES } from "@/lib/modules";
 import type { ToolDef } from "../types";
+import { dashboardTools } from "./analytics";
 
 export const coreTools: ToolDef[] = [
   {
@@ -16,4 +17,6 @@ export const coreTools: ToolDef[] = [
       };
     },
   },
+  // Dashboard layout tools (VITA-132), always on. Defined in ./analytics.ts.
+  ...dashboardTools,
 ];
