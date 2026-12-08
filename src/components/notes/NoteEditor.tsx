@@ -1,0 +1,757 @@
+"use client";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { EditorContent, useEditor, type Editor, type JSONContent } from "@tiptap/react";
+import { Download, History, Lock, LockOpen, Pin, PinOff, RotateCcw, Trash2, X } from "lucide-react";
+import type { NoteDoc } from "@/db/schema/notes";
+import { noteExtensions } from "./extensions";
+import { Toolbar } from "./Toolbar";
+import { notesApi, notesChannel, relTime, type NoteFull, type VersionSummary } from "./api";
+import { deriveKey, seal, unseal, unsealWithKey, type LockKey } from "./lock";
+import { cn } from "@/lib/cn";
+
+const SAVE_DELAY = 1000;
+const POLL_MS = 3000;
+
+type Props = {
+  note: NoteFull;
+  folders?: string[];
+  compact?: boolean;
+  /** Called after each save or remote refresh with the latest server copy. */
+  onChange?: (n: NoteFull) => void;
+  onDeleted?: (id: number) => void;
+};
+
+const actorLabel = (a: string) => (a === "claude_mcp" ? "Claude · MCP" : a === "system" ? "System" : "You");
+
+function fmtCreated(iso: string) {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} at ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+}
+
+export function NoteEditor({ note: initial, folders = [], compact, onChange, onDeleted }: Props) {
+  const router = useRouter();
+  const [note, setNote] = useState(initial);
+  const [title, setTitle] = useState(initial.title === "Untitled" ? "" : initial.title);
+  const [status, setStatus] = useState<"idle" | "pending" | "saving" | "saved" | "error">("idle");
+  const [lockKey, setLockKey] = useState<LockKey | null>(null);
+  const [panel, setPanel] = useState<null | "lock" | "history" | "export">(null);
+  const [, setTick] = useState(0);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dirty = useRef(false);
+  const saving = useRef<Promise<void> | null>(null);
+  const known = useRef(initial.updatedAt);
+  const titleRef = useRef(title);
+  const lockRef = useRef<LockKey | null>(null);
+  const editorRef = useRef<Editor | null>(null);
+  const channel = useRef<BroadcastChannel | null>(null);
+  const sourceId = useId();
+
+  const readOnly = !!note.deletedAt || (note.locked && !lockKey);
+
+  useEffect(() => {
+    titleRef.current = title;
+  }, [title]);
+  useEffect(() => {
+    lockRef.current = lockKey;
+  }, [lockKey]);
+
+  const applyServer = useCallback(
+    (n: NoteFull) => {
+      known.current = n.updatedAt;
+      setNote(n);
+      onChange?.(n);
+    },
+    [onChange],
+  );
+
+  const save = useCallback(async () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    const ed = editorRef.current;
+    if (!ed || !dirty.current) return;
+    if (saving.current) await saving.current;
+    dirty.current = false;
+    setStatus("saving");
+    const run = (async () => {
+      try {
+        const doc = ed.getJSON() as NoteDoc;
+        const key = lockRef.current;
+        const body = key ? { title: titleRef.current, cipher: await seal(key, { doc }) } : { title: titleRef.current, doc };
+        const { note: n } = await notesApi.update(initial.id, body);
+        applyServer(n);
+        channel.current?.postMessage({ id: n.id, updatedAt: n.updatedAt, source: sourceId });
+        setStatus(dirty.current ? "pending" : "saved");
+      } catch {
+        dirty.current = true;
+        setStatus("error");
+      }
+    })();
+    saving.current = run;
+    await run;
+    saving.current = null;
+  }, [initial.id, applyServer, sourceId]);
+
+  const schedule = useCallback(() => {
+    dirty.current = true;
+    setStatus("pending");
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => void save(), SAVE_DELAY);
+  }, [save]);
+
+  const uploadFiles = useCallback(
+    async (files: File[], at?: number) => {
+      const ed = editorRef.current;
+      if (!ed) return;
+      for (const f of files) {
+        try {
+          const { attachment: a } = await notesApi.upload(initial.id, f);
+          const node = a.mime.startsWith("image/")
+            ? { type: "image", attrs: { src: a.url, alt: a.name } }
+            : { type: "fileAttachment", attrs: { attachmentId: a.id, name: a.name, mime: a.mime, size: a.size, href: a.url } };
+          if (at !== undefined) ed.chain().focus().insertContentAt(at, node).run();
+          else ed.chain().focus().insertContent(node).run();
+        } catch (e) {
+          window.alert(e instanceof Error ? e.message : "Upload failed");
+        }
+      }
+    },
+    [initial.id],
+  );
+
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: noteExtensions({ placeholder: compact ? "Write…" : undefined }),
+    content: (initial.doc as JSONContent | null) ?? undefined,
+    editable: !initial.deletedAt && !initial.locked,
+    // Only user changes save; normalization appended by plugins (trailing paragraph, table fixes) doesn't.
+    onUpdate: ({ transaction }) => {
+      if (transaction.docChanged) schedule();
+    },
+    editorProps: {
+      attributes: { class: "note-print-body", "aria-label": "Note text" },
+      handlePaste: (_view, event) => {
+        const dt = event.clipboardData;
+        const files = Array.from(dt?.files ?? []);
+        if (!files.length || dt?.getData("text/plain") || dt?.getData("text/html")) return false;
+        void uploadFiles(files);
+        return true;
+      },
+      handleDrop: (view, event, _slice, moved) => {
+        const files = Array.from((event as DragEvent).dataTransfer?.files ?? []);
+        if (moved || !files.length) return false;
+        const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
+        void uploadFiles(files, pos);
+        return true;
+      },
+      handleDOMEvents: {
+        click: (_view, event) => {
+          const a = (event.target as HTMLElement).closest("a");
+          if (!a) return false;
+          if (a.classList.contains("item-chip")) {
+            event.preventDefault();
+            router.push(a.getAttribute("href") ?? "/");
+            return true;
+          }
+          if (a.closest(".file-chip, [data-type=fileAttachment]")) return false;
+          if (event.metaKey || event.ctrlKey || !editorRef.current?.isEditable) {
+            event.preventDefault();
+            window.open(a.href, "_blank", "noopener");
+            return true;
+          }
+          return false;
+        },
+      },
+    },
+  });
+
+  useEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
+
+  useEffect(() => {
+    editor?.setEditable(!readOnly);
+  }, [editor, readOnly]);
+
+  // Slash menu "Image or file" asks the editor to open the picker.
+  useEffect(() => {
+    const dom = editor?.view.dom;
+    if (!dom) return;
+    const h = () => fileInput.current?.click();
+    dom.addEventListener("notes:pick-file", h);
+    return () => dom.removeEventListener("notes:pick-file", h);
+  }, [editor]);
+
+  // Live updates: poll the server stamp and listen to other views in this browser.
+  const refresh = useCallback(async () => {
+    if (dirty.current || saving.current) return;
+    try {
+      const { note: n } = await notesApi.get(initial.id);
+      if (n.updatedAt === known.current || dirty.current) return;
+      const ed = editorRef.current;
+      let doc = n.doc;
+      if (n.locked && lockRef.current && n.cipher) doc = (await unsealWithKey<{ doc: NoteDoc }>(lockRef.current, n.cipher)).doc;
+      if (ed && doc) {
+        const { from, to } = ed.state.selection;
+        ed.commands.setContent(doc as JSONContent, { emitUpdate: false });
+        const max = ed.state.doc.content.size;
+        ed.commands.setTextSelection({ from: Math.min(from, max), to: Math.min(to, max) });
+      }
+      setTitle(n.title === "Untitled" ? "" : n.title);
+      applyServer(n);
+    } catch {
+      /* note gone or offline: keep local copy */
+    }
+  }, [initial.id, applyServer]);
+
+  useEffect(() => {
+    channel.current = notesChannel();
+    const onMsg = (e: MessageEvent<{ id: number; source: string }>) => {
+      if (e.data.id === initial.id && e.data.source !== sourceId) void refresh();
+    };
+    channel.current?.addEventListener("message", onMsg);
+    const poll = setInterval(async () => {
+      if (document.visibilityState !== "visible" || dirty.current || saving.current) return;
+      try {
+        const { updatedAt } = await notesApi.stamp(initial.id);
+        if (updatedAt !== known.current) void refresh();
+      } catch {}
+    }, POLL_MS);
+    const tick = setInterval(() => setTick((t) => t + 1), 30_000);
+    return () => {
+      channel.current?.removeEventListener("message", onMsg);
+      channel.current?.close();
+      clearInterval(poll);
+      clearInterval(tick);
+    };
+  }, [initial.id, refresh, sourceId]);
+
+  // Flush on unmount / tab close.
+  useEffect(() => {
+    const flush = () => {
+      if (dirty.current) void save();
+    };
+    window.addEventListener("beforeunload", flush);
+    return () => {
+      window.removeEventListener("beforeunload", flush);
+      flush();
+    };
+  }, [save]);
+
+  const patchMeta = async (patch: Parameters<typeof notesApi.update>[1]) => {
+    const { note: n } = await notesApi.update(initial.id, patch);
+    applyServer(n);
+    channel.current?.postMessage({ id: n.id, updatedAt: n.updatedAt, source: sourceId });
+  };
+
+  /* ---------- lock ---------- */
+
+  const unlock = async (pass: string) => {
+    if (!note.cipher) return "Nothing to unlock";
+    try {
+      const { data, key } = await unseal<{ doc: NoteDoc }>(pass, note.cipher);
+      setLockKey(key);
+      editor?.commands.setContent(data.doc as JSONContent, { emitUpdate: false });
+      return null;
+    } catch {
+      return "Wrong passphrase";
+    }
+  };
+
+  const lock = async (pass: string) => {
+    if (!editor) return;
+    if (dirty.current) await save();
+    const key = await deriveKey(pass);
+    const cipher = await seal(key, { doc: editor.getJSON() });
+    await patchMeta({ title: titleRef.current, locked: true, cipher });
+    setLockKey(key);
+    setPanel(null);
+  };
+
+  const lockNow = async () => {
+    if (dirty.current) await save();
+    setLockKey(null);
+    editor?.commands.setContent({ type: "doc", content: [{ type: "paragraph" }] }, { emitUpdate: false });
+  };
+
+  const removeLock = async () => {
+    if (!editor) return;
+    await patchMeta({ title: titleRef.current, locked: false, doc: editor.getJSON() as NoteDoc, cipher: null });
+    setLockKey(null);
+    setPanel(null);
+  };
+
+  /* ---------- export ---------- */
+
+  const exportImage = async () => {
+    const el = document.querySelector<HTMLElement>(`[data-note-print="${initial.id}"]`);
+    if (!el) return;
+    const { toPng } = await import("html-to-image");
+    const url = await toPng(el, { backgroundColor: "#161615", pixelRatio: 2, filter: (n) => !(n instanceof HTMLElement && n.classList.contains("note-block-bar")) });
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(titleRef.current || "note").replace(/[^\w\- ]+/g, "")}.png`;
+    a.click();
+    setPanel(null);
+  };
+
+  const onFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (files.length) void uploadFiles(files);
+  };
+
+  const statusText =
+    status === "saving" ? "Saving…" : status === "pending" ? "Editing…" : status === "error" ? "Not saved, retrying on next edit" : null;
+  const editedBy = note.updatedBy === "claude_mcp" ? " by Claude · MCP" : "";
+
+  if (note.locked && !lockKey && !note.deletedAt) {
+    return <LockScreen title={note.title} onUnlock={unlock} compact={compact} />;
+  }
+
+  return (
+    <div className={cn("flex min-h-0 flex-1 flex-col", compact && "note-compact")}>
+      <input ref={fileInput} type="file" multiple hidden onChange={onFiles} />
+      {editor && !readOnly && (
+        <div className={cn("border-border flex flex-wrap items-start border-b", compact && "-mx-1")}>
+          <div className="min-w-0 flex-1">
+            <Toolbar editor={editor} onPickFile={() => fileInput.current?.click()} compact={compact} />
+          </div>
+          {!compact && (
+            <div className="note-noprint flex items-center gap-0.5 px-3 py-2">
+              {!note.isQuick && (
+                <button type="button" className="tb gap-1.5 text-[12px]" aria-pressed={note.pinned} onClick={() => patchMeta({ pinned: !note.pinned })}>
+                  {note.pinned ? <PinOff size={14} /> : <Pin size={14} />}
+                  {note.pinned ? "Unpin" : "Pin"}
+                </button>
+              )}
+              {!note.isQuick && (
+                <button type="button" className="tb gap-1.5 text-[12px]" aria-pressed={panel === "lock"} onClick={() => setPanel(panel === "lock" ? null : "lock")}>
+                  {note.locked ? <LockOpen size={14} /> : <Lock size={14} />}
+                  {note.locked ? "Locked" : "Lock"}
+                </button>
+              )}
+              <button type="button" className="tb gap-1.5 text-[12px]" aria-pressed={panel === "history"} onClick={() => setPanel(panel === "history" ? null : "history")}>
+                <History size={14} />
+                History
+              </button>
+              <span className="relative">
+                <button type="button" className="tb gap-1.5 text-[12px]" aria-pressed={panel === "export"} onClick={() => setPanel(panel === "export" ? null : "export")}>
+                  <Download size={14} />
+                  Export
+                </button>
+                {panel === "export" && (
+                  <div className="notes-menu absolute! top-full right-0 mt-1 min-w-[180px]!">
+                    {note.locked ? (
+                      <div className="text-muted px-2.5 py-1.5">Remove the lock to export.</div>
+                    ) : (
+                      <a className="notes-menu-item" href={`/api/notes/${initial.id}/export`} onClick={() => setPanel(null)}>
+                        Markdown (.md)
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      className="notes-menu-item"
+                      onClick={() => {
+                        setPanel(null);
+                        setTimeout(() => window.print(), 50);
+                      }}
+                    >
+                      PDF (print)
+                    </button>
+                    <button type="button" className="notes-menu-item" onClick={() => void exportImage()}>
+                      Image (.png)
+                    </button>
+                  </div>
+                )}
+              </span>
+              {!note.isQuick && (
+                <button
+                  type="button"
+                  className="tb text-[12px]"
+                  title="Delete note"
+                  aria-label="Delete note"
+                  onClick={async () => {
+                    if (!window.confirm(`Delete "${note.title}"? It stays in Recently deleted for 30 days.`)) return;
+                    await notesApi.remove(initial.id);
+                    onDeleted?.(initial.id);
+                  }}
+                >
+                  <Trash2 size={14} />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {panel === "lock" && !compact && (
+        <LockPanel locked={note.locked} onLock={lock} onLockNow={lockNow} onRemove={removeLock} onClose={() => setPanel(null)} />
+      )}
+
+      <div className="flex min-h-0 flex-1">
+        <div
+          className={cn("notes-editor-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain", compact ? "px-1 pt-3" : "px-[clamp(20px,4vw,56px)] pt-7 pb-12")}
+          style={{ scrollbarWidth: "thin" }}
+        >
+          <div className="note-print" data-note-print={initial.id}>
+            {note.deletedAt && (
+              <div className="note-noprint bg-inner text-muted mb-4 flex flex-wrap items-center gap-3 rounded-[14px] px-4 py-3 text-[13px]">
+                In Recently deleted since {new Date(note.deletedAt).toLocaleDateString("en-GB")}. It is removed after 30 days.
+                <button
+                  type="button"
+                  className="tb text-text gap-1.5 text-[12px]"
+                  onClick={async () => {
+                    await notesApi.restore(initial.id);
+                    const { note: n } = await notesApi.get(initial.id);
+                    applyServer(n);
+                  }}
+                >
+                  <RotateCcw size={13} /> Restore
+                </button>
+              </div>
+            )}
+            {!compact && (
+              <MetaLine
+                note={note}
+                folders={folders}
+                readOnly={readOnly}
+                editedText={`edited ${relTime(note.updatedAt)}${editedBy}`}
+                statusText={statusText}
+                onTags={(tags) => patchMeta({ tags })}
+                onFolder={(folder) => patchMeta({ folder })}
+              />
+            )}
+            {!compact && (
+              <textarea
+                value={title}
+                rows={1}
+                readOnly={readOnly || note.isQuick}
+                placeholder="Title"
+                aria-label="Title"
+                onChange={(e) => {
+                  setTitle(e.target.value.replace(/\n/g, ""));
+                  schedule();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    if (!editor) return;
+                    editor.commands.setTextSelection(1);
+                    editor.view.focus();
+                  }
+                }}
+                className="font-display placeholder:text-faint mt-3 mb-4 field-sizing-content w-full resize-none border-0 bg-transparent p-0 text-[32px] leading-[1.2] font-normal tracking-[-0.01em] outline-none"
+              />
+            )}
+            <div className={cn("note-editor", compact && "compact")}>
+              <EditorContent editor={editor} />
+            </div>
+            {!compact && !readOnly && (
+              <p className="note-noprint text-faint mt-2 text-[13px]">
+                Type <span className="text-text font-mono">/</span> for blocks: checklist, table, diagram, sketch, image, file, code, quote, divider; <span className="text-text font-mono">@</span> to
+                link a task, mail, event or book.
+              </p>
+            )}
+          </div>
+        </div>
+        {panel === "history" && !compact && (
+          <HistoryPanel
+            noteId={initial.id}
+            stamp={note.updatedAt}
+            onClose={() => setPanel(null)}
+            onRestored={async () => {
+              dirty.current = false;
+              known.current = "";
+              if (note.locked) await lockNow();
+              await refresh();
+            }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- meta line: created, edited, tags, folder ---------- */
+
+function MetaLine({
+  note,
+  folders,
+  readOnly,
+  editedText,
+  statusText,
+  onTags,
+  onFolder,
+}: {
+  note: NoteFull;
+  folders: string[];
+  readOnly: boolean;
+  editedText: string;
+  statusText: string | null;
+  onTags: (t: string[]) => void;
+  onFolder: (f: string | null) => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [tag, setTag] = useState("");
+  const [newFolder, setNewFolder] = useState<string | null>(null);
+  const allFolders = [...new Set([...folders, ...(note.folder ? [note.folder] : [])])].sort();
+  return (
+    <div className="text-faint flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px]">
+      <span>{fmtCreated(note.createdAt)}</span>
+      <span>·</span>
+      <span aria-live="polite">{statusText ?? editedText}</span>
+      {note.tags.map((t) => (
+        <span key={t} className="group inline-flex items-center gap-0.5">
+          <span>·</span>
+          <span className="text-blue">#{t}</span>
+          {!readOnly && (
+            <button
+              type="button"
+              aria-label={`Remove tag ${t}`}
+              className="text-faint hover:text-text hidden cursor-pointer border-0 bg-transparent p-0 group-hover:inline"
+              onClick={() => onTags(note.tags.filter((x) => x !== t))}
+            >
+              <X size={11} />
+            </button>
+          )}
+        </span>
+      ))}
+      {!readOnly && (
+        <>
+          <span>·</span>
+          {adding ? (
+            <input
+              autoFocus
+              value={tag}
+              onChange={(e) => setTag(e.target.value)}
+              onBlur={() => {
+                setAdding(false);
+                setTag("");
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && tag.trim()) {
+                  onTags([...note.tags, tag.trim().replace(/^#/, "")]);
+                  setTag("");
+                  setAdding(false);
+                }
+                if (e.key === "Escape") setAdding(false);
+              }}
+              placeholder="tag"
+              aria-label="New tag"
+              className="bg-inner text-text w-24 rounded-md border-0 px-1.5 py-0.5 font-mono text-[11px] outline-none"
+            />
+          ) : (
+            <button type="button" className="hover:text-text cursor-pointer border-0 bg-transparent p-0 font-mono text-[11px]" onClick={() => setAdding(true)}>
+              + tag
+            </button>
+          )}
+          <span>·</span>
+          {newFolder !== null ? (
+            <input
+              autoFocus
+              value={newFolder}
+              onChange={(e) => setNewFolder(e.target.value)}
+              onBlur={() => setNewFolder(null)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && newFolder.trim()) {
+                  onFolder(newFolder.trim());
+                  setNewFolder(null);
+                }
+                if (e.key === "Escape") setNewFolder(null);
+              }}
+              placeholder="Folder name"
+              aria-label="New folder"
+              className="bg-inner text-text w-28 rounded-md border-0 px-1.5 py-0.5 font-mono text-[11px] outline-none"
+            />
+          ) : (
+            <select
+              aria-label="Folder"
+              value={note.folder ?? ""}
+              disabled={note.isQuick}
+              onChange={(e) => (e.target.value === "__new" ? setNewFolder("") : onFolder(e.target.value || null))}
+              className="hover:text-text cursor-pointer border-0 bg-transparent p-0 font-mono text-[11px] text-inherit outline-none"
+            >
+              <option value="">No folder</option>
+              {allFolders.map((f) => (
+                <option key={f} value={f}>
+                  {f}
+                </option>
+              ))}
+              <option value="__new">New folder…</option>
+            </select>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ---------- lock ---------- */
+
+function LockScreen({ title, onUnlock, compact }: { title: string; onUnlock: (p: string) => Promise<string | null>; compact?: boolean }) {
+  const [pass, setPass] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className={cn("flex flex-1 flex-col items-center justify-center gap-4 text-center", compact ? "py-6" : "py-20")}>
+      <Lock size={22} className="text-muted" />
+      <div className="flex flex-col gap-1">
+        <span className="text-[17px] font-medium">{title}</span>
+        <span className="text-muted text-[13px]">This note is locked. Its content is encrypted in your browser.</span>
+      </div>
+      <form
+        className="flex items-center gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setErr(await onUnlock(pass));
+          setBusy(false);
+        }}
+      >
+        <input
+          type="password"
+          autoComplete="off"
+          value={pass}
+          onChange={(e) => setPass(e.target.value)}
+          placeholder="Passphrase"
+          aria-label="Passphrase"
+          className="bg-ground border-line text-text rounded-full border px-4 py-2 text-[13px] outline-none"
+        />
+        <button type="submit" disabled={!pass || busy} className="bg-text text-ground cursor-pointer rounded-full border-0 px-4 py-2 text-[13px] font-medium disabled:opacity-50">
+          {busy ? "Unlocking…" : "Unlock"}
+        </button>
+      </form>
+      {err && <span className="text-accent text-[13px]">{err}</span>}
+    </div>
+  );
+}
+
+function LockPanel({
+  locked,
+  onLock,
+  onLockNow,
+  onRemove,
+  onClose,
+}: {
+  locked: boolean;
+  onLock: (p: string) => Promise<void>;
+  onLockNow: () => Promise<void>;
+  onRemove: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const [a, setA] = useState("");
+  const [b, setB] = useState("");
+  const [busy, setBusy] = useState(false);
+  const mismatch = b.length > 0 && a !== b;
+  return (
+    <div className="note-noprint border-border bg-inner/60 flex flex-wrap items-center gap-3 border-b px-4 py-3 text-[13px]">
+      {locked ? (
+        <>
+          <span className="text-muted">Locked with a passphrase. Unlocked in this tab only.</span>
+          <button type="button" className="tb text-text gap-1.5 text-[12px]" onClick={() => void onLockNow()}>
+            <Lock size={13} /> Lock now
+          </button>
+          <button type="button" className="tb text-accent text-[12px]" onClick={() => void onRemove()}>
+            Remove lock
+          </button>
+        </>
+      ) : (
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!a || a !== b) return;
+            setBusy(true);
+            await onLock(a);
+            setBusy(false);
+          }}
+        >
+          <span className="text-muted">Lock with a passphrase. It can&apos;t be recovered if you forget it.</span>
+          <input
+            type="password"
+            autoComplete="new-password"
+            value={a}
+            onChange={(e) => setA(e.target.value)}
+            placeholder="Passphrase"
+            aria-label="Passphrase"
+            className="bg-ground border-line text-text rounded-full border px-3 py-1.5 text-[13px] outline-none"
+          />
+          <input
+            type="password"
+            autoComplete="new-password"
+            value={b}
+            onChange={(e) => setB(e.target.value)}
+            placeholder="Repeat"
+            aria-label="Repeat passphrase"
+            className={cn("bg-ground text-text rounded-full border px-3 py-1.5 text-[13px] outline-none", mismatch ? "border-accent" : "border-line")}
+          />
+          <button type="submit" disabled={!a || a !== b || busy} className="bg-text text-ground cursor-pointer rounded-full border-0 px-3.5 py-1.5 text-[12px] font-medium disabled:opacity-50">
+            {busy ? "Locking…" : "Lock note"}
+          </button>
+        </form>
+      )}
+      <button type="button" className="tb ml-auto" aria-label="Close" onClick={onClose}>
+        <X size={14} />
+      </button>
+    </div>
+  );
+}
+
+/* ---------- history ---------- */
+
+function HistoryPanel({ noteId, stamp, onClose, onRestored }: { noteId: number; stamp: string; onClose: () => void; onRestored: () => Promise<void> }) {
+  const [versions, setVersions] = useState<VersionSummary[] | null>(null);
+  const [busy, setBusy] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    notesApi.versions(noteId).then((r) => live && setVersions(r.versions));
+    return () => {
+      live = false;
+    };
+  }, [noteId, stamp]);
+  return (
+    <aside aria-label="Version history" className="note-noprint border-border flex w-[280px] shrink-0 flex-col border-l">
+      <div className="flex items-center justify-between px-4 py-3">
+        <span className="lbl">History · last 30</span>
+        <button type="button" className="tb" aria-label="Close history" onClick={onClose}>
+          <X size={14} />
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3" style={{ scrollbarWidth: "thin" }}>
+        {!versions && <div className="text-muted px-2 text-[13px]">Loading…</div>}
+        {versions?.map((v, i) => (
+          <div key={v.id} className="hover:bg-inner flex flex-col gap-1 rounded-[12px] px-2.5 py-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[13px]">
+                {new Date(v.createdAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+              </span>
+              {i === 0 ? (
+                <span className="text-faint font-mono text-[10px]">current</span>
+              ) : (
+                <button
+                  type="button"
+                  className="tb text-[11px]"
+                  disabled={busy !== null}
+                  onClick={async () => {
+                    setBusy(v.id);
+                    await notesApi.restoreVersion(noteId, v.id);
+                    await onRestored();
+                    setBusy(null);
+                  }}
+                >
+                  {busy === v.id ? "Restoring…" : "Restore"}
+                </button>
+              )}
+            </div>
+            <span className={cn("font-mono text-[10px]", v.createdBy === "claude_mcp" ? "text-violet" : "text-faint")}>
+              edited by {actorLabel(v.createdBy)}
+            </span>
+            <span className="text-muted line-clamp-2 text-[12px]">{v.snippet || "Empty"}</span>
+          </div>
+        ))}
+      </div>
+    </aside>
+  );
+}

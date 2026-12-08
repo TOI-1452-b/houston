@@ -10,5 +10,6 @@ export const PALETTE_ACTIONS: PaletteAction[] = [
   { label: "New task", href: "/projects?new=1", module: "projects" },
   { label: "Upload PDF", href: "/reading?upload=1", module: "reading" },
   { label: "Add RSS source", href: "/assistant#sources", module: "news" },
+  { label: "New note", href: "/notes?new=1", module: "notes", keywords: "write jot" },
   { label: "Send test WhatsApp message", href: "/settings#notifications", module: "reminders" },
 ];

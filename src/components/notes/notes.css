@@ -1,0 +1,550 @@
+/* Notes editor styles (VITA-133). Dark tokens from globals.css. */
+@layer components {
+
+.note-editor .ProseMirror {
+  outline: none;
+  color: var(--color-text-soft);
+  font-size: 15px;
+  line-height: 1.6;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 200px;
+  padding-bottom: 40px;
+}
+.note-editor.compact .ProseMirror {
+  min-height: 80px;
+  font-size: 14px;
+  gap: 6px;
+  padding-bottom: 8px;
+}
+.note-editor .ProseMirror > * {
+  margin: 0;
+}
+.note-editor .ProseMirror p {
+  max-width: 75ch;
+}
+.note-editor .ProseMirror h1 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--color-text);
+  margin-top: 8px;
+}
+.note-editor .ProseMirror h2 {
+  font-size: 19px;
+  font-weight: 500;
+  color: var(--color-text);
+  margin-top: 6px;
+}
+.note-editor .ProseMirror h3 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+.note-editor .ProseMirror h1,
+.note-editor .ProseMirror h2,
+.note-editor .ProseMirror h3 {
+  position: relative;
+}
+.note-editor .heading-toggle {
+  position: absolute;
+  left: -26px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-faint);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+  padding: 0;
+}
+.note-editor .ProseMirror :is(h1, h2, h3):hover .heading-toggle,
+.note-editor .heading-toggle[data-collapsed="true"],
+.note-editor .heading-toggle:focus-visible {
+  opacity: 1;
+}
+.note-editor .heading-toggle:hover {
+  background: var(--color-chip);
+  color: var(--color-text);
+}
+.note-editor .heading-toggle svg {
+  transition: transform 0.15s;
+}
+.note-editor .heading-toggle[data-collapsed="true"] svg {
+  transform: rotate(-90deg);
+}
+.note-editor .ProseMirror .collapsed-hidden {
+  display: none !important;
+}
+.note-editor .ProseMirror [data-collapsed="true"]::after {
+  content: " …";
+  color: var(--color-faint);
+}
+
+.note-editor .ProseMirror a:not(.item-chip) {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-decoration-color: var(--color-faint);
+  text-underline-offset: 3px;
+}
+.note-editor .ProseMirror code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--color-inner);
+  border-radius: 6px;
+  padding: 1px 5px;
+}
+.note-editor .ProseMirror pre {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  background: var(--color-inner);
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  padding: 12px 14px;
+  white-space: pre-wrap;
+  color: var(--color-text);
+}
+.note-editor .ProseMirror pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+}
+.note-editor .ProseMirror blockquote {
+  border-left: 2px solid var(--color-border-strong);
+  padding-left: 14px;
+  color: var(--color-muted);
+}
+.note-editor .ProseMirror hr {
+  border: 0;
+  border-top: 1px solid var(--color-line);
+  margin: 8px 0;
+}
+.note-editor .ProseMirror mark {
+  color: inherit;
+  border-radius: 4px;
+  padding: 0 3px;
+  background: rgba(224, 181, 103, 0.24);
+}
+.note-editor .ProseMirror mark[data-color="yellow"] {
+  background: rgba(224, 181, 103, 0.24);
+}
+.note-editor .ProseMirror mark[data-color="coral"] {
+  background: rgba(240, 138, 110, 0.22);
+}
+.note-editor .ProseMirror mark[data-color="green"] {
+  background: rgba(141, 184, 169, 0.22);
+}
+.note-editor .ProseMirror mark[data-color="blue"] {
+  background: rgba(127, 166, 217, 0.24);
+}
+.note-editor .ProseMirror mark[data-color="violet"] {
+  background: rgba(168, 155, 224, 0.24);
+}
+.note-editor .ProseMirror .hashtag {
+  color: var(--color-blue);
+}
+
+/* Lists */
+.note-editor .ProseMirror ul,
+.note-editor .ProseMirror ol {
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.note-editor .ProseMirror ul {
+  list-style: disc;
+}
+.note-editor .ProseMirror ol {
+  list-style: decimal;
+}
+.note-editor .ProseMirror ul[data-type="dashedList"] {
+  list-style: none;
+}
+.note-editor .ProseMirror ul[data-type="dashedList"] > li {
+  position: relative;
+}
+.note-editor .ProseMirror ul[data-type="dashedList"] > li::before {
+  content: "–";
+  position: absolute;
+  left: -16px;
+  color: var(--color-muted);
+}
+.note-editor .ProseMirror li > p {
+  margin: 0;
+}
+.note-editor .ProseMirror li::marker {
+  color: var(--color-muted);
+}
+
+/* Checklist: round checkboxes */
+.note-editor .ProseMirror ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+  gap: 4px;
+}
+.note-editor .ProseMirror ul[data-type="taskList"] ul[data-type="taskList"] {
+  padding-left: 28px;
+  margin-top: 4px;
+}
+.note-editor .ProseMirror ul[data-type="taskList"] > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.note-editor .ProseMirror ul[data-type="taskList"] > li > label {
+  flex-shrink: 0;
+  margin-top: 3px;
+  user-select: none;
+  display: flex;
+}
+.note-editor .ProseMirror ul[data-type="taskList"] > li > div {
+  flex: 1;
+  min-width: 0;
+}
+.round-check,
+.note-editor .ProseMirror ul[data-type="taskList"] > li input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border-radius: 999px;
+  border: 1.5px solid var(--color-faint);
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.round-check:hover,
+.note-editor .ProseMirror ul[data-type="taskList"] > li input[type="checkbox"]:hover {
+  border-color: var(--color-text);
+}
+.round-check:checked,
+.note-editor .ProseMirror ul[data-type="taskList"] > li input[type="checkbox"]:checked {
+  background: var(--color-text);
+  border-color: var(--color-text);
+}
+.round-check:checked::after,
+.note-editor .ProseMirror ul[data-type="taskList"] > li input[type="checkbox"]:checked::after {
+  content: "";
+  width: 8px;
+  height: 4px;
+  border-left: 1.6px solid var(--color-ground);
+  border-bottom: 1.6px solid var(--color-ground);
+  transform: translateY(-1px) rotate(-45deg);
+}
+.round-check:focus-visible,
+.note-editor .ProseMirror ul[data-type="taskList"] > li input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
+}
+.note-editor .ProseMirror ul[data-type="taskList"] > li[data-checked="true"] > div {
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+
+/* Tables */
+.note-editor .ProseMirror .tableWrapper {
+  overflow-x: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  margin: 0;
+}
+.note-editor .ProseMirror table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  font-size: 13px;
+  margin: 0;
+  overflow: hidden;
+}
+.note-editor .ProseMirror td,
+.note-editor .ProseMirror th {
+  border-right: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
+  padding: 8px 12px;
+  vertical-align: top;
+  position: relative;
+  min-width: 60px;
+  text-align: left;
+}
+.note-editor .ProseMirror tr:last-child td {
+  border-bottom: 0;
+}
+.note-editor .ProseMirror td:last-child,
+.note-editor .ProseMirror th:last-child {
+  border-right: 0;
+}
+.note-editor .ProseMirror th {
+  background: #1c1c1b;
+  color: var(--color-muted);
+  font-weight: 500;
+}
+.note-editor .ProseMirror .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(127, 166, 217, 0.14);
+  pointer-events: none;
+}
+.note-editor .ProseMirror .column-resize-handle {
+  position: absolute;
+  right: -2px;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--color-blue);
+  pointer-events: none;
+}
+.note-editor .ProseMirror.resize-cursor {
+  cursor: col-resize;
+}
+
+/* Images, files, item links */
+.note-editor .ProseMirror img {
+  max-width: 100%;
+  border-radius: 14px;
+  border: 1px solid var(--color-line);
+}
+.note-editor .ProseMirror img.ProseMirror-selectednode,
+.note-editor .ProseMirror .ProseMirror-selectednode > .note-block {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
+}
+.item-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: var(--color-chip);
+  color: var(--color-text);
+  font-size: 0.9em;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+.item-chip::before {
+  content: attr(data-kind);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+.item-chip:hover {
+  background: #2a2a28;
+}
+.file-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--color-inner);
+  color: var(--color-text);
+  text-decoration: none;
+  font-size: 13px;
+  max-width: 420px;
+}
+.file-chip:hover {
+  border-color: var(--color-border-strong);
+}
+
+.note-editor .ProseMirror p.is-empty:first-child::before,
+.note-editor .ProseMirror .is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--color-faint);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Blocks (diagram, sketch) */
+.note-block {
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #121211;
+}
+.note-block-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--color-line);
+  flex-wrap: wrap;
+}
+.tb {
+  all: unset;
+  cursor: pointer;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: #c9c6be;
+}
+.tb:hover {
+  background: var(--color-chip);
+  color: var(--color-text);
+}
+.tb[aria-pressed="true"] {
+  background: var(--color-chip);
+  color: var(--color-text);
+}
+.tb:focus-visible {
+  outline: 2px solid var(--color-blue);
+}
+.tb:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* React Flow, dark */
+.notes-flow {
+  color-scheme: dark;
+  --xy-background-color: #121211;
+  --xy-edge-stroke: #9b9890;
+  --xy-edge-stroke-selected: #edebe6;
+  --xy-edge-stroke-width: 1.5;
+  --xy-connectionline-stroke: #9b9890;
+  --xy-handle-background-color: #34342f;
+  --xy-handle-border-color: #9b9890;
+  --xy-selection-background-color: rgba(127, 166, 217, 0.1);
+  --xy-selection-border: 1px dashed #7fa6d9;
+  --xy-minimap-background-color: #161615;
+  --xy-minimap-mask-background-color: rgba(15, 15, 14, 0.6);
+  --xy-minimap-node-background-color: #34342f;
+  --xy-controls-button-background-color: #1e1e1c;
+  --xy-controls-button-border-color: #262624;
+  --xy-controls-button-color: #c9c6be;
+}
+.notes-flow .react-flow__handle {
+  width: 8px;
+  height: 8px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.notes-flow .react-flow__node:hover .react-flow__handle,
+.notes-flow .react-flow__node.selected .react-flow__handle,
+.notes-flow.connecting .react-flow__handle {
+  opacity: 1;
+}
+.notes-flow .react-flow__attribution {
+  display: none;
+}
+.notes-flow .react-flow__node:focus-visible {
+  outline: none;
+}
+.notes-flow .react-flow__node:focus-visible > div {
+  box-shadow: 0 0 0 2px var(--color-blue);
+}
+
+/* Sketch */
+.sketch-canvas {
+  touch-action: none;
+  display: block;
+  width: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Floating menus (slash, @, popovers) */
+.notes-menu {
+  position: fixed;
+  z-index: 50;
+  min-width: 240px;
+  max-width: 320px;
+  max-height: 320px;
+  overflow-y: auto;
+  background: #1a1a19;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  font-size: 13px;
+  color: var(--color-text);
+  scrollbar-width: thin;
+}
+.notes-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.notes-menu-item[aria-selected="true"],
+.notes-menu-item:hover {
+  background: var(--color-chip);
+}
+
+/* Print / PDF export: only the note content. */
+@media print {
+  @page {
+    margin: 16mm;
+  }
+  html,
+  body,
+  .h-dvh,
+  #content,
+  .notes-shell,
+  .notes-editor-card,
+  .notes-editor-scroll {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+    border: 0 !important;
+  }
+  header,
+  .notes-list,
+  .note-toolbar,
+  .note-noprint,
+  .note-block-bar,
+  .heading-toggle {
+    display: none !important;
+  }
+  .note-print,
+  .note-print * {
+    color: #111 !important;
+  }
+  .note-print .note-block {
+    background: #fff !important;
+    break-inside: avoid;
+  }
+}
+
+}
+
+/* Outside the layer so it beats the global :focus-visible ring (the editor body is a text field, not a control). */
+.note-editor .ProseMirror:focus-visible,
+.sketch-canvas:focus-visible {
+  outline: none;
+}
