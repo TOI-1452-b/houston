@@ -1,6 +1,7 @@
 // Module seed steps. Each must be idempotent. Register one line per module.
+import { seedAnalytics } from "./analytics";
+import { seedNews } from "./news";
+
 export type SeedFn = (opts: { sample: boolean }) => Promise<void>;
 
-import { seedAnalytics } from "./analytics";
-
-export const moduleSeeds: SeedFn[] = [seedAnalytics];
+export const moduleSeeds: SeedFn[] = [seedAnalytics, seedNews];
