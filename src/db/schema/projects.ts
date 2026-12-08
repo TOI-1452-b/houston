@@ -10,10 +10,18 @@ export const projects = pgTable("projects", {
   name: text("name").notNull(),
   description: text("description"),
   status: projectStatus("status").notNull().default("planning"),
-  progress: integer("progress"), // 0..100, null = not tracked
+  /** Manual progress override 0..100. null = computed from milestones (done / all). */
+  progress: integer("progress"),
+  /** true = status was set by hand; the at-risk rule leaves it alone. */
+  statusManual: boolean("status_manual").notNull().default(false),
+  /** Status to restore when an automatic at-risk flag clears. */
+  statusBeforeRisk: projectStatus("status_before_risk"),
+  archivedAt: timestamp("archived_at"),
   sort: integer("sort").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  createdBy: actorEnum("created_by").notNull().default("user"),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  updatedBy: actorEnum("updated_by").notNull().default("user"),
 });
 
 export const milestones = pgTable(
@@ -89,9 +97,17 @@ export const activity = pgTable(
   {
     id: serial("id").primaryKey(),
     projectId: integer("project_id").references(() => projects.id, { onDelete: "cascade" }),
+    taskId: integer("task_id"),
+    milestoneId: integer("milestone_id"),
+    /** project | task | milestone | checklist */
+    entity: text("entity"),
+    /** Changed field, e.g. status, due, start, completed, target. */
+    field: text("field"),
+    oldValue: text("old_value"),
+    newValue: text("new_value"),
     text: text("text").notNull(),
     actor: actorEnum("actor").notNull().default("user"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (t) => [index("activity_created_idx").on(t.createdAt)],
+  (t) => [index("activity_created_idx").on(t.createdAt), index("activity_project_idx").on(t.projectId)],
 );

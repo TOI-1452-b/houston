@@ -1,0 +1,518 @@
+"use client";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { cn } from "@/lib/cn";
+import { STATUS_LABEL, TASK_STATUSES, dueInfo, type TaskStatus } from "@/server/projects/rules";
+import { PRIORITY_COLOR, PRIORITY_LABEL } from "./format";
+import type { BoardTask } from "./types";
+
+type Drag = {
+  id: number;
+  mode: "pointer" | "keyboard";
+  fromStatus: TaskStatus;
+  fromIndex: number;
+  status: TaskStatus;
+  index: number;
+  x: number;
+  y: number;
+  offX: number;
+  offY: number;
+  w: number;
+};
+
+type Pending = {
+  id: number;
+  pointerId: number;
+  type: string;
+  sx: number;
+  sy: number;
+  el: HTMLElement;
+  timer: ReturnType<typeof setTimeout> | null;
+};
+
+/**
+ * Kanban board (VITA-99). Drag & drop with mouse, touch (long-press) and keyboard
+ * (Space picks up, arrows move, Space drops, Esc cancels) with screen reader announcements.
+ * `onMove(id, status, index)` gets the index among the column's visible cards (filters applied).
+ */
+export function Board({
+  tasks,
+  visible,
+  selectedId,
+  tz,
+  now,
+  onOpen,
+  onMove,
+  onAdd,
+}: {
+  tasks: BoardTask[];
+  visible: (t: BoardTask) => boolean;
+  selectedId: number | null;
+  tz: string;
+  now: Date;
+  onOpen: (id: number) => void;
+  onMove: (id: number, status: TaskStatus, index: number) => void;
+  onAdd: (status: TaskStatus, title: string) => Promise<boolean>;
+}) {
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [announce, setAnnounce] = useState("");
+  const dragRef = useRef<Drag | null>(null);
+  const pending = useRef<Pending | null>(null);
+  const suppressClick = useRef(false);
+  const colRefs = useRef<Partial<Record<TaskStatus, HTMLElement | null>>>({});
+  const focusAfter = useRef<number | null>(null);
+
+  const setD = useCallback((d: Drag | null) => {
+    dragRef.current = d;
+    setDrag(d);
+  }, []);
+
+  const column = useCallback(
+    (s: TaskStatus, excludeId?: number) =>
+      tasks.filter((t) => t.status === s && visible(t) && t.id !== excludeId).sort((a, b) => a.position - b.position || a.id - b.id),
+    [tasks, visible],
+  );
+
+  const title = (id: number) => tasks.find((t) => t.id === id)?.title ?? "Task";
+
+  /* ---------- pointer (mouse + touch) ---------- */
+
+  const hitTest = useCallback((x: number, y: number): { status: TaskStatus; index: number } | null => {
+    for (const s of TASK_STATUSES) {
+      const el = colRefs.current[s];
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      if (x >= r.left && x <= r.right && y >= r.top - 40 && y <= r.bottom + 40) {
+        const cards = [...el.querySelectorAll<HTMLElement>("[data-card]:not([data-dragging])")];
+        const index = cards.filter((c) => {
+          const cr = c.getBoundingClientRect();
+          return cr.top + cr.height / 2 < y;
+        }).length;
+        return { status: s, index };
+      }
+    }
+    return null;
+  }, []);
+
+  const preventTouchScroll = useCallback((e: TouchEvent) => {
+    if (dragRef.current) e.preventDefault();
+  }, []);
+
+  // Handlers are stable via refs so add/removeEventListener match.
+  const handlers = useRef({ move: (e: PointerEvent) => void e, up: (e: PointerEvent) => void e, cancel: () => {} });
+  const onPointerMove = useCallback((e: PointerEvent) => handlers.current.move(e), []);
+  const onPointerUp = useCallback((e: PointerEvent) => handlers.current.up(e), []);
+  const onPointerCancel = useCallback(() => handlers.current.cancel(), []);
+
+  const cleanup = useCallback(() => {
+    const p = pending.current;
+    if (p?.timer) clearTimeout(p.timer);
+    p?.el.removeEventListener("touchmove", preventTouchScroll);
+    pending.current = null;
+    window.removeEventListener("pointermove", onPointerMove);
+    window.removeEventListener("pointerup", onPointerUp);
+    window.removeEventListener("pointercancel", onPointerCancel);
+  }, [preventTouchScroll, onPointerMove, onPointerUp, onPointerCancel]);
+
+  const begin = useCallback(
+    (x: number, y: number) => {
+      const p = pending.current;
+      if (!p) return;
+      const t = tasks.find((k) => k.id === p.id);
+      if (!t) return;
+      const r = p.el.getBoundingClientRect();
+      const fromIndex = column(t.status).findIndex((k) => k.id === t.id);
+      setD({
+        id: t.id,
+        mode: "pointer",
+        fromStatus: t.status,
+        fromIndex: Math.max(0, fromIndex),
+        status: t.status,
+        index: Math.max(0, fromIndex),
+        x,
+        y,
+        offX: p.sx - r.left,
+        offY: p.sy - r.top,
+        w: r.width,
+      });
+      if (p.type === "touch") navigator.vibrate?.(10);
+      setAnnounce(`Picked up ${t.title}.`);
+    },
+    [tasks, column, setD],
+  );
+
+  useEffect(() => {
+    handlers.current.move = (e: PointerEvent) => {
+      const p = pending.current;
+      if (!p || e.pointerId !== p.pointerId) return;
+      const d = dragRef.current;
+      if (!d) {
+        const dist = Math.hypot(e.clientX - p.sx, e.clientY - p.sy);
+        if (p.type === "touch") {
+          if (dist > 8) cleanup(); // a scroll, not a long-press
+        } else if (dist > 5) begin(e.clientX, e.clientY);
+        return;
+      }
+      e.preventDefault();
+      const hit = hitTest(e.clientX, e.clientY);
+      setD({ ...d, x: e.clientX, y: e.clientY, ...(hit ?? {}) });
+      // Auto-scroll the left pane near its edges.
+      const scroller = p.el.closest<HTMLElement>("[data-scroll-root]");
+      if (scroller) {
+        const r = scroller.getBoundingClientRect();
+        if (e.clientY < r.top + 48) scroller.scrollBy(0, -14);
+        else if (e.clientY > r.bottom - 48) scroller.scrollBy(0, 14);
+      }
+    };
+    handlers.current.up = (e: PointerEvent) => {
+      const p = pending.current;
+      if (!p || e.pointerId !== p.pointerId) return;
+      const d = dragRef.current;
+      cleanup();
+      if (!d) return;
+      suppressClick.current = true;
+      setTimeout(() => (suppressClick.current = false), 0);
+      setD(null);
+      if (d.status !== d.fromStatus || d.index !== d.fromIndex) {
+        onMove(d.id, d.status, d.index);
+        setAnnounce(`${title(d.id)} moved to ${STATUS_LABEL[d.status]}, position ${d.index + 1}.`);
+      } else setAnnounce("Dropped in place.");
+    };
+    handlers.current.cancel = () => {
+      cleanup();
+      if (dragRef.current) setAnnounce("Move cancelled.");
+      setD(null);
+    };
+  });
+
+  const onCardPointerDown = (e: React.PointerEvent<HTMLElement>, id: number) => {
+    if (e.button !== 0 || dragRef.current?.mode === "keyboard") return;
+    cleanup();
+    const el = e.currentTarget;
+    const p: Pending = { id, pointerId: e.pointerId, type: e.pointerType, sx: e.clientX, sy: e.clientY, el, timer: null };
+    pending.current = p;
+    if (e.pointerType === "touch") {
+      el.addEventListener("touchmove", preventTouchScroll, { passive: false });
+      p.timer = setTimeout(() => begin(p.sx, p.sy), 350);
+    }
+    window.addEventListener("pointermove", onPointerMove, { passive: false });
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerCancel);
+  };
+
+  useEffect(() => () => cleanup(), [cleanup]);
+
+  // Esc cancels a pointer drag too.
+  useEffect(() => {
+    if (drag?.mode !== "pointer") return;
+    const k = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        handlers.current.cancel();
+      }
+    };
+    window.addEventListener("keydown", k, true);
+    return () => window.removeEventListener("keydown", k, true);
+  }, [drag?.mode]);
+
+  /* ---------- keyboard ---------- */
+
+  const describe = (s: TaskStatus, index: number, id: number) =>
+    `${STATUS_LABEL[s]}, position ${index + 1} of ${column(s, id).length + 1}.`;
+
+  const onCardKeyDown = (e: React.KeyboardEvent<HTMLElement>, t: BoardTask) => {
+    const d = dragRef.current;
+    if (d && d.mode === "keyboard" && d.id === t.id) {
+      const cols = TASK_STATUSES;
+      let { status, index } = d;
+      if (e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        setD(null);
+        focusAfter.current = t.id;
+        if (status !== d.fromStatus || index !== d.fromIndex) {
+          onMove(t.id, status, index);
+          setAnnounce(`Dropped ${t.title} in ${describe(status, index, t.id)}`);
+        } else setAnnounce(`Dropped ${t.title} in its original place.`);
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setD(null);
+        focusAfter.current = t.id;
+        setAnnounce(`Move cancelled. ${t.title} is back in ${STATUS_LABEL[d.fromStatus]}.`);
+        return;
+      }
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        const ci = cols.indexOf(status) + (e.key === "ArrowLeft" ? -1 : 1);
+        if (ci < 0 || ci >= cols.length) return e.preventDefault();
+        status = cols[ci];
+        index = Math.min(index, column(status, t.id).length);
+      } else if (e.key === "ArrowUp") index = Math.max(0, index - 1);
+      else if (e.key === "ArrowDown") index = Math.min(column(status, t.id).length, index + 1);
+      else return;
+      e.preventDefault();
+      focusAfter.current = t.id;
+      setD({ ...d, status, index });
+      setAnnounce(describe(status, index, t.id));
+      return;
+    }
+    if (e.key === " ") {
+      e.preventDefault();
+      const fromIndex = column(t.status).findIndex((k) => k.id === t.id);
+      setD({ id: t.id, mode: "keyboard", fromStatus: t.status, fromIndex, status: t.status, index: fromIndex, x: 0, y: 0, offX: 0, offY: 0, w: 0 });
+      setAnnounce(`Picked up ${t.title}. ${describe(t.status, fromIndex, t.id)} Use arrow keys to move, Space to drop, Escape to cancel.`);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      onOpen(t.id);
+    }
+  };
+
+  // Keep focus on the card while it moves between columns.
+  useLayoutEffect(() => {
+    if (focusAfter.current == null) return;
+    const el = document.querySelector<HTMLElement>(`[data-card-id="${focusAfter.current}"]`);
+    focusAfter.current = null;
+    el?.focus();
+  });
+
+  /* ---------- render ---------- */
+
+  const kb = drag?.mode === "keyboard" ? drag : null;
+  const ptr = drag?.mode === "pointer" ? drag : null;
+  const dragged = drag ? tasks.find((t) => t.id === drag.id) : null;
+
+  const cardsFor = (s: TaskStatus) => {
+    if (!kb) return column(s);
+    const list = column(s, kb.id);
+    if (kb.status === s && dragged) list.splice(kb.index, 0, dragged);
+    return list;
+  };
+
+  return (
+    <>
+      <p id="board-dnd-help" className="sr-only">
+        Press Space to pick up a card, arrow keys to move it, Space to drop, Escape to cancel. Enter opens the details.
+      </p>
+      <div className="sr-only" aria-live="assertive">
+        {announce}
+      </div>
+      <div className="grid grid-cols-[repeat(4,minmax(200px,1fr))] gap-2.5 overflow-x-auto pb-1">
+        {TASK_STATUSES.map((s) => {
+          const cards = cardsFor(s);
+          const isOver = (ptr && ptr.status === s) || (kb && kb.status === s);
+          let indicatorAt = -1;
+          if (ptr && ptr.status === s) indicatorAt = ptr.index;
+          let nonDragIdx = 0;
+          return (
+            <div
+              key={s}
+              ref={(el) => {
+                colRefs.current[s] = el;
+              }}
+              className={cn(
+                "flex min-h-[300px] flex-col gap-2 rounded-[18px] border border-dashed p-2.5 transition-colors duration-150",
+                isOver ? "border-[#5E5D59] bg-[#1C1C1B]" : "border-transparent bg-[#121211]",
+              )}
+            >
+              <div className="flex items-center justify-between px-1 pt-0.5 pb-1">
+                <span className="lbl text-[#C9C6BE]">{STATUS_LABEL[s]}</span>
+                <span className="text-muted font-mono text-[11px]">{cards.filter((c) => !(ptr && c.id === ptr.id && ptr.status !== s)).length}</span>
+              </div>
+              <ul role="list" aria-label={`${STATUS_LABEL[s]}, ${cards.length} tasks`} className="-mx-1 my-0 flex max-h-[560px] list-none flex-col gap-2 overflow-y-auto overscroll-contain p-1">
+                {cards.map((t) => {
+                  const isDragged = drag?.id === t.id;
+                  const showIndicator = ptr && !isDragged && nonDragIdx === indicatorAt;
+                  if (!isDragged || !ptr) nonDragIdx++;
+                  return (
+                    <li key={t.id} className="flex flex-col gap-2">
+                      {showIndicator && <Indicator />}
+                      <Card
+                        t={t}
+                        tz={tz}
+                        now={now}
+                        selected={selectedId === t.id}
+                        dragging={isDragged && !!ptr}
+                        lifted={isDragged && !!kb}
+                        onPointerDown={(e) => onCardPointerDown(e, t.id)}
+                        onKeyDown={(e) => onCardKeyDown(e, t)}
+                        onClick={() => {
+                          if (suppressClick.current || drag) return;
+                          onOpen(t.id);
+                        }}
+                      />
+                    </li>
+                  );
+                })}
+                {ptr && ptr.status === s && indicatorAt >= nonDragIdx && (
+                  <li>
+                    <Indicator />
+                  </li>
+                )}
+              </ul>
+              <AddInline status={s} onAdd={onAdd} />
+            </div>
+          );
+        })}
+      </div>
+      {ptr && dragged && (
+        <div
+          aria-hidden
+          className="pointer-events-none fixed z-50"
+          style={{ left: ptr.x - ptr.offX, top: ptr.y - ptr.offY, width: ptr.w }}
+        >
+          <CardBody t={dragged} tz={tz} now={now} className="scale-[1.03] rotate-[1.5deg] border-[#5E5D59] shadow-[0_18px_40px_rgba(0,0,0,.55)]" />
+        </div>
+      )}
+    </>
+  );
+}
+
+function Indicator() {
+  return <span aria-hidden className="bg-text block h-0.5 rounded-full opacity-80" />;
+}
+
+function Card({
+  t,
+  tz,
+  now,
+  selected,
+  dragging,
+  lifted,
+  onPointerDown,
+  onKeyDown,
+  onClick,
+}: {
+  t: BoardTask;
+  tz: string;
+  now: Date;
+  selected: boolean;
+  dragging: boolean;
+  lifted: boolean;
+  onPointerDown: (e: React.PointerEvent<HTMLElement>) => void;
+  onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void;
+  onClick: () => void;
+}) {
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      data-card
+      data-card-id={t.id}
+      data-dragging={dragging ? "" : undefined}
+      aria-roledescription="draggable task"
+      aria-describedby="board-dnd-help"
+      aria-pressed={lifted || undefined}
+      aria-label={`${t.title}${t.status === "done" ? ", done" : ""}`}
+      onPointerDown={onPointerDown}
+      onKeyDown={onKeyDown}
+      onClick={onClick}
+      onContextMenu={(e) => e.preventDefault()}
+      className="cursor-grab touch-manipulation outline-none select-none [-webkit-touch-callout:none] focus-visible:rounded-[14px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EDEBE6] active:cursor-grabbing"
+    >
+      <CardBody
+        t={t}
+        tz={tz}
+        now={now}
+        className={cn(
+          selected ? "border-text" : "border-transparent",
+          dragging && "opacity-45",
+          lifted && "-translate-y-0.5 scale-[1.02] border-[#5E5D59] shadow-[0_14px_32px_rgba(0,0,0,.5)]",
+        )}
+      />
+    </div>
+  );
+}
+
+function CardBody({ t, tz, now, className }: { t: BoardTask; tz: string; now: Date; className?: string }) {
+  const due = dueInfo(
+    { dueAt: t.dueAt ? new Date(t.dueAt) : null, dueHasTime: t.dueHasTime, status: t.status, completedAt: t.completedAt ? new Date(t.completedAt) : null },
+    now,
+    tz,
+  );
+  const done = t.status === "done";
+  return (
+    <div
+      className={cn(
+        "bg-inner flex w-full flex-col gap-2 rounded-[14px] border px-3.5 py-3 transition-[transform,border-color,opacity] duration-150 ease-out hover:-translate-y-px hover:border-[#34342F]",
+        done && "opacity-75",
+        className,
+      )}
+    >
+      <span className={cn("text-[13px] leading-[1.4]", done ? "text-muted line-through" : "text-text")}>{t.title}</span>
+      <span className="flex flex-wrap items-center gap-1.5">
+        <span
+          className="h-[7px] w-[7px] rounded-full"
+          style={{ background: PRIORITY_COLOR[t.priority] }}
+          title={`Priority: ${PRIORITY_LABEL[t.priority]}`}
+          aria-label={`Priority ${PRIORITY_LABEL[t.priority]}`}
+        />
+        {due.kind !== "none" && (
+          <span
+            className={cn(
+              "rounded-full px-[7px] py-px font-mono text-[10px]",
+              due.kind === "overdue"
+                ? "text-accent bg-[rgba(229,96,63,.16)]"
+                : due.kind === "today"
+                  ? "bg-[rgba(224,181,103,.16)] text-[#E0B567]"
+                  : "text-muted bg-line",
+            )}
+          >
+            {due.label}
+          </span>
+        )}
+        {t.milestoneName && (
+          <span className="bg-line text-muted max-w-[140px] truncate rounded-full px-[7px] py-px font-mono text-[10px]">{t.milestoneName}</span>
+        )}
+        {t.checklistTotal > 0 && (
+          <span className="text-faint font-mono text-[10px]">
+            {t.checklistDone}/{t.checklistTotal}
+          </span>
+        )}
+        {t.createdBy === "claude_mcp" && <span className="text-faint ml-auto font-mono text-[10px]">✦ Claude</span>}
+      </span>
+    </div>
+  );
+}
+
+function AddInline({ status, onAdd }: { status: TaskStatus; onAdd: (s: TaskStatus, title: string) => Promise<boolean> }) {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
+  if (!open)
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        className="text-faint hover:text-text mt-auto cursor-pointer rounded-full px-1.5 py-2 text-left text-[13px] transition-colors"
+      >
+        + Add
+      </button>
+    );
+  return (
+    <input
+      ref={ref}
+      autoFocus
+      value={value}
+      disabled={busy}
+      aria-label={`New task in ${STATUS_LABEL[status]}`}
+      placeholder="Title, Enter saves"
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={() => !value.trim() && setOpen(false)}
+      onKeyDown={async (e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          setValue("");
+          setOpen(false);
+        }
+        if (e.key === "Enter" && value.trim()) {
+          setBusy(true);
+          const ok = await onAdd(status, value.trim());
+          setBusy(false);
+          if (ok) setValue("");
+          requestAnimationFrame(() => ref.current?.focus());
+        }
+      }}
+      className="bg-ground border-line text-text mt-auto w-full rounded-xl border px-3 py-2 text-[13px] outline-none focus:border-[#34342F]"
+    />
+  );
+}
