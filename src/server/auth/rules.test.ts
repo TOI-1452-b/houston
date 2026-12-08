@@ -1,0 +1,64 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { decide, devBypass, isPublicPath, safeNext } from "./rules";
+
+describe("decide", () => {
+  it("keeps /mcp, /api/health and /api/auth outside session auth", () => {
+    for (const p of ["/mcp", "/api/health", "/api/auth/sign-in/email"]) {
+      expect(isPublicPath(p)).toBe(true);
+      expect(decide(p, "none", true)).toEqual({ action: "allow" });
+      expect(decide(p, "none", false)).toEqual({ action: "allow" });
+    }
+  });
+
+  it("sends everyone to /setup before setup is done", () => {
+    expect(decide("/", "none", false)).toEqual({ action: "redirect", to: "/login?next=/setup" });
+    expect(decide("/news", "bootstrap", false)).toEqual({ action: "redirect", to: "/setup" });
+    expect(decide("/setup", "none", false)).toEqual({ action: "redirect", to: "/login?next=/setup" });
+    expect(decide("/setup", "bootstrap", false)).toEqual({ action: "allow" });
+    expect(decide("/setup", "owner", false)).toEqual({ action: "allow" });
+  });
+
+  it("gives the bootstrap account 403 on every API", () => {
+    expect(decide("/api/search", "bootstrap", false)).toEqual({ action: "deny", status: 403 });
+    expect(decide("/api/search", "bootstrap", true)).toEqual({ action: "deny", status: 403 });
+    expect(decide("/projects", "bootstrap", true)).toEqual({ action: "deny", status: 403 });
+  });
+
+  it("requires a session for pages and APIs after setup", () => {
+    expect(decide("/", "none", true)).toEqual({ action: "redirect", to: "/login" });
+    expect(decide("/projects/3", "none", true, "?tab=x")).toEqual({
+      action: "redirect",
+      to: "/login?next=%2Fprojects%2F3%3Ftab%3Dx",
+    });
+    expect(decide("/api/search", "none", true)).toEqual({ action: "deny", status: 401 });
+    expect(decide("/api/search", "owner", true)).toEqual({ action: "allow" });
+    expect(decide("/settings", "owner", true)).toEqual({ action: "allow" });
+  });
+
+  it("hides /setup after setup and skips /login for the owner", () => {
+    expect(decide("/setup", "owner", true)).toEqual({ action: "deny", status: 404 });
+    expect(decide("/setup", "none", true)).toEqual({ action: "deny", status: 404 });
+    expect(decide("/login", "owner", true)).toEqual({ action: "redirect", to: "/" });
+  });
+});
+
+describe("safeNext", () => {
+  it("only allows relative same-site paths", () => {
+    expect(safeNext("/projects")).toBe("/projects");
+    expect(safeNext("//evil.com")).toBe("/");
+    expect(safeNext("https://evil.com")).toBe("/");
+    expect(safeNext("/\\evil.com")).toBe("/");
+    expect(safeNext(null, "/setup")).toBe("/setup");
+  });
+});
+
+describe("devBypass", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it("never applies in production", () => {
+    vi.stubEnv("DEV_AUTH_BYPASS", "true");
+    vi.stubEnv("NODE_ENV", "production");
+    expect(devBypass()).toBe(false);
+    vi.stubEnv("NODE_ENV", "development");
+    expect(devBypass()).toBe(true);
+  });
+});

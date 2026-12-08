@@ -1,0 +1,139 @@
+// Better Auth (VITA-93): one owner, verified email, 30-day sessions. Bootstrap `admin` only for /setup.
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import { nextCookies } from "better-auth/next-js";
+import { emailOTP, twoFactor, username } from "better-auth/plugins";
+import { passkey as passkeyPlugin } from "@better-auth/passkey";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { account, passkey, session, twoFactor as twoFactorTable, user, verification } from "@/db/schema";
+import { layoutMail, sendMail } from "./mail";
+import { BOOTSTRAP_EMAIL, BOOTSTRAP_USERNAME, getOwner, getSetupWindow, isSetupComplete, isSetupWindowOpen } from "./state";
+import { appUrl } from "./url";
+
+const prod = process.env.NODE_ENV === "production";
+const base = appUrl();
+
+/** email-otp routes we use; the plugin's other routes (OTP sign-in, OTP password reset) stay closed. */
+const ALLOWED_EMAIL_OTP_PATHS = new Set(["/email-otp/verify-email"]);
+
+const forbidden = (message: string) => new APIError("FORBIDDEN", { message });
+
+export const auth = betterAuth({
+  appName: "Command Center",
+  baseURL: base,
+  secret: process.env.BETTER_AUTH_SECRET,
+  trustedOrigins: prod ? [base] : [base, "http://localhost:*", "http://127.0.0.1:*"],
+  database: drizzleAdapter(db, {
+    provider: "pg",
+    schema: { user, session, account, verification, twoFactor: twoFactorTable, passkey },
+  }),
+  emailAndPassword: {
+    enabled: true,
+    requireEmailVerification: true,
+    minPasswordLength: 12,
+    maxPasswordLength: 128,
+    resetPasswordTokenExpiresIn: 60 * 60,
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user: u, url }) => {
+      if (u.email === BOOTSTRAP_EMAIL) return;
+      const m = layoutMail(
+        "Reset your password",
+        ["Someone asked to reset the password of your Command Center.", "The link works once and expires in 1 hour. If this wasn't you, ignore this email."],
+        { label: "Choose a new password", url },
+      );
+      await sendMail({ to: u.email, subject: "Reset your Command Center password", ...m });
+    },
+  },
+  emailVerification: {
+    // The owner is created in setup step 1, before email delivery exists (step 2). The wizard sends the
+    // verification mail in step 3 instead (auth.api.sendVerificationEmail).
+    sendOnSignUp: false,
+    autoSignInAfterVerification: true,
+    expiresIn: 60 * 60 * 24,
+    sendVerificationEmail: async ({ user: u, url }) => {
+      if (u.email === BOOTSTRAP_EMAIL) return;
+      // Plain verification gets a 6-digit fallback code; an email change (new address ≠ stored one) gets the link only.
+      const [stored] = await db.select({ email: user.email }).from(user).where(eq(user.id, u.id));
+      const isChange = !!stored && stored.email !== u.email;
+      const code = isChange
+        ? undefined
+        : await auth.api.createVerificationOTP({ body: { email: u.email, type: "email-verification" } });
+      const m = layoutMail(
+        isChange ? "Confirm your new email" : "Verify your email",
+        isChange
+          ? ["Confirm this address for your Command Center. Until then the old address stays active."]
+          : ["Confirm this address to finish setting up your Command Center.", "The link is valid for 24 hours, the code for 1 hour."],
+        { label: "Verify email", url },
+        code,
+      );
+      await sendMail({ to: u.email, subject: isChange ? "Confirm your new email" : "Verify your Command Center email", ...m });
+    },
+  },
+  user: { changeEmail: { enabled: true } },
+  session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
+  rateLimit: { enabled: true, window: 60, max: 100 },
+  advanced: {
+    useSecureCookies: prod,
+    defaultCookieAttributes: { httpOnly: true, secure: prod, sameSite: "lax" },
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        // Single owner: no route can create a second account.
+        before: async (u) => {
+          if ((u as { username?: string | null }).username === BOOTSTRAP_USERNAME) return;
+          if (await getOwner()) throw forbidden("Sign-up is closed.");
+        },
+      },
+    },
+    session: {
+      create: {
+        // Bootstrap sessions end with the setup window.
+        before: async (s) => {
+          const [u] = await db.select({ username: user.username }).from(user).where(eq(user.id, s.userId));
+          if (u?.username !== BOOTSTRAP_USERNAME) return;
+          const w = await getSetupWindow();
+          if (!w || !(await isSetupWindowOpen())) throw forbidden("The setup window is closed.");
+          return { data: { ...s, expiresAt: w.end } };
+        },
+      },
+    },
+  },
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      const path = ctx.path;
+      // No public sign-up. The owner is created server-side by the setup wizard (no HTTP request).
+      if (path.startsWith("/sign-up") && ctx.request) throw forbidden("Sign-up is closed.");
+      if (path === "/sign-in/username") {
+        const name = String(ctx.body?.username ?? "").toLowerCase();
+        if (name !== BOOTSTRAP_USERNAME || (await isSetupComplete())) throw forbidden("Invalid email or password.");
+        if (!(await isSetupWindowOpen()))
+          throw forbidden("The setup login is closed. Restart the container to open a new 30-minute window.");
+      }
+      if (path === "/sign-in/email" && String(ctx.body?.email ?? "").toLowerCase() === BOOTSTRAP_EMAIL)
+        throw forbidden("Invalid email or password.");
+      if (path === "/update-user" && ctx.body && "username" in ctx.body) throw forbidden("Username can't be changed.");
+      if ((path.startsWith("/email-otp/") || path.endsWith("/email-otp")) && !ALLOWED_EMAIL_OTP_PATHS.has(path))
+        throw forbidden("Not available.");
+    }),
+  },
+  plugins: [
+    username({ minUsernameLength: 3 }),
+    emailOTP({
+      otpLength: 6,
+      expiresIn: 60 * 60,
+      allowedAttempts: 5,
+      disableSignUp: true,
+      storeOTP: "hashed",
+      // Codes are sent inside the verification email (see sendVerificationEmail), never on their own.
+      sendVerificationOTP: async () => {},
+    }),
+    twoFactor({ issuer: "Command Center" }),
+    passkeyPlugin({ rpName: "Command Center", rpID: new URL(base).hostname, origin: prod ? base : null }),
+    nextCookies(),
+  ],
+});
+
+export type AuthSession = typeof auth.$Infer.Session;
