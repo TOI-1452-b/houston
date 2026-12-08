@@ -1,7 +1,7 @@
 // Reminders page (VITA-136): quick add in the header, KPI row, grouped list on the left,
 // detail panel on the right (fixed header, own scroll area).
 import { Shell } from "@/components/shell/Shell";
-import { CardRow, Page } from "@/components/ui/layout";
+import { CardRow, Page, PageTitle } from "@/components/ui/layout";
 import { Card, EmptyState, KpiCard } from "@/components/ui/primitives";
 import { getReminder, listReminders, reminderKpis } from "@/server/reminders/service";
 import { getChannelStatus, getPrefs } from "@/server/notify/prefs";
@@ -20,8 +20,9 @@ export async function RemindersScreen({ selectedId, filter, isNew }: { selectedI
   const timeZones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : ["Europe/Berlin", "UTC"];
 
   return (
-    <Shell crumbs={[{ label: "Reminders", href: "/reminders" }]} actions={<QuickAdd autoFocus={isNew} />}>
-      <Page wide className="gap-4">
+    <Shell crumbs={[{ label: "Reminders", href: "/reminders" }]}>
+      <Page>
+        <PageTitle title="Reminders" actions={<QuickAdd autoFocus={isNew} />} />
         <LiveRefresh />
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <KpiCard label="overdue" value={<span className={kpis.overdue ? "text-accent" : undefined}>{kpis.overdue}</span>} accent={kpis.overdue > 0} />

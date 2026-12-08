@@ -39,26 +39,61 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* 11px uppercase mono label */
-.lbl {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--color-muted);
-}
-.big {
-  font-family: var(--font-display);
-  font-weight: 300;
-  line-height: 1;
-  letter-spacing: -0.02em;
+/* One page edge for header and content (ux-rules 1.1). */
+@utility px-edge {
+  padding-inline: clamp(20px, 5vw, 64px);
 }
 
-/* Visible focus ring on everything clickable (VITA-118 §4) */
+/* In the components layer so Tailwind utilities (text-text, max-sm:normal-case …) can override. */
+@layer components {
+  /* Small muted label: sentence case, sans (ux-rules 3.1/3.2). */
+  .lbl {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    line-height: 1.4;
+    letter-spacing: 0;
+    color: var(--color-muted);
+  }
+  /* The only ALL CAPS text in the app: one tile title per card (ux-rules 2.1/3.1). */
+  .tile-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.4;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  /* Numbers that are compared or counted line up (Vercel guidelines). */
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .big {
+    font-family: var(--font-display);
+    font-weight: 300;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+}
+
+/* Focus ring for keyboard only (ux-rules 4.3): 2 px accent, keeps the element's own shape.
+   Mouse clicks never draw a box. */
 :focus-visible {
-  outline: 2px solid var(--color-text);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
-  border-radius: 6px;
+}
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+html {
+  color-scheme: dark;
+}
+button,
+a,
+[role="tab"],
+[role="switch"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Thin dark scrollbars */

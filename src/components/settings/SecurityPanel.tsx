@@ -4,6 +4,7 @@ import { useState } from "react";
 import { renderSVG } from "uqr";
 import { Notice } from "@/components/auth/AuthFrame";
 import { PasswordStrength } from "@/components/auth/PasswordStrength";
+import { DateText } from "@/components/ui/date";
 import { Chip, Field, PillButton, fieldClass } from "@/components/ui/primitives";
 import { authClient } from "@/lib/auth-client";
 import { logSecurityChange, revokeSession, signOutEverywhere } from "@/server/auth/actions";
@@ -108,8 +109,8 @@ export function SecurityPanel({
               <span>{k.name}</span>
               <span className="flex items-center gap-3">
                 {k.createdAt && (
-                  <span className="text-muted font-mono text-[12px]">
-                    added {new Date(k.createdAt).toLocaleDateString("en-GB")}
+                  <span className="text-muted text-[12px]">
+                    Added <DateText value={k.createdAt} />
                   </span>
                 )}
                 <PillButton size="sm" variant="ghost" onClick={() => removePasskey(k.id)}>

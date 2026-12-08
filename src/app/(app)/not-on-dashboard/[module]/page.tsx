@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Shell } from "@/components/shell/Shell";
-import { Page } from "@/components/ui/layout";
+import { Page, PageTitle } from "@/components/ui/layout";
 import { Card, PillButton } from "@/components/ui/primitives";
 import { moduleById } from "@/lib/modules";
 import { isModuleActive } from "@/server/dashboard";
@@ -19,12 +19,10 @@ export default async function NotOnDashboardPage({ params }: { params: Promise<{
 
   return (
     <Shell crumbs={[{ label: m.label }]}>
-      <Page className="max-w-[640px] pt-16">
-        <Card className="gap-5 px-8 py-8">
-          <span className="lbl">{m.label}</span>
-          <h1 className="font-display m-0 text-[32px] leading-[1.15] font-light tracking-[-0.02em]">
-            {m.label} is not on your dashboard.
-          </h1>
+      <Page>
+        <PageTitle title={m.label} />
+        <Card className="max-w-[640px] gap-5 px-8 py-8">
+          <h2 className="font-display m-0 text-[24px] leading-[1.2] font-light tracking-[-0.02em]">{m.label} is not on your dashboard.</h2>
           <p className="text-text-soft m-0 text-[15px] leading-relaxed">
             A module is only on while its widget is on the dashboard. Adding the {info.title} widget switches on: {info.switchesOn}. Your data and settings are still
             there.

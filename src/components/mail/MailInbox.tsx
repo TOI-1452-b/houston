@@ -213,7 +213,7 @@ export function MailInbox({
     : `${list.total} ${list.total === 1 ? "thread" : "threads"}${isFocus && counts.personalFilter ? ` · ${unreadTotal} unread · to me personally` : ""}`;
 
   return (
-    <div className="flex h-full min-h-[560px] gap-3 px-[clamp(12px,3vw,40px)] pt-4 pb-5">
+    <div className="flex min-h-[560px] flex-1 gap-3">
       <aside aria-label="Boxes" className={cn("bg-card border-border hidden min-h-0 w-[236px] shrink-0 flex-col gap-0.5 overflow-y-auto overscroll-contain rounded-3xl border px-2.5 py-4 lg:flex")}>
         <span className="lbl px-2.5 py-1.5">Smart boxes</span>
         {counts.boxes.map((b) => {
@@ -246,7 +246,7 @@ export function MailInbox({
       <section aria-label="Message list" className={cn("bg-card border-border min-h-0 min-w-[280px] flex-[1_1_380px] flex-col rounded-3xl border md:max-w-[460px]", threadId ? "hidden md:flex" : "flex")}>
         <div className="border-border flex flex-col gap-2.5 border-b px-4 pt-4 pb-2.5">
           <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-            <h1 className="min-w-0 truncate text-[17px] font-medium">{state.q ? `Search: ${state.q}` : list.title}</h1>
+            <h2 className="m-0 min-w-0 truncate text-[17px] font-medium">{state.q ? `Search: ${state.q}` : list.title}</h2>
             <span className="text-muted min-w-0 truncate font-mono text-[11px]">{subtitle}</span>
           </div>
           <select

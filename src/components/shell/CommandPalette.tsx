@@ -239,16 +239,22 @@ export function CommandPalette({ pages }: { pages: { label: string; href: string
                   <span className="min-w-0 flex-1 truncate">
                     <Highlight text={it.label} q={q} />
                   </span>
-                  {it.hint && <span className="text-faint shrink-0 truncate font-mono text-[11px]">{it.hint}</span>}
+                  {it.hint && <span className="text-faint shrink-0 truncate text-[12px]">{it.hint}</span>}
                 </button>
               </div>
             );
           })}
         </div>
-        <div className="border-line text-muted flex gap-4 border-t px-5 py-3 font-mono text-[11px]">
-          <span>↑↓ move</span>
-          <span>↵ open</span>
-          <span>⌘↵ new tab</span>
+        <div className="border-line text-muted flex gap-4 border-t px-5 py-3 text-[12px]">
+          <span>
+            <kbd className="font-mono">↑↓</kbd> move
+          </span>
+          <span>
+            <kbd className="font-mono">↵</kbd> open
+          </span>
+          <span>
+            <kbd className="font-mono">⌘↵</kbd> new tab
+          </span>
         </div>
       </div>
     </div>

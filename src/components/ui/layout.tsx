@@ -5,18 +5,58 @@ import { cn } from "@/lib/cn";
 
 /* Layout components for the behavior rules (VITA-118). */
 
-/** Main content column inside the scrolling content area. */
-export function Page({ children, className, wide }: { children: React.ReactNode; className?: string; wide?: boolean }) {
+/**
+ * Page frame (ux-rules 1.1/1.2, VITA-140). Same left/right edge as the header (`px-edge`), no
+ * centered column: narrow content may stop early on the right, never start later on the left.
+ * - default: document page, 40 px header to title, 24 px between sections, 64 px bottom
+ *   (keeps the dev badge off controls).
+ * - `full`: app-like screen with its own panes (Mail, Notes, project board). Fills the content
+ *   area; the pane container below the title gets `min-h-0 flex-1`.
+ */
+export function Page({
+  children,
+  className,
+  full,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  full?: boolean;
+  /** @deprecated ignored: every page uses the same edge now. */
+  wide?: boolean;
+}) {
   return (
-    <main
-      className={cn(
-        "mx-auto flex w-full flex-col gap-6 px-[clamp(20px,5vw,64px)] pt-10 pb-20",
-        wide ? "max-w-[1440px]" : "max-w-[1200px]",
-        className,
-      )}
-    >
+    <main className={cn("px-edge flex w-full min-w-0 flex-col gap-6 pt-10", full ? "h-full min-h-0 pb-6" : "pb-16", className)}>
       {children}
     </main>
+  );
+}
+
+/**
+ * Title row of a page (ux-rules 1.3/1.4): the one `<h1>` on the left, the page's own actions on
+ * the right (they never go into the global header), optional one-line summary below
+ * (ux-rules 2.4: replaces stat-card rows that repeat overview numbers).
+ */
+export function PageTitle({
+  title,
+  actions,
+  summary,
+  className,
+}: {
+  title: React.ReactNode;
+  actions?: React.ReactNode;
+  summary?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div data-page-title className={cn("flex shrink-0 flex-col gap-1.5", className)}>
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <h1 className="font-display m-0 min-w-0 text-[28px] leading-[1.15] font-light tracking-[-0.02em] text-balance break-words md:text-[32px]">
+          {title}
+        </h1>
+        {actions && <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">{actions}</div>}
+      </div>
+      {summary && <p className="text-muted m-0 text-[13px] leading-snug text-pretty">{summary}</p>}
+    </div>
   );
 }
 

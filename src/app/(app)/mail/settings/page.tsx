@@ -1,6 +1,6 @@
 // Owned by milestone "9 · Mail" (VITA-130). Design: docs/design/project/MailSettings.dc.html.
 import { Shell } from "@/components/shell/Shell";
-import { Page, SideNav } from "@/components/ui/layout";
+import { Page, PageTitle, SideNav } from "@/components/ui/layout";
 import { MailChrome } from "@/components/mail/MailChrome";
 import { MailHeaderActions } from "@/components/mail/MailHeaderActions";
 import { PromptBoxesSection, SmartBoxesSection, type BoxRow } from "@/components/mail/settings/Boxes";
@@ -63,9 +63,9 @@ export default async function MailSettingsPage({ searchParams }: { searchParams:
   };
 
   return (
-    <Shell crumbs={[{ label: "Mail", href: "/mail?box=focus" }, { label: "Mail settings" }]} actions={<MailHeaderActions view="settings" search={false} />}>
+    <Shell crumbs={[{ label: "Mail", href: "/mail?box=focus" }, { label: "Mail settings" }]}>
       <Page>
-        <h1 className="font-display m-0 text-[40px] leading-[1.1] font-light tracking-[-0.02em]">Mail settings</h1>
+        <PageTitle title="Mail settings" actions={<MailHeaderActions view="settings" search={false} />} />
         <div className="flex flex-col gap-6 md:flex-row">
           <SideNav items={NAV} />
           <div className="flex min-w-0 flex-1 flex-col gap-4">

@@ -19,7 +19,7 @@ export function ChatLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex h-full min-h-[560px] gap-3 px-[clamp(12px,3vw,40px)] pt-4 pb-5">
+    <div className="flex min-h-[560px] flex-1 gap-3">
       <ChatList rows={rows} filters={filters} selected={selected} accountColors={accountColors} tz={tz} />
       {children}
     </div>

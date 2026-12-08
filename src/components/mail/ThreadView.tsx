@@ -112,7 +112,7 @@ export const ThreadView = forwardRef<
     <article aria-label="Conversation" className="bg-card border-border flex min-h-0 min-w-0 flex-[2_1_480px] flex-col rounded-3xl border">
       <div className="border-border flex flex-col gap-2 border-b px-6 pt-5 pb-3.5">
         <div className="flex items-start justify-between gap-3">
-          <h1 className="font-display text-[24px] leading-tight font-light">{thread.subject || "(no subject)"}</h1>
+          <h2 className="font-display m-0 text-[24px] leading-tight font-light">{thread.subject || "(no subject)"}</h2>
           <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
             {thread.conversationId && (
               <Link href={`/mail/chat/${thread.conversationId}`} className="bg-chip text-text rounded-full px-3 py-[7px] text-[13px] no-underline hover:bg-[#2A2A28]">

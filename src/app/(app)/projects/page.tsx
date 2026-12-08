@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Shell } from "@/components/shell/Shell";
-import { Page } from "@/components/ui/layout";
+import { Page, PageTitle } from "@/components/ui/layout";
 import { Card, CardHeader, EmptyState, KpiCard, KpiRow, ProgressBar } from "@/components/ui/primitives";
 import { requireModule } from "@/server/guards";
 import { ToastProvider } from "@/components/projects/Toast";
@@ -62,8 +62,9 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
 
   return (
     <ToastProvider>
-      <Shell crumbs={[{ label: "Projects & tasks" }]} actions={<NewTaskButton projects={options} />}>
+      <Shell crumbs={[{ label: "Projects & tasks" }]}>
         <Page>
+          <PageTitle title="Projects & tasks" actions={<NewTaskButton projects={options} />} />
           <KpiRow>
             <KpiCard label="Active projects" value={stats.activeProjects} />
             <KpiCard label="Open tasks" value={stats.openTasks} />
