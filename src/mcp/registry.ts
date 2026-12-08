@@ -1,0 +1,25 @@
+// All MCP tool groups. A module registers its tools here (one line).
+import type { ToolGroup } from "./types";
+import { coreTools } from "./tools/core";
+import { newsTools } from "./tools/news";
+import { projectsTools } from "./tools/projects";
+import { calendarTools } from "./tools/calendar";
+import { mailTools } from "./tools/mail";
+import { readingTools } from "./tools/reading";
+import { assistantTools } from "./tools/assistant";
+import { notesTools } from "./tools/notes";
+import { remindersTools } from "./tools/reminders";
+import { analyticsTools } from "./tools/analytics";
+
+export const TOOL_GROUPS: ToolGroup[] = [
+  { module: "core", tools: coreTools },
+  { module: "news", tools: newsTools },
+  { module: "projects", tools: projectsTools },
+  { module: "calendar", tools: calendarTools },
+  { module: "mail", tools: mailTools },
+  { module: "reading", tools: readingTools },
+  { module: "assistant", tools: assistantTools },
+  { module: "notes", tools: notesTools },
+  { module: "reminders", tools: remindersTools },
+  { module: "analytics", tools: analyticsTools },
+];

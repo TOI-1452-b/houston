@@ -1,26 +1,88 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Design tokens (VITA-91). Dark only. No gradients, no emoji. */
+@theme {
+  --color-ground: #0f0f0e;
+  --color-card: #161615;
+  --color-card-hover: #1b1b1a;
+  --color-border: #232321;
+  --color-border-strong: #34342f;
+  --color-inner: #1e1e1c;
+  --color-line: #262624;
+  --color-chip: #222220;
+  --color-text: #edebe6;
+  --color-text-soft: #d6d3cc;
+  --color-muted: #9b9890;
+  --color-faint: #6e6d68;
+  --color-accent: #f08a6e;
+  --color-ok: #8db8a9;
+  --color-blue: #7fa6d9;
+  --color-violet: #a89be0;
+
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-inter-tight), var(--font-inter), sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+
+  --radius-card: 24px;
+  --radius-kpi: 20px;
+  --radius-inner: 14px;
+  --radius-inner-lg: 16px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-ground);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 11px uppercase mono label */
+.lbl {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+.big {
+  font-family: var(--font-display);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+/* Visible focus ring on everything clickable (VITA-118 §4) */
+:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Thin dark scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #34342f transparent;
+}
+
+/* ScrollArea fades */
+.scroll-fade-bottom {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+}
+.scroll-fade-top {
+  mask-image: linear-gradient(to top, #000 calc(100% - 28px), transparent);
+}
+.scroll-fade-both {
+  mask-image: linear-gradient(to bottom, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

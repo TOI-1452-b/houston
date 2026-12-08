@@ -1,0 +1,64 @@
+# Production / Coolify. Secrets come from Coolify magic variables (SERVICE_*),
+# so no env vars have to be typed in by hand. See README.
+services:
+  web:
+    build: .
+    command: ["node", "scripts/start-web.mjs"]
+    environment:
+      - SERVICE_FQDN_WEB_3000
+      - APP_URL=${SERVICE_FQDN_WEB:-http://localhost:3000}
+      - DATABASE_URL=postgres://${SERVICE_USER_POSTGRES:-houston}:${SERVICE_PASSWORD_POSTGRES:-houston}@postgres:5432/houston
+      - BETTER_AUTH_SECRET=${SERVICE_BASE64_64_AUTH:-dev-only-auth-secret-change-me-0000000000000000}
+      - ENCRYPTION_KEY=${SERVICE_BASE64_64_ENCRYPTION:-dev-only-encryption-key-change-me-00000000000000}
+      - S3_ENDPOINT=http://rustfs:9000
+      - S3_ACCESS_KEY=${SERVICE_USER_RUSTFS:-houston}
+      - S3_SECRET_KEY=${SERVICE_PASSWORD_RUSTFS:-houston-secret}
+      - S3_BUCKET=houston
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+  worker:
+    build: .
+    command: ["node", "dist/worker/index.mjs"]
+    environment:
+      - DATABASE_URL=postgres://${SERVICE_USER_POSTGRES:-houston}:${SERVICE_PASSWORD_POSTGRES:-houston}@postgres:5432/houston
+      - ENCRYPTION_KEY=${SERVICE_BASE64_64_ENCRYPTION:-dev-only-encryption-key-change-me-00000000000000}
+      - APP_URL=${SERVICE_FQDN_WEB:-http://localhost:3000}
+      - S3_ENDPOINT=http://rustfs:9000
+      - S3_ACCESS_KEY=${SERVICE_USER_RUSTFS:-houston}
+      - S3_SECRET_KEY=${SERVICE_PASSWORD_RUSTFS:-houston-secret}
+      - S3_BUCKET=houston
+    depends_on:
+      postgres:
+        condition: service_healthy
+  postgres:
+    image: postgres:17.6-alpine
+    environment:
+      - POSTGRES_USER=${SERVICE_USER_POSTGRES:-houston}
+      - POSTGRES_PASSWORD=${SERVICE_PASSWORD_POSTGRES:-houston}
+      - POSTGRES_DB=houston
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d houston"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  rustfs:
+    image: rustfs/rustfs:1.0.0-alpha.69
+    command: /data
+    environment:
+      - RUSTFS_VOLUMES=/data
+      - RUSTFS_ADDRESS=0.0.0.0:9000
+      - RUSTFS_ACCESS_KEY=${SERVICE_USER_RUSTFS:-houston}
+      - RUSTFS_SECRET_KEY=${SERVICE_PASSWORD_RUSTFS:-houston-secret}
+    volumes:
+      - rustfsdata:/data
+volumes:
+  pgdata:
+  rustfsdata:

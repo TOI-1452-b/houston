@@ -1,0 +1,81 @@
+// Worker process: runs scheduled jobs of active modules. Same codebase, separate process.
+// Dev: `pnpm worker`. Prod: bundled to dist/worker.mjs.
+import { sql } from "drizzle-orm";
+import { db } from "../src/db";
+import { workerHeartbeats } from "../src/db/schema";
+import { getActiveModules } from "../src/server/dashboard";
+import type { ModuleId } from "../src/lib/modules";
+import type { Job } from "./types";
+import { newsJobs } from "./jobs/news";
+import { projectsJobs } from "./jobs/projects";
+import { calendarJobs } from "./jobs/calendar";
+import { mailJobs } from "./jobs/mail";
+import { readingJobs } from "./jobs/reading";
+import { assistantJobs } from "./jobs/assistant";
+import { notesJobs } from "./jobs/notes";
+import { remindersJobs } from "./jobs/reminders";
+import { analyticsJobs } from "./jobs/analytics";
+
+const GROUPS: { module: ModuleId; jobs: Job[] }[] = [
+  { module: "news", jobs: newsJobs },
+  { module: "projects", jobs: projectsJobs },
+  { module: "calendar", jobs: calendarJobs },
+  { module: "mail", jobs: mailJobs },
+  { module: "reading", jobs: readingJobs },
+  { module: "assistant", jobs: assistantJobs },
+  { module: "notes", jobs: notesJobs },
+  { module: "reminders", jobs: remindersJobs },
+  { module: "analytics", jobs: analyticsJobs },
+];
+
+const lastRun = new Map<string, number>();
+const running = new Set<string>();
+
+async function beat(id: string, status: string, error?: string) {
+  await db
+    .insert(workerHeartbeats)
+    .values({ id, lastStatus: status, lastError: error ?? null })
+    .onConflictDoUpdate({
+      target: workerHeartbeats.id,
+      set: { lastRunAt: sql`now()`, lastStatus: status, lastError: error ?? null },
+    });
+}
+
+async function tick() {
+  let active: Set<ModuleId>;
+  try {
+    active = await getActiveModules();
+  } catch (e) {
+    console.error("[worker] cannot read modules", e);
+    return;
+  }
+  const now = Date.now();
+  for (const g of GROUPS) {
+    if (!active.has(g.module)) continue;
+    for (const job of g.jobs) {
+      if (running.has(job.name)) continue;
+      if (now - (lastRun.get(job.name) ?? 0) < job.everySeconds * 1000) continue;
+      lastRun.set(job.name, now);
+      running.add(job.name);
+      job
+        .run()
+        .then(() => beat(job.name, "ok"))
+        .catch((e) => {
+          console.error(`[worker] ${job.name} failed`, e);
+          return beat(job.name, "error", e instanceof Error ? e.message : String(e));
+        })
+        .finally(() => running.delete(job.name));
+    }
+  }
+}
+
+async function heartbeat() {
+  console.log(`[worker] heartbeat ${new Date().toISOString()}`);
+  await beat("heartbeat", "ok").catch((e) => console.error("[worker] heartbeat failed", e));
+}
+
+console.log("[worker] started");
+void heartbeat();
+setInterval(heartbeat, 60_000);
+setInterval(tick, 5_000);
+void tick();

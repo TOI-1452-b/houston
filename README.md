@@ -1,36 +1,38 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Command Center
 
-## Getting Started
+A calm, private dashboard: projects & tasks, an AI-ranked news feed, PDF reading with goals, calendar, mail, notes and reminders, all reachable from Claude Desktop through an MCP server. Self-hosted on Coolify with zero manual env vars.
 
-First, run the development server:
+## Local development
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+pnpm services          # Postgres on :5433, RustFS on :9010 (Docker)
+pnpm setup:env         # writes .env with random secrets
+pnpm db:migrate && pnpm db:seed --sample
+pnpm dev               # http://localhost:3000   (and `pnpm worker` in a second terminal)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Deploy on Coolify
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+New resource → Public repository → this repo → build pack **Docker Compose** → Deploy. Open the assigned domain; the app walks you through setup. Secrets come from Coolify magic variables (`SERVICE_*`). Back up the Postgres volume before upgrading; migrations run on boot.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Architecture
 
-## Learn More
+- `src/app` – Next.js App Router. L1 overview (`/`), L2 sections, L3 details. `/mcp` is the MCP endpoint (bearer token).
+- `src/server` – service layer shared by UI and MCP.
+- `src/widgets` – overview widgets; a module is active only while its widget is on the dashboard.
+- `src/mcp` – MCP server, guardrails, tools per module.
+- `worker/` – scheduled jobs (feeds, scoring, sync), same codebase, separate process.
+- `src/db` – Drizzle schema, one file per module; migrations in `drizzle/`.
 
-To learn more about Next.js, take a look at the following resources:
+## Claude Desktop
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Settings › Claude & MCP shows the endpoint and lets you rotate the token. Config:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```json
+"command-center": { "url": "https://<your-domain>/mcp", "headers": { "Authorization": "Bearer <token>" } }
+```
 
-## Deploy on Vercel
+## License
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+MIT

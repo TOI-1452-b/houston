@@ -1,0 +1,27 @@
+# Local development services only (the app runs on your machine with `pnpm dev`).
+services:
+  postgres:
+    image: postgres:17.6-alpine
+    environment:
+      POSTGRES_USER: houston
+      POSTGRES_PASSWORD: houston
+      POSTGRES_DB: houston
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+  rustfs:
+    image: rustfs/rustfs:1.0.0-alpha.69
+    command: /data
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_ACCESS_KEY: houston
+      RUSTFS_SECRET_KEY: houston-secret
+    ports:
+      - "9010:9000"
+    volumes:
+      - rustfsdata:/data
+volumes:
+  pgdata:
+  rustfsdata:
