@@ -23,7 +23,7 @@ export const MODEL_IDS: Record<(typeof BRIEFING_MODELS)[number], string> = {
   sonnet: "claude-sonnet-5-5",
 };
 
-export const DEFAULT_PROMPT = `You are my chief of staff. Brief me in at most 60 seconds of spoken English.
+export const DEFAULT_PROMPT = `You are my chief of staff. Brief me out loud; keep to the length and language set below.
 Start with what is overdue or needs a decision today, then what's next on my calendar, then anything urgent from news or mail.
 Name people and times. No lists, no markdown, no filler. End with the one thing I should do next.
 Today is {today}, it is {time}. My name is {name}. Categories: {categories}.`;

@@ -2,7 +2,10 @@
 // Every write goes through the service layer with actor `claude_mcp`, so it shows in activity as "Claude · MCP".
 // IDs accept numbers, codes ("TASK-12", "MS-3") or names ("TT Combinator").
 import { z } from "zod";
+import { eq } from "drizzle-orm";
 import * as svc from "@/server/projects";
+import { db } from "@/db";
+import { milestones, taskChecklistItems, tasks } from "@/db/schema";
 import type { ToolDef } from "../types";
 
 const ctx = { actor: "claude_mcp" as const };
@@ -190,6 +193,17 @@ export const projectsTools: ToolDef[] = [
     description: "Delete a project with all its milestones, tasks and activity. Needs confirm: true.",
     input: { project: projectRef },
     destructive: true,
+    preview: async (a) => {
+      const id = await svc.resolveProjectId(a.project);
+      const d = await svc.getProject(id, { activityLimit: 1 });
+      return {
+        data: {
+          project: { id, name: d.project.name, status: d.project.status },
+          alsoDeletes: { milestones: d.milestones.length, tasks: d.tasks.length, activityEntries: d.activityCount },
+        },
+        link: `/projects/${id}`,
+      };
+    },
     handler: async (a) => ({ data: { deleted: await svc.deleteProject(await svc.resolveProjectId(a.project)) }, link: "/projects" }),
   }),
 
@@ -260,6 +274,15 @@ export const projectsTools: ToolDef[] = [
     description: "Delete a milestone (its tasks stay, without milestone). Needs confirm: true.",
     input: { milestone: milestoneRef, project: projectRef.optional() },
     destructive: true,
+    preview: async (a) => {
+      const id = await msId(a.milestone, a.project);
+      const [m] = await db.select().from(milestones).where(eq(milestones.id, id));
+      const n = await db.select({ id: tasks.id }).from(tasks).where(eq(tasks.milestoneId, id));
+      return {
+        data: { milestone: { id, name: m.name, targetDate: m.targetDate }, tasksKeptWithoutMilestone: n.length },
+        link: `/projects/${m.projectId}?ms=${id}`,
+      };
+    },
     handler: async (a) => {
       const m = await svc.deleteMilestone(await msId(a.milestone, a.project), ctx);
       return { data: { deleted: { id: m.id, name: m.name } }, link: `/projects/${m.projectId}` };
@@ -396,6 +419,13 @@ export const projectsTools: ToolDef[] = [
     description: "Delete a task with its checklist. Needs confirm: true.",
     input: { task: taskRef },
     destructive: true,
+    preview: async (a) => {
+      const task = await svc.getTask(await svc.resolveTaskId(a.task));
+      return {
+        data: { task: { id: task.id, title: task.title, status: task.status, project: task.projectName }, alsoDeletes: { checklistItems: task.checklist.length } },
+        link: task.link,
+      };
+    },
     handler: async (a) => {
       const snap = await svc.deleteTask(await svc.resolveTaskId(a.task), ctx);
       return {
@@ -430,6 +460,12 @@ export const projectsTools: ToolDef[] = [
     description: "Remove a checklist item (item id from get_task). Needs confirm: true.",
     input: { item_id: z.number().int() },
     destructive: true,
+    preview: async (a) => {
+      const [item] = await db.select().from(taskChecklistItems).where(eq(taskChecklistItems.id, a.item_id));
+      if (!item) return { error: `No checklist item ${a.item_id}. Call get_task for item ids.` };
+      const task = await svc.getTask(item.taskId);
+      return { data: { item: { id: item.id, text: item.text, done: item.done }, task: { id: task.id, title: task.title } }, link: task.link };
+    },
     handler: async (a) => {
       const item = await svc.deleteChecklistItem(a.item_id, ctx);
       return { data: { deleted: item, progress: await svc.checklistProgress(item.taskId) } };

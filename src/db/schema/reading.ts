@@ -116,6 +116,8 @@ export const summaryJobs = pgTable(
     inputTokens: integer("input_tokens").notNull().default(0),
     outputTokens: integer("output_tokens").notNull().default(0),
     costUsd: real("cost_usd").notNull().default(0),
+    /** Set once the job's usage was written to mcp_calls (VITA-116), so it's never counted twice. */
+    usageLogged: boolean("usage_logged").notNull().default(false),
     error: text("error"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     finishedAt: timestamp("finished_at"),

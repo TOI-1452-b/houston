@@ -2,7 +2,18 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/db", () => ({ db: {} }));
 vi.mock("@/lib/settings", () => ({ SECRET_SETTING_KEYS: new Set(["anthropic.apiKey"]) }));
-import { rateLimit, redact, resetRateLimit, resolveRef, scrubSecrets, toolPolicyViolation, RATE_LIMIT_PER_MINUTE } from "./guardrails";
+import {
+  absolutizeLinks,
+  rateLimit,
+  redact,
+  RefError,
+  requireRef,
+  resetRateLimit,
+  resolveRef,
+  scrubSecrets,
+  toolPolicyViolation,
+  RATE_LIMIT_PER_MINUTE,
+} from "./guardrails";
 
 describe("redact", () => {
   it("drops secret-looking keys at any depth", () => {
@@ -50,5 +61,34 @@ describe("rateLimit", () => {
     for (let i = 0; i < RATE_LIMIT_PER_MINUTE; i++) expect(rateLimit(t)).toBe(0);
     expect(rateLimit(t + 1000)).toBeGreaterThan(0);
     expect(rateLimit(t + 60_001)).toBe(0);
+  });
+});
+
+describe("requireRef", () => {
+  const rows = [
+    { id: 1, name: "TT Combinator" },
+    { id: 2, name: "TT Combinator v2" },
+    { id: 3, name: "Atlas" },
+  ];
+  it("accepts ids and exact names, throws RefError with candidates on ambiguity", () => {
+    expect(requireRef(3, rows, "project").id).toBe(3);
+    expect(requireRef("tt combinator", rows, "project").id).toBe(1);
+    try {
+      requireRef("TT", rows, "project");
+      expect.unreachable();
+    } catch (e) {
+      expect(e).toBeInstanceOf(RefError);
+      expect((e as RefError).candidates.map((c) => c.id)).toEqual([1, 2]);
+    }
+  });
+});
+
+describe("absolutizeLinks", () => {
+  it("makes nested dashboard links absolute and leaves others alone", () => {
+    const out = absolutizeLinks(
+      { items: [{ id: 1, link: "/reading?book=1&page=142" }], link: "https://example.com/x", at: new Date(0), url: "/not-a-link" },
+      "https://cc.test",
+    );
+    expect(out).toEqual({ items: [{ id: 1, link: "https://cc.test/reading?book=1&page=142" }], link: "https://example.com/x", at: new Date(0), url: "/not-a-link" });
   });
 });

@@ -1,16 +1,32 @@
 import "server-only";
-// Snapshot loaders per category. News, Projects, Reading and Assistant read their tables
-// directly (read-only). Calendar, Mail, Reminders and Notes plug in via EXTRA_PROVIDERS:
-// their milestone adds one line here returning short lines (titles, times, names only).
+// Snapshot loaders per category. News, Projects, Reading, Reminders, Notes and Assistant read their
+// tables directly (read-only); Calendar uses the calendar module's own read path (recurrences
+// expanded). Mail plugs in via EXTRA_PROVIDERS once that module lands: one line returning short
+// lines (titles, times, names only, never bodies).
 import { and, asc, count, desc, eq, gte, isNull, lt, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { books, items, itemScores, mcpCalls, projects, readingGoals, readingPositions, readingSessions, tasks } from "@/db/schema";
+import {
+  books,
+  items,
+  itemScores,
+  mcpCalls,
+  notes,
+  projects,
+  readingGoals,
+  readingPositions,
+  readingSessions,
+  reminders,
+  tasks,
+} from "@/db/schema";
 import { getUrgencySettings } from "../urgency";
 import { zonedDateKey, zonedDayStart } from "../time";
 import type { BriefingCategory } from "./settings-core";
 import {
   formatAssistant,
+  formatCalendar,
   formatLines,
+  formatNotes,
+  formatReminders,
   formatNews,
   formatProjects,
   formatReading,
@@ -77,6 +93,52 @@ export const PROVIDERS: Partial<Record<BriefingCategory, Provider>> = {
       pagesToday: today?.n ?? 0,
       todayKey,
     });
+  },
+  calendar: async (ctx) => {
+    const { findFreeTime, getRange } = await import("@/server/calendar/events");
+    const endOfToday = zonedDayStart(ctx.tz, ctx.now, 1);
+    const { occurrences } = await getRange({ from: ctx.now, to: new Date(ctx.now.getTime() + 7 * 86400e3) });
+    const next = occurrences
+      .filter((o) => o.status !== "cancelled" && o.myResponse !== "declined" && !o.busyBlockerOf && new Date(o.end) > ctx.now)
+      .sort((a, b) => a.start.localeCompare(b.start))
+      .slice(0, 3)
+      .map((o) => ({ title: o.title, start: new Date(o.start), end: new Date(o.end), allDay: o.allDay, location: o.location }));
+    const free =
+      endOfToday > ctx.now
+        ? await findFreeTime({ durationMin: 30, from: ctx.now, to: endOfToday, workHoursOnly: true, limit: 3 }).catch(() => [])
+        : [];
+    return formatCalendar({ next, freeToday: free.map((f) => ({ start: new Date(f.gapStart), end: new Date(f.gapEnd) })) }, ctx);
+  },
+  reminders: async (ctx) => {
+    const endToday = zonedDayStart(ctx.tz, ctx.now, 1);
+    const base = and(eq(reminders.status, "active"), eq(reminders.paused, false));
+    const [overdue, dueToday] = await Promise.all([
+      db
+        .select({ title: reminders.title, dueAt: reminders.dueAt })
+        .from(reminders)
+        .where(and(base, lt(reminders.dueAt, ctx.now)))
+        .orderBy(asc(reminders.dueAt))
+        .limit(10),
+      db
+        .select({ title: reminders.title, dueAt: reminders.dueAt })
+        .from(reminders)
+        .where(and(base, gte(reminders.dueAt, ctx.now), lt(reminders.dueAt, endToday)))
+        .orderBy(asc(reminders.dueAt))
+        .limit(10),
+    ]);
+    const rows = (r: { title: string; dueAt: Date | null }[]) => r.filter((x): x is { title: string; dueAt: Date } => !!x.dueAt);
+    return formatReminders({ overdue: rows(overdue), dueToday: rows(dueToday) }, ctx);
+  },
+  notes: async (ctx) => {
+    const live = and(isNull(notes.deletedAt), eq(notes.isQuick, false));
+    const since = zonedDayStart(ctx.tz, ctx.now);
+    const [pinned, recent, [today]] = await Promise.all([
+      db.select({ title: notes.title }).from(notes).where(and(live, eq(notes.pinned, true))).orderBy(desc(notes.updatedAt)).limit(5),
+      db.select({ title: notes.title }).from(notes).where(live).orderBy(desc(notes.updatedAt)).limit(5),
+      db.select({ n: count() }).from(notes).where(and(live, gte(notes.updatedAt, since))),
+    ]);
+    const title = (r: { title: string }) => r.title || "Untitled";
+    return formatNotes({ pinned: pinned.map(title), recent: recent.map(title), editedToday: today?.n ?? 0 });
   },
   assistant: async (ctx) => {
     const since = zonedDayStart(ctx.tz, ctx.now);

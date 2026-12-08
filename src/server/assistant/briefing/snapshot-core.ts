@@ -68,6 +68,44 @@ export function formatAssistant(d: AssistantData): SnapshotSection {
   };
 }
 
+/* Calendar: next events (title, time, place name) and free time today. Never notes or attendee emails. */
+export type CalendarData = {
+  next: { title: string; start: Date; end: Date; allDay: boolean; location: string | null }[];
+  freeToday: { start: Date; end: Date }[];
+};
+export function formatCalendar(d: CalendarData, ctx: Ctx): SnapshotSection {
+  const t = (x: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: ctx.tz, hour: "2-digit", minute: "2-digit" }).format(x);
+  const lines = d.next.length
+    ? d.next.slice(0, 3).map((e) => `${clip(e.title, 80) || "(no title)"}: ${e.allDay ? `${when(ctx, e.start).split(" ")[0]}, all day` : `${when(ctx, e.start)}–${t(e.end)}`}${e.location ? ` at ${clip(e.location, 40)}` : ""}`)
+    : ["No upcoming events."];
+  const free = d.freeToday.filter((f) => f.end.getTime() - f.start.getTime() >= 30 * 60e3).slice(0, 3);
+  lines.push(free.length ? `Free today: ${free.map((f) => `${t(f.start)}–${t(f.end)}`).join(", ")}.` : "No free slot of 30 min or more left today.");
+  return { category: "calendar", title: "Calendar", lines };
+}
+
+/* Reminders: overdue and due today (titles and times only, never the message text). */
+export type ReminderRow = { title: string; dueAt: Date };
+export function formatReminders(d: { overdue: ReminderRow[]; dueToday: ReminderRow[] }, ctx: Ctx): SnapshotSection {
+  const r = (x: ReminderRow) => `${clip(x.title, 80)} (${when(ctx, x.dueAt)})`;
+  return {
+    category: "reminders",
+    title: "Reminders",
+    lines: [
+      d.overdue.length ? `Overdue (${d.overdue.length}): ${d.overdue.slice(0, 5).map(r).join("; ")}` : "No overdue reminders.",
+      d.dueToday.length ? `Later today (${d.dueToday.length}): ${d.dueToday.slice(0, 5).map(r).join("; ")}` : "Nothing else due today.",
+    ],
+  };
+}
+
+/* Notes: titles of pinned and recently edited notes only, never note bodies. */
+export function formatNotes(d: { pinned: string[]; recent: string[]; editedToday: number }): SnapshotSection {
+  const lines: string[] = [];
+  if (d.pinned.length) lines.push(`Pinned notes: ${d.pinned.slice(0, 5).map((x) => clip(x, 60)).join(", ")}.`);
+  lines.push(d.recent.length ? `Recently edited: ${d.recent.slice(0, 5).map((x) => clip(x, 60)).join(", ")}.` : "No notes edited recently.");
+  if (d.editedToday) lines.push(`${d.editedToday} notes edited today.`);
+  return { category: "notes", title: "Notes", lines };
+}
+
 /**
  * Generic formatter for modules that register a provider (calendar, mail, reminders, notes):
  * they hand over short lines (titles/times/names only); this clips them.

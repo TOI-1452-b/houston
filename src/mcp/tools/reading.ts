@@ -5,7 +5,8 @@ import { z } from "zod";
 import * as svc from "@/server/reading/books";
 import { addBookFromUrl } from "@/server/reading/upload";
 import { getOutline, getPagesText, withMarkers } from "@/server/reading/text";
-import { summarizeFile, summaryStatus } from "@/server/reading/summarize";
+import { claimJobUsage, summarizeFile, summaryStatus } from "@/server/reading/summarize";
+import { requireRef } from "../guardrails";
 import type { ToolDef } from "../types";
 
 const bookRef = z
@@ -13,8 +14,14 @@ const bookRef = z
   .optional()
   .describe('Book id, (part of) the title, or "pinned". Default: the pinned book.');
 
+/** id, "pinned" or a unique (part of a) title; ambiguous titles return candidates (VITA-107). */
 async function need(ref: unknown) {
-  const b = await svc.resolveBook(ref as string | number | undefined);
+  if (typeof ref === "string" && ref.trim() && ref !== "pinned" && !/^#?\d+$/.test(ref.trim())) {
+    const all = await svc.listBooks();
+    const hit = requireRef(ref, all.map((b) => ({ id: b.id, name: b.title })), "book");
+    return (await svc.getBook(Number(hit.id)))!;
+  }
+  const b = await svc.resolveBook(typeof ref === "string" ? ref.replace(/^#/, "") : (ref as number | undefined));
   if (!b) throw new Error(ref ? `No book matches "${String(ref)}". Call list_books.` : "No pinned book. Pass a book id or title.");
   return b;
 }
@@ -39,7 +46,17 @@ function bookOut(b: svc.BookView, goal?: svc.GoalStatus | null) {
     coverBy: b.coverSource === "generated" ? (b.coverSpec?.by ?? "auto") : b.coverSource ? "page1" : null,
     ...(goal !== undefined ? { goal } : {}),
     sourceUrl: b.sourceUrl,
+    link: link(b.id, b.page),
   };
+}
+
+/**
+ * Anthropic usage to log in mcp_calls (VITA-116): only for the call that first sees a finished
+ * job, so polling or cache hits don't count the same tokens twice.
+ */
+async function usageOf(r: { status: string; jobId?: number }) {
+  if (r.status !== "done" || !r.jobId) return undefined;
+  return (await claimJobUsage(r.jobId)) ?? undefined;
 }
 
 /** Same numbers as the overview tile. */
@@ -63,7 +80,10 @@ export const readingTools: ToolDef[] = [
     description: "Pinned book: page, percent, goal status (pages/day needed, ahead/behind), streak. Same numbers as the overview tile.",
     input: {},
     readOnly: true,
-    handler: async () => ({ data: await progress(), link: "/reading" }),
+    handler: async () => {
+      const p = await progress();
+      return { data: p, link: p.pinned ? link(p.pinned.id, p.pinned.page) : "/reading" };
+    },
   }),
   tool({
     name: "get_reading_stats",
@@ -113,6 +133,7 @@ export const readingTools: ToolDef[] = [
       return {
         data: { ...bookOut(r.book), duplicate: r.duplicate, note: r.duplicate ? "Already in the library." : "Added. Text and cover are processed in the background." },
         link: link(r.book.id),
+        ...(r.duplicate ? {} : { activity: `Book added by Claude · MCP: ${r.book.title}` }),
       };
     },
   }),
@@ -123,7 +144,7 @@ export const readingTools: ToolDef[] = [
     handler: async ({ book, title, author }) => {
       const b = await need(book);
       const u = await svc.updateBook(b.id, { title, author });
-      return { data: u && bookOut(u), link: link(b.id) };
+      return { data: u && bookOut(u), link: link(b.id), activity: `Book details changed by Claude · MCP: ${u?.title ?? b.title}` };
     },
   }),
   tool({
@@ -133,7 +154,7 @@ export const readingTools: ToolDef[] = [
     handler: async ({ book }) => {
       const b = await need(book);
       const u = await svc.pinBook(b.id);
-      return { data: u && bookOut(u), link: link(b.id) };
+      return { data: u && bookOut(u), link: link(b.id), activity: `Book pinned by Claude · MCP: ${b.title}` };
     },
   }),
   tool({
@@ -143,7 +164,7 @@ export const readingTools: ToolDef[] = [
     handler: async ({ book }) => {
       const b = book ? await need(book) : null;
       await svc.unpinBook(b?.id);
-      return { data: { ok: true }, link: "/reading" };
+      return { data: { ok: true }, link: "/reading", activity: `Book unpinned by Claude · MCP${b ? `: ${b.title}` : ""}` };
     },
   }),
   tool({
@@ -153,7 +174,11 @@ export const readingTools: ToolDef[] = [
     handler: async ({ book, page }) => {
       const b = await need(book);
       const r = await svc.setPosition(b.id, page);
-      return { data: { book: b.title, page: r.page, pages: b.pages, finished: r.finished }, link: link(b.id) };
+      return {
+        data: { book: b.title, page: r.page, pages: b.pages, finished: r.finished },
+        link: link(b.id, r.page),
+        activity: `Reading position set by Claude · MCP: ${b.title}, page ${r.page}`,
+      };
     },
   }),
   tool({
@@ -168,7 +193,11 @@ export const readingTools: ToolDef[] = [
     handler: async ({ book, pages, date, advancePosition }) => {
       const b = await need(book);
       const r = await svc.logReadingSession(b.id, pages, date, advancePosition ?? true);
-      return { data: { book: b.title, ...r, streak: await svc.streak() }, link: link(b.id) };
+      return {
+        data: { book: b.title, ...r, streak: await svc.streak() },
+        link: link(b.id),
+        activity: `Reading session logged by Claude · MCP: ${pages} pages of ${b.title}`,
+      };
     },
   }),
   tool({
@@ -182,7 +211,11 @@ export const readingTools: ToolDef[] = [
     },
     handler: async ({ book, finishBy, pagesPerPeriod, period }) => {
       const b = await need(book);
-      return { data: { book: b.title, goal: await svc.setGoal(b.id, { finishBy, pagesPerPeriod, period }) }, link: link(b.id) };
+      return {
+        data: { book: b.title, goal: await svc.setGoal(b.id, { finishBy, pagesPerPeriod, period }) },
+        link: link(b.id),
+        activity: `Reading goal set by Claude · MCP: ${b.title}`,
+      };
     },
   }),
   tool({
@@ -192,7 +225,7 @@ export const readingTools: ToolDef[] = [
     handler: async ({ book }) => {
       const b = await need(book);
       await svc.clearGoal(b.id);
-      return { data: { ok: true }, link: link(b.id) };
+      return { data: { ok: true }, link: link(b.id), activity: `Reading goal cleared by Claude · MCP: ${b.title}` };
     },
   }),
 
@@ -205,7 +238,10 @@ export const readingTools: ToolDef[] = [
     handler: async ({ book }) => {
       const b = book === "all" ? null : await svc.resolveBook(book as string | number | undefined);
       const rows = await svc.listHighlights(b?.id);
-      return { data: rows.map((h) => ({ id: h.id, book: h.book, bookId: h.bookId, page: h.page, text: h.text })), link: b ? link(b.id) : "/reading" };
+      return {
+        data: rows.map((h) => ({ id: h.id, book: h.book, bookId: h.bookId, page: h.page, text: h.text, link: link(h.bookId, h.page) })),
+        link: b ? link(b.id) : "/reading",
+      };
     },
   }),
   tool({
@@ -215,7 +251,7 @@ export const readingTools: ToolDef[] = [
     handler: async ({ book, page, text }) => {
       const b = await need(book);
       const h = await svc.addHighlight(b.id, page, text);
-      return { data: { id: h.id, page: h.page }, link: link(b.id, page) };
+      return { data: { id: h.id, page: h.page }, link: link(b.id, page), activity: `Highlight added by Claude · MCP: ${b.title}, p. ${page}` };
     },
   }),
   tool({
@@ -223,7 +259,17 @@ export const readingTools: ToolDef[] = [
     description: "Delete a highlight by id (from list_highlights).",
     input: { id: z.number().int() },
     destructive: true,
-    handler: async ({ id }) => ({ data: { deleted: await svc.deleteHighlight(id) } }),
+    preview: async ({ id }) => {
+      const h = (await svc.listHighlights()).find((x) => x.id === id);
+      if (!h) return { error: `No highlight ${id}. Call list_highlights.` };
+      return { data: { highlight: { id: h.id, book: h.book, page: h.page, text: h.text } }, link: link(h.bookId, h.page) };
+    },
+    handler: async ({ id }) => {
+      const h = (await svc.listHighlights()).find((x) => x.id === id);
+      if (!h) return { error: `No highlight ${id}. Call list_highlights.` };
+      await svc.deleteHighlight(id);
+      return { data: { deleted: { id, book: h.book, page: h.page } }, link: link(h.bookId), activity: `Highlight deleted by Claude · MCP: ${h.book}, p. ${h.page}` };
+    },
   }),
 
   /* ---- Cover ---- */
@@ -234,7 +280,7 @@ export const readingTools: ToolDef[] = [
     handler: async ({ book }) => {
       const b = await need(book);
       const u = await svc.generateCover(b.id, true);
-      return { data: { coverSource: u?.coverSource, coverSpec: u?.coverSpec }, link: link(b.id) };
+      return { data: { coverSource: u?.coverSource, coverSpec: u?.coverSpec }, link: link(b.id), activity: `Cover regenerated by Claude · MCP: ${b.title}` };
     },
   }),
   tool({
@@ -244,7 +290,7 @@ export const readingTools: ToolDef[] = [
     handler: async ({ book }) => {
       const b = await need(book);
       await svc.usePage1Cover(b.id);
-      return { data: { coverSource: "page1" }, link: link(b.id) };
+      return { data: { coverSource: "page1" }, link: link(b.id), activity: `Cover set to page 1 by Claude · MCP: ${b.title}` };
     },
   }),
   tool({
@@ -252,10 +298,21 @@ export const readingTools: ToolDef[] = [
     description: "Delete a book: the PDF, derived files, position, sessions, goal and highlights.",
     input: { book: z.union([z.number(), z.string()]).describe("Book id or exact title") },
     destructive: true,
+    preview: async ({ book }) => {
+      const b = await need(book);
+      const highlights = (await svc.listHighlights(b.id)).length;
+      return {
+        data: {
+          book: { id: b.id, title: b.title, author: b.author, pages: b.pages, page: b.page, pinned: b.pinned },
+          alsoDeletes: { pdfAndDerivedFiles: b.hasFile, highlights, positionSessionsAndGoal: true },
+        },
+        link: link(b.id),
+      };
+    },
     handler: async ({ book }) => {
       const b = await need(book);
       await svc.deleteBook(b.id);
-      return { data: { deleted: b.title }, link: "/reading" };
+      return { data: { deleted: b.title }, link: "/reading", activity: `Book deleted by Claude · MCP: ${b.title}` };
     },
   }),
 
@@ -278,7 +335,10 @@ export const readingTools: ToolDef[] = [
           pinned: b.pinned,
           addedAt: b.createdAt.toISOString(),
           sourceUrl: b.sourceUrl,
+          resource: `cc://files/${b.id}`,
+          link: link(b.id),
         })),
+      link: "/reading",
     }),
   }),
   tool({
@@ -334,7 +394,7 @@ export const readingTools: ToolDef[] = [
       if (r.status === "unavailable") return { error: r.message };
       if (r.status === "running")
         return { data: { ...r, note: "Still running. Call get_summary_status with this jobId in ~20 s." }, link: link(b.id) };
-      return { data: { file: { id: b.id, title: b.title }, ...r }, link: link(b.id) };
+      return { data: { file: { id: b.id, title: b.title }, ...r }, link: link(b.id), usage: await usageOf(r) };
     },
   }),
   tool({
@@ -345,7 +405,7 @@ export const readingTools: ToolDef[] = [
     handler: async ({ jobId }) => {
       const r = await summaryStatus(jobId);
       if (r.status === "failed") return { error: `Summary failed: ${r.error}` };
-      return { data: r };
+      return { data: r, link: "bookId" in r && r.bookId ? link(r.bookId) : "/reading", usage: await usageOf(r) };
     },
   }),
 ];

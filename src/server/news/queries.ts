@@ -256,17 +256,40 @@ export async function makeTaskFromNews(
   return task;
 }
 
-/** "Save to Reading": a minimal books row for the link (Reading fetches the file later). */
+/**
+ * "Save to Reading": downloads the PDF (arXiv abs/pdf or a .pdf link) into the Reading library via
+ * Reading's `addBookFromUrl` (dedupes by URL/hash, queues text + cover). If the download fails,
+ * a file-less books row keeps the link so nothing is lost.
+ */
 export async function saveNewsToReading(itemId: number) {
   const item = await getNewsItem(itemId);
   if (!item) throw new Error(`News item ${itemId} not found`);
-  if (item.savedBookId) return { bookId: item.savedBookId, created: false, url: item.url };
-  const [book] = await db
-    .insert(books)
-    .values({ title: item.title.slice(0, 300), author: item.source, textStatus: "none" })
-    .returning({ id: books.id });
-  await db.update(items).set({ savedBookId: book.id }).where(eq(items.id, itemId));
-  return { bookId: book.id, created: true, url: item.url };
+  if (item.savedBookId) {
+    const [still] = await db.select({ id: books.id }).from(books).where(eq(books.id, item.savedBookId));
+    if (still) return { bookId: item.savedBookId, created: false, url: item.url, link: `/reading?book=${item.savedBookId}` };
+  }
+  let bookId: number | null = null;
+  let created = true;
+  let note: string | undefined;
+  if (item.url) {
+    try {
+      const { addBookFromUrl } = await import("@/server/reading/upload");
+      const r = await addBookFromUrl(item.url, item.title);
+      bookId = r.book.id;
+      created = !r.duplicate;
+    } catch (e) {
+      note = `PDF not downloaded (${e instanceof Error ? e.message : String(e)}); saved as a link.`;
+    }
+  }
+  if (bookId == null) {
+    const [book] = await db
+      .insert(books)
+      .values({ title: item.title.slice(0, 300), author: item.source, textStatus: "none", sourceUrl: item.url })
+      .returning({ id: books.id });
+    bookId = book.id;
+  }
+  await db.update(items).set({ savedBookId: bookId }).where(eq(items.id, itemId));
+  return { bookId, created, url: item.url, link: `/reading?book=${bookId}`, ...(note ? { note } : {}) };
 }
 
 export const isReadingCandidate = (r: Pick<NewsRow, "url" | "category">) =>

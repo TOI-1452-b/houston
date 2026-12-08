@@ -3,7 +3,7 @@ import { and, asc, desc, eq, gte, ilike, isNotNull, or, sql } from "drizzle-orm"
 import { db } from "@/db";
 import { books, highlights, readingGoals, readingPageViews, readingPositions, readingSessions } from "@/db/schema";
 import { bookKeys, storage } from "@/lib/storage";
-import { addDays, berlinDate, daysBetween } from "./time";
+import { addDays, berlinDate, daysBetween, syncTz } from "./time";
 import { chooseCoverSpec } from "./cover";
 
 export type Book = typeof books.$inferSelect;
@@ -165,6 +165,7 @@ async function addPages(id: number, date: string, n: number) {
 
 /** Called by the reader when a page stayed open >= 20 s. Each page counts once per day. */
 export async function recordPageRead(id: number, page: number) {
+  await syncTz();
   const date = berlinDate();
   const ins = await db.insert(readingPageViews).values({ bookId: id, date, page }).onConflictDoNothing().returning();
   if (ins.length) await addPages(id, date, 1);
@@ -173,6 +174,7 @@ export async function recordPageRead(id: number, page: number) {
 
 /** "I read 15 pages on paper today": counts for streak and goal. Moves the position forward too. */
 export async function logReadingSession(id: number, pages: number, date?: string, advancePosition = true) {
+  await syncTz();
   const n = Math.max(1, Math.min(2000, Math.round(pages)));
   const day = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : berlinDate();
   await addPages(id, day, n);
@@ -188,6 +190,7 @@ export async function logReadingSession(id: number, pages: number, date?: string
 export type GoalInput = { finishBy?: string | null; pagesPerPeriod?: number | null; period?: "week" | "month" | null };
 
 export async function setGoal(id: number, g: GoalInput) {
+  await syncTz();
   const b = await getBook(id);
   if (!b) throw new Error("Book not found.");
   const byDate = !!g.finishBy;
@@ -222,6 +225,7 @@ export type GoalStatus = {
 };
 
 export async function goalStatus(id: number): Promise<GoalStatus | null> {
+  await syncTz();
   const [g] = await db.select().from(readingGoals).where(eq(readingGoals.bookId, id));
   const b = await getBook(id);
   if (!g || !b) return null;
@@ -268,6 +272,7 @@ export function computeGoal(
 /* ---------- Stats: KPIs, streak, heatmap ---------- */
 
 export async function pagesPerDay(days: number): Promise<{ date: string; pages: number }[]> {
+  await syncTz();
   const today = berlinDate();
   const from = addDays(today, -(days - 1));
   const rows = await db
@@ -284,6 +289,7 @@ export async function pagesPerDay(days: number): Promise<{ date: string; pages: 
 
 /** Consecutive days with at least one session, ending today (or yesterday if nothing read yet today). */
 export async function streak(): Promise<number> {
+  await syncTz();
   const today = berlinDate();
   const rows = await db
     .selectDistinct({ date: readingSessions.date })
@@ -301,6 +307,7 @@ export async function streak(): Promise<number> {
 }
 
 export async function finishedThisYear(): Promise<number> {
+  await syncTz();
   const year = berlinDate().slice(0, 4);
   const [r] = await db
     .select({ n: sql<number>`count(*)::int` })
@@ -321,6 +328,7 @@ export type ReadingStats = {
 };
 
 export async function readingStats(): Promise<ReadingStats> {
+  await syncTz();
   const [pinned, s, f, heat] = await Promise.all([getPinned(), streak(), finishedThisYear(), pagesPerDay(28)]);
   const goal = pinned ? await goalStatus(pinned.id) : null;
   return {

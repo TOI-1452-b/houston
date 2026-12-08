@@ -117,6 +117,20 @@ export function summarizeArgs(args: unknown, secrets: string[] = []): string {
   }
 }
 
+/* ---------------- Deep links ---------------- */
+
+/** Rewrites every `link: "/path"` at any depth to `${base}/path` (deep links work outside the app). */
+export function absolutizeLinks(value: unknown, base: string): unknown {
+  if (Array.isArray(value)) return value.map((v) => absolutizeLinks(v, base));
+  if (value && typeof value === "object" && !(value instanceof Date)) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value))
+      out[k] = k === "link" && typeof v === "string" && v.startsWith("/") ? `${base}${v}` : absolutizeLinks(v, base);
+    return out;
+  }
+  return value;
+}
+
 /* ---------------- Tool definition checks ---------------- */
 
 /** Returns why a tool must not be exposed, or null when it is fine. */
@@ -174,6 +188,26 @@ export function resolveRef<T extends { id: number | string; name: string }>(
     error: `"${raw}" matches ${loose.length} ${kind}s. Call again with one of these IDs.`,
     candidates: loose.slice(0, 10).map((r) => ({ id: r.id, name: r.name })),
   };
+}
+
+/**
+ * Thrown by tools when a name is ambiguous; the server returns `{ error, data: { candidates } }`
+ * instead of a bare error so Claude can pick an ID (VITA-107).
+ */
+export class RefError extends Error {
+  constructor(
+    message: string,
+    public candidates: { id: number | string; name: string }[] = [],
+  ) {
+    super(message);
+  }
+}
+
+/** Like `resolveRef`, but throws `RefError` (with candidates) instead of returning a failure. */
+export function requireRef<T extends { id: number | string; name: string }>(ref: string | number, rows: T[], kind: string): T {
+  const r = resolveRef(ref, rows, kind);
+  if (r.ok) return r.item;
+  throw new RefError(r.error, r.candidates);
 }
 
 /** Errors stay short. */

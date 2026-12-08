@@ -28,12 +28,17 @@ export async function getAssistantStats() {
 
 export async function listMcpCalls(limit = 20, status?: "ok" | "error" | "denied") {
   const rows = await db
-    .select({ id: mcpCalls.id, tool: mcpCalls.tool, args: mcpCalls.argsSummary, status: mcpCalls.resultStatus, at: mcpCalls.createdAt })
+    .select({ id: mcpCalls.id, tool: mcpCalls.tool, args: mcpCalls.argsSummary, status: mcpCalls.resultStatus, inTok: mcpCalls.inputTokens, outTok: mcpCalls.outputTokens, costUsd: mcpCalls.costUsd, at: mcpCalls.createdAt })
     .from(mcpCalls)
     .where(status ? and(eq(mcpCalls.resultStatus, status)) : undefined)
     .orderBy(desc(mcpCalls.createdAt))
     .limit(Math.max(1, Math.min(100, limit)));
-  return rows.map((r) => ({ ...r, at: r.at.toISOString() }));
+  // Usage as {input, output, costUsd}: key names containing "token" are dropped by the MCP redaction.
+  return rows.map(({ inTok, outTok, costUsd, ...r }) => ({
+    ...r,
+    usage: inTok != null || costUsd != null ? { input: inTok ?? 0, output: outTok ?? 0, costUsd: costUsd ?? 0 } : null,
+    at: r.at.toISOString(),
+  }));
 }
 
 /** Calls per day for the last `days` days (oldest first), in the profile time zone. */
