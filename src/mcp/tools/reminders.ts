@@ -312,6 +312,20 @@ export const remindersTools: ToolDef[] = [
     description: "Delete a reminder and its delivery log. Needs confirm: true.",
     destructive: true,
     input: { id: z.number().int() },
+    preview: async ({ id }) => {
+      const r = await getReminder(id);
+      if (!r) return { error: `Reminder ${id} not found.` };
+      return {
+        data: {
+          id,
+          title: r.reminder.title,
+          when: r.reminder.whenText,
+          repeats: r.reminder.rrule ? r.reminder.repeatText : null,
+          deliveryLogEntries: r.deliveries.length >= 50 ? "50 or more" : r.deliveries.length,
+        },
+        link: `/reminders/${id}`,
+      };
+    },
     handler: async ({ id }) => {
       const ok = await deleteReminder(id);
       return ok ? { data: { id, deleted: true }, link: "/reminders" } : { error: `Reminder ${id} not found.` };

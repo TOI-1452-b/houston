@@ -65,3 +65,27 @@ export async function mailStats() {
     defaultView: settings.defaultView,
   };
 }
+
+/** Voice briefing (VITA-139): unread focus count, top 3 senders and how many wait on me. Names only, never bodies. */
+export async function mailBriefing(): Promise<{ unreadFocus: number; topSenders: { name: string; count: number }[]; waitingOnMe: number; longestWaiting: string | null }> {
+  const s = await getMailSettings();
+  const personal = s.personalFilter.enabled ? personalSql(s.personalFilter) : sql`true`;
+  const [senders, waiting] = await Promise.all([
+    db.execute(sql`
+      select coalesce(c.name, m.from_name, m.from_address) as name, count(*)::int as n
+      from mail_box_memberships b
+      join mail_boxes bx on bx.id = b.box_id and bx.key = 'focus'
+      join mail_messages m on m.id = b.message_id
+      left join mail_contacts c on c.id = m.from_contact_id
+      where not b.rejected and m.folder = 'inbox' and not m.seen and ${personal}
+      group by 1 order by n desc, name limit 50
+    `) as unknown as Promise<{ name: string; n: number }[]>,
+    waitingOnMe(),
+  ]);
+  return {
+    unreadFocus: senders.reduce((a, r) => a + Number(r.n), 0),
+    topSenders: senders.slice(0, 3).map((r) => ({ name: String(r.name), count: Number(r.n) })),
+    waitingOnMe: waiting.length,
+    longestWaiting: waiting[0]?.name ?? null,
+  };
+}

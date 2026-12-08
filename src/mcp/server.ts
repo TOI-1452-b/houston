@@ -37,10 +37,7 @@ export async function exposedTools(): Promise<{ module: string; tool: ToolDef }[
         console.warn(`[mcp] not exposing ${t.name}: ${why}`);
         continue;
       }
-      if (seen.has(t.name)) {
-        console.warn(`[mcp] duplicate tool name ${t.name} in module ${g.module}; only the first one is exposed`);
-        continue;
-      }
+      if (seen.has(t.name)) continue; // names are unique (enforced by secrets.test.ts); first one wins
       seen.add(t.name);
       out.push({ module: g.module, tool: t });
     }

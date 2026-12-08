@@ -1,7 +1,7 @@
 // Owned by milestone "5 · Reading". Overview tile (design: Main.dc.html "Reading").
 // S: progress ring, page, pages/day, goal status, small cover + title.
 // M: the same with a larger cover row incl. author and cover source (VITA-102).
-import { Tile } from "@/components/ui/primitives";
+import { EmptyState, Tile } from "@/components/ui/primitives";
 import { ProgressRing } from "@/components/ui/charts";
 import { BookCover, coverLine } from "@/components/reading/BookCover";
 import type { WidgetDef, WidgetProps } from "./types";
@@ -16,7 +16,10 @@ async function ReadingTile({ size }: WidgetProps) {
     return (
       <Tile href="/reading" className="h-full">
         <span className="lbl">Reading</span>
-        <span className="text-muted text-sm">No pinned book. Pin one in Reading.</span>
+        <EmptyState
+          text="No book pinned yet."
+          action={<span className="bg-text text-ground w-fit rounded-full px-3.5 py-1.5 text-[13px] font-medium">Pin a book</span>}
+        />
       </Tile>
     );
   }
@@ -80,6 +83,6 @@ export const readingWidget: WidgetDef = {
   title: "Reading",
   description: "Pinned book progress, goal and cover.",
   sizes: ["S", "M"],
-  needs: "A PDF in the library, pinned",
+  needs: "a pinned PDF in the library",
   component: (p) => <ReadingTile {...p} />,
 };

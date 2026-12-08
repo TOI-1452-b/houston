@@ -74,9 +74,6 @@ function sampleArgs(shape: z.ZodRawShape): Record<string, unknown> {
 /** Writes that change nothing when called with `{}` (they return the stored settings). */
 const NO_OP_WRITES = new Set(["update_settings", "update_urgency_settings", "update_voice_briefing_settings", "update_notification_settings"]);
 
-/** Destructive tools that still answer "see arguments" instead of a real preview (owned by other modules). */
-const KNOWN_NO_PREVIEW = new Set(["delete_event", "delete_note", "delete_reminder"]);
-
 describe("MCP tool registry", () => {
   it("tool names are unique across modules", async (ctx) => {
     if (!m) return ctx.skip();
@@ -87,13 +84,12 @@ describe("MCP tool registry", () => {
         if (seen.has(t.name)) dups.push(`${t.name} (${seen.get(t.name)} + ${g.module})`);
         seen.set(t.name, g.module);
       }
-    // Known: projects and notes both define toggle_checklist_item; only the projects one is exposed.
-    expect(dups.filter((d) => !d.startsWith("toggle_checklist_item "))).toEqual([]);
+    expect(dups).toEqual([]);
   });
 
   it("every destructive tool shows a preview of what it would delete", async (ctx) => {
     if (!m) return ctx.skip();
-    const missing = m.TOOL_GROUPS.flatMap((g) => g.tools).filter((t) => t.destructive && !t.preview && !KNOWN_NO_PREVIEW.has(t.name));
+    const missing = m.TOOL_GROUPS.flatMap((g) => g.tools).filter((t) => t.destructive && !t.preview);
     expect(missing.map((t) => t.name)).toEqual([]);
   });
 });

@@ -2,6 +2,7 @@
 import { useState, useTransition } from "react";
 import { Pause, Play, Trash2 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/layout";
+import { useLoadMore } from "@/components/ui/LoadMoreList";
 import { Card, EmptyState, PillButton, fieldClass } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import { addSourceAction, deleteSourceAction, setSourceActiveAction } from "@/server/assistant/actions";
@@ -23,6 +24,7 @@ export function SourcesCard({ sources, className }: { sources: Source[]; classNa
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
   const [pending, start] = useTransition();
+  const page = useLoadMore(sources, 20);
 
   const add = () =>
     start(async () => {
@@ -93,7 +95,7 @@ export function SourcesCard({ sources, className }: { sources: Source[]; classNa
         <EmptyState text="No sources yet." action={<PillButton size="sm" onClick={() => setAdding(true)}>+ RSS</PillButton>} />
       ) : (
         <ScrollArea maxHeight={300} label="Sources" className="min-h-[120px] flex-[1_1_auto] pb-5">
-          {sources.map((s) => (
+          {page.visible.map((s) => (
             <div key={s.id} className="border-line group flex items-center justify-between gap-3 border-t py-2.5">
               <span className={cn("min-w-0 truncate", !s.active && "text-faint")} title={s.lastError ? `Last error: ${s.lastError}` : s.url}>
                 {s.name}
@@ -136,6 +138,7 @@ export function SourcesCard({ sources, className }: { sources: Source[]; classNa
               </span>
             </div>
           ))}
+          {page.more}
         </ScrollArea>
       )}
     </Card>

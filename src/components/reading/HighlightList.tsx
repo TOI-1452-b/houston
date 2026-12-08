@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useTransition } from "react";
 import { ScrollArea } from "@/components/ui/layout";
+import { LoadMoreList } from "@/components/ui/LoadMoreList";
 import { deleteHighlightAction } from "@/app/(app)/reading/actions";
 
 export function HighlightList({ bookId, items }: { bookId: number; items: { id: number; page: number; text: string }[] }) {
@@ -9,8 +10,9 @@ export function HighlightList({ bookId, items }: { bookId: number; items: { id: 
   if (!items.length) return <p className="text-muted text-sm">Select text in the reader and choose “Save highlight”.</p>;
   return (
     <ScrollArea maxHeight={240} label="Highlights">
-      <ul className={pending ? "opacity-60" : ""}>
-        {items.map((h) => (
+      <LoadMoreList
+        className={pending ? "opacity-60" : ""}
+        items={items.map((h) => (
           <li key={h.id} className="border-line group flex flex-col gap-1 border-t py-3">
             <span className="line-clamp-4 text-[13px] leading-snug">{h.text}</span>
             <span className="flex items-center justify-between">
@@ -27,7 +29,7 @@ export function HighlightList({ bookId, items }: { bookId: number; items: { id: 
             </span>
           </li>
         ))}
-      </ul>
+      />
     </ScrollArea>
   );
 }

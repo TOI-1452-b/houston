@@ -265,7 +265,7 @@ export const notesTools: ToolDef[] = [
     },
   }),
   tool({
-    name: "toggle_checklist_item",
+    name: "toggle_note_checklist_item",
     description: "Check or uncheck a checklist item by 0-based index (see get_note) or by its text. Omit checked to toggle. Omit id for the Quick note.",
     input: {
       id: z.number().int().optional(),

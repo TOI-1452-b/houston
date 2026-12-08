@@ -22,7 +22,7 @@ Parent: VITA-103
 | `create_note` / `update_note` | From Markdown; title, folder, tags, pinned |
 | `append_to_note` | Append text, checklist items or a table at the end or under a heading |
 | `add_to_quick_note` | Shortcut for the overview widget |
-| `toggle_checklist_item` | Check / uncheck by text or index |
+| `toggle_note_checklist_item` | Check / uncheck by text or index |
 | `set_table` | Replace or insert a table (rows + header) |
 | `upsert_diagram` | Create or update a React Flow diagram block from `{nodes, edges}` or a simple text form ("Request -> Approval -> Data room; Approval -.-> Escalate (48 h)") with auto-layout |
 | `delete_note` | Needs `confirm: true`; goes to "Recently deleted" for 30 days |

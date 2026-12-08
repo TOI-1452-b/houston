@@ -76,5 +76,7 @@ export async function setMaxUploadMb(mb: number) {
   return run(async () => {
     if (!Number.isFinite(mb) || mb < 1 || mb > 2000) throw new Error("Between 1 and 2000 MB.");
     await setSetting("reading.maxUploadMb", Math.round(mb));
+    const { logSettingsChange } = await import("@/server/assistant/profile");
+    await logSettingsChange([`max upload size ${Math.round(mb)} MB`], "user");
   }, false);
 }

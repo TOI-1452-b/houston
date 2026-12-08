@@ -166,6 +166,26 @@ export function PillButton({
   );
 }
 
+/** A link that looks like a PillButton (navigation, not an action). */
+export function PillLink({
+  variant = "outline",
+  size = "md",
+  className,
+  ...rest
+}: React.ComponentProps<typeof Link> & { variant?: PillVariant; size?: "sm" | "md" }) {
+  return (
+    <Link
+      className={cn(
+        "inline-flex items-center justify-center gap-2 rounded-full font-mono tracking-[0.1em] uppercase no-underline transition-colors duration-150",
+        size === "md" ? "px-[18px] py-2.5 text-[11px]" : "px-3 py-1.5 text-[11px]",
+        pillClass[variant],
+        className,
+      )}
+      {...rest}
+    />
+  );
+}
+
 /** Round 40px icon button (mic, gear). */
 export function IconButton({ className, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (

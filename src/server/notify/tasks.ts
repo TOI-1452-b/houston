@@ -24,6 +24,19 @@ export async function completeTask(id: number): Promise<"done" | "already" | "mi
 
 const taskLink = (t: { id: number; projectId: number | null }) => (t.projectId ? `/projects/${t.projectId}?task=${t.id}` : `/projects?task=${t.id}`);
 
+/** Lowest urgency score that is pushed one by one for an Assistant notify mode; null = no pushes. */
+export function newsPushMin(mode: string): number | null {
+  return mode === "push_90" ? 90 : null;
+}
+
+/** Digests go out in the two hours after the digest time (the key makes them once a day). */
+function inDigestWindow(now: Date, tz: string, dt: { h: number; mi: number }) {
+  const p = zonedParts(now, tz);
+  const minutes = p.h * 60 + p.mi;
+  const target = dt.h * 60 + dt.mi;
+  return minutes >= target && minutes < target + 120;
+}
+
 export async function runTaskNotifications(now = new Date()) {
   const prefs = await getPrefs();
   const tz = await getTimeZone();
@@ -33,10 +46,7 @@ export async function runTaskNotifications(now = new Date()) {
   // Morning digest
   const dt = parseHHMM(prefs.digestTime);
   if (dt && prefs.matrix.digest !== "off") {
-    const p = zonedParts(now, tz);
-    const minutes = p.h * 60 + p.mi;
-    const target = dt.h * 60 + dt.mi;
-    if (minutes >= target && minutes < target + 120) {
+    if (inDigestWindow(now, tz, dt)) {
       const sod = startOfLocalDay(now, tz);
       const eod = startOfLocalDay(now, tz, 1);
       const rows = await db
@@ -199,28 +209,49 @@ export async function runTaskNotifications(now = new Date()) {
   }
   if (!wm || Date.now() - new Date(wm).getTime() > 30000) await setSetting(wmKey, now.toISOString());
 
-  // Urgent news (reuses the urgency engine's scores).
+  // Urgent news (reuses the urgency engine's scores). Assistant › Urgency › Notify (VITA-104):
+  // "push_90" pushes each new item scoring 90+, "digest" sends one list a day at the digest time
+  // (items at or above the threshold in the last 24 h), "off" sends nothing.
   const nwKey = "notify.newsWatermark";
   const nw = await getSetting<string | null>(nwKey, null);
-  if (nw && prefs.matrix.urgent_news !== "off") {
-    const [s] = await db.select({ threshold: urgencySettings.threshold }).from(urgencySettings).limit(1);
+  if (prefs.matrix.urgent_news !== "off") {
+    const [s] = await db.select({ threshold: urgencySettings.threshold, notifyMode: urgencySettings.notifyMode }).from(urgencySettings).limit(1);
+    const mode = s?.notifyMode ?? "push_90";
     const threshold = s?.threshold ?? 80;
-    const hits = await db
-      .select({ id: items.id, title: items.title, url: items.url, score: itemScores.score })
-      .from(itemScores)
-      .innerJoin(items, eq(items.id, itemScores.itemId))
-      .where(and(gte(itemScores.score, threshold), gt(itemScores.createdAt, new Date(nw)), sql`${itemScores.dismissedAt} is null`))
-      .orderBy(desc(itemScores.score))
-      .limit(10);
-    for (const h of hits)
-      await notify({
-        type: "urgent_news",
-        key: `urgent_news:${h.id}`,
-        title: h.title,
-        body: `Score ${h.score}`,
-        shortText: `Urgent news (score ${h.score})`,
-        link: `/news?item=${h.id}`,
-      });
+    const scored = (min: number, since: Date) =>
+      db
+        .select({ id: items.id, title: items.title, url: items.url, score: itemScores.score })
+        .from(itemScores)
+        .innerJoin(items, eq(items.id, itemScores.itemId))
+        .where(and(gte(itemScores.score, min), gt(itemScores.createdAt, since), sql`${itemScores.dismissedAt} is null`))
+        .orderBy(desc(itemScores.score))
+        .limit(10);
+    const pushMin = newsPushMin(mode);
+    if (nw && pushMin !== null) {
+      for (const h of await scored(pushMin, new Date(nw)))
+        await notify({
+          type: "urgent_news",
+          key: `urgent_news:${h.id}`,
+          title: h.title,
+          body: `Score ${h.score}`,
+          shortText: `Urgent news (score ${h.score})`,
+          link: `/news?item=${h.id}`,
+        });
+    }
+    if (mode === "digest" && dt && inDigestWindow(now, tz, dt)) {
+      const hits = await scored(threshold, new Date(now.getTime() - 24 * 3600_000));
+      if (hits.length) {
+        const summary = `${hits.length} urgent news item${hits.length === 1 ? "" : "s"}`;
+        await notify({
+          type: "urgent_news",
+          key: `urgent_news_digest:${fmtDateInput(now, tz)}`,
+          title: summary,
+          body: hits.map((h) => `• ${h.title} (${h.score})`).join("\n"),
+          shortText: summary,
+          link: "/news",
+        });
+      }
+    }
   }
   if (!nw || Date.now() - new Date(nw).getTime() > 30000) await setSetting(nwKey, now.toISOString());
 }

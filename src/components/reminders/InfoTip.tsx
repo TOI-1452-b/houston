@@ -5,6 +5,8 @@ import { cn } from "@/lib/cn";
 /**
  * Round ⓘ button with a popover (VITA-117/118): opens on hover, focus, click/Enter and
  * tap; closes ~150 ms after leaving, on Esc and on outside click; flips to stay on screen.
+ * The popover holds links, so it is a non-modal dialog, not a tooltip (tooltips can't contain
+ * interactive content).
  */
 export function InfoTip({ label, title, children }: { label: string; title: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -42,6 +44,7 @@ export function InfoTip({ label, title, children }: { label: string; title: stri
       <button
         type="button"
         aria-label={label}
+        aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={id}
         onClick={show}
@@ -55,7 +58,8 @@ export function InfoTip({ label, title, children }: { label: string; title: stri
         <span
           ref={pop}
           id={id}
-          role="tooltip"
+          role="dialog"
+          aria-label={title}
           className={cn(
             "bg-card border-border-strong text-text-soft absolute z-30 flex w-[280px] flex-col gap-1.5 rounded-2xl border p-4 text-[13px] leading-snug shadow-xl",
             flip.y ? "bottom-full mb-2" : "top-full mt-2",

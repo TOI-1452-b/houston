@@ -65,6 +65,15 @@ const withPos = () =>
     .leftJoin(readingPositions, eq(readingPositions.bookId, books.id));
 
 /** Library order: pinned first, then unfinished by recent, finished last. */
+/**
+ * Settings › Storage counts "books" and "papers" (VITA-113). There is no kind column: a PDF
+ * under 80 pages, or one saved from a paper site (arXiv, DOI, OpenReview), counts as a paper.
+ */
+export function isPaper(b: Pick<BookView, "pages" | "sourceUrl">) {
+  if (b.sourceUrl && /arxiv\.org|doi\.org|openreview\.net|semanticscholar\.org|acm\.org\/doi|ieeexplore/i.test(b.sourceUrl)) return true;
+  return b.pages != null && b.pages < 80;
+}
+
 export async function listBooks(): Promise<BookView[]> {
   const rows = await withPos().orderBy(
     desc(books.pinned),

@@ -12,6 +12,7 @@ import { UploadButton } from "@/components/reading/UploadButton";
 import { ReaderSection } from "@/components/reading/ReaderSection";
 import { GoalCard } from "@/components/reading/GoalCard";
 import { HighlightList } from "@/components/reading/HighlightList";
+import { LoadMoreList } from "@/components/ui/LoadMoreList";
 
 export default async function ReadingPage({ searchParams }: PageProps<"/reading">) {
   await requireModule("reading");
@@ -70,8 +71,8 @@ export default async function ReadingPage({ searchParams }: PageProps<"/reading"
               <span className="lbl pb-3">Library</span>
               {library.length ? (
                 <ScrollArea maxHeight={240} label="Library">
-                  <ul>
-                    {library.map((b) => {
+                  <LoadMoreList
+                    items={library.map((b) => {
                       const color = b.finished ? "#6E6D68" : "#EDEBE6";
                       const active = b.id === current?.id;
                       return (
@@ -95,7 +96,7 @@ export default async function ReadingPage({ searchParams }: PageProps<"/reading"
                         </li>
                       );
                     })}
-                  </ul>
+                  />
                 </ScrollArea>
               ) : (
                 <EmptyState text="No books yet." className="py-2" />

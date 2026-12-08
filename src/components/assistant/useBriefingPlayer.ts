@@ -1,6 +1,8 @@
 "use client";
 // Voice briefing player (VITA-139): streams the text from /api/voice/briefing, speaks it
 // sentence by sentence while Claude is still writing (browser speechSynthesis or ElevenLabs).
+// ElevenLabs audio streams from GET /api/voice/tts into an <audio> element (playback starts with
+// the first bytes), routed through createMediaElementSource → AnalyserNode for the level bars.
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type PlayerState = "idle" | "thinking" | "speaking" | "error";
@@ -62,7 +64,7 @@ export function useBriefingPlayer() {
   const [snap, setSnap] = useState<PlayerSnapshot>(INITIAL);
   const run = useRef(0);
   const abort = useRef<AbortController | null>(null);
-  const audio = useRef<{ ctx: AudioContext; src?: AudioBufferSourceNode; raf?: number } | null>(null);
+  const audio = useRef<{ ctx: AudioContext; el?: HTMLAudioElement; next?: HTMLAudioElement; raf?: number } | null>(null);
   const timer = useRef<number | null>(null);
 
   const patch = useCallback((p: Partial<PlayerSnapshot> | ((s: PlayerSnapshot) => Partial<PlayerSnapshot>)) => {
@@ -74,9 +76,12 @@ export function useBriefingPlayer() {
     abort.current = null;
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
     if (audio.current) {
-      try {
-        audio.current.src?.stop();
-      } catch {}
+      for (const el of [audio.current.el, audio.current.next]) {
+        if (!el) continue;
+        el.pause();
+        el.removeAttribute("src");
+        el.load();
+      }
       if (audio.current.raf) cancelAnimationFrame(audio.current.raf);
       void audio.current.ctx.close().catch(() => {});
       audio.current = null;
@@ -108,7 +113,7 @@ export function useBriefingPlayer() {
 
       // ---- speaking queue ----
       let meta: Meta = { engine: "browser", voice: "", language: "en", speed: 1, caption: true };
-      const queue: { text: string; index: number; audio?: Promise<ArrayBuffer> }[] = [];
+      const queue: { text: string; index: number; el?: HTMLAudioElement }[] = [];
       let speaking = false;
       let streamDone = false;
       let allWords = 0;
@@ -165,37 +170,43 @@ export function useBriefingPlayer() {
         window.speechSynthesis.speak(u);
       };
 
-      const fetchTts = (text: string) =>
-        fetch("/api/voice/tts", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text, voice: meta.voice, speed: meta.speed, language: meta.language }),
-          signal: abort.current?.signal,
-        }).then(async (r) => {
-          if (!r.ok) {
-            const j = (await r.json().catch(() => ({}))) as { error?: string };
-            throw new Error(j.error ?? "ElevenLabs failed.");
-          }
-          return r.arrayBuffer();
-        });
+      const ttsUrl = (text: string) =>
+        `/api/voice/tts?${new URLSearchParams({ text, voice: meta.voice, speed: String(meta.speed), language: meta.language })}`;
+      const audioFor = (text: string) => {
+        const el = new Audio();
+        el.preload = "auto";
+        el.src = ttsUrl(text);
+        return el;
+      };
+      // The <audio> element hides the server's error text; ask again by POST to show it.
+      const ttsError = async (text: string) => {
+        try {
+          const r = await fetch("/api/voice/tts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: text.slice(0, 40), voice: meta.voice, speed: meta.speed, language: meta.language }),
+            signal: abort.current?.signal,
+          });
+          if (r.ok) return "ElevenLabs audio couldn't be played in this browser.";
+          return ((await r.json().catch(() => ({}))) as { error?: string }).error ?? "ElevenLabs failed.";
+        } catch {
+          return "ElevenLabs failed.";
+        }
+      };
 
       const speakNextEleven = async () => {
         const item = queue.shift();
         if (!item) return finishIfDone();
         speaking = true;
         try {
-          const buf = await (item.audio ?? fetchTts(item.text));
-          if (!alive()) return;
           if (!audio.current) audio.current = { ctx: new AudioContext() };
-          const { ctx } = audio.current;
-          const decoded = await ctx.decodeAudioData(buf);
-          if (!alive()) return;
-          const src = ctx.createBufferSource();
-          src.buffer = decoded;
-          const an = ctx.createAnalyser();
+          const a = audio.current;
+          const el = item.el ?? audioFor(item.text);
+          if (a.next === el) a.next = undefined;
+          a.el = el;
+          const an = a.ctx.createAnalyser();
           an.fftSize = 64;
-          src.connect(an).connect(ctx.destination);
-          audio.current.src = src;
+          a.ctx.createMediaElementSource(el).connect(an).connect(a.ctx.destination);
           const data = new Uint8Array(an.frequencyBinCount);
           const tick = () => {
             if (!alive() || !audio.current) return;
@@ -204,18 +215,27 @@ export function useBriefingPlayer() {
             patch({ levels: [0, 1, 2, 3, 4].map((i) => Math.min(1, data[i * step + 1] / 200)) });
             audio.current.raf = requestAnimationFrame(tick);
           };
-          src.onended = () => {
+          el.onended = () => {
             if (!alive()) return;
             if (audio.current?.raf) cancelAnimationFrame(audio.current.raf);
-              speaking = false;
+            speaking = false;
             void speakNextEleven();
           };
-          startClock();
-          patch({ state: "speaking", current: item.index });
-          src.start();
+          el.onerror = async () => {
+            if (!alive()) return;
+            fail(await ttsError(item.text), "/settings#voice");
+          };
+          el.onplaying = () => {
+            if (!alive()) return;
+            startClock();
+            patch({ state: "speaking", current: item.index });
+            // Start buffering the next sentence while this one plays.
+            if (queue[0] && !queue[0].el && audio.current) queue[0].el = audio.current.next = audioFor(queue[0].text);
+          };
+          if (a.ctx.state === "suspended") await a.ctx.resume().catch(() => {});
+          if (!alive()) return;
+          await el.play();
           tick();
-          // Prefetch the next sentence while this one plays.
-          if (queue[0] && !queue[0].audio) queue[0].audio = fetchTts(queue[0].text);
         } catch (e) {
           if (alive() && (e as Error).name !== "AbortError") fail((e as Error).message, "/settings#voice");
         }
