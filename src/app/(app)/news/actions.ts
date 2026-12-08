@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { requireModule } from "@/server/guards";
 import { ingestDue } from "@/server/news/feeds";
+import { rescoreRecent } from "@/server/news/scoring";
 import {
   listNews,
   makeTaskFromNews,
@@ -59,4 +60,16 @@ export async function refreshFeedsAction() {
     added: results.reduce((n, r) => n + r.added, 0),
     failed: results.filter((r) => r.error).length,
   };
+}
+
+/** "Re-score last 24 h" (VITA-95): applies the saved prompt, rules and threshold to the last 24 h. */
+export async function rescoreAction() {
+  await requireModule("news");
+  try {
+    const r = await rescoreRecent(24);
+    refresh();
+    return { ok: true as const, rescored: r.rescored, method: r.method };
+  } catch (e) {
+    return { ok: false as const, error: e instanceof Error ? e.message : String(e) };
+  }
 }

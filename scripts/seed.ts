@@ -31,7 +31,7 @@ async function main() {
   if ((await db.select({ n: count() }).from(sources))[0].n === 0) {
     await db.insert(sources).values([
       { name: "Hacker News", url: "https://hnrss.org/frontpage", category: "tech", fetchIntervalMinutes: 15 },
-      { name: "Y Combinator", url: "https://www.ycombinator.com/blog/rss/", category: "yc", fetchIntervalMinutes: 60 },
+      { name: "Y Combinator blog", url: "https://www.ycombinator.com/blog/rss/", category: "yc", fetchIntervalMinutes: 60 },
       { name: "TechCrunch", url: "https://techcrunch.com/feed/", category: "tech", fetchIntervalMinutes: 30 },
       { name: "BBC World", url: "https://feeds.bbci.co.uk/news/world/rss.xml", category: "world", fetchIntervalMinutes: 15 },
       { name: "Tagesschau", url: "https://www.tagesschau.de/index~rss2.xml", category: "world", fetchIntervalMinutes: 30 },
@@ -43,7 +43,7 @@ async function main() {
     await db.insert(urgencyRules).values([
       { name: "My stack + security", matchTerms: "postgres, docker, next.js, CVE, vulnerability", weight: 2 },
       { name: "Deadlines for my ventures", matchTerms: "deadline, grant, funding call, applications open", weight: 1.6 },
-      { name: "Regulation", matchTerms: "EU, regulation, law, tax", weight: 1.3 },
+      { name: "M&A and regulation", matchTerms: "merger, acquisition, takeover, EU, regulation, law, tax", weight: 1.3 },
       { name: "Markets, high impact only", matchTerms: "index, crash, rally", weight: 1 },
     ]);
   }

@@ -1,11 +1,15 @@
 import { date, index, integer, pgEnum, pgTable, serial, text, timestamp, boolean } from "drizzle-orm/pg-core";
+import { items } from "./news";
+import { books } from "./reading";
 
 export const projectStatus = pgEnum("project_status", ["building", "planning", "daily", "at_risk", "done"]);
 export const taskStatus = pgEnum("task_status", ["backlog", "todo", "in_progress", "done"]);
 export const taskPriority = pgEnum("task_priority", ["high", "medium", "low"]);
 export const actorEnum = pgEnum("actor", ["user", "claude_mcp", "system"]);
 
-export const projects = pgTable("projects", {
+export const projects = pgTable(
+  "projects",
+  {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   description: text("description"),
@@ -22,7 +26,9 @@ export const projects = pgTable("projects", {
   createdBy: actorEnum("created_by").notNull().default("user"),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   updatedBy: actorEnum("updated_by").notNull().default("user"),
-});
+  },
+  (t) => [index("projects_status_idx").on(t.status)],
+);
 
 export const milestones = pgTable(
   "milestones",
@@ -43,7 +49,11 @@ export const milestones = pgTable(
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
     updatedBy: actorEnum("updated_by").notNull().default("user"),
   },
-  (t) => [index("milestones_target_idx").on(t.targetDate)],
+  (t) => [
+    index("milestones_target_idx").on(t.targetDate),
+    index("milestones_completed_idx").on(t.completedAt),
+    index("milestones_project_idx").on(t.projectId),
+  ],
 );
 
 export const tasks = pgTable(
@@ -65,10 +75,11 @@ export const tasks = pgTable(
     estimateMinutes: integer("estimate_minutes"),
     reminder: timestamp("reminder"),
     source: text("source").notNull().default("ui"), // ui | mcp | news | mail
-    linkedItemId: integer("linked_item_id"),
+    linkedItemId: integer("linked_item_id").references(() => items.id, { onDelete: "set null" }),
     linkedMailId: integer("linked_mail_id"),
     linkedEventId: integer("linked_event_id"),
-    linkedBookId: integer("linked_book_id"),
+    // Mail and calendar tables belong to other modules; their links stay plain ids (no FK).
+    linkedBookId: integer("linked_book_id").references(() => books.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     createdBy: actorEnum("created_by").notNull().default("user"),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -78,6 +89,9 @@ export const tasks = pgTable(
     index("tasks_status_idx").on(t.status),
     index("tasks_due_idx").on(t.dueAt),
     index("tasks_project_idx").on(t.projectId),
+    index("tasks_start_idx").on(t.startDate),
+    index("tasks_completed_idx").on(t.completedAt),
+    index("tasks_milestone_idx").on(t.milestoneId),
   ],
 );
 
@@ -97,6 +111,7 @@ export const activity = pgTable(
   {
     id: serial("id").primaryKey(),
     projectId: integer("project_id").references(() => projects.id, { onDelete: "cascade" }),
+    // No FK on purpose: the log outlives deleted tasks/milestones (and survives undo of a delete).
     taskId: integer("task_id"),
     milestoneId: integer("milestone_id"),
     /** project | task | milestone | checklist */
@@ -109,5 +124,5 @@ export const activity = pgTable(
     actor: actorEnum("actor").notNull().default("user"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (t) => [index("activity_created_idx").on(t.createdAt), index("activity_project_idx").on(t.projectId)],
+  (t) => [index("activity_created_idx").on(t.createdAt), index("activity_project_idx").on(t.projectId), index("activity_task_idx").on(t.taskId)],
 );

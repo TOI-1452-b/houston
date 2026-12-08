@@ -14,6 +14,7 @@ services:
       - S3_ACCESS_KEY=${SERVICE_USER_RUSTFS:-houston}
       - S3_SECRET_KEY=${SERVICE_PASSWORD_RUSTFS:-houston-secret}
       - S3_BUCKET=houston
+      - SCORING_DAILY_LIMIT=${SCORING_DAILY_LIMIT:-500}
     depends_on:
       postgres:
         condition: service_healthy
@@ -35,6 +36,7 @@ services:
       - S3_ACCESS_KEY=${SERVICE_USER_RUSTFS:-houston}
       - S3_SECRET_KEY=${SERVICE_PASSWORD_RUSTFS:-houston-secret}
       - S3_BUCKET=houston
+      - SCORING_DAILY_LIMIT=${SCORING_DAILY_LIMIT:-500}
     depends_on:
       postgres:
         condition: service_healthy

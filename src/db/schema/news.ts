@@ -1,4 +1,5 @@
 import { boolean, index, integer, pgEnum, pgTable, primaryKey, real, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { books } from "./reading";
 
 export const newsCategory = pgEnum("news_category", ["tech", "yc", "world", "research"]);
 export const scoreTier = pgEnum("score_tier", ["urgent", "important", "normal"]);
@@ -37,7 +38,7 @@ export const items = pgTable(
     urlKey: text("url_key"),
     titleKey: text("title_key"),
     /** Book created by "Save to Reading"; keeps the item from the 30-day cleanup. */
-    savedBookId: integer("saved_book_id"),
+    savedBookId: integer("saved_book_id").references(() => books.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
@@ -46,6 +47,7 @@ export const items = pgTable(
     index("items_url_key_idx").on(t.urlKey),
     index("items_title_key_idx").on(t.titleKey),
     index("items_created_idx").on(t.createdAt),
+    index("items_category_idx").on(t.category),
   ],
 );
 
@@ -84,7 +86,11 @@ export const itemScores = pgTable(
     dismissedAt: timestamp("dismissed_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (t) => [index("item_scores_score_idx").on(t.score)],
+  (t) => [
+    index("item_scores_score_idx").on(t.score),
+    index("item_scores_tier_idx").on(t.tier),
+    index("item_scores_dismissed_idx").on(t.dismissedAt),
+  ],
 );
 
 export const urgencyRules = pgTable("urgency_rules", {

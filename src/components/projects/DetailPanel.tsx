@@ -2,6 +2,7 @@
 import { useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
+import { MarkdownField } from "./Markdown";
 import {
   ACTOR_LABEL,
   MILESTONE_STATE_LABEL,
@@ -314,13 +315,11 @@ export function TaskPanel({
       <Stamps createdAt={task.createdAt} createdBy={task.createdBy} updatedAt={task.updatedAt} updatedBy={task.updatedBy} prefs={prefs} />
 
       <F label="Description">
-        <textarea
-          key={`ds-${task.description}`}
-          defaultValue={v(task.description)}
-          rows={4}
-          placeholder="Markdown"
-          onBlur={(e) => e.target.value !== v(task.description) && upd({ description: e.target.value || null })}
-          className={cn(fld, "resize-y leading-normal")}
+        <MarkdownField
+          key={`ds-${task.id}`}
+          value={v(task.description)}
+          onSave={(next) => upd({ description: next || null })}
+          className={fld}
         />
       </F>
 
@@ -539,12 +538,11 @@ export function MilestonePanel({
       </div>
       <Stamps createdAt={m.createdAt} createdBy={m.createdBy} updatedAt={m.updatedAt} updatedBy={m.updatedBy} prefs={prefs} />
       <F label="Description">
-        <textarea
-          key={`d-${m.description}`}
-          defaultValue={m.description ?? ""}
-          rows={3}
-          onBlur={(e) => e.target.value !== (m.description ?? "") && upd({ description: e.target.value || null })}
-          className={cn(fld, "resize-y leading-normal")}
+        <MarkdownField
+          key={`d-${m.id}`}
+          value={m.description ?? ""}
+          onSave={(next) => upd({ description: next || null })}
+          className={fld}
         />
       </F>
       <div className="flex flex-col gap-1.5">

@@ -232,7 +232,11 @@ export async function testUrgencySettings(proposal: Proposal, hours = 24) {
     const key = await getAnthropicKey();
     if (!key) throw new Error("Testing a changed prompt, model or rule terms needs an Anthropic API key (Settings).");
     method = "model";
-    const take = recent.slice(0, Math.min(recent.length, 200));
+    // Cost guard (VITA-95): the test also counts against SCORING_DAILY_LIMIT.
+    const room = dailyLimit() - (await usedToday());
+    if (room <= 0) throw new Error(`Daily scoring limit reached (${dailyLimit()} items, SCORING_DAILY_LIMIT). Try again tomorrow.`);
+    const take = recent.slice(0, Math.max(0, Math.min(room, 200)));
+    if (take.length < recent.length) console.log(`[news] test limited to ${take.length} of ${recent.length} items by SCORING_DAILY_LIMIT`);
     const scored = await scoreInputs(take, settings, rules, key);
     await addUsed(take.length);
     for (const s of scored) {

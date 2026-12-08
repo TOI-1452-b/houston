@@ -1,7 +1,9 @@
 // Component gallery (VITA-91). Every base component in its states.
 import { Shell } from "@/components/shell/Shell";
-import { Page, CardRow, ScrollArea } from "@/components/ui/layout";
-import { Card, CardHeader, Chip, KpiCard, KpiRow, PillButton, ProgressBar, ScoreBadge, Tile, EmptyState, Skeleton, Field, fieldClass } from "@/components/ui/primitives";
+import { Page, CardRow, ScrollArea, SideNav } from "@/components/ui/layout";
+import { Breadcrumb } from "@/components/ui/breadcrumb";
+import { Settings, Mic } from "lucide-react";
+import { Card, CardHeader, Chip, KpiCard, KpiRow, PillButton, ProgressBar, ScoreBadge, Tile, EmptyState, Skeleton, Field, fieldClass, IconButton } from "@/components/ui/primitives";
 import { ProgressRing, SmoothLineChart, MiniBars, Heatmap } from "@/components/ui/charts";
 import { SegmentedDemo } from "./SegmentedDemo";
 
@@ -111,6 +113,64 @@ export default function ComponentsPage() {
               ]}
             />
             <Heatmap values={Array.from({ length: 28 }, (_, i) => (i * 7) % 13)} />
+          </Card>
+        </CardRow>
+        <CardRow>
+          <Card className="flex-[1_1_300px] gap-4">
+            <CardHeader title="Breadcrumb" />
+            <Breadcrumb crumbs={[{ label: "Projects", href: "/projects" }, { label: "Request Tracker" }]} />
+            <CardHeader title="IconButton" className="pt-4" />
+            <div className="flex gap-2">
+              <IconButton aria-label="Voice briefing">
+                <Mic size={16} aria-hidden />
+              </IconButton>
+              <IconButton aria-label="Settings">
+                <Settings size={16} aria-hidden />
+              </IconButton>
+              <IconButton aria-label="Disabled" disabled className="opacity-40">
+                <Settings size={16} aria-hidden />
+              </IconButton>
+            </div>
+          </Card>
+          <Card className="flex-[1_1_300px] gap-4">
+            <CardHeader title="ProgressRing" />
+            <div className="flex flex-wrap items-center gap-4">
+              <ProgressRing value={0} size={84} stroke={8} sublabel="EMPTY" />
+              <ProgressRing value={62} size={84} stroke={8} sublabel="ON TRACK" color="#8DB8A9" />
+              <ProgressRing value={18} size={84} stroke={8} sublabel="AT RISK" color="#F08A6E" />
+              <ProgressRing value={100} size={84} stroke={8} sublabel="DONE" />
+            </div>
+          </Card>
+          <Card className="flex-[1_1_300px] gap-3">
+            <CardHeader title="Tile states" />
+            <p className="text-muted m-0 text-[13px]">
+              Hover lifts 2 px and lightens; keyboard focus shows the ring. Tab to the tile above to see focus.
+            </p>
+            <Tile href="/dev/components" className="min-h-0 p-5">
+              <span className="lbl">Small tile</span>
+              <span className="big text-[40px]">12</span>
+            </Tile>
+          </Card>
+        </CardRow>
+        <CardRow>
+          <Card className="flex-[1_1_100%] gap-4">
+            <CardHeader title="SideNav (sticky, follows the section in view; pill row on phone width)" />
+            <div className="flex flex-col gap-4 md:flex-row">
+              <SideNav
+                items={[
+                  { id: "demo-one", label: "First section" },
+                  { id: "demo-two", label: "Second section" },
+                  { id: "demo-three", label: "Third section" },
+                ]}
+              />
+              <div className="flex min-w-0 flex-1 flex-col gap-4">
+                {["one", "two", "three"].map((n) => (
+                  <div key={n} id={`demo-${n}`} className="bg-inner rounded-[16px] p-5 text-[13px]">
+                    Section {n}
+                  </div>
+                ))}
+              </div>
+            </div>
           </Card>
         </CardRow>
       </Page>

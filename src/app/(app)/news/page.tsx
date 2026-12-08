@@ -1,11 +1,11 @@
 // Owned by milestone "3 · News & urgent" (VITA-94, VITA-95, VITA-96, VITA-108, VITA-109). Design: docs/design/project/News.dc.html.
 import Link from "next/link";
 import { Shell } from "@/components/shell/Shell";
-import { CardRow, Page } from "@/components/ui/layout";
+import { CardRow, Page, ScrollArea } from "@/components/ui/layout";
 import { Card, CardHeader, EmptyState, KpiCard, KpiRow, ProgressBar } from "@/components/ui/primitives";
 import { Feed } from "@/components/news/Feed";
 import { UrgentList } from "@/components/news/UrgentList";
-import { RefreshButton } from "@/components/news/RefreshButton";
+import { RefreshButton, RescoreButton } from "@/components/news/RefreshButton";
 import { requireModule } from "@/server/guards";
 import { getNewsItem, getNewsStats, getUrgent, listNews, listProjectsForPicker } from "@/server/news/queries";
 import { scoringStatus } from "@/server/news/scoring";
@@ -41,6 +41,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
       actions={
         <span className="flex items-center gap-4">
           <span className="text-muted hidden font-mono text-[11px] sm:inline">{statusLine}</span>
+          <RescoreButton />
           <RefreshButton />
         </span>
       }
@@ -115,15 +116,17 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
           <Card as="aside" aria-label="By source" className="flex-[1_1_260px] gap-3.5">
             <CardHeader title="Today by source" className="border-line border-b py-3" />
             {stats.bySource.length ? (
-              stats.bySource.map((s) => (
-                <div key={s.sourceId} className="flex flex-col gap-1.5">
-                  <div className="flex justify-between gap-3">
-                    <span className="truncate text-[13px]">{s.name}</span>
-                    <span className="font-mono text-xs">{s.count}</span>
+              <ScrollArea maxHeight={300} label="Items today by source" className="flex flex-col gap-3.5">
+                {stats.bySource.map((s) => (
+                  <div key={s.sourceId} className="flex flex-col gap-1.5">
+                    <div className="flex justify-between gap-3">
+                      <span className="truncate text-[13px]">{s.name}</span>
+                      <span className="font-mono text-xs">{s.count}</span>
+                    </div>
+                    <ProgressBar value={(s.count / maxSource) * 100} className="flex-none" />
                   </div>
-                  <ProgressBar value={(s.count / maxSource) * 100} className="flex-none" />
-                </div>
-              ))
+                ))}
+              </ScrollArea>
             ) : (
               <EmptyState
                 text="No sources yet."

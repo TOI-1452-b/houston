@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
 
 /* Layout components for the behavior rules (VITA-118). */
@@ -94,8 +95,15 @@ export function SideNav({
 
   useEffect(() => {
     const root = document.getElementById(scrollRootId);
+    // At the very bottom the last section may never reach the top band: highlight it then.
+    const atBottom = () => {
+      const el = root ?? document.scrollingElement;
+      return !!el && el.scrollHeight > el.clientHeight && el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
+    };
+    const last = items[items.length - 1];
     const obs = new IntersectionObserver(
       (entries) => {
+        if (atBottom() && last && document.getElementById(last.id)) return setActive(last.id);
         const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
         if (vis[0]) setActive(vis[0].target.id);
       },
@@ -105,11 +113,19 @@ export function SideNav({
       const el = document.getElementById(i.id);
       if (el) obs.observe(el);
     });
-    return () => obs.disconnect();
+    const onScroll = () => {
+      if (atBottom() && last && document.getElementById(last.id)) setActive(last.id);
+    };
+    (root ?? window).addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      obs.disconnect();
+      (root ?? window).removeEventListener("scroll", onScroll);
+    };
   }, [items, scrollRootId]);
 
   const go = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById(id)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
     history.replaceState(null, "", `#${id}`);
     setActive(id);
   };
@@ -134,4 +150,83 @@ export function SideNav({
       ))}
     </nav>
   );
+}
+
+/**
+ * Restores the scroll position of the #content area (not the window) on browser back/forward,
+ * and scrolls deep-link hashes (/settings#notifications) inside it (VITA-118 §1).
+ * Positions are kept per history entry in sessionStorage.
+ */
+export function ContentScrollRestorer({ rootId = "content" }: { rootId?: string }) {
+  const pathname = usePathname();
+  const popped = useRef(false);
+  const first = useRef(true);
+
+  useEffect(() => {
+    const root = document.getElementById(rootId);
+    if (!root) return;
+    let raf = 0;
+    const save = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        try {
+          sessionStorage.setItem(scrollKey(), String(root.scrollTop));
+        } catch {
+          /* storage unavailable: nothing to restore later */
+        }
+      });
+    };
+    const onPop = () => {
+      popped.current = true;
+      setTimeout(() => restoreContentScroll(root), 0);
+    };
+    root.addEventListener("scroll", save, { passive: true });
+    window.addEventListener("popstate", onPop);
+    return () => {
+      cancelAnimationFrame(raf);
+      root.removeEventListener("scroll", save);
+      window.removeEventListener("popstate", onPop);
+    };
+  }, [rootId]);
+
+  // Each page change: back/forward restores, a fresh navigation starts at the top (or the hash).
+  useEffect(() => {
+    const root = document.getElementById(rootId);
+    if (!root) return;
+    if (popped.current) {
+      popped.current = false;
+      restoreContentScroll(root);
+    } else if (location.hash) {
+      document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ block: "start" });
+    } else if (!(first.current && restoreContentScroll(root, true))) root.scrollTop = 0;
+    first.current = false;
+  }, [pathname, rootId]);
+  return null;
+}
+
+const scrollKey = () => `content-scroll:${location.pathname}${location.search}`;
+
+/** Restores the saved #content position; `onlyReload` restores only after a page reload. */
+function restoreContentScroll(root: HTMLElement, onlyReload = false): boolean {
+  if (onlyReload) {
+    const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    if (nav?.type !== "reload" && nav?.type !== "back_forward") return false;
+  }
+  let y: number | null = null;
+  try {
+    const v = sessionStorage.getItem(scrollKey());
+    y = v == null ? null : Number(v);
+  } catch {
+    y = null;
+  }
+  if (y == null || Number.isNaN(y)) return false;
+  let tries = 0;
+  const target = y;
+  const tick = () => {
+    root.scrollTop = target;
+    // Content may still be streaming in (too short to reach the target yet): retry for a few frames.
+    if (root.scrollTop < target - 2 && root.scrollHeight - root.clientHeight < target && tries++ < 30) requestAnimationFrame(tick);
+  };
+  tick();
+  return true;
 }

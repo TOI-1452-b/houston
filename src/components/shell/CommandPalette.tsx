@@ -83,6 +83,10 @@ export function CommandPalette({ pages }: { pages: { label: string; href: string
         e.preventDefault();
         setHelp((h) => !h);
       } else if (e.key === "Escape" && help) setHelp(false);
+      else if (e.key === "Escape" && open) {
+        e.preventDefault();
+        close();
+      }
     };
     const onOpen = () => show();
     window.addEventListener("keydown", onKey);
@@ -93,15 +97,11 @@ export function CommandPalette({ pages }: { pages: { label: string; href: string
     };
   }, [open, help, show, close, router]);
 
-  // Lock page scroll + focus input while open
+  // Lock page scroll (body and the #content scroller) + focus input while open
   useEffect(() => {
     if (!open) return;
     inputRef.current?.focus();
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
+    return lockScroll();
   }, [open]);
 
   // Remote search, debounced
@@ -143,6 +143,11 @@ export function CommandPalette({ pages }: { pages: { label: string; href: string
   }, [sel]);
 
   const go = (it: Item, newTab = false) => {
+    if (it.href === SHORTCUTS_HREF) {
+      setOpen(false);
+      setHelp(true);
+      return;
+    }
     if (newTab) window.open(it.href, "_blank");
     else router.push(it.href);
     close();
@@ -165,6 +170,7 @@ export function CommandPalette({ pages }: { pages: { label: string; href: string
   };
 
   if (help) return <ShortcutHelp onClose={() => setHelp(false)} />;
+
   if (!open) return null;
 
   let lastGroup = "";
@@ -212,6 +218,8 @@ export function CommandPalette({ pages }: { pages: { label: string; href: string
                   data-idx={i}
                   role="option"
                   aria-selected={i === sel}
+                  tabIndex={-1}
+                  onMouseDown={(e) => e.preventDefault() /* focus stays in the input (trap) */}
                   onMouseEnter={() => setSel(i)}
                   onClick={(e) => go(it, e.metaKey || e.ctrlKey)}
                   className={cn(
@@ -247,7 +255,27 @@ export function CommandPalette({ pages }: { pages: { label: string; href: string
   );
 }
 
+/** ⌘K action that opens the shortcut overview instead of navigating. */
+const SHORTCUTS_HREF = "#shortcuts";
+
+/** Locks page scroll while an overlay is open. The real scroller is #content (VITA-118). */
+function lockScroll() {
+  const els = [document.body, document.getElementById("content")].filter(Boolean) as HTMLElement[];
+  const prev = els.map((el) => el.style.overflow);
+  els.forEach((el) => (el.style.overflow = "hidden"));
+  return () => els.forEach((el, i) => (el.style.overflow = prev[i]));
+}
+
 function ShortcutHelp({ onClose }: { onClose: () => void }) {
+  // Overlay rules (VITA-118): scroll lock, focus trapped on the close button, focus returns afterwards.
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    const unlock = lockScroll();
+    return () => {
+      unlock();
+      before?.focus?.();
+    };
+  }, []);
   const rows = [
     ["⌘K", "Command palette"],
     ["⌘,", "Settings"],
@@ -269,7 +297,11 @@ function ShortcutHelp({ onClose }: { onClose: () => void }) {
             <span className="bg-chip rounded-lg px-2 font-mono text-[12px]">{k}</span>
           </div>
         ))}
-        <button autoFocus onClick={onClose} className="bg-chip mt-4 cursor-pointer rounded-full px-4 py-2 text-xs">
+        <button
+          autoFocus
+          onClick={onClose}
+          onKeyDown={(e) => e.key === "Tab" && e.preventDefault()}
+          className="bg-chip mt-4 cursor-pointer rounded-full px-4 py-2 text-xs">
           Close · esc
         </button>
       </div>

@@ -1,0 +1,7 @@
+# Picked up automatically by a plain `docker compose up` on your machine, so the app answers on
+# http://localhost:3000 (VITA-89). Coolify deploys docker-compose.yml only and routes the domain
+# through its proxy, so this port mapping never reaches a server.
+services:
+  web:
+    ports:
+      - "3000:3000"

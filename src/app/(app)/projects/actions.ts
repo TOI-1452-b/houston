@@ -31,8 +31,17 @@ export async function moveTaskAction(id: number, status: svc.TaskStatus, positio
   return run(() => svc.moveTask(id, { status, position }, ctx));
 }
 
-export async function completeTaskAction(id: number, done: boolean) {
-  return run(() => (done ? svc.completeTask(id, ctx) : svc.reopenTask(id, ctx)));
+/**
+ * Tick / untick a task. Ticking returns where the task was (`prev`), so undo can put it back
+ * into the same column and position instead of always "To do".
+ */
+export async function completeTaskAction(id: number, done: boolean, restore?: { status: svc.TaskStatus; position: number }) {
+  return run(async () => {
+    if (!done) return { prev: null, task: await (restore ? svc.moveTask(id, restore, ctx) : svc.reopenTask(id, ctx)) };
+    const cur = await svc.getTask(id);
+    const prev = cur && cur.status !== "done" ? { status: cur.status as svc.TaskStatus, position: cur.position } : null;
+    return { prev, task: await svc.completeTask(id, ctx) };
+  });
 }
 
 export async function deleteTaskAction(id: number) {
@@ -94,10 +103,18 @@ export async function archiveProjectAction(id: number, archived: boolean) {
 }
 
 export async function deleteProjectAction(id: number) {
-  return run(() => svc.deleteProject(id));
+  return run(() => svc.deleteProject(id, ctx));
 }
 
 /** Activity card open/closed, remembered per user (single-user app: one setting). */
+/** "Load more" for the activity list (VITA-118 §3): the next page of entries for one project. */
+export async function loadActivityAction(projectId: number, limit: number) {
+  return run(async () => {
+    const rows = await svc.getActivity({ projectId, limit: Math.min(limit, 500) });
+    return rows.map((a) => ({ id: a.id, text: a.text, createdAt: a.createdAt, actorLabel: a.actorLabel }));
+  }, false);
+}
+
 export async function setActivityOpenAction(open: boolean) {
   return run(() => setSetting("projects.activityOpen", open), false);
 }

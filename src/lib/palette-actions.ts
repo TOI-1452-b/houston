@@ -5,6 +5,7 @@ export type PaletteAction = { label: string; href: string; module?: ModuleId; ke
 
 export const PALETTE_ACTIONS: PaletteAction[] = [
   { label: "Edit dashboard", href: "/?edit=1", keywords: "widgets layout" },
+  { label: "Keyboard shortcuts", href: "#shortcuts", keywords: "keys help hotkeys ?" },
   { label: "Change time zone", href: "/settings#profile" },
   { label: "Rotate MCP token", href: "/settings#mcp", keywords: "claude desktop" },
   { label: "Voice briefing settings", href: "/settings#voice", module: "assistant", keywords: "mic speak read aloud" },

@@ -49,7 +49,7 @@ export async function buildMcpServer() {
     { name: "command-center", version: "0.2.0" },
     {
       instructions:
-        "Lenny's Command Center dashboard. Start with get_overview. IDs can also be unique names. " +
+        "A personal Command Center dashboard. Start with get_overview. IDs can also be unique names. " +
         "Deletes need confirm: true (ask the user first). Responses include `link` to open the item in the dashboard.",
     },
   );
