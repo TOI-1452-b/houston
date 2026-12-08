@@ -17,6 +17,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      rustfs:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
@@ -35,6 +37,8 @@ services:
       - S3_BUCKET=houston
     depends_on:
       postgres:
+        condition: service_healthy
+      rustfs:
         condition: service_healthy
   postgres:
     image: postgres:17.6-alpine
@@ -57,8 +61,14 @@ services:
       - RUSTFS_ADDRESS=0.0.0.0:9000
       - RUSTFS_ACCESS_KEY=${SERVICE_USER_RUSTFS:-houston}
       - RUSTFS_SECRET_KEY=${SERVICE_PASSWORD_RUSTFS:-houston-secret}
+      - RUSTFS_CONSOLE_ENABLE=false
     volumes:
       - rustfsdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 volumes:
   pgdata:
   rustfsdata:

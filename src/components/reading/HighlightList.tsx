@@ -1,0 +1,33 @@
+"use client";
+import Link from "next/link";
+import { useTransition } from "react";
+import { ScrollArea } from "@/components/ui/layout";
+import { deleteHighlightAction } from "@/app/(app)/reading/actions";
+
+export function HighlightList({ bookId, items }: { bookId: number; items: { id: number; page: number; text: string }[] }) {
+  const [pending, start] = useTransition();
+  if (!items.length) return <p className="text-muted text-sm">Select text in the reader and choose “Save highlight”.</p>;
+  return (
+    <ScrollArea maxHeight={240} label="Highlights">
+      <ul className={pending ? "opacity-60" : ""}>
+        {items.map((h) => (
+          <li key={h.id} className="border-line group flex flex-col gap-1 border-t py-3">
+            <span className="line-clamp-4 text-[13px] leading-snug">{h.text}</span>
+            <span className="flex items-center justify-between">
+              <Link href={`/reading?book=${bookId}&page=${h.page}`} className="text-muted hover:text-text font-mono text-[11px] no-underline">
+                p. {h.page}
+              </Link>
+              <button
+                aria-label="Delete highlight"
+                onClick={() => start(async () => void (await deleteHighlightAction(h.id)))}
+                className="text-muted hover:text-accent font-mono text-[11px] opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
+              >
+                Delete
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </ScrollArea>
+  );
+}

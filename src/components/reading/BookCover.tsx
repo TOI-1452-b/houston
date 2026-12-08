@@ -1,0 +1,69 @@
+// Book cover: page 1 image, or the generated cover (ground color, one accent shape,
+// title in Inter Tight, author in mono). No gradients (VITA-102).
+import type { CoverSpec } from "@/db/schema/reading";
+import { autoCoverSpec } from "@/server/reading/cover-spec";
+
+export type CoverBook = {
+  title: string;
+  author: string | null;
+  coverSource: string | null;
+  coverSpec: CoverSpec | null;
+  coverUrl: string | null;
+};
+
+export function BookCover({ book, width = 60, className }: { book: CoverBook; width?: number; className?: string }) {
+  const height = Math.round(width * 1.5);
+  const style = { width, height, boxShadow: "0 6px 16px rgba(0,0,0,.45)" };
+  if (book.coverSource === "page1" && book.coverUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- private, auth-protected image route
+      <img src={book.coverUrl} alt={`Cover of ${book.title}`} width={width} height={height} className={`shrink-0 rounded-md object-cover ${className ?? ""}`} style={style} />
+    );
+  }
+  const spec = book.coverSpec ?? autoCoverSpec(book.title, book.author);
+  const k = width / 60;
+  const s = 26 * k;
+  const shape = (() => {
+    const base = { alignSelf: "flex-end" as const, flexShrink: 0 };
+    switch (spec.shape) {
+      case "circle":
+        return <span style={{ ...base, width: s, height: s, borderRadius: s, background: spec.accent }} />;
+      case "bar":
+        return <span style={{ ...base, alignSelf: "stretch", height: 4 * k, borderRadius: 2 * k, background: spec.accent }} />;
+      case "square":
+        return <span style={{ ...base, width: s * 0.8, height: s * 0.8, borderRadius: 3 * k, background: spec.accent }} />;
+      case "arc":
+        return (
+          <span
+            style={{ ...base, width: s, height: s / 2, borderTopLeftRadius: s, borderTopRightRadius: s, border: `${1.5 * k}px solid ${spec.accent}`, borderBottom: 0 }}
+          />
+        );
+      case "dot":
+        return <span style={{ ...base, width: 8 * k, height: 8 * k, borderRadius: 8 * k, background: spec.accent }} />;
+      default:
+        return <span style={{ ...base, width: s, height: s, borderRadius: s, border: `${1.5 * k}px solid ${spec.accent}` }} />;
+    }
+  })();
+  return (
+    <div
+      role="img"
+      aria-label={`Cover of ${book.title}`}
+      className={`flex shrink-0 flex-col justify-between overflow-hidden rounded-md ${className ?? ""}`}
+      style={{ ...style, background: spec.bg, padding: `${8 * k}px ${7 * k}px` }}
+    >
+      <span className="line-clamp-4 font-[family-name:var(--font-display)] text-text" style={{ fontSize: 9 * k, lineHeight: 1.15 }}>
+        {book.title}
+      </span>
+      {shape}
+      <span className="truncate font-mono tracking-[0.1em] text-[#C9C6BE] uppercase" style={{ fontSize: 6 * k }}>
+        {book.author ?? ""}
+      </span>
+    </div>
+  );
+}
+
+export function coverLine(book: { coverSource: string | null; coverSpec: CoverSpec | null }, short = false) {
+  if (book.coverSource === "page1") return short ? "From page 1" : "Cover from page 1";
+  if (book.coverSpec?.by === "claude") return short ? "Made by Claude" : "Cover made by Claude";
+  return short ? "Generated" : "Generated cover";
+}
