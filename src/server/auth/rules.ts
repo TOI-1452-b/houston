@@ -14,6 +14,10 @@ export function isPublicPath(p: string): boolean {
     p.startsWith("/mcp/") ||
     p === "/api/health" ||
     p.startsWith("/api/auth/") ||
+    // Provider callbacks that authenticate themselves (secret path, signed link, Graph clientState).
+    p.startsWith("/api/telegram/webhook/") ||
+    p === "/api/notify/action" ||
+    p === "/api/calendar/microsoft/notify" ||
     p === "/login" ||
     p === "/forgot-password" ||
     p === "/reset-password"
