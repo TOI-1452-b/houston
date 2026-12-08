@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Inter+Tight:wght@300;400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0F0F0E}
+a{color:#EDEBE6}a:hover{color:#FFFFFF}
+.lbl{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#9B9890}
+.mono{font-family:'JetBrains Mono',monospace}
+.card{background:#161615;border:1px solid #232321;border-radius:24px;box-sizing:border-box;min-height:0;display:flex;flex-direction:column}
+.btn{background:#222220;border:0;color:#EDEBE6;border-radius:999px;padding:8px 14px;font-family:Inter,sans-serif;font-size:13px;cursor:pointer;white-space:nowrap}
+.tb{all:unset;cursor:pointer;min-width:30px;height:30px;padding:0 6px;box-sizing:border-box;border-radius:8px;display:grid;place-items:center;font-family:Inter,sans-serif;font-size:13px;color:#C9C6BE}.tb:hover{background:#222220;color:#EDEBE6}
+.scroll{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#34342F transparent;min-height:0}
+.nrow{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:14px;cursor:pointer}.nrow:hover{background:#1C1C1B}
+.blk{border:1px solid #262624;border-radius:16px;overflow:hidden}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; display: flex; flex-direction: column; overflow: hidden; background: #0F0F0E; color: #EDEBE6; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.55">
+<header style="flex-shrink: 0; border-bottom: 1px solid #1C1C1B; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 16px clamp(20px, 3vw, 40px)">
+<nav aria-label="Breadcrumb" style="display: flex; align-items: center; gap: 12px">
+<a href="Main.dc.html" class="mono" style="width: 32px; height: 32px; border-radius: 10px; background: #EDEBE6; color: #0F0F0E; display: grid; place-items: center; font-size: 11px; text-decoration: none">LT</a>
+<a href="Main.dc.html" class="lbl" style="text-decoration: none">Overview</a><span class="lbl">/</span><span class="lbl" style="color: #EDEBE6">Notes</span>
+</nav>
+<div style="display: flex; align-items: center; gap: 8px">
+<button class="btn" style="background: #EDEBE6; color: #0F0F0E; font-weight: 500">+ New note</button>
+</div>
+</header>
+<div style="flex: 1; min-height: 0; display: flex; gap: 12px; padding: 16px clamp(20px, 3vw, 40px) 20px">
+<aside aria-label="Notes" class="card" style="flex: 0 1 320px; min-width: 260px">
+<div style="padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid #232321">
+<label style="display: flex; align-items: center; gap: 8px; background: #0F0F0E; border: 1px solid #2E2E2B; border-radius: 999px; padding: 7px 14px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9B9890" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg><input placeholder="Search notes, #tags, checklists" aria-label="Search notes" style="flex: 1; min-width: 0; background: none; border: 0; color: #EDEBE6; font: inherit; outline: none"></label>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{folders}}" as="f" hint-placeholder-count="5"><span style="font-size: 12px; padding: 4px 11px; border-radius: 999px; background: {{f.bg}}; color: {{f.fg}}">{{f.name}} <span class="mono" style="font-size: 10px; opacity: .7">{{f.n}}</span></span></sc-for></div>
+</div>
+<div class="scroll" style="flex: 1; padding: 8px">
+<span class="lbl" style="display: block; padding: 6px 12px">Pinned</span>
+<sc-for list="{{pinned}}" as="n" hint-placeholder-count="2">
+<div class="nrow" style="background: {{n.bg}}"><span style="font-weight: 500; font-size: 14px">{{n.title}}</span><span style="font-size: 12px; color: #9B9890; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span class="mono" style="font-size: 11px">{{n.when}}</span> · {{n.snip}}</span><span class="mono" style="font-size: 10px; color: #6E6D68">{{n.meta}}</span></div>
+</sc-for>
+<span class="lbl" style="display: block; padding: 12px 12px 6px">This week</span>
+<sc-for list="{{notes}}" as="n" hint-placeholder-count="4">
+<div class="nrow"><span style="font-size: 14px">{{n.title}}</span><span style="font-size: 12px; color: #9B9890; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span class="mono" style="font-size: 11px">{{n.when}}</span> · {{n.snip}}</span><span class="mono" style="font-size: 10px; color: #6E6D68">{{n.meta}}</span></div>
+</sc-for>
+</div>
+</aside>
+
+<article aria-label="Editor" class="card" style="flex: 1 1 600px; min-width: 0">
+<div role="toolbar" aria-label="Formatting" style="display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 8px 12px; border-bottom: 1px solid #232321">
+<sc-for list="{{tools}}" as="t" hint-placeholder-count="16"><button class="tb" aria-label="{{t.label}}" title="{{t.label}}" style="font-weight: {{t.w}}; font-style: {{t.st}}; text-decoration: {{t.td}}; border-left: {{t.sep}}">{{t.icon}}</button></sc-for>
+<span style="margin-left: auto; display: flex; gap: 4px"><button class="tb" aria-label="Pin" style="font-size: 12px">Pin</button><button class="tb" aria-label="Lock note" style="font-size: 12px">Lock</button><button class="tb" aria-label="Share" style="font-size: 12px">Share</button></span>
+</div>
+<div class="scroll" style="flex: 1; padding: 28px clamp(20px, 4vw, 56px) 48px; display: flex; flex-direction: column; gap: 16px">
+<span class="mono" style="font-size: 11px; color: #6E6D68">8 December 2026 at 14:20 · edited 10 min ago · #atlas</span>
+<h1 style="margin: 0; font-family: 'Inter Tight', sans-serif; font-weight: 400; font-size: 32px; line-height: 1.2; letter-spacing: -0.01em">Project Atlas – DD plan</h1>
+<p style="margin: 0; color: #D6D3CC; max-width: 70ch">Advisors need data room access by Friday. Tax folder stays hidden until the NDA addendum is signed. <span style="background: rgba(224,181,103,.22); border-radius: 4px; padding: 0 3px">Ask Lena about the second advisor.</span></p>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 18px; font-weight: 500">To do</span>
+<sc-for list="{{checks}}" as="c" hint-placeholder-count="4"><label style="display: flex; align-items: center; gap: 10px; color: {{c.color}}; text-decoration: {{c.td}}"><span style="width: 18px; height: 18px; border-radius: 9px; border: 1.5px solid {{c.ring}}; background: {{c.fill}}; box-sizing: border-box; display: grid; place-items: center; font-size: 11px; color: #0F0F0E">{{c.mark}}</span>{{c.t}}</label></sc-for>
+</div>
+<div class="blk">
+<div style="display: grid; grid-template-columns: 1.4fr 1fr 1fr; font-size: 13px">
+<sc-for list="{{table}}" as="r" hint-placeholder-count="12"><span style="padding: 9px 12px; border-bottom: 1px solid #262624; border-right: 1px solid #262624; background: {{r.bg}}; color: {{r.fg}}; font-weight: {{r.w}}">{{r.v}}</span></sc-for>
+</div>
+</div>
+<figure class="blk" style="margin: 0; background: #121211">
+<div style="display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid #262624"><span class="lbl">Diagram · React Flow</span><span style="margin-left: auto; display: flex; gap: 4px"><button class="tb" aria-label="Add node">＋▢</button><button class="tb" aria-label="Add decision">＋◇</button><button class="tb" aria-label="Connect">⟶</button><button class="tb" aria-label="Auto layout">⇆</button><button class="tb" aria-label="Fit view">⤢</button></span></div>
+<div role="img" aria-label="Flow: request, approval, data room access, with escalation after 48 hours" style="position: relative; height: 230px; background-image: radial-gradient(#2A2A28 1px, transparent 1px); background-size: 16px 16px">
+<svg width="100%" height="100%" viewBox="0 0 720 230" preserveAspectRatio="none" style="position: absolute; inset: 0" aria-hidden="true">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9B9890"></path></marker></defs>
+<path d="M170 70 C210 70 220 70 260 70" stroke="#9B9890" stroke-width="1.5" fill="none" marker-end="url(#ar)"></path>
+<path d="M400 70 C440 70 450 70 490 70" stroke="#9B9890" stroke-width="1.5" fill="none" marker-end="url(#ar)"></path>
+<path d="M330 96 C330 140 330 140 330 150" stroke="#F08A6E" stroke-width="1.5" stroke-dasharray="4 4" fill="none" marker-end="url(#ar)"></path>
+</svg>
+<div style="position: absolute; left: 30px; top: 44px; width: 140px; padding: 10px 12px; box-sizing: border-box; border-radius: 12px; background: #1E1E1C; border: 1px solid #34342F; font-size: 13px">New request<br><span class="mono" style="font-size: 10px; color: #9B9890">SharePoint</span></div>
+<div style="position: absolute; left: 260px; top: 44px; width: 140px; padding: 10px 12px; box-sizing: border-box; border-radius: 12px; background: #1E1E1C; border: 1px solid #EDEBE6; font-size: 13px">Approval<br><span class="mono" style="font-size: 10px; color: #9B9890">Power Automate</span></div>
+<div style="position: absolute; left: 490px; top: 44px; width: 160px; padding: 10px 12px; box-sizing: border-box; border-radius: 12px; background: rgba(141,184,169,.14); border: 1px solid #8DB8A9; font-size: 13px">Data room access<br><span class="mono" style="font-size: 10px; color: #9B9890">advisors</span></div>
+<div style="position: absolute; left: 255px; top: 152px; width: 150px; padding: 8px 12px; box-sizing: border-box; border-radius: 12px; background: rgba(229,96,63,.10); border: 1px dashed #F08A6E; font-size: 12px; color: #F08A6E">Escalate after 48 h</div>
+</div>
+</figure>
+<figure class="blk" style="margin: 0; background: #121211">
+<div style="display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid #262624"><span class="lbl">Sketch</span><span style="margin-left: auto; display: flex; gap: 6px; align-items: center"><span style="width: 14px; height: 14px; border-radius: 7px; background: #EDEBE6"></span><span style="width: 14px; height: 14px; border-radius: 7px; background: #F08A6E"></span><span style="width: 14px; height: 14px; border-radius: 7px; background: #7FA6D9"></span><button class="tb" aria-label="Pen">✎</button><button class="tb" aria-label="Marker">▍</button><button class="tb" aria-label="Eraser">⌫</button><button class="tb" aria-label="Lasso">◌</button></span></div>
+<svg role="img" aria-label="Hand sketch of a folder structure" viewBox="0 0 720 150" width="100%" height="150">
+<path d="M40 110 C60 60 90 40 130 50 S190 120 230 90 S300 30 340 60" stroke="#EDEBE6" stroke-width="2.2" fill="none" stroke-linecap="round"></path>
+<rect x="400" y="40" width="110" height="70" rx="12" stroke="#7FA6D9" stroke-width="2" fill="none" transform="rotate(-2 455 75)"></rect>
+<path d="M420 62 L490 62 M420 78 L475 78 M420 94 L460 94" stroke="#7FA6D9" stroke-width="2" stroke-linecap="round"></path>
+<path d="M540 75 C570 60 600 95 640 70" stroke="#F08A6E" stroke-width="2.4" fill="none" stroke-linecap="round"></path>
+<circle cx="655" cy="68" r="12" stroke="#F08A6E" stroke-width="2.2" fill="none"></circle>
+</svg>
+</figure>
+<p style="margin: 0; color: #9B9890">Type <span class="mono" style="color: #EDEBE6">/</span> for blocks: checklist, table, diagram, sketch, image, file, code, quote, divider, link to task, mail or event.</p>
+</div>
+</article>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const sep = '1px solid #2E2E2B';
+    const T = (icon, label, o) => ({ icon, label, w: 400, st: 'normal', td: 'none', sep: 'none', ...(o || {}) });
+    const head = ['Folder', 'Advisor A', 'Advisor B'];
+    const rows = [['1 · Corporate', 'read', 'read'], ['2 · Financials', 'read', 'read'], ['3 · Contracts', 'read', '—'], ['9 · Tax', 'hidden', 'hidden']];
+    const table = [];
+    head.forEach((v) => table.push({ v, bg: '#1C1C1B', fg: '#9B9890', w: 500 }));
+    rows.forEach((r) => r.forEach((v) => table.push({ v, bg: 'transparent', fg: v === 'hidden' ? '#F08A6E' : '#D6D3CC', w: 400 })));
+    return {
+      folders: [
+        { name: 'All', n: '34', bg: '#EDEBE6', fg: '#0F0F0E' }, { name: 'Quick', n: '6', bg: '#222220', fg: '#C9C6BE' },
+        { name: 'Projects', n: '12', bg: '#222220', fg: '#C9C6BE' }, { name: '#ideas', n: '5', bg: '#222220', fg: '#C9C6BE' }, { name: 'Diagrams', n: '4', bg: '#222220', fg: '#C9C6BE' }
+      ],
+      pinned: [
+        { title: 'Project Atlas – DD plan', when: '14:20', snip: 'Advisors need data room access by Friday…', meta: 'checklist · table · diagram', bg: '#222220' },
+        { title: 'Quick note', when: '09:05', snip: 'Call notary about the signed draft', meta: 'on the overview', bg: 'transparent' }
+      ],
+      notes: [
+        { title: 'Fund thesis – structure', when: 'Mon', snip: 'Problem, why now, thesis, portfolio construction…', meta: 'list · diagram' },
+        { title: 'Kitchen measurements', when: 'Sun', snip: 'Wall A 3.40 m, window 1.20 m from the left…', meta: 'sketch · table' },
+        { title: 'Book: highlights ch. 7', when: 'Sat', snip: 'Three ideas worth keeping…', meta: 'linked to Reading' },
+        { title: 'Gift ideas', when: 'Fri', snip: 'Mum, Jonas, Lena…', meta: 'checklist' }
+      ],
+      tools: [
+        T('Aa', 'Text style: Title, Heading, Subheading, Body, Mono'), T('B', 'Bold', { w: 700 }), T('I', 'Italic', { st: 'italic' }), T('U', 'Underline', { td: 'underline' }), T('S', 'Strikethrough', { td: 'line-through' }), T('▮', 'Highlight'),
+        T('☑', 'Checklist', { sep }), T('•', 'Bulleted list'), T('1.', 'Numbered list'), T('▸', 'Collapsible section'),
+        T('▦', 'Table', { sep }), T('◇', 'Diagram (React Flow)'), T('✎', 'Sketch'), T('⎙', 'Image or file'), T('↗', 'Link to task, mail, event or web'), T('#', 'Tag')
+      ],
+      checks: [
+        { t: 'Confirm folders 1–4 for both advisors', mark: '✓', ring: '#EDEBE6', fill: '#EDEBE6', color: '#9B9890', td: 'line-through' },
+        { t: 'Send NDA addendum to Lena', mark: '', ring: '#6E6D68', fill: 'transparent', color: '#EDEBE6', td: 'none' },
+        { t: 'Check tax folder permissions', mark: '', ring: '#6E6D68', fill: 'transparent', color: '#EDEBE6', td: 'none' },
+        { t: 'Update index v3', mark: '', ring: '#6E6D68', fill: 'transparent', color: '#EDEBE6', td: 'none' }
+      ],
+      table
+    };
+  }
+}
+</script>
+</body>
+</html>

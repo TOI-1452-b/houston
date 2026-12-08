@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Inter+Tight:wght@300;400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0F0F0E}
+a{color:#EDEBE6}a:hover{color:#FFFFFF}
+.lbl{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#9B9890}
+.mono{font-family:'JetBrains Mono',monospace}
+.card{background:#161615;border:1px solid #232321;border-radius:24px;padding:28px;box-sizing:border-box;display:flex;flex-direction:column;gap:18px;scroll-margin-top:24px}
+.fld{background:#0F0F0E;border:1px solid #262624;border-radius:12px;color:#EDEBE6;padding:11px 14px;font-family:Inter,sans-serif;font-size:14px;width:100%;box-sizing:border-box}
+.btn{background:#222220;border:0;color:#EDEBE6;border-radius:999px;padding:9px 16px;font-family:Inter,sans-serif;font-size:13px;cursor:pointer;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-family:'JetBrains Mono',monospace;font-size:11px}
+.nav{display:block;padding:9px 14px;border-radius:12px;color:#C9C6BE;text-decoration:none;font-size:14px}.nav:hover{background:#1C1C1B;color:#EDEBE6}
+.tip{position:relative}.tip .pop{display:none;position:absolute;right:0;bottom:calc(100% + 8px);width:300px;z-index:5}.tip:hover .pop,.tip:focus-within .pop{display:block}
+.cat{all:unset;cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:#1C1C1B;box-sizing:border-box}.cat.dis{cursor:not-allowed;background:transparent;border:1px dashed #2A2A28}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.sg{all:unset;cursor:pointer;font-size:13px;padding:7px 14px;border-radius:999px}
+.row{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(4,minmax(64px,1fr));gap:8px;align-items:center;padding:10px 0;border-top:1px solid #262624}
+.scroll{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#34342F transparent;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent);padding-bottom:20px;padding-right:4px}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; display: flex; flex-direction: column; overflow: hidden; background: #0F0F0E; color: #EDEBE6; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.6">
+<header style="flex-shrink: 0; border-bottom: 1px solid #1C1C1B; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding: 20px clamp(20px, 5vw, 64px)">
+<nav aria-label="Breadcrumb" style="display: flex; align-items: center; gap: 12px">
+<a href="Main.dc.html" class="mono" style="width: 32px; height: 32px; border-radius: 10px; background: #EDEBE6; color: #0F0F0E; display: grid; place-items: center; font-size: 11px; text-decoration: none">LT</a>
+<a href="Main.dc.html" class="lbl" style="text-decoration: none">Overview</a><span class="lbl">/</span><span class="lbl" style="color: #EDEBE6">Settings</span>
+</nav>
+<div style="display: flex; align-items: center; gap: 12px">
+<span class="mono" style="font-size: 12px; color: #9B9890">Unsaved changes</span>
+<button style="background: #EDEBE6; border: 0; color: #0F0F0E; padding: 10px 20px; border-radius: 999px; font-family: Inter, sans-serif; font-size: 13px; font-weight: 500; cursor: pointer">Save changes</button>
+</div>
+</header>
+<main style="flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin: 0 auto; box-sizing: border-box; padding: 32px clamp(20px, 5vw, 64px) 0; display: flex; flex-direction: column; gap: 28px">
+<h1 style="margin: 0; font-family: 'Inter Tight', sans-serif; font-weight: 300; font-size: 44px; line-height: 1.1; letter-spacing: -0.02em">Settings</h1>
+<div style="flex: 1; min-height: 0; display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch">
+<nav aria-label="Settings sections" style="flex: 1 1 200px; max-width: 240px; align-self: flex-start; display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{sections}}" as="n" hint-placeholder-count="6"><a href="#{{n.id}}" class="nav" style="background: {{n.bg}}; color: {{n.fg}}">{{n.label}}</a></sc-for>
+</nav>
+<div style="flex: 999 1 560px; min-width: 0; max-height: 100%; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #34342F transparent; display: flex; flex-direction: column; gap: 16px; padding: 0 6px 80px 0">
+
+<section id="profile" aria-label="Profile" class="card">
+<span class="lbl" style="color: #EDEBE6">Profile</span>
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<label style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Name</span><input class="fld" value="Lenny"></label>
+<label style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 6px"><span class="lbl" style="display: flex; justify-content: space-between">Email <span class="chip" style="background: rgba(141,184,169,.12); color: #8DB8A9; padding: 0 8px">verified</span></span><input class="fld" value="you@[your-domain]"></label>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<label style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Time zone</span><select class="fld"><option>Europe/Berlin (UTC+1)</option><option>Europe/London</option><option>America/New_York</option></select></label>
+<label style="flex: 1 1 140px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Language</span><select class="fld"><option>English</option><option>Deutsch</option></select></label>
+<label style="flex: 1 1 140px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Date format</span><select class="fld"><option>08.12.2026</option><option>2026-12-08</option></select></label>
+<label style="flex: 1 1 120px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Week starts</span><select class="fld"><option>Monday</option><option>Sunday</option></select></label>
+</div>
+</section>
+
+<section id="keys" aria-label="Email and API keys" class="card">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><span class="lbl" style="color: #EDEBE6">Email &amp; API keys</span><span class="mono" style="font-size: 11px; color: #9B9890">stored encrypted</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span class="lbl">Email delivery</span>
+<div role="radiogroup" aria-label="Email provider" style="display: flex; gap: 6px; background: #0F0F0E; border: 1px solid #262624; border-radius: 999px; padding: 4px; align-self: flex-start">
+<button class="btn" style="background: #EDEBE6; color: #0F0F0E; padding: 7px 14px">Resend</button><button class="btn" style="background: none; color: #9B9890; padding: 7px 14px">Gmail</button><button class="btn" style="background: none; color: #9B9890; padding: 7px 14px">Custom SMTP</button>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<label style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Resend API key</span><input class="fld mono" value="re_••••••••••••a91c" style="font-size: 13px"></label>
+<label style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Sender address</span><input class="fld" value="dashboard@[your-domain]"></label>
+</div>
+<div style="display: flex; align-items: center; gap: 12px"><span class="chip" style="background: rgba(141,184,169,.12); color: #8DB8A9">Connected</span><button class="btn">Send test email</button></div>
+<div style="height: 1px; background: #262624"></div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span class="lbl" style="display: flex; justify-content: space-between">Anthropic API key <span style="text-transform: none; letter-spacing: 0">Used for urgency scoring and summaries</span></span>
+<div style="display: flex; gap: 8px; align-items: center"><input class="fld mono" value="sk-ant-••••••••••••3f2a" style="flex: 1; min-width: 0; font-size: 13px"><span class="chip" style="background: rgba(141,184,169,.12); color: #8DB8A9">Connected</span><button class="btn">Test</button></div>
+</div>
+</section>
+
+<section id="notifications" aria-label="Notifications" class="card">
+<span class="lbl" style="color: #EDEBE6">Notifications</span>
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<label style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">WhatsApp number</span><input class="fld mono" value="+49 ••• •••• 42" style="font-size: 13px"></label>
+<div style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 6px">
+<label for="cmb" class="lbl">CallMeBot API key</label>
+<div style="display: flex; gap: 8px; align-items: center">
+<input id="cmb" class="fld mono" value="••••••" style="flex: 1; min-width: 0; font-size: 13px">
+<span class="tip">
+<button aria-label="How to get a CallMeBot API key" style="width: 32px; height: 32px; border-radius: 16px; border: 1px solid #34342F; background: #1E1E1C; color: #C9C6BE; font-family: Inter, sans-serif; font-size: 13px; font-weight: 500; cursor: pointer">i</button>
+<span class="pop"><span style="display: flex; flex-direction: column; gap: 8px; background: #1E1E1C; border: 1px solid #34342F; border-radius: 16px; padding: 16px; box-shadow: 0 16px 40px rgba(0,0,0,.5); font-size: 13px; line-height: 1.5; color: #D6D3CC">
+<span style="font-weight: 500; color: #EDEBE6">Get your free CallMeBot key</span>
+<span>1. Add the CallMeBot WhatsApp number to your contacts (number in the guide).</span>
+<span>2. Send it: “I allow callmebot to send me messages”.</span>
+<span>3. Paste the key from its reply here.</span>
+<a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/" target="_blank" rel="noopener noreferrer" style="color: #EDEBE6">Setup guide &amp; docs ↗</a>
+</span></span>
+</span>
+<button class="btn">Send test</button>
+</div>
+<span style="font-size: 12px; color: #9B9890">Free for personal use. Messages pass through CallMeBot.</span>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<div style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 6px">
+<label for="tgb" class="lbl">Telegram bot token</label>
+<div style="display: flex; gap: 8px; align-items: center">
+<input id="tgb" class="fld mono" value="7341•••••:AA••••••••" style="flex: 1; min-width: 0; font-size: 13px">
+<span class="tip">
+<button aria-label="How to create a Telegram bot" style="width: 32px; height: 32px; border-radius: 16px; border: 1px solid #34342F; background: #1E1E1C; color: #C9C6BE; font-family: Inter, sans-serif; font-size: 13px; font-weight: 500; cursor: pointer">i</button>
+<span class="pop"><span style="display: flex; flex-direction: column; gap: 8px; background: #1E1E1C; border: 1px solid #34342F; border-radius: 16px; padding: 16px; box-shadow: 0 16px 40px rgba(0,0,0,.5); font-size: 13px; line-height: 1.5; color: #D6D3CC">
+<span style="font-weight: 500; color: #EDEBE6">Create your own Telegram bot</span>
+<span>1. In Telegram, message @BotFather and send /newbot.</span>
+<span>2. Pick a name, then paste the token here.</span>
+<span>3. Press "Link chat" and send /start to your bot.</span>
+<a href="https://core.telegram.org/bots/tutorial" target="_blank" rel="noopener noreferrer" style="color: #EDEBE6">Bot tutorial ↗</a>
+</span></span>
+</span>
+<button class="btn">Send test</button>
+</div>
+<span style="font-size: 12px; color: #9B9890">Free. Reply buttons: Done, Snooze, Tomorrow.</span>
+</div>
+<label style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Telegram chat</span><span style="display: flex; gap: 8px; align-items: center"><input class="fld mono" value="@lenny · linked" style="flex: 1; min-width: 0; font-size: 13px"><button class="btn">Link chat</button></span></label>
+</div>
+<div style="overflow-x: auto"><div style="min-width: 520px">
+<div class="row" style="border-top: 0"><span class="lbl">Notify me about</span><span class="lbl" style="text-align: center">Email</span><span class="lbl" style="text-align: center">WhatsApp</span><span class="lbl" style="text-align: center">Telegram</span><span class="lbl" style="text-align: center">Off</span></div>
+<sc-for list="{{matrix}}" as="m" hint-placeholder-count="7">
+<div class="row"><span>{{m.name}}</span>
+<sc-for list="{{m.cells}}" as="c" hint-placeholder-count="4"><span style="display: flex; justify-content: center"><span style="width: 18px; height: 18px; border-radius: 9px; border: 1.5px solid {{c.ring}}; background: {{c.fill}}; box-sizing: border-box"></span></span></sc-for>
+</div>
+</sc-for>
+</div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end">
+<label style="flex: 1 1 140px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Morning digest</span><input class="fld mono" value="07:30" style="font-size: 13px"></label>
+<label style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Quiet hours</span><input class="fld mono" value="22:00 – 07:00" style="font-size: 13px"></label>
+<label style="flex: 2 1 240px; display: flex; align-items: center; gap: 10px; padding: 10px 0"><input type="checkbox" checked style="accent-color: #EDEBE6; width: 16px; height: 16px"><span>Short content on WhatsApp (no task titles)</span></label>
+</div>
+</section>
+
+<section id="voice" aria-label="Voice briefing" class="card">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap"><span class="lbl" style="color: #EDEBE6">Voice briefing</span><span style="display: flex; gap: 8px; align-items: center"><span class="mono" style="font-size: 11px; color: #9B9890">microphone next to the search bar</span><button class="btn">▶ Preview</button></span></div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span class="lbl" style="display: flex; justify-content: space-between">Summary prompt <span style="text-transform: none; letter-spacing: 0">Sent to Claude with the data of the categories below</span></span>
+<textarea class="fld" rows="6" style="resize: vertical; line-height: 1.55">You are my chief of staff. Brief me in at most 60 seconds of spoken English.
+Start with what is overdue or needs a decision today, then what's next on my calendar, then anything urgent from news or mail.
+Name people and times. No lists, no markdown, no filler. End with the one thing I should do next.</textarea>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span class="mono" style="font-size: 11px; color: #9B9890; padding: 4px 0">Insert:</span><sc-for list="{{vars}}" as="x" hint-placeholder-count="4"><span class="mono" style="font-size: 11px; padding: 4px 10px; border-radius: 999px; background: #222220; color: #C9C6BE">{{x}}</span></sc-for><button class="btn" style="margin-left: auto; padding: 5px 12px; font-size: 12px">Reset to default</button></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span class="lbl" style="display: flex; justify-content: space-between">Categories <span style="text-transform: none; letter-spacing: 0">Only widgets on your dashboard can be used</span></span>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px">
+<sc-for list="{{cats}}" as="c" hint-placeholder-count="8">
+<button class="{{c.cls}}" onClick="{{c.on}}" aria-disabled="{{c.dis}}" title="{{c.hint}}">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px; color: {{c.fg}}">{{c.name}}</span><span style="font-size: 12px; color: {{c.sub}}">{{c.desc}}</span></span>
+<span style="width: 34px; height: 20px; border-radius: 10px; position: relative; flex-shrink: 0; background: {{c.swbg}}"><span style="position: absolute; top: 3px; left: {{c.swl}}; width: 14px; height: 14px; border-radius: 7px; background: {{c.knob}}"></span></span>
+</button>
+</sc-for>
+</div>
+<span style="font-size: 12px; color: #6E6D68">Greyed out: the widget is not on your dashboard. Add it in Edit dashboard to include it here.</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<div style="flex: 2 1 300px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Voice engine</span>
+<div class="seg"><sc-for list="{{engines}}" as="e" hint-placeholder-count="2"><button class="sg" onClick="{{e.on}}" style="background: {{e.bg}}; color: {{e.fg}}">{{e.n}}</button></sc-for></div>
+<span style="font-size: 12px; color: #9B9890">{{engineNote}}</span>
+</div>
+<label sc-if="{{eleven}}" style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">ElevenLabs API key</span><input class="fld mono" value="sk_••••••••••••a91c" style="font-size: 13px"></label>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<label style="flex: 1 1 160px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Voice</span><input class="fld" value="{{voiceName}}"></label>
+<label style="flex: 1 1 120px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Language</span><input class="fld" value="English"></label>
+<label style="flex: 1 1 120px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Length</span><input class="fld" value="about 60 s"></label>
+<label style="flex: 1 1 120px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Speed</span><input class="fld" value="1.0×"></label>
+<label style="flex: 1 1 140px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Model</span><input class="fld" value="Claude Haiku"></label>
+</div>
+<label style="display: flex; align-items: center; gap: 10px"><input type="checkbox" checked style="accent-color: #EDEBE6; width: 16px; height: 16px"><span>Show the text as live caption while it speaks</span></label>
+</section>
+
+<section id="mcp" aria-label="Claude and MCP" class="card">
+<div style="display: flex; justify-content: space-between; align-items: center"><span class="lbl" style="color: #EDEBE6">Claude &amp; MCP</span><span class="chip" style="background: rgba(141,184,169,.12); color: #8DB8A9">Connected · Claude Desktop</span></div>
+<label style="display: flex; flex-direction: column; gap: 6px"><span class="lbl">Endpoint</span><input class="fld mono" value="https://dash.[your-domain]/mcp" style="font-size: 13px"></label>
+<div style="display: flex; flex-direction: column; gap: 6px"><span class="lbl">MCP token</span><div style="display: flex; gap: 8px; align-items: center"><input class="fld mono" value="••••••••••••••••" style="flex: 1; min-width: 0; font-size: 13px"><button class="btn">Rotate</button><button class="btn">Copy config</button></div></div>
+</section>
+
+<section id="storage" aria-label="Storage" class="card">
+<span class="lbl" style="color: #EDEBE6">Storage</span>
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-family: 'Inter Tight', sans-serif; font-weight: 300; font-size: 32px">1.2 GB</span><span class="mono" style="font-size: 12px; color: #9B9890">4 books · 2 papers · RustFS</span></div>
+<div style="height: 6px; border-radius: 3px; background: #262624"><div style="height: 6px; border-radius: 3px; background: #EDEBE6; width: 12%"></div></div>
+<label style="display: flex; flex-direction: column; gap: 6px; max-width: 240px"><span class="lbl">Max upload size</span><select class="fld"><option>200 MB</option><option>500 MB</option></select></label>
+</section>
+
+<section id="security" aria-label="Security" class="card">
+<span class="lbl" style="color: #EDEBE6">Security</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><button class="btn">Change password</button><button class="btn">Enable two-factor (TOTP)</button><button class="btn">Add passkey</button></div>
+<div style="display: flex; flex-direction: column">
+<span class="lbl" style="padding-bottom: 8px">Active sessions</span>
+<sc-for list="{{sessions}}" as="x" hint-placeholder-count="2">
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #262624"><span>{{x.device}}</span><span class="mono" style="font-size: 12px; color: #9B9890">{{x.meta}}</span></div>
+</sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><button class="btn">Sign out</button><button class="btn" style="color: #F08A6E">Sign out everywhere</button></div>
+</section>
+
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"notOnDashboard":{"editor":"text","default":"Reading","section":"States"},"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  state = { sel: { News: true, Projects: true, Calendar: true, Mail: true, Reminders: true, Reading: false, Notes: false, Assistant: false }, eng: 'Browser' };
+  renderVals() {
+    const S = this.state;
+    const missing = (this.props.notOnDashboard || '').split(',').map((x) => x.trim());
+    const D = { News: 'Urgent and top stories', Projects: 'Overdue, due today, at risk', Calendar: 'Next events, free time', Mail: 'Waiting on you, focus inbox', Reminders: 'Overdue and due today', Reading: 'Progress vs. goal', Notes: 'Quick note checklist', Assistant: 'What Claude did via MCP' };
+    const cats = Object.keys(D).map((name) => {
+      const dis = missing.includes(name);
+      const v = !dis && S.sel[name];
+      return { name, desc: dis ? 'Not on dashboard' : D[name], dis: dis ? 'true' : 'false', cls: dis ? 'cat dis' : 'cat', hint: dis ? 'Add the ' + name + ' widget to your dashboard to use it' : '',
+        fg: dis ? '#55554F' : '#EDEBE6', sub: dis ? '#55554F' : '#9B9890', swbg: dis ? '#232321' : (v ? '#8DB8A9' : '#34342F'), swl: v ? '17px' : '3px', knob: dis ? '#34342F' : '#0F0F0E',
+        on: () => { if (!dis) this.setState({ sel: { ...S.sel, [name]: !S.sel[name] } }); } };
+    });
+    const eng = ['Browser', 'ElevenLabs'].map((n) => ({ n: n === 'Browser' ? 'Browser voice (free)' : 'ElevenLabs', bg: S.eng === n ? '#EDEBE6' : '#222220', fg: S.eng === n ? '#0F0F0E' : '#C9C6BE', on: () => this.setState({ eng: n }) }));
+    const on = { ring: '#EDEBE6', fill: '#EDEBE6' }, off = { ring: '#44443F', fill: 'transparent' };
+    const pick = (i) => [0, 1, 2, 3].map((k) => (k === i ? on : off));
+    return {
+      cats, engines: eng, eleven: S.eng === 'ElevenLabs',
+      engineNote: S.eng === 'ElevenLabs' ? 'Natural voices, needs an ElevenLabs key; billed by ElevenLabs per character.' : 'Uses the voices built into your browser and OS. No key, no cost.',
+      voiceName: S.eng === 'ElevenLabs' ? 'Rachel (ElevenLabs)' : 'Daniel (system voice)',
+      vars: ['{today}', '{time}', '{name}', '{categories}'],
+      sections: [
+        { id: 'profile', label: 'Profile', bg: '#1C1C1B', fg: '#EDEBE6' },
+        { id: 'keys', label: 'Email & API keys', bg: 'transparent', fg: '#C9C6BE' },
+        { id: 'notifications', label: 'Notifications', bg: 'transparent', fg: '#C9C6BE' },
+        { id: 'voice', label: 'Voice briefing', bg: 'transparent', fg: '#C9C6BE' },
+        { id: 'mcp', label: 'Claude & MCP', bg: 'transparent', fg: '#C9C6BE' },
+        { id: 'storage', label: 'Storage', bg: 'transparent', fg: '#C9C6BE' },
+        { id: 'security', label: 'Security', bg: 'transparent', fg: '#C9C6BE' }
+      ],
+      matrix: [
+        { name: 'Morning digest', cells: pick(0) },
+        { name: 'Task due soon', cells: pick(1) },
+        { name: 'Task overdue', cells: pick(1) },
+        { name: 'Project at risk', cells: pick(0) },
+        { name: 'Reminders (default, set per reminder)', cells: pick(2) },
+        { name: 'Task added by Claude', cells: pick(3) },
+        { name: 'Urgent news', cells: pick(3) }
+      ],
+      sessions: [
+        { device: 'Chrome · macOS (this device)', meta: 'Germany · now' },
+        { device: 'Safari · iPhone', meta: '2 days ago' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

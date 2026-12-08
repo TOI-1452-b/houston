@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Inter+Tight:wght@300;400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0F0F0E}
+a{color:#EDEBE6}a:hover{color:#FFFFFF}
+.lbl{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#9B9890}
+.mono{font-family:'JetBrains Mono',monospace}
+.card{background:#161615;border:1px solid #232321;border-radius:24px;box-sizing:border-box;min-height:0;display:flex;flex-direction:column}
+.btn{background:#222220;border:0;color:#EDEBE6;border-radius:999px;padding:8px 14px;font-family:Inter,sans-serif;font-size:13px;cursor:pointer;white-space:nowrap}
+.pill{background:none;border:1px solid #2E2E2B;color:#C9C6BE;border-radius:999px;padding:5px 12px;font-family:Inter,sans-serif;font-size:12px;cursor:pointer;white-space:nowrap}
+.scroll{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#34342F transparent;min-height:0}
+.box{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;color:#C9C6BE;text-decoration:none;font-size:14px}.box:hover{background:#1C1C1B;color:#EDEBE6}
+.row{display:flex;gap:12px;padding:14px 16px;border-radius:16px;cursor:pointer}.row:hover{background:#1C1C1B}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; display: flex; flex-direction: column; overflow: hidden; background: #0F0F0E; color: #EDEBE6; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.5">
+<header style="flex-shrink: 0; border-bottom: 1px solid #1C1C1B; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 16px clamp(20px, 3vw, 40px)">
+<nav aria-label="Breadcrumb" style="display: flex; align-items: center; gap: 12px">
+<a href="Main.dc.html" class="mono" style="width: 32px; height: 32px; border-radius: 10px; background: #EDEBE6; color: #0F0F0E; display: grid; place-items: center; font-size: 11px; text-decoration: none">LT</a>
+<a href="Main.dc.html" class="lbl" style="text-decoration: none">Overview</a><span class="lbl">/</span><span class="lbl" style="color: #EDEBE6">Mail</span>
+</nav>
+<label style="flex: 0 1 460px; min-width: 240px; display: flex; align-items: center; gap: 10px; background: #161615; border: 1px solid #232321; border-radius: 999px; padding: 8px 16px">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9B9890" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+<input placeholder="Search all mail · from: has:attachment before:" aria-label="Search mail" style="flex: 1; min-width: 0; background: none; border: 0; color: #EDEBE6; font: inherit; outline: none">
+</label>
+<div style="display: flex; align-items: center; gap: 8px">
+<div role="tablist" aria-label="View" style="display: flex; gap: 4px; background: #161615; border: 1px solid #232321; border-radius: 999px; padding: 4px">
+<span class="btn" style="background: #EDEBE6; color: #0F0F0E; padding: 6px 14px">List</span><a href="MailChat.dc.html" class="btn" style="background: none; color: #9B9890; padding: 6px 14px; text-decoration: none">Chat</a>
+</div>
+<a href="MailSettings.dc.html" aria-label="Mail settings" class="btn" style="padding: 8px 10px; display: grid; place-items: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#C9C6BE" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg></a>
+<button class="btn" style="background: #EDEBE6; color: #0F0F0E; font-weight: 500">+ Compose</button>
+</div>
+</header>
+<div style="flex: 1; min-height: 0; display: flex; gap: 12px; padding: 16px clamp(20px, 3vw, 40px) 20px">
+<aside aria-label="Boxes" class="card scroll" style="flex: 0 0 236px; padding: 16px 10px; gap: 2px">
+<span class="lbl" style="padding: 6px 10px">Smart boxes</span>
+<sc-for list="{{boxes}}" as="b" hint-placeholder-count="6">
+<a href="#" class="box" style="background: {{b.bg}}; color: {{b.fg}}"><span style="width: 18px; text-align: center; font-size: 13px">{{b.icon}}</span><span style="flex: 1">{{b.name}}</span><span class="mono" style="font-size: 11px; color: {{b.cfg}}">{{b.count}}</span></a>
+</sc-for>
+<span class="lbl" style="padding: 16px 10px 6px">Accounts</span>
+<sc-for list="{{accounts}}" as="a" hint-placeholder-count="4">
+<a href="#" class="box"><span style="width: 18px; display: grid; place-items: center"><span style="width: 8px; height: 8px; border-radius: 4px; background: {{a.c}}"></span></span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{a.name}}</span><span class="mono" style="font-size: 11px; color: #9B9890">{{a.count}}</span></a>
+</sc-for>
+<a href="MailSettings.dc.html" class="box" style="color: #9B9890">+ Connect mailbox</a>
+<span class="lbl" style="padding: 16px 10px 6px">Folders</span>
+<a href="#" class="box">Sent</a><a href="#" class="box">Drafts <span class="mono" style="margin-left: auto; font-size: 11px; color: #9B9890">2</span></a><a href="#" class="box">Archive</a><a href="#" class="box">Spam</a>
+</aside>
+<section aria-label="Message list" class="card" style="flex: 1 1 380px; max-width: 460px; min-width: 300px">
+<div style="padding: 16px 16px 10px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid #232321">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 17px; font-weight: 500">Focus</span><span class="mono" style="font-size: 11px; color: #9B9890">12 unread · to me personally</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center">
+<button class="pill" style="background: #EDEBE6; color: #0F0F0E; border-color: #EDEBE6">Unread</button><button class="pill">To me</button><button class="pill">Attachments</button><button class="pill">VIP</button>
+<select aria-label="Sort" style="margin-left: auto; background: #0F0F0E; border: 1px solid #2E2E2B; border-radius: 999px; color: #C9C6BE; padding: 5px 10px; font: inherit; font-size: 12px"><option>Newest first</option><option>Oldest unanswered</option><option>Importance</option><option>Sender A–Z</option></select>
+</div>
+</div>
+<div class="scroll" style="flex: 1; padding: 8px">
+<sc-for list="{{mails}}" as="m" hint-placeholder-count="7">
+<div class="row" style="background: {{m.bg}}">
+<span style="width: 8px; padding-top: 7px"><span style="display: block; width: 8px; height: 8px; border-radius: 4px; background: {{m.dot}}"></span></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="font-weight: {{m.w}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{m.from}}</span><span class="mono" style="font-size: 11px; color: #9B9890; flex-shrink: 0">{{m.time}}</span></div>
+<span style="font-size: 13px; color: #EDEBE6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{m.subject}}</span>
+<span style="font-size: 12px; color: #9B9890; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{m.snippet}}</span>
+<div style="display: flex; gap: 6px; margin-top: 4px; align-items: center"><span style="width: 6px; height: 6px; border-radius: 3px; background: {{m.acc}}"></span><span class="mono" style="font-size: 10px; color: #9B9890">{{m.account}}</span><span class="mono" style="font-size: 10px; padding: 1px 7px; border-radius: 999px; background: {{m.tagBg}}; color: {{m.tagFg}}">{{m.tag}}</span></div>
+</div>
+</div>
+</sc-for>
+</div>
+</section>
+<article aria-label="Conversation" class="card" style="flex: 2 1 480px; min-width: 0">
+<div style="padding: 20px 24px 14px; border-bottom: 1px solid #232321; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; gap: 12px; align-items: flex-start">
+<span style="font-family: 'Inter Tight', sans-serif; font-weight: 300; font-size: 24px; line-height: 1.25">Data room access for Project Atlas</span>
+<div style="display: flex; gap: 6px; flex-shrink: 0"><a href="MailChat.dc.html" class="btn" style="text-decoration: none; padding: 7px 12px">Open as chat</a><button class="btn" aria-label="Archive" style="padding: 7px 12px">Archive</button><button class="btn" style="padding: 7px 12px">Make task</button></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span class="mono" style="font-size: 10px; padding: 2px 8px; border-radius: 999px; background: rgba(168,155,224,.18); color: #C9BFF0">Outlook · work</span><span class="mono" style="font-size: 10px; padding: 2px 8px; border-radius: 999px; background: #262624; color: #C9C6BE">Focus</span><span class="mono" style="font-size: 10px; padding: 2px 8px; border-radius: 999px; background: #262624; color: #C9C6BE">✦ Deal-related</span><span class="mono" style="font-size: 10px; padding: 2px 8px; border-radius: 999px; background: #262624; color: #C9C6BE">3 messages</span></div>
+</div>
+<div class="scroll" style="flex: 1; padding: 16px 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="background: #1E1E1C; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px">
+<span class="lbl" style="color: #EDEBE6">✦ Summary</span>
+<span style="font-size: 13px; color: #D6D3CC">Lena needs you to confirm data room access for two advisors by Friday. Index v2 is attached. One open question: should the tax folder be visible to them?</span>
+</div>
+<div style="display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #232321; color: #9B9890; font-size: 13px"><span>Lena Weber · Request for access</span><span class="mono" style="font-size: 11px">Mon 09:12</span></div>
+<div style="display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #232321; color: #9B9890; font-size: 13px"><span>You · Sure, which folders?</span><span class="mono" style="font-size: 11px">Mon 10:40</span></div>
+<div style="display: flex; flex-direction: column; gap: 10px; padding-top: 6px">
+<div style="display: flex; justify-content: space-between; gap: 12px"><span style="display: flex; align-items: center; gap: 10px"><span style="width: 32px; height: 32px; border-radius: 16px; background: #3A3550; display: grid; place-items: center; font-size: 13px">LW</span><span style="display: flex; flex-direction: column"><span style="font-weight: 500">Lena Weber</span><span class="mono" style="font-size: 11px; color: #9B9890">to you · cc: deal-team</span></span></span><span class="mono" style="font-size: 11px; color: #9B9890">Today 08:51</span></div>
+<p style="margin: 0; color: #D6D3CC; max-width: 68ch">Hi Lenny, both advisors need read access to folders 1–4 by Friday. I've attached the updated index. Could you also tell me whether the tax folder should be visible to them? Thanks, Lena</p>
+<div style="display: flex; gap: 8px"><span class="mono" style="font-size: 11px; padding: 6px 10px; border-radius: 10px; background: #1E1E1C; color: #C9C6BE">Index_v2.xlsx · 48 KB</span></div>
+</div>
+</div>
+<div style="padding: 12px 16px 16px; border-top: 1px solid #232321; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; gap: 8px; align-items: center"><span class="mono" style="font-size: 11px; color: #9B9890">Reply as</span><select aria-label="Reply from account" style="background: #0F0F0E; border: 1px solid #2E2E2B; border-radius: 999px; color: #C9C6BE; padding: 4px 10px; font: inherit; font-size: 12px"><option>work@company.com</option><option>personal@gmail.com</option></select><span style="margin-left: auto; display: flex; gap: 6px"><button class="pill">✦ Draft reply</button><button class="pill">Shorter</button></span></div>
+<div style="display: flex; gap: 8px; align-items: flex-end">
+<textarea rows="2" aria-label="Reply" placeholder="Write a reply…" style="flex: 1; resize: none; background: #0F0F0E; border: 1px solid #2E2E2B; border-radius: 16px; color: #EDEBE6; padding: 12px 14px; font: inherit"></textarea>
+<button class="btn" style="background: #EDEBE6; color: #0F0F0E; font-weight: 500; padding: 12px 18px">Send</button>
+</div>
+</div>
+</article>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const acc = { g: '#7FA6D9', m: '#A89BE0', a: '#E0B567', p: '#8DB8A9' };
+    const nm = { g: 'Gmail', m: 'Outlook', a: 'iCloud', p: 'Proton' };
+    const t = (tag) => tag.startsWith('✦') ? { tagBg: 'rgba(240,138,110,.14)', tagFg: '#F08A6E' } : { tagBg: '#262624', tagFg: '#C9C6BE' };
+    const mk = (from, subject, snippet, time, a, tag, unread, sel) => ({ from, subject, snippet, time, acc: acc[a], account: nm[a], tag, ...t(tag), dot: unread ? '#EDEBE6' : 'transparent', w: unread ? 500 : 400, bg: sel ? '#222220' : 'transparent' });
+    return {
+      boxes: [
+        { icon: '◎', name: 'Focus', count: '12', bg: '#222220', fg: '#EDEBE6', cfg: '#EDEBE6' },
+        { icon: '↺', name: 'Waiting for reply', count: '3', bg: 'transparent', fg: '#C9C6BE', cfg: '#9B9890' },
+        { icon: '✦', name: 'Deal-related', count: '5', bg: 'transparent', fg: '#C9C6BE', cfg: '#9B9890' },
+        { icon: '☰', name: 'Newsletters', count: '21', bg: 'transparent', fg: '#C9C6BE', cfg: '#9B9890' },
+        { icon: '€', name: 'Receipts', count: '4', bg: 'transparent', fg: '#C9C6BE', cfg: '#9B9890' },
+        { icon: '◌', name: 'Everything', count: '48', bg: 'transparent', fg: '#C9C6BE', cfg: '#9B9890' }
+      ],
+      accounts: [
+        { name: 'work@company.com', c: acc.m, count: '7' }, { name: 'personal@gmail.com', c: acc.g, count: '3' },
+        { name: 'icloud.com', c: acc.a, count: '1' }, { name: 'proton.me', c: acc.p, count: '1' }
+      ],
+      mails: [
+        mk('Lena Weber', 'Data room access for Project Atlas', 'Both advisors need read access to folders 1–4 by Friday…', '08:51', 'm', '✦ Deal-related', true, true),
+        mk('Notary office', 'Appointment confirmed: Thu 15:00', 'Please bring your ID and the signed draft…', '08:12', 'g', 'To me', true, false),
+        mk('Jonas (TT Combinator)', 'Re: Thesis one-pager', 'Looks good. Two comments on the market size…', 'Yesterday', 'p', 'To me', true, false),
+        mk('Hetzner', 'Invoice 2026-12', 'Your invoice for December is available…', 'Yesterday', 'p', 'Receipts', false, false),
+        mk('Family', 'Brunch on Saturday?', 'Who brings what? I can do the bread…', 'Mon', 'a', 'To me', false, false),
+        mk('Coolify', 'Deployment finished', 'command-center deployed successfully…', 'Mon', 'g', 'Notification', false, false),
+        mk('Steering committee', 'Agenda for Thursday', 'Attached is the agenda, please add your points…', 'Mon', 'm', 'CC', false, false)
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

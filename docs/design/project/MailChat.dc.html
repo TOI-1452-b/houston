@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mail as chat</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Inter+Tight:wght@300;400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0F0F0E}
+a{color:#EDEBE6}a:hover{color:#FFFFFF}
+.lbl{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#9B9890}
+.mono{font-family:'JetBrains Mono',monospace}
+.card{background:#161615;border:1px solid #232321;border-radius:24px;box-sizing:border-box;min-height:0;display:flex;flex-direction:column}
+.btn{background:#222220;border:0;color:#EDEBE6;border-radius:999px;padding:8px 14px;font-family:Inter,sans-serif;font-size:13px;cursor:pointer;white-space:nowrap}
+.pill{background:none;border:1px solid #2E2E2B;color:#C9C6BE;border-radius:999px;padding:5px 12px;font-family:Inter,sans-serif;font-size:12px;cursor:pointer;white-space:nowrap}
+.scroll{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#34342F transparent;min-height:0}
+.conv{display:flex;gap:12px;align-items:center;padding:12px;border-radius:16px;cursor:pointer}.conv:hover{background:#1C1C1B}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; display: flex; flex-direction: column; overflow: hidden; background: #0F0F0E; color: #EDEBE6; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.5">
+<header style="flex-shrink: 0; border-bottom: 1px solid #1C1C1B; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 16px clamp(20px, 3vw, 40px)">
+<nav aria-label="Breadcrumb" style="display: flex; align-items: center; gap: 12px">
+<a href="Main.dc.html" class="mono" style="width: 32px; height: 32px; border-radius: 10px; background: #EDEBE6; color: #0F0F0E; display: grid; place-items: center; font-size: 11px; text-decoration: none">LT</a>
+<a href="Main.dc.html" class="lbl" style="text-decoration: none">Overview</a><span class="lbl">/</span><span class="lbl" style="color: #EDEBE6">Mail</span>
+</nav>
+<div style="display: flex; align-items: center; gap: 8px">
+<div role="tablist" aria-label="View" style="display: flex; gap: 4px; background: #161615; border: 1px solid #232321; border-radius: 999px; padding: 4px">
+<a href="Mail.dc.html" class="btn" style="background: none; color: #9B9890; padding: 6px 14px; text-decoration: none">List</a><span class="btn" style="background: #EDEBE6; color: #0F0F0E; padding: 6px 14px">Chat</span>
+</div>
+<a href="MailSettings.dc.html" class="btn" style="text-decoration: none">Mail settings</a>
+<button class="btn" style="background: #EDEBE6; color: #0F0F0E; font-weight: 500">+ New message</button>
+</div>
+</header>
+<div style="flex: 1; min-height: 0; display: flex; gap: 12px; padding: 16px clamp(20px, 3vw, 40px) 20px">
+<aside aria-label="Conversations" class="card" style="flex: 0 1 340px; min-width: 280px">
+<div style="padding: 16px 16px 10px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid #232321">
+<label style="display: flex; align-items: center; gap: 8px; background: #0F0F0E; border: 1px solid #2E2E2B; border-radius: 999px; padding: 7px 14px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9B9890" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg><input placeholder="Search people and chats" aria-label="Search chats" style="flex: 1; min-width: 0; background: none; border: 0; color: #EDEBE6; font: inherit; outline: none"></label>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><button class="pill" style="background: #EDEBE6; color: #0F0F0E; border-color: #EDEBE6">People only</button><button class="pill">Unread</button><button class="pill">Waiting on me</button></div>
+</div>
+<div class="scroll" style="flex: 1; padding: 8px">
+<sc-for list="{{convs}}" as="c" hint-placeholder-count="7">
+<div class="conv" style="background: {{c.bg}}">
+<span style="position: relative; width: 40px; height: 40px; border-radius: 20px; background: {{c.av}}; display: grid; place-items: center; font-size: 13px; flex-shrink: 0">{{c.ini}}<span style="position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 5px; background: {{c.acc}}; border: 2px solid #161615"></span></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="font-weight: {{c.w}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.name}}</span><span class="mono" style="font-size: 11px; color: #9B9890; flex-shrink: 0">{{c.time}}</span></div>
+<div style="display: flex; justify-content: space-between; gap: 8px; align-items: center"><span style="font-size: 13px; color: #9B9890; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.last}}</span><sc-if value="{{c.hasN}}" hint-placeholder-val="{{ false }}"><span class="mono" style="min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: #EDEBE6; color: #0F0F0E; font-size: 10px; display: grid; place-items: center">{{c.n}}</span></sc-if></div>
+</div>
+</div>
+</sc-for>
+</div>
+</aside>
+<section aria-label="Chat with Jonas" class="card" style="flex: 1 1 560px; min-width: 0">
+<div style="padding: 14px 20px; border-bottom: 1px solid #232321; display: flex; align-items: center; gap: 12px">
+<span style="width: 40px; height: 40px; border-radius: 20px; background: #2E4A45; display: grid; place-items: center; font-size: 13px">JK</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500">Jonas Keller</span><span class="mono" style="font-size: 11px; color: #9B9890">jonas@[domain] · 3 threads · Proton + Gmail</span></span>
+<span class="mono" style="font-size: 10px; padding: 3px 9px; border-radius: 999px; background: rgba(240,138,110,.14); color: #F08A6E">Waiting on you · 2 h</span>
+<button class="btn" style="padding: 7px 12px">Open as mail</button>
+</div>
+<div class="scroll" style="flex: 1; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px">
+<div style="background: #1E1E1C; border-radius: 16px; padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px">
+<span class="lbl" style="color: #EDEBE6">✦ Where you stand</span>
+<span style="font-size: 13px; color: #D6D3CC">Jonas sent the thesis one-pager and two comments on market size (split DACH / EU, add the 2025 source). You agreed to meet Thursday 16:00. Open: send the calendar invite.</span>
+</div>
+<sc-for list="{{msgs}}" as="m" hint-placeholder-count="7">
+<sc-if value="{{m.isDivider}}" hint-placeholder-val="{{ false }}"><div style="align-self: center; display: flex; align-items: center; gap: 8px; padding: 6px 0"><span class="mono" style="font-size: 10px; color: #9B9890; padding: 3px 10px; border-radius: 999px; background: #1C1C1B">{{m.text}}</span></div></sc-if>
+<sc-if value="{{m.isMsg}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; align-items: {{m.align}}; gap: 3px">
+<div style="max-width: 72%; padding: 10px 14px; border-radius: {{m.radius}}; background: {{m.bg}}; color: {{m.fg}}; font-size: 14px; line-height: 1.5">{{m.text}}</div>
+<sc-if value="{{m.hasExtra}}" hint-placeholder-val="{{ false }}"><span class="mono" style="font-size: 11px; padding: 5px 10px; border-radius: 10px; background: #1E1E1C; color: #C9C6BE">{{m.extra}}</span></sc-if>
+<span class="mono" style="font-size: 10px; color: #6E6D68">{{m.meta}}</span>
+</div>
+</sc-if>
+</sc-for>
+</div>
+<div style="padding: 12px 16px 16px; border-top: 1px solid #232321; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center">
+<span class="mono" style="font-size: 11px; color: #9B9890">Reply in</span>
+<select aria-label="Thread" style="background: #0F0F0E; border: 1px solid #2E2E2B; border-radius: 999px; color: #C9C6BE; padding: 4px 10px; font: inherit; font-size: 12px"><option>Meeting Thursday</option><option>Re: Thesis one-pager</option><option>New topic…</option></select>
+<span class="mono" style="font-size: 11px; color: #9B9890">from</span>
+<select aria-label="From account" style="background: #0F0F0E; border: 1px solid #2E2E2B; border-radius: 999px; color: #C9C6BE; padding: 4px 10px; font: inherit; font-size: 12px"><option>you@proton.me</option><option>personal@gmail.com</option></select>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><button class="pill">✦ Invite sent, see you Thursday</button><button class="pill">✦ I'll update the market size</button><button class="pill">✦ Draft a full reply</button></div>
+<div style="display: flex; gap: 8px; align-items: flex-end">
+<textarea rows="1" aria-label="Message" placeholder="Message Jonas… (sent as a normal email)" style="flex: 1; resize: none; background: #0F0F0E; border: 1px solid #2E2E2B; border-radius: 20px; color: #EDEBE6; padding: 11px 16px; font: inherit"></textarea>
+<button class="btn" style="background: #EDEBE6; color: #0F0F0E; font-weight: 500; padding: 11px 18px">Send</button>
+</div>
+</div>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const acc = { g: '#7FA6D9', m: '#A89BE0', a: '#E0B567', p: '#8DB8A9' };
+    const cv = (ini, name, last, time, a, n, av, sel) => ({ ini, name, last, time, acc: acc[a], n: String(n), hasN: n > 0, w: n > 0 ? 500 : 400, av, bg: sel ? '#222220' : 'transparent' });
+    const div = (text) => ({ isDivider: true, isMsg: false, text });
+    const them = (text, meta, extra) => ({ isDivider: false, isMsg: true, text, meta, extra: extra || '', hasExtra: !!extra, align: 'flex-start', bg: '#222220', fg: '#EDEBE6', radius: '18px 18px 18px 6px' });
+    const me = (text, meta) => ({ isDivider: false, isMsg: true, text, meta, extra: '', hasExtra: false, align: 'flex-end', bg: '#EDEBE6', fg: '#0F0F0E', radius: '18px 18px 6px 18px' });
+    return {
+      convs: [
+        cv('JK', 'Jonas Keller', 'Perfect, see you then.', '09:12', 'p', 1, '#2E4A45', true),
+        cv('LW', 'Lena Weber', 'Could you also tell me whether the tax…', '08:51', 'm', 2, '#3A3550', false),
+        cv('NO', 'Notary office', 'Please bring your ID and the signed…', '08:12', 'g', 1, '#3A3A37', false),
+        cv('FA', 'Family', 'Who brings what? I can do the bread', 'Mon', 'a', 0, '#4A3E2A', false),
+        cv('SC', 'Steering committee', 'Attached is the agenda, please add…', 'Mon', 'm', 0, '#3A3550', false),
+        cv('MB', 'Max Becker', 'You: Sounds good, let’s do it', 'Fri', 'g', 0, '#2A3A4A', false),
+        cv('AR', 'Anna Roth', 'Thanks for the intro!', 'Thu', 'g', 0, '#3A3A37', false)
+      ],
+      msgs: [
+        div('Thread · Thesis one-pager · Mon'),
+        them('Here is the first draft of the thesis one-pager. Thoughts?', 'Mon 10:02 · Proton', 'Thesis_v1.pdf · 1.2 MB'),
+        me('Thanks! I’ll read it tonight.', 'Mon 11:30 · Proton'),
+        div('Yesterday'),
+        them('Looks good. Two comments on the market size: we should split DACH and EU, and add the source for the 2025 numbers.', '18:40 · quoted text hidden'),
+        them('Also: can we meet on Thursday?', '18:41'),
+        div('Thread · Meeting Thursday · Today'),
+        me('Thursday 16:00 works. I’ll send an invite.', '08:05 · sent from Gmail'),
+        them('Perfect, see you then.', '09:12 · signature hidden')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

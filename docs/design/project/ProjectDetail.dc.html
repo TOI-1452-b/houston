@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Project detail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Inter+Tight:wght@300;400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0F0F0E}
+a{color:#EDEBE6}a:hover{color:#FFFFFF}
+.lbl{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#9B9890}
+.mono{font-family:'JetBrains Mono',monospace}
+.big{font-family:'Inter Tight',sans-serif;font-weight:300;font-size:36px;line-height:1}
+.card{background:#161615;border:1px solid #232321;border-radius:24px;padding:22px 24px;box-sizing:border-box}
+.btn{background:#222220;border:0;color:#EDEBE6;border-radius:999px;padding:8px 14px;font-family:Inter,sans-serif;font-size:13px;cursor:pointer;white-space:nowrap}
+.fld{background:#0F0F0E;border:1px solid #262624;border-radius:12px;color:#EDEBE6;padding:9px 12px;font-family:Inter,sans-serif;font-size:13px;width:100%;box-sizing:border-box}
+.kcard{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;width:100%;padding:12px 14px;border-radius:14px;background:#1E1E1C;border:1px solid transparent;cursor:grab;font-family:Inter,sans-serif;color:#EDEBE6;transition:transform .15s,border-color .15s}
+.kcard:hover{border-color:#34342F;transform:translateY(-1px)}.kcard:focus-visible{outline:2px solid #EDEBE6;outline-offset:2px}
+.scroll{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#34342F transparent;min-height:0}
+.ms{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:4px;font-family:Inter,sans-serif;padding:6px 8px;border-radius:12px}.ms:hover{background:#1C1C1B}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; display: flex; flex-direction: column; overflow: hidden; background: #0F0F0E; color: #EDEBE6; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.5">
+<header style="flex-shrink: 0; border-bottom: 1px solid #1C1C1B; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 18px clamp(20px, 3vw, 40px)">
+<nav aria-label="Breadcrumb" style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<a href="Main.dc.html" class="mono" style="width: 32px; height: 32px; border-radius: 10px; background: #EDEBE6; color: #0F0F0E; display: grid; place-items: center; font-size: 11px; text-decoration: none">LT</a>
+<a href="Main.dc.html" class="lbl" style="text-decoration: none">Overview</a><span class="lbl">/</span><a href="Projects.dc.html" class="lbl" style="text-decoration: none">Projects</a><span class="lbl">/</span><span class="lbl" style="color: #EDEBE6">DD Request Tracker</span>
+</nav>
+<div style="display: flex; gap: 8px"><button class="btn">Project settings</button><button class="btn" style="background: #EDEBE6; color: #0F0F0E; font-weight: 500">+ Add task</button></div>
+</header>
+<div style="flex: 1; min-height: 0; display: flex; gap: 12px; padding: 0 0 0 clamp(20px, 3vw, 40px)">
+<div class="scroll" style="flex: 1; min-width: 0; padding: 24px clamp(0px, 1vw, 12px) 48px 0; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px"><span class="lbl" style="color: #F08A6E">At risk · 2 days behind</span><h1 style="margin: 0; font-family: 'Inter Tight', sans-serif; font-weight: 300; font-size: 40px; line-height: 1.1; letter-spacing: -0.02em">DD Request Tracker</h1><span style="color: #9B9890">Power App for due diligence requests on SharePoint lists.</span></div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(110px, 1fr)); gap: 10px">
+<div class="card" style="padding: 14px 16px; border-radius: 18px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Progress</span><span class="big">55%</span></div>
+<div class="card" style="padding: 14px 16px; border-radius: 18px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Open</span><span class="big">{{openCount}}</span></div>
+<div class="card" style="padding: 14px 16px; border-radius: 18px; display: flex; flex-direction: column; gap: 6px; background: rgba(229,96,63,.08); border-color: rgba(229,96,63,.28)"><span class="lbl">Behind</span><span class="big" style="color: #F08A6E">2 d</span></div>
+<div class="card" style="padding: 14px 16px; border-radius: 18px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Due</span><span class="big" style="font-size: 22px; line-height: 36px">08.01.2027</span></div>
+</div>
+</div>
+
+<section aria-label="Milestones" class="card" style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span class="lbl" style="color: #EDEBE6">Milestones</span><button class="btn" style="padding: 6px 12px">+ Milestone</button></div>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; border-top: 1px solid #262624; padding-top: 14px">
+<sc-for list="{{milestones}}" as="m" hint-placeholder-count="5">
+<button class="ms" onClick="{{m.open}}" style="background: {{m.sel}}" aria-label="Edit milestone {{m.name}}">
+<span style="display: flex; align-items: center; gap: 8px; margin-top: -21px"><span style="width: 12px; height: 12px; border-radius: 6px; background: {{m.dot}}; border: 1.5px solid {{m.ring}}; box-sizing: border-box"></span></span>
+<span style="font-size: 13px; color: {{m.text}}">{{m.name}}</span>
+<span class="mono" style="font-size: 10px; color: #9B9890">{{m.range}}</span>
+<span class="mono" style="font-size: 10px; color: {{m.stColor}}">{{m.state}}</span>
+</button>
+</sc-for>
+</div>
+</section>
+
+<section aria-label="Board" class="card" style="display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px"><span class="lbl" style="color: #EDEBE6">Board</span><span class="mono" style="font-size: 11px; color: #9B9890">Drag cards between columns · click to open</span></div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(200px, 1fr)); gap: 10px; overflow-x: auto">
+<sc-for list="{{cols}}" as="c" hint-placeholder-count="4">
+<div role="list" aria-label="{{c.title}}" onDragOver="{{c.over}}" onDrop="{{c.drop}}" style="display: flex; flex-direction: column; gap: 8px; min-height: 300px; padding: 10px; border-radius: 18px; background: {{c.bg}}; border: 1px dashed {{c.border}}">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 2px 4px 4px"><span class="lbl" style="color: #C9C6BE">{{c.title}}</span><span class="mono" style="font-size: 11px; color: #9B9890">{{c.count}}</span></div>
+<sc-for list="{{c.cards}}" as="k" hint-placeholder-count="2">
+<button class="kcard" draggable="true" onDragStart="{{k.start}}" onDragEnd="{{k.end}}" onClick="{{k.open}}" role="listitem" style="border-color: {{k.selBorder}}; opacity: {{k.op}}">
+<span style="font-size: 13px; line-height: 1.4; text-decoration: {{k.strike}}; color: {{k.titleColor}}">{{k.title}}</span>
+<span style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center">
+<span style="width: 7px; height: 7px; border-radius: 4px; background: {{k.prio}}" title="Priority"></span>
+<span class="mono" style="font-size: 10px; padding: 1px 7px; border-radius: 999px; background: {{k.dueBg}}; color: {{k.dueFg}}">{{k.due}}</span>
+<span class="mono" style="font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #262624; color: #9B9890">{{k.ms}}</span>
+<span class="mono" style="font-size: 10px; color: #6E6D68; margin-left: auto">{{k.meta}}</span>
+</span>
+</button>
+</sc-for>
+<button class="btn" style="background: none; color: #6E6D68; text-align: left; padding: 8px 6px">+ Add</button>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section aria-label="Activity" class="card" style="display: flex; flex-direction: column; gap: 4px; padding: 14px 24px">
+<button onClick="{{toggleAct}}" aria-expanded="{{actOpen}}" style="all: unset; cursor: pointer; display: flex; align-items: center; justify-content: space-between; padding: 6px 0">
+<span style="display: flex; align-items: center; gap: 10px"><span class="lbl" style="color: #EDEBE6">Activity</span><span class="mono" style="font-size: 11px; color: #9B9890">12 entries · last: {{lastAct}}</span></span>
+<span class="mono" style="font-size: 12px; color: #9B9890">{{actChevron}}</span>
+</button>
+<sc-if value="{{actOpen}}" hint-placeholder-val="{{ false }}">
+<div class="scroll" style="max-height: 220px">
+<sc-for list="{{log}}" as="l" hint-placeholder-count="4"><div style="display: flex; gap: 16px; padding: 10px 0; border-top: 1px solid #1E1E1C"><span class="mono" style="width: 110px; font-size: 11px; color: #9B9890">{{l.when}}</span><span style="flex: 1; font-size: 13px">{{l.what}}</span><span class="lbl">{{l.who}}</span></div></sc-for>
+</div>
+</sc-if>
+</section>
+</div>
+
+<aside aria-label="Details" class="scroll" style="flex: 0 0 380px; border-left: 1px solid #1C1C1B; background: #121211; padding: 22px 24px 40px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span class="lbl">{{p.kind}} · <span style="color: #EDEBE6">{{p.id}}</span></span><button class="btn" aria-label="Close details" style="padding: 5px 10px">✕</button></div>
+<input class="fld" value="{{p.title}}" aria-label="Title" style="font-family: 'Inter Tight', sans-serif; font-size: 20px; font-weight: 300; padding: 10px 12px">
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+<label style="display: flex; flex-direction: column; gap: 4px"><span class="lbl">Status</span><select class="fld"><option>{{p.status}}</option></select></label>
+<label style="display: flex; flex-direction: column; gap: 4px"><span class="lbl">{{p.secondLabel}}</span><select class="fld"><option>{{p.second}}</option></select></label>
+</div>
+<span class="lbl" style="margin-top: 4px">Dates</span>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+<label style="display: flex; flex-direction: column; gap: 4px"><span class="lbl" style="text-transform: none; letter-spacing: 0">Start date</span><input class="fld mono" value="{{p.start}}"></label>
+<label style="display: flex; flex-direction: column; gap: 4px"><span class="lbl" style="text-transform: none; letter-spacing: 0">{{p.dueLabel}}</span><input class="fld mono" value="{{p.due}}" style="border-color: {{p.dueBorder}}"></label>
+<label style="display: flex; flex-direction: column; gap: 4px"><span class="lbl" style="text-transform: none; letter-spacing: 0">Completed</span><input class="fld mono" value="{{p.done}}" placeholder="set when done"></label>
+<label style="display: flex; flex-direction: column; gap: 4px"><span class="lbl" style="text-transform: none; letter-spacing: 0">{{p.extraLabel}}</span><input class="fld mono" value="{{p.extra}}"></label>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; background: #1A1A19">
+<span class="mono" style="font-size: 11px; color: #9B9890">Created {{p.created}}</span>
+<span class="mono" style="font-size: 11px; color: #9B9890">Updated {{p.updated}}</span>
+</div>
+<label style="display: flex; flex-direction: column; gap: 4px"><span class="lbl">Description</span><textarea class="fld" rows="3" style="resize: vertical; line-height: 1.5">{{p.desc}}</textarea></label>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between"><span class="lbl">{{p.listLabel}}</span><span class="mono" style="font-size: 11px; color: #9B9890">{{p.listMeta}}</span></div>
+<sc-for list="{{p.list}}" as="x" hint-placeholder-count="4"><label style="display: flex; align-items: center; gap: 10px; font-size: 13px; color: {{x.c}}"><input type="checkbox" defaultChecked="{{x.done}}" style="accent-color: #EDEBE6; width: 15px; height: 15px">{{x.t}}</label></sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span class="lbl">Linked</span>
+<sc-for list="{{p.links}}" as="x" hint-placeholder-count="2"><span style="font-size: 12px; padding: 7px 10px; border-radius: 10px; background: #1E1E1C; color: #C9C6BE">{{x}}</span></sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; margin-top: 8px"><button class="btn" style="color: #F08A6E">Delete</button><span class="mono" style="font-size: 10px; color: #6E6D68; align-self: center">also editable via MCP</span></div>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = {
+      drag: null, over: null, act: false, sel: { kind: 'task', id: 't3' },
+      tasks: [
+        { id: 't2', title: 'Export for data room', col: 'backlog', prio: 'L', due: '—', ms: 'Go-live', meta: '' },
+        { id: 't1', title: 'Teams notification on new request', col: 'todo', prio: 'M', due: '15.12.', ms: 'Notifications', meta: '' },
+        { id: 't7', title: 'Define approver roles', col: 'todo', prio: 'M', due: '09.12.', ms: 'Approval flow', meta: '✦ Claude' },
+        { id: 't3', title: 'Approval flow in Power Automate', col: 'progress', prio: 'H', due: 'today', ms: 'Approval flow', meta: '' },
+        { id: 't4', title: 'Review DD request list for new deal', col: 'progress', prio: 'H', due: 'overdue 9 h', ms: 'Approval flow', meta: '' },
+        { id: 't5', title: 'Status column on Request list', col: 'done', prio: 'M', due: 'done 07.12.', ms: 'Request form', meta: '' },
+        { id: 't6', title: 'Deal picker in form', col: 'done', prio: 'L', due: 'done 05.12.', ms: 'Request form', meta: '' }
+      ]
+    };
+  }
+  renderVals() {
+    const S = this.state;
+    const prioC = { H: '#F08A6E', M: '#E0B567', L: '#6E6D68' };
+    const colsDef = [['backlog', 'Backlog'], ['todo', 'To do'], ['progress', 'In progress'], ['done', 'Done']];
+    const cols = colsDef.map(([key, title]) => {
+      const cards = S.tasks.filter((t) => t.col === key).map((t) => {
+        const overdue = t.due.startsWith('overdue'), today = t.due === 'today', done = key === 'done';
+        return {
+          ...t,
+          prio: prioC[t.prio],
+          dueBg: overdue ? 'rgba(229,96,63,.16)' : today ? 'rgba(224,181,103,.16)' : '#262624',
+          dueFg: overdue ? '#F08A6E' : today ? '#E0B567' : '#9B9890',
+          strike: done ? 'line-through' : 'none', titleColor: done ? '#9B9890' : '#EDEBE6',
+          selBorder: S.sel.kind === 'task' && S.sel.id === t.id ? '#EDEBE6' : 'transparent',
+          op: S.drag === t.id ? '0.45' : '1',
+          start: (e) => { try { e.dataTransfer.setData('text/plain', t.id); } catch (x) {} this.setState({ drag: t.id }); },
+          end: () => this.setState({ drag: null, over: null }),
+          open: () => this.setState({ sel: { kind: 'task', id: t.id } })
+        };
+      });
+      const isOver = S.over === key && S.drag;
+      return {
+        title, count: String(cards.length), cards,
+        bg: isOver ? '#1C1C1B' : '#121211', border: isOver ? '#5E5D59' : 'transparent',
+        over: (e) => { e.preventDefault(); if (S.over !== key) this.setState({ over: key }); },
+        drop: (e) => { e.preventDefault(); const id = S.drag; if (!id) return; this.setState({ drag: null, over: null, tasks: S.tasks.map((t) => (t.id === id ? { ...t, col: key, due: key === 'done' ? 'done 08.12.' : (t.due.startsWith('done') ? '—' : t.due) } : t)) }); }
+      };
+    });
+    const msList = [
+      { id: 'm1', name: 'Lists & schema', range: '03.11. → 10.11.', state: 'done 10.11.', kind: 'done' },
+      { id: 'm2', name: 'Request form', range: '11.11. → 24.11.', state: 'done 24.11.', kind: 'done' },
+      { id: 'm3', name: 'Approval flow', range: '25.11. → 06.12.', state: 'late · 2 d', kind: 'late' },
+      { id: 'm4', name: 'Notifications', range: '09.12. → 17.12.', state: 'planned', kind: 'plan' },
+      { id: 'm5', name: 'Go-live', range: '18.12. → 08.01.', state: 'planned', kind: 'plan' }
+    ];
+    const milestones = msList.map((m) => ({
+      ...m,
+      dot: m.kind === 'done' ? '#EDEBE6' : m.kind === 'late' ? '#F08A6E' : '#161615',
+      ring: m.kind === 'plan' ? '#6E6D68' : m.kind === 'late' ? '#F08A6E' : '#EDEBE6',
+      text: m.kind === 'plan' ? '#9B9890' : m.kind === 'late' ? '#F08A6E' : '#EDEBE6',
+      stColor: m.kind === 'late' ? '#F08A6E' : '#6E6D68',
+      sel: S.sel.kind === 'ms' && S.sel.id === m.id ? '#222220' : 'transparent',
+      open: () => this.setState({ sel: { kind: 'ms', id: m.id } })
+    }));
+    const task = S.tasks.find((t) => t.id === S.sel.id) || S.tasks[3];
+    const colName = { backlog: 'Backlog', todo: 'To do', progress: 'In progress', done: 'Done' };
+    const p = S.sel.kind === 'ms' ? {
+      kind: 'Milestone', id: 'MS-3', title: 'Approval flow', status: 'Late', secondLabel: 'Project', second: 'DD Request Tracker',
+      start: '25.11.2026', dueLabel: 'Target date', due: '06.12.2026', dueBorder: '#F08A6E', done: '', extraLabel: 'Reminder', extra: '1 day before',
+      created: '03.11.2026 10:14 · You', updated: 'today 09:40 · You', desc: 'Approvals for DD requests in Power Automate, with escalation after 48 h.',
+      listLabel: 'Tasks in milestone', listMeta: '1 of 4 done',
+      list: [{ t: 'Define approver roles', done: false, c: '#EDEBE6' }, { t: 'Approval flow in Power Automate', done: false, c: '#EDEBE6' }, { t: 'Review DD request list for new deal', done: false, c: '#EDEBE6' }, { t: 'Approver matrix', done: true, c: '#9B9890' }],
+      links: ['Calendar · Steering committee Thu 11:00']
+    } : {
+      kind: 'Task', id: 'TASK-' + task.id.slice(1).padStart(2, '0'), title: task.title, status: colName[task.col], secondLabel: 'Milestone', second: task.ms,
+      start: '01.12.2026', dueLabel: 'Due date', due: '08.12.2026 18:00', dueBorder: '#262624', done: task.col === 'done' ? '08.12.2026 20:58' : '', extraLabel: 'Estimate', extra: '6 h',
+      created: '28.11.2026 14:02 · You', updated: 'today 09:40 · Claude · MCP', desc: 'Approval in Power Automate when a new DD request is created; escalate to the deal lead after 48 h.',
+      listLabel: 'Checklist', listMeta: '2 of 4',
+      list: [{ t: 'Approver matrix', done: true, c: '#9B9890' }, { t: 'Flow for single approver', done: true, c: '#9B9890' }, { t: 'Escalation after 48 h', done: false, c: '#EDEBE6' }, { t: 'Test with sample deal', done: false, c: '#EDEBE6' }],
+      links: ['Mail · Data room access for Project Atlas', 'Calendar · DD review Mon 14:00', 'Reminder · 60 min before · WhatsApp']
+    };
+    return {
+      cols, milestones, p,
+      openCount: String(S.tasks.filter((t) => t.col !== 'done').length),
+      actOpen: S.act, actChevron: S.act ? 'Hide ▴' : 'Show ▾', lastAct: 'today 09:40',
+      toggleAct: () => this.setState({ act: !S.act }),
+      log: [
+        { when: 'Today 09:40', what: 'Task "Approval flow in Power Automate" updated: due date 08.12.', who: 'Claude · MCP' },
+        { when: 'Today 09:12', what: 'Task "Define approver roles" created', who: 'Claude · MCP' },
+        { when: 'Today 08:30', what: 'Status changed to At risk', who: 'System' },
+        { when: 'Yesterday', what: 'Task "Status column on Request list" moved to Done', who: 'You' },
+        { when: '24.11.', what: 'Milestone "Request form" completed', who: 'You' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

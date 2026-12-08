@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mail settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Inter+Tight:wght@300;400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0F0F0E}
+a{color:#EDEBE6}a:hover{color:#FFFFFF}
+.lbl{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#9B9890}
+.mono{font-family:'JetBrains Mono',monospace}
+.card{background:#161615;border:1px solid #232321;border-radius:24px;padding:26px 28px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px;scroll-margin-top:16px}
+.fld{background:#0F0F0E;border:1px solid #262624;border-radius:12px;color:#EDEBE6;padding:10px 14px;font-family:Inter,sans-serif;font-size:14px;box-sizing:border-box}
+.btn{background:#222220;border:0;color:#EDEBE6;border-radius:999px;padding:8px 14px;font-family:Inter,sans-serif;font-size:13px;cursor:pointer;white-space:nowrap}
+.nav{display:block;padding:9px 14px;border-radius:12px;color:#C9C6BE;text-decoration:none;font-size:14px}.nav:hover{background:#1C1C1B;color:#EDEBE6}
+.sw{width:38px;height:22px;border-radius:11px;position:relative;flex-shrink:0}
+.inner{background:#1E1E1C;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; display: flex; flex-direction: column; overflow: hidden; background: #0F0F0E; color: #EDEBE6; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.55">
+<header style="flex-shrink: 0; border-bottom: 1px solid #1C1C1B; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 18px clamp(20px, 5vw, 64px)">
+<nav aria-label="Breadcrumb" style="display: flex; align-items: center; gap: 12px">
+<a href="Main.dc.html" class="mono" style="width: 32px; height: 32px; border-radius: 10px; background: #EDEBE6; color: #0F0F0E; display: grid; place-items: center; font-size: 11px; text-decoration: none">LT</a>
+<a href="Main.dc.html" class="lbl" style="text-decoration: none">Overview</a><span class="lbl">/</span><a href="Mail.dc.html" class="lbl" style="text-decoration: none">Mail</a><span class="lbl">/</span><span class="lbl" style="color: #EDEBE6">Mail settings</span>
+</nav>
+<button class="btn" style="background: #EDEBE6; color: #0F0F0E; font-weight: 500; padding: 10px 20px">Save changes</button>
+</header>
+<main style="flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin: 0 auto; box-sizing: border-box; padding: 28px clamp(20px, 5vw, 64px) 0; display: flex; flex-direction: column; gap: 24px">
+<h1 style="margin: 0; font-family: 'Inter Tight', sans-serif; font-weight: 300; font-size: 40px; line-height: 1.1; letter-spacing: -0.02em">Mail settings</h1>
+<div style="flex: 1; min-height: 0; display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch">
+<nav aria-label="Mail settings sections" style="flex: 1 1 200px; max-width: 230px; align-self: flex-start; display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="6"><a href="#{{n.id}}" class="nav" style="background: {{n.bg}}; color: {{n.fg}}">{{n.label}}</a></sc-for>
+</nav>
+<div style="flex: 999 1 560px; min-width: 0; max-height: 100%; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #34342F transparent; display: flex; flex-direction: column; gap: 16px; padding: 0 6px 80px 0">
+
+<section id="mailboxes" class="card" aria-label="Mailboxes">
+<div style="display: flex; justify-content: space-between; align-items: center"><span class="lbl" style="color: #EDEBE6">Mailboxes</span><button class="btn">+ Connect mailbox</button></div>
+<sc-for list="{{boxes}}" as="b" hint-placeholder-count="4">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; background: #1E1E1C; border-radius: 16px">
+<span style="width: 28px; height: 28px; border-radius: 8px; background: {{b.c}}; color: #0F0F0E; display: grid; place-items: center; font-size: 12px; font-weight: 500">{{b.l}}</span>
+<span style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column"><span>{{b.addr}}</span><span class="mono" style="font-size: 10px; color: #9B9890">{{b.how}}</span></span>
+<span class="mono" style="font-size: 10px; padding: 2px 8px; border-radius: 999px; background: rgba(141,184,169,.14); color: #8DB8A9">{{b.status}}</span>
+<button class="btn" style="padding: 6px 12px">Signature</button>
+</div>
+</sc-for>
+</section>
+
+<section id="personal" class="card" aria-label="Personal filter">
+<div style="display: flex; align-items: center; gap: 14px">
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 16px">Only show mail addressed to me personally</span><span style="font-size: 13px; color: #9B9890">Applies to the inbox, the chat view and the overview tile. Everything else stays in "Everything".</span></span>
+<span class="sw" role="switch" aria-checked="true" aria-label="Only personal mail" style="background: #EDEBE6"><span style="position: absolute; top: 3px; left: 19px; width: 16px; height: 16px; border-radius: 8px; background: #0F0F0E"></span></span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{personal}}" as="p" hint-placeholder-count="5"><span style="font-size: 12px; padding: 5px 12px; border-radius: 999px; background: #1E1E1C; color: #D6D3CC">{{p}}</span></sc-for>
+</div>
+</section>
+
+<section id="smart" class="card" aria-label="Smart boxes">
+<div style="display: flex; justify-content: space-between; align-items: center"><span class="lbl" style="color: #EDEBE6">Smart boxes · rules</span><button class="btn">+ New smart box</button></div>
+<sc-for list="{{smart}}" as="s" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid #262624">
+<span class="mono" style="color: #6E6D68; cursor: grab" aria-hidden="true">⋮⋮</span>
+<span style="width: 140px; flex-shrink: 0">{{s.name}}</span>
+<span style="flex: 1; min-width: 0; font-size: 13px; color: #9B9890">{{s.rule}}</span>
+<span class="mono" style="font-size: 11px; color: #C9C6BE">{{s.n}}</span>
+</div>
+</sc-for>
+<div class="inner">
+<span class="lbl">Editing · Focus</span>
+<sc-for list="{{conds}}" as="c" hint-placeholder-count="4">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span class="mono" style="width: 34px; font-size: 11px; color: #9B9890">{{c.op}}</span><select class="fld" style="padding: 7px 12px"><option>{{c.field}}</option></select><select class="fld" style="padding: 7px 12px"><option>{{c.cmp}}</option></select><input class="fld" value="{{c.val}}" style="flex: 1 1 160px; padding: 7px 12px"></div>
+</sc-for>
+<button class="btn" style="align-self: flex-start; padding: 6px 12px">+ Condition</button>
+</div>
+</section>
+
+<section id="ai" class="card" aria-label="Prompt boxes">
+<div style="display: flex; align-items: center; gap: 14px">
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 16px">✦ Group mail by prompts</span><span style="font-size: 13px; color: #9B9890">Describe a box in your own words. Claude sorts new mail into it. Off by default.</span></span>
+<span class="sw" role="switch" aria-checked="true" aria-label="Enable prompt boxes" style="background: #EDEBE6"><span style="position: absolute; top: 3px; left: 19px; width: 16px; height: 16px; border-radius: 8px; background: #0F0F0E"></span></span>
+</div>
+<sc-for list="{{prompts}}" as="p" hint-placeholder-count="2">
+<div class="inner">
+<div style="display: flex; justify-content: space-between; gap: 12px; align-items: center"><input class="fld" value="{{p.name}}" aria-label="Box name" style="padding: 7px 12px; width: 220px"><span class="mono" style="font-size: 11px; color: #9B9890">{{p.hits}}</span></div>
+<textarea class="fld" rows="2" aria-label="Prompt" style="resize: vertical; line-height: 1.6">{{p.prompt}}</textarea>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span class="mono" style="font-size: 11px; color: #9B9890">Accounts</span><span style="font-size: 12px; padding: 3px 10px; border-radius: 999px; background: #262624">{{p.acc}}</span><span style="margin-left: auto; display: flex; gap: 6px"><button class="btn" style="padding: 6px 12px">Test on last 30 days</button></span></div>
+</div>
+</sc-for>
+<button class="btn" style="align-self: flex-start">+ New prompt box</button>
+<span style="font-size: 12px; color: #6E6D68">Only sender, subject and the first 500 characters are sent to Claude. Excluded accounts are never sent.</span>
+</section>
+
+<section id="view" class="card" aria-label="Sorting and chat view">
+<span class="lbl" style="color: #EDEBE6">Sorting &amp; chat view</span>
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<label style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Default sort</span><select class="fld"><option>Newest first</option><option>Oldest unanswered</option><option>Importance (AI)</option></select></label>
+<label style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Open mail in</span><select class="fld"><option>Chat view</option><option>List view</option></select></label>
+</div>
+<sc-for list="{{chat}}" as="c" hint-placeholder-count="5">
+<label style="display: flex; align-items: center; gap: 10px"><input type="checkbox" checked style="accent-color: #EDEBE6; width: 16px; height: 16px"><span>{{c}}</span></label>
+</sc-for>
+</section>
+
+<section id="sending" class="card" aria-label="Sending">
+<span class="lbl" style="color: #EDEBE6">Sending</span>
+<sc-for list="{{send}}" as="c" hint-placeholder-count="4">
+<label style="display: flex; align-items: center; gap: 10px"><input type="checkbox" checked style="accent-color: #EDEBE6; width: 16px; height: 16px"><span>{{c}}</span></label>
+</sc-for>
+</section>
+
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ids = [['mailboxes', 'Mailboxes'], ['personal', 'Personal filter'], ['smart', 'Smart boxes'], ['ai', 'Prompt boxes ✦'], ['view', 'Sorting & chat'], ['sending', 'Sending']];
+    return {
+      nav: ids.map(([id, label], i) => ({ id, label, bg: i === 0 ? '#1C1C1B' : 'transparent', fg: i === 0 ? '#EDEBE6' : '#C9C6BE' })),
+      boxes: [
+        { l: 'M', c: '#A89BE0', addr: 'work@company.com', how: 'Microsoft Graph · OAuth', status: 'Synced' },
+        { l: 'G', c: '#7FA6D9', addr: 'personal@gmail.com', how: 'Gmail API · OAuth', status: 'Synced' },
+        { l: 'A', c: '#E0B567', addr: 'me@icloud.com', how: 'IMAP / SMTP · app-specific password', status: 'Synced' },
+        { l: 'P', c: '#8DB8A9', addr: 'you@proton.me', how: 'Proton Mail Bridge container · IMAP / SMTP', status: 'Synced' }
+      ],
+      personal: ['To: one of my addresses', 'Not only in CC', 'No mailing lists', 'No no-reply senders', 'VIPs always shown'],
+      smart: [
+        { name: 'Focus', rule: 'To me directly · not a list · not no-reply', n: '12' },
+        { name: 'Waiting for reply', rule: 'I wrote last · no answer for 2+ days', n: '3' },
+        { name: 'Newsletters', rule: 'Has List-Unsubscribe header', n: '21' },
+        { name: 'Receipts', rule: 'invoice, receipt, order · or from known shops', n: '4' }
+      ],
+      conds: [
+        { op: 'IF', field: 'Recipient (To)', cmp: 'contains', val: 'my addresses' },
+        { op: 'AND', field: 'Header', cmp: 'is missing', val: 'List-Unsubscribe' },
+        { op: 'AND', field: 'Sender', cmp: 'does not match', val: 'no-reply@*, notifications@*' },
+        { op: 'OR', field: 'Sender', cmp: 'is in', val: 'VIP list' }
+      ],
+      prompts: [
+        { name: '✦ Deal-related', hits: '5 matches in 30 days', prompt: 'Anything about M&A deals, due diligence, data rooms, advisors or NDAs.', acc: 'Outlook · work' },
+        { name: '✦ Venture & funding', hits: '9 matches in 30 days', prompt: 'Mails about my ventures, investors, accelerators like YC, grants and funding calls.', acc: 'Gmail, Proton' }
+      ],
+      chat: ['Merge all threads with the same person into one chat', 'Hide quoted text and signatures', 'Show the ✦ summary at the top of long chats', 'Suggest short replies', 'Mark as read when the chat is opened'],
+      send: ['Reply from the account the mail arrived on', 'Undo send for 10 seconds', 'Allow "send later"', 'Ask before sending to more than 10 people']
+    };
+  }
+}
+</script>
+</body>
+</html>

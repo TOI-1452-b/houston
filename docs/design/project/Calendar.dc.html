@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Calendar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Inter+Tight:wght@300;400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0F0F0E}
+a{color:#EDEBE6}a:hover{color:#FFFFFF}
+.lbl{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#9B9890}
+.mono{font-family:'JetBrains Mono',monospace}
+.big{font-family:'Inter Tight',sans-serif;font-weight:300;font-size:40px;line-height:1}
+.card{background:#161615;border:1px solid #232321;border-radius:24px;padding:24px 28px;box-sizing:border-box}
+.btn{background:#222220;border:0;color:#EDEBE6;border-radius:999px;padding:8px 14px;font-family:Inter,sans-serif;font-size:13px;cursor:pointer;white-space:nowrap}
+.scroll{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#34342F transparent}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; display: flex; flex-direction: column; overflow: hidden; background: #0F0F0E; color: #EDEBE6; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.6">
+<header style="flex-shrink: 0; border-bottom: 1px solid #1C1C1B; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding: 20px clamp(20px, 5vw, 64px)">
+<nav aria-label="Breadcrumb" style="display: flex; align-items: center; gap: 12px">
+<a href="Main.dc.html" class="mono" style="width: 32px; height: 32px; border-radius: 10px; background: #EDEBE6; color: #0F0F0E; display: grid; place-items: center; font-size: 11px; text-decoration: none">LT</a>
+<a href="Main.dc.html" class="lbl" style="text-decoration: none">Overview</a><span class="lbl">/</span><span class="lbl" style="color: #EDEBE6">Calendar</span>
+</nav>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<div role="tablist" aria-label="View" style="display: flex; gap: 4px; background: #161615; border: 1px solid #232321; border-radius: 999px; padding: 4px">
+<button class="btn" style="background: none; color: #9B9890; padding: 6px 12px">Day</button><button class="btn" style="background: #EDEBE6; color: #0F0F0E; padding: 6px 12px">Week</button><button class="btn" style="background: none; color: #9B9890; padding: 6px 12px">Month</button>
+</div>
+<button class="btn" aria-label="Previous week">‹</button><button class="btn">Today</button><button class="btn" aria-label="Next week">›</button>
+<button class="btn" style="background: #EDEBE6; color: #0F0F0E; font-weight: 500">+ New event</button>
+</div>
+</header>
+<div style="flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #34342F transparent">
+<main style="max-width: 1200px; margin: 0 auto; padding: 32px clamp(20px, 5vw, 64px) 64px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px">
+<div class="card" style="display: flex; flex-direction: column; gap: 10px"><span class="lbl">Events today</span><span class="big">5</span></div>
+<div class="card" style="display: flex; flex-direction: column; gap: 10px"><span class="lbl">Free today</span><span class="big">2 h 30</span></div>
+<div class="card" style="display: flex; flex-direction: column; gap: 10px"><span class="lbl">This week</span><span class="big">23</span></div>
+<div class="card" style="display: flex; flex-direction: column; gap: 10px"><span class="lbl">Next free hour</span><span class="big" style="font-size: 28px; line-height: 40px">Today 16:00</span></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch">
+<aside aria-label="Calendars" class="card" style="flex: 1 1 260px; max-width: 320px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span class="lbl" style="color: #EDEBE6">Calendars</span><span class="mono" style="font-size: 11px; color: #9B9890">4 sources</span></div>
+<sc-for list="{{sources}}" as="s" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; background: #1E1E1C; border-radius: 16px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="width: 26px; height: 26px; border-radius: 8px; background: {{s.color}}; color: #0F0F0E; display: grid; place-items: center; font-size: 12px; font-weight: 500">{{s.letter}}</span>
+<span style="flex: 1; display: flex; flex-direction: column; min-width: 0"><span style="font-size: 14px">{{s.name}}</span><span class="mono" style="font-size: 10px; color: #9B9890; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{s.account}}</span></span>
+<input type="checkbox" checked aria-label="Show {{s.name}}" style="accent-color: #EDEBE6; width: 16px; height: 16px">
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<span class="mono" style="font-size: 10px; padding: 2px 8px; border-radius: 999px; background: {{s.modeBg}}; color: {{s.modeFg}}">{{s.mode}}</span>
+<span class="mono" style="font-size: 10px; padding: 2px 8px; border-radius: 999px; background: #262624; color: #9B9890">{{s.sync}}</span>
+</div>
+</div>
+</sc-for>
+<button class="btn" style="align-self: stretch; background: none; border: 1px dashed #34342F; padding: 12px">+ Connect calendar</button>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 6px; padding-top: 6px">
+<span class="lbl">New events go to</span>
+<select style="background: #0F0F0E; border: 1px solid #262624; border-radius: 12px; color: #EDEBE6; padding: 10px 12px; font: inherit"><option>Google · Personal</option><option>Microsoft · Work</option><option>iCloud · Family</option></select>
+<span style="font-size: 12px; color: #6E6D68">Proton is read-only and can't receive new events.</span>
+</div>
+</aside>
+<section aria-label="Week 50" class="card" style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 20px 20px 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding: 0 8px"><span style="font-size: 17px">7 – 13 December 2026</span><span class="mono" style="font-size: 11px; color: #9B9890">Week 50 · Europe/Berlin</span></div>
+<div style="display: grid; grid-template-columns: 48px repeat(7, minmax(0, 1fr)); gap: 4px">
+<span></span>
+<sc-for list="{{days}}" as="d" hint-placeholder-count="7"><div style="text-align: center; padding: 6px 0; border-radius: 12px; background: {{d.bg}}"><span class="lbl" style="color: {{d.fg}}">{{d.name}}</span> <span style="font-size: 15px; color: {{d.fg}}">{{d.num}}</span></div></sc-for>
+</div>
+<div class="scroll" style="max-height: 520px">
+<div style="display: grid; grid-template-columns: 48px repeat(7, minmax(0, 1fr)); gap: 4px; position: relative">
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{hours}}" as="h" hint-placeholder-count="12"><span class="mono" style="height: 48px; font-size: 10px; color: #6E6D68; transform: translateY(-6px)">{{h}}</span></sc-for>
+</div>
+<sc-for list="{{cols}}" as="c" hint-placeholder-count="7">
+<div style="position: relative; height: 576px; border-radius: 12px; background: {{c.bg}}; background-image: repeating-linear-gradient(to bottom, #232321 0 1px, transparent 1px 48px)">
+<sc-for list="{{c.events}}" as="e" hint-placeholder-count="2">
+<div style="position: absolute; left: 3px; right: 3px; top: {{e.top}}; height: {{e.h}}; box-sizing: border-box; border-radius: 10px; padding: 6px 8px; background: {{e.bg}}; color: #EDEBE6; overflow: hidden; display: flex; flex-direction: column; gap: 1px">
+<span style="font-size: 12px; line-height: 1.3; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{e.title}}</span>
+<span class="mono" style="font-size: 10px; color: #C9C6BE">{{e.time}} · {{e.src}}</span>
+</div>
+</sc-for>
+<sc-if value="{{c.today}}" hint-placeholder-val="{{ false }}"><div style="position: absolute; left: 0; right: 0; top: 312px; height: 2px; background: #F08A6E"><span style="position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 4px; background: #F08A6E"></span></div></sc-if>
+</div>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; padding: 4px 8px">
+<sc-for list="{{sources}}" as="s" hint-placeholder-count="4"><span class="lbl" style="display: flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{s.color}}"></span>{{s.short}}</span></sc-for>
+</div>
+</section>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1120}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const col = { g: '#7FA6D9', m: '#A89BE0', a: '#E0B567', p: '#8DB8A9' };
+    const tint = { g: 'rgba(127,166,217,.22)', m: 'rgba(168,155,224,.22)', a: 'rgba(224,181,103,.20)', p: 'rgba(141,184,169,.20)' };
+    const name = { g: 'Google', m: 'Microsoft', a: 'iCloud', p: 'Proton' };
+    const ev = (s, start, dur, title) => {
+      const hh = Math.floor(start), mm = Math.round((start - hh) * 60);
+      const eh = Math.floor(start + dur), em = Math.round((start + dur - eh) * 60);
+      const f = (h, m) => String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+      return { title, src: name[s], bg: tint[s], top: ((start - 8) * 48) + 'px', h: Math.max(dur * 48 - 3, 22) + 'px', time: f(hh, mm) + '–' + f(eh, em) };
+    };
+    const week = [
+      [ev('m', 9, 1, 'Deal sync'), ev('g', 12.5, 1, 'Lunch'), ev('m', 14, 1.5, 'DD review')],
+      [ev('m', 9, 0.5, 'Standup'), ev('g', 10, 1.5, 'Fund thesis'), ev('p', 13, 1, 'Dentist'), ev('m', 14, 0.75, 'Data room call'), ev('g', 15, 1, 'Call with notary')],
+      [ev('m', 9, 0.5, 'Standup'), ev('a', 18, 1.5, 'CrossFit')],
+      [ev('m', 9, 0.5, 'Standup'), ev('m', 11, 2, 'Steering committee'), ev('g', 16, 1, 'Founder chat')],
+      [ev('m', 9, 0.5, 'Standup'), ev('g', 13, 1, 'Gründungsradar digest'), ev('a', 18, 1.5, 'CrossFit')],
+      [ev('a', 10, 2, 'Family brunch')],
+      [ev('p', 15, 1, 'Call parents')]
+    ];
+    const dn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return {
+      sources: [
+        { letter: 'G', name: 'Google', short: 'Google', account: 'personal@gmail.com', color: col.g, mode: 'Two-way', modeBg: 'rgba(141,184,169,.14)', modeFg: '#8DB8A9', sync: 'synced 2 min ago' },
+        { letter: 'M', name: 'Microsoft', short: 'Microsoft', account: 'work@company.com', color: col.m, mode: 'Two-way', modeBg: 'rgba(141,184,169,.14)', modeFg: '#8DB8A9', sync: 'live' },
+        { letter: 'A', name: 'iCloud', short: 'iCloud', account: 'Family · CalDAV', color: col.a, mode: 'Two-way', modeBg: 'rgba(141,184,169,.14)', modeFg: '#8DB8A9', sync: 'every 5 min' },
+        { letter: 'P', name: 'Proton', short: 'Proton (read-only)', account: 'Shared link', color: col.p, mode: 'Read-only', modeBg: '#262624', modeFg: '#C9C6BE', sync: 'every 15 min' }
+      ],
+      days: dn.map((n, i) => ({ name: n, num: String(7 + i), bg: i === 1 ? '#EDEBE6' : 'transparent', fg: i === 1 ? '#0F0F0E' : '#C9C6BE' })),
+      hours: ['08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19'],
+      cols: week.map((events, i) => ({ events, today: i === 1, bg: i === 1 ? '#1A1A19' : 'transparent' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

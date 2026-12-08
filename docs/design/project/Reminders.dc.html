@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reminders</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Inter+Tight:wght@300;400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0F0F0E}
+a{color:#EDEBE6}a:hover{color:#FFFFFF}
+.lbl{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#9B9890}
+.mono{font-family:'JetBrains Mono',monospace}
+.card{background:#161615;border:1px solid #232321;border-radius:24px;box-sizing:border-box;min-height:0;display:flex;flex-direction:column}
+.btn{background:#222220;border:0;color:#EDEBE6;border-radius:999px;padding:8px 14px;font-family:Inter,sans-serif;font-size:13px;cursor:pointer;white-space:nowrap}
+.pill{all:unset;cursor:pointer;font-size:12px;padding:5px 12px;border-radius:999px;white-space:nowrap}
+.scroll{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#34342F transparent;min-height:0}
+.rrow{all:unset;cursor:pointer;display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:16px}.rrow:hover{background:#1C1C1B}
+.fld{display:flex;flex-direction:column;gap:6px}
+.inp{background:#0F0F0E;border:1px solid #2E2E2B;border-radius:12px;color:#EDEBE6;padding:9px 12px;font:inherit;font-size:14px;outline:none}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.sw{width:34px;height:20px;border-radius:10px;position:relative;flex-shrink:0}
+.sw i{position:absolute;top:3px;width:14px;height:14px;border-radius:7px;background:#0F0F0E}
+.sec{padding:18px 22px;border-top:1px solid #232321;display:flex;flex-direction:column;gap:12px}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 760px; display: flex; flex-direction: column; overflow: hidden; background: #0F0F0E; color: #EDEBE6; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.55">
+<header style="flex-shrink: 0; border-bottom: 1px solid #1C1C1B; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 16px clamp(20px, 3vw, 40px)">
+<nav aria-label="Breadcrumb" style="display: flex; align-items: center; gap: 12px">
+<a href="Main.dc.html" class="mono" style="width: 32px; height: 32px; border-radius: 10px; background: #EDEBE6; color: #0F0F0E; display: grid; place-items: center; font-size: 11px; text-decoration: none">LT</a>
+<a href="Main.dc.html" class="lbl" style="text-decoration: none">Overview</a><span class="lbl">/</span><span class="lbl" style="color: #EDEBE6">Reminders</span>
+</nav>
+<label style="flex: 0 1 520px; min-width: 260px; display: flex; align-items: center; gap: 10px; background: #161615; border: 1px solid #2E2E2B; border-radius: 999px; padding: 6px 6px 6px 16px">
+<span class="mono" style="color: #9B9890">+</span>
+<input aria-label="Quick add reminder" value="remind me every Monday at 9 to send the weekly report" style="flex: 1; min-width: 0; background: none; border: 0; color: #EDEBE6; font: inherit; outline: none">
+<span class="mono" style="font-size: 11px; padding: 5px 10px; border-radius: 999px; background: #222220; color: #C9C6BE; white-space: nowrap">Mon 09:00 · weekly</span>
+</label>
+</header>
+
+<div style="flex-shrink: 0; display: flex; flex-wrap: wrap; gap: 12px; padding: 16px clamp(20px, 3vw, 40px) 0">
+<sc-for list="{{kpis}}" as="k" hint-placeholder-count="4">
+<div class="card" style="flex: 1 1 200px; padding: 16px 20px; flex-direction: row; align-items: baseline; gap: 12px"><span style="font-family: 'Inter Tight', sans-serif; font-weight: 300; font-size: 36px; line-height: 1; color: {{k.c}}">{{k.n}}</span><span style="color: #9B9890; font-size: 13px">{{k.l}}</span></div>
+</sc-for>
+</div>
+
+<div style="flex: 1; min-height: 0; display: flex; gap: 12px; padding: 12px clamp(20px, 3vw, 40px) 20px">
+<section aria-label="Reminders" class="card" style="flex: 1 1 460px; min-width: 300px">
+<div style="padding: 14px 16px 10px; border-bottom: 1px solid #232321; display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="6"><button class="pill" onClick="{{f.on}}" style="background: {{f.bg}}; color: {{f.fg}}">{{f.name}}</button></sc-for>
+</div>
+<div class="scroll" style="flex: 1; padding: 6px 8px 12px">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="7">
+<span sc-if="{{r.head}}" class="lbl" style="display: block; padding: 14px 12px 4px; color: {{r.c}}">{{r.name}}</span>
+<button sc-if="{{r.item}}" class="rrow" onClick="{{r.on}}" style="background: {{r.bg}}">
+<span style="width: 18px; height: 18px; margin-top: 2px; border-radius: 9px; border: 1.5px solid {{r.ring}}; box-sizing: border-box; flex-shrink: 0"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 14px">{{r.t}}</span>
+<span style="display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; color: #9B9890"><span class="mono" style="font-size: 11px; color: {{r.wc}}">{{r.when}}</span><span>{{r.rep}}</span><span>{{r.link}}</span></span>
+</span>
+<span class="mono" style="font-size: 10px; color: #9B9890; flex-shrink: 0; white-space: nowrap">{{r.chs}}</span>
+</button>
+</sc-for>
+</div>
+</section>
+
+<section aria-label="Reminder detail" class="card" style="flex: 1 1 560px; min-width: 0">
+<div style="padding: 18px 22px 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<span class="lbl">Reminder</span>
+<span style="font-family: 'Inter Tight', sans-serif; font-weight: 400; font-size: 24px; line-height: 1.25">{{sel.t}}</span>
+<span class="mono" style="font-size: 11px; color: #6E6D68">created 2 Dec 2026, 18:41 · updated today, 14:02 by Claude · MCP</span>
+</div>
+<span style="display: flex; gap: 6px"><button class="btn">Pause</button><button class="btn">Duplicate</button></span>
+</div>
+<div class="scroll" style="flex: 1">
+<div class="sec">
+<span class="lbl">When</span>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<label class="fld" style="flex: 1 1 160px"><span style="font-size: 12px; color: #9B9890">Date</span><input class="inp" type="text" value="{{sel.date}}"></label>
+<label class="fld" style="flex: 1 1 110px"><span style="font-size: 12px; color: #9B9890">Time</span><input class="inp" type="text" value="{{sel.time}}"></label>
+<label class="fld" style="flex: 1 1 160px"><span style="font-size: 12px; color: #9B9890">Time zone</span><input class="inp" type="text" value="Europe/Berlin"></label>
+</div>
+<div class="fld"><span style="font-size: 12px; color: #9B9890">Repeat</span>
+<div class="seg"><sc-for list="{{repeats}}" as="o" hint-placeholder-count="7"><button class="pill" onClick="{{o.on}}" style="background: {{o.bg}}; color: {{o.fg}}">{{o.n}}</button></sc-for></div>
+</div>
+<div sc-if="{{showDays}}" class="fld"><span style="font-size: 12px; color: #9B9890">On</span>
+<div class="seg"><sc-for list="{{days}}" as="d" hint-placeholder-count="7"><span style="width: 34px; height: 34px; border-radius: 17px; display: grid; place-items: center; font-size: 12px; background: {{d.bg}}; color: {{d.fg}}">{{d.n}}</span></sc-for></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: 13px; color: #C9C6BE">
+<span style="color: #9B9890">Ends</span>
+<span class="pill" style="background: #EDEBE6; color: #0F0F0E">Never</span><span class="pill" style="background: #222220; color: #C9C6BE">On date</span><span class="pill" style="background: #222220; color: #C9C6BE">After 10 times</span>
+</div>
+<div style="padding: 10px 14px; border-radius: 14px; background: #1C1C1B; font-size: 13px; color: #C9C6BE">{{sel.next}}</div>
+</div>
+
+<div class="sec">
+<div style="display: flex; justify-content: space-between; align-items: center"><span class="lbl">Notify me via</span><a href="Preferences.dc.html" class="mono" style="font-size: 11px; color: #9B9890">Channels in Settings →</a></div>
+<sc-for list="{{channels}}" as="c" hint-placeholder-count="3">
+<button onClick="{{c.on}}" style="all: unset; cursor: pointer; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 16px; background: #1C1C1B">
+<span style="width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: {{c.ibg}}; color: {{c.ifg}}; font-size: 12px; font-weight: 500; flex-shrink: 0">{{c.i}}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px">{{c.n}}</span><span style="font-size: 12px; color: #9B9890">{{c.d}}</span></span>
+<span class="sw" style="background: {{c.swbg}}"><i style="left: {{c.swl}}"></i></span>
+</button>
+</sc-for>
+</div>
+
+<div class="sec">
+<span class="lbl">Alerts</span>
+<div class="seg"><sc-for list="{{alerts}}" as="a" hint-placeholder-count="5"><span class="pill" style="background: {{a.bg}}; color: {{a.fg}}">{{a.n}}</span></sc-for></div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<div class="fld" style="flex: 1 1 220px"><span style="font-size: 12px; color: #9B9890">If I don't react</span><span class="inp" style="color: #C9C6BE">Repeat every 15 min, max 3×</span></div>
+<div class="fld" style="flex: 1 1 220px"><span style="font-size: 12px; color: #9B9890">Quiet hours</span><span class="inp" style="color: #C9C6BE">22:00 – 07:00 · hold until 07:00</span></div>
+</div>
+<span style="font-size: 12px; color: #9B9890">Reply <span class="mono" style="color: #EDEBE6">done</span>, <span class="mono" style="color: #EDEBE6">snooze 1h</span> or <span class="mono" style="color: #EDEBE6">tomorrow</span> in Telegram to act on it. WhatsApp and mail carry a link.</span>
+</div>
+
+<div class="sec">
+<span class="lbl">Details</span>
+<label class="fld"><span style="font-size: 12px; color: #9B9890">Message</span><span class="inp" style="color: #C9C6BE; line-height: 1.5">{{sel.msg}}</span></label>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center"><span style="font-size: 12px; color: #9B9890; margin-right: 4px">Linked to</span><span class="pill" style="background: #222220; color: #C9C6BE">{{sel.link}}</span><span class="pill" style="background: transparent; color: #9B9890; border: 1px dashed #34342F">+ task, note, event, mail</span></div>
+</div>
+
+<div class="sec">
+<button onClick="{{toggleLog}}" style="all: unset; cursor: pointer; display: flex; justify-content: space-between; align-items: center"><span class="lbl">Delivery log</span><span class="mono" style="font-size: 11px; color: #9B9890">{{logLabel}}</span></button>
+<div sc-if="{{log}}" style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{logRows}}" as="l" hint-placeholder-count="4"><div style="display: flex; gap: 12px; font-size: 13px"><span class="mono" style="font-size: 11px; color: #6E6D68; width: 120px; flex-shrink: 0">{{l.at}}</span><span style="color: {{l.c}}">{{l.t}}</span></div></sc-for>
+</div>
+</div>
+</div>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  state = { filter: 'All', sel: 'report', repeat: 'Weekly', ch: { wa: true, tg: true, mail: false }, log: false };
+  renderVals() {
+    const S = this.state;
+    const on = '#EDEBE6', off = '#222220';
+    const R = {
+      notary: { t: 'Call the notary about the signed draft', when: 'Today 16:00 · 2 h late', wc: '#F08A6E', rep: 'once', link: 'Atlas', ch: ['WA'], ring: '#F08A6E', date: '8 Dec 2026', time: '16:00', msg: 'Ask about the signed draft and the appointment for the closing.', lnk: 'Task · Atlas closing', g: 'Overdue' },
+      water: { t: 'Drink water & stretch', when: 'Today 18:30', wc: '#EDEBE6', rep: 'every 2 h, 09–19', link: '', ch: ['TG'], ring: '#6E6D68', date: 'Daily', time: '09:00–19:00', msg: 'Stand up, stretch, refill the bottle.', lnk: '—', g: 'Today' },
+      gym: { t: 'CrossFit bag packen', when: 'Today 20:30', wc: '#EDEBE6', rep: 'Mon, Wed, Fri', link: '', ch: ['TG'], ring: '#6E6D68', date: 'Mon, Wed, Fri', time: '20:30', msg: 'Shoes, belt, chalk, water.', lnk: '—', g: 'Today' },
+      report: { t: 'Send the weekly report', when: 'Mon 09:00', wc: '#EDEBE6', rep: 'weekly', link: 'Project · Vita', ch: ['WA', 'TG'], ring: '#6E6D68', date: '14 Dec 2026', time: '09:00', msg: 'Weekly status to the steering group: done, next, risks.', lnk: 'Project · Vita Digitalisierung', g: 'Upcoming' },
+      tax: { t: 'VAT advance return (ELSTER)', when: '10 Jan · 09:00', wc: '#EDEBE6', rep: 'monthly on the 10th', link: '', ch: ['Mail', 'WA'], ring: '#6E6D68', date: '10 Jan 2027', time: '09:00', msg: 'Submit the VAT advance return in ELSTER.', lnk: '—', g: 'Upcoming' },
+      bday: { t: "Mum's birthday", when: '3 Mar · 08:00', wc: '#EDEBE6', rep: 'yearly · 3 days before', link: '', ch: ['WA', 'Mail'], ring: '#6E6D68', date: '3 Mar 2027', time: '08:00', msg: 'Order flowers, call in the morning.', lnk: 'Event · Calendar', g: 'Upcoming' }
+    };
+    const match = (r) => S.filter === 'All' || (S.filter === 'Recurring' && r.rep !== 'once') || (S.filter === 'Today' && (r.g === 'Today' || r.g === 'Overdue')) || (S.filter === 'WhatsApp' && r.ch.includes('WA')) || (S.filter === 'Telegram' && r.ch.includes('TG')) || (S.filter === 'Mail' && r.ch.includes('Mail'));
+    const groups = [['Overdue', '#F08A6E'], ['Today', '#9B9890'], ['Upcoming', '#9B9890']].map(([name, c]) => ({
+      name, c,
+      items: Object.entries(R).filter(([, r]) => r.g === name && match(r)).map(([id, r]) => ({ ...r, chn: r.ch.join(' · '), bg: S.sel === id ? '#222220' : 'transparent', on: () => this.setState({ sel: id }) }))
+    })).filter((g) => g.items.length);
+    const sel = R[S.sel];
+    const repList = ['Never', 'Daily', 'Weekdays', 'Weekly', 'Monthly', 'Yearly', 'Custom'];
+    const sw = (v) => ({ swbg: v ? '#8DB8A9' : '#34342F', swl: v ? '17px' : '3px' });
+    const tog = (k) => () => this.setState({ ch: { ...S.ch, [k]: !S.ch[k] } });
+    const nextText = { Never: 'Once on ' + sel.date + ' at ' + sel.time + '.', Daily: 'Every day at ' + sel.time + '. Next: tomorrow.', Weekdays: 'Mon–Fri at ' + sel.time + '. Next: tomorrow.', Weekly: 'Every Monday at ' + sel.time + '. Next 3: 14 Dec · 21 Dec · 28 Dec.', Monthly: 'Every month on the 14th at ' + sel.time + '.', Yearly: 'Every year on 14 Dec at ' + sel.time + '.', Custom: 'Every 2 weeks on Monday at ' + sel.time + '.' }[S.repeat];
+    return {
+      kpis: [{ n: '1', l: 'overdue', c: '#F08A6E' }, { n: '3', l: 'due today', c: '#EDEBE6' }, { n: '14', l: 'scheduled', c: '#EDEBE6' }, { n: '98%', l: 'delivered · 30 days', c: '#8DB8A9' }],
+      filters: ['All', 'Today', 'Recurring', 'WhatsApp', 'Telegram', 'Mail'].map((name) => ({ name, bg: S.filter === name ? on : off, fg: S.filter === name ? '#0F0F0E' : '#C9C6BE', on: () => this.setState({ filter: name }) })),
+      rows: groups.flatMap((g) => [{ head: true, item: false, name: g.name, c: g.c }, ...g.items.map((it) => ({ ...it, head: false, item: true, chs: it.chn }))]),
+      sel: { ...sel, link: sel.lnk, next: nextText },
+      repeats: repList.map((n) => ({ n, bg: S.repeat === n ? on : off, fg: S.repeat === n ? '#0F0F0E' : '#C9C6BE', on: () => this.setState({ repeat: n }) })),
+      showDays: S.repeat === 'Weekly' || S.repeat === 'Custom',
+      days: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((n, i) => ({ n, bg: i === 0 ? on : off, fg: i === 0 ? '#0F0F0E' : '#9B9890' })),
+      channels: [
+        { i: 'WA', ibg: 'rgba(141,184,169,.16)', ifg: '#8DB8A9', n: 'WhatsApp', d: 'CallMeBot · +49 ••• 4471 · free, personal use', on: tog('wa'), ...sw(S.ch.wa) },
+        { i: 'TG', ibg: 'rgba(127,166,217,.16)', ifg: '#7FA6D9', n: 'Telegram', d: 'Your bot @lenny_cc_bot · buttons: Done · Snooze · Tomorrow', on: tog('tg'), ...sw(S.ch.tg) },
+        { i: '@', ibg: '#222220', ifg: '#C9C6BE', n: 'Mail', d: 'lenny@… via Resend', on: tog('mail'), ...sw(S.ch.mail) }
+      ],
+      alerts: [{ n: 'At time', bg: on, fg: '#0F0F0E' }, { n: '10 min before', bg: on, fg: '#0F0F0E' }, { n: '1 h before', bg: off, fg: '#C9C6BE' }, { n: '1 day before', bg: off, fg: '#C9C6BE' }, { n: '+ Custom', bg: 'transparent', fg: '#9B9890' }],
+      toggleLog: () => this.setState({ log: !S.log }),
+      log: S.log,
+      logLabel: S.log ? 'Hide' : 'Show · 4 entries',
+      logRows: [
+        { at: '7 Dec · 09:00', t: 'Telegram delivered · marked Done from Telegram', c: '#C9C6BE' },
+        { at: '7 Dec · 09:00', t: 'WhatsApp delivered', c: '#C9C6BE' },
+        { at: '30 Nov · 09:00', t: 'WhatsApp failed (CallMeBot timeout) · retried 09:02, delivered', c: '#E0B567' },
+        { at: '30 Nov · 08:50', t: 'Telegram · 10 min before', c: '#C9C6BE' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

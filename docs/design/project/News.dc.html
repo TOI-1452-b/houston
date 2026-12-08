@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>News and urgent</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Inter+Tight:wght@300;400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0F0F0E}
+a{color:#EDEBE6}a:hover{color:#FFFFFF}
+.lbl{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#9B9890}
+.mono{font-family:'JetBrains Mono',monospace}
+.big{font-family:'Inter Tight',sans-serif;font-weight:300;font-size:44px;line-height:1}
+.tab{background:none;border:0;border-radius:999px;padding:8px 14px;cursor:pointer;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9B9890}
+.tab.on{background:#EDEBE6;color:#0F0F0E}
+.btn{background:#222220;border:0;color:#EDEBE6;border-radius:999px;font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer}
+.scroll{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#34342F transparent;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent);padding-bottom:20px;padding-right:4px}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; display: flex; flex-direction: column; overflow: hidden; background: #0F0F0E; color: #EDEBE6; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.6">
+<header style="flex-shrink: 0; border-bottom: 1px solid #1C1C1B; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding: 20px clamp(20px, 5vw, 64px)">
+<nav aria-label="Breadcrumb" style="display: flex; align-items: center; gap: 12px">
+<a href="Main.dc.html" class="mono" style="width: 32px; height: 32px; border-radius: 10px; background: #EDEBE6; color: #0F0F0E; display: grid; place-items: center; font-size: 11px; text-decoration: none">LT</a>
+<a href="Main.dc.html" class="lbl" style="text-decoration: none">Overview</a><span class="lbl">/</span><span class="lbl" style="color: #EDEBE6">News &amp; urgent</span>
+</nav>
+<span class="mono" style="font-size: 11px; color: #9B9890">Updated 14:30 · next fetch in 12 min</span>
+</header>
+<div style="flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #34342F transparent">
+<main style="max-width: 1200px; margin: 0 auto; padding: 40px clamp(20px, 5vw, 64px) 80px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 10px; background: rgba(229,96,63,.08); border: 1px solid rgba(229,96,63,.28); border-radius: 20px; padding: 22px 24px"><span class="lbl">Urgent</span><span class="big" style="color: #F08A6E">3</span></div>
+<div style="display: flex; flex-direction: column; gap: 10px; background: #161615; border: 1px solid #232321; border-radius: 20px; padding: 22px 24px"><span class="lbl">Important</span><span class="big">17</span></div>
+<div style="display: flex; flex-direction: column; gap: 10px; background: #161615; border: 1px solid #232321; border-radius: 20px; padding: 22px 24px"><span class="lbl">New today</span><span class="big">214</span></div>
+<div style="display: flex; flex-direction: column; gap: 10px; background: #161615; border: 1px solid #232321; border-radius: 20px; padding: 22px 24px"><span class="lbl">Sources</span><span class="big">6</span></div>
+</div>
+<section aria-label="Urgent" style="background: #161615; border: 1px solid #232321; border-radius: 24px; padding: 24px 28px; box-sizing: border-box; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; gap: 12px; padding-bottom: 14px"><span class="lbl" style="color: #F08A6E">Urgent · ranked by your rules</span><a href="Settings.dc.html" class="lbl" style="color: #9B9890">Edit rules →</a></div>
+<sc-for list="{{urgent}}" as="u" hint-placeholder-count="3">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 28px; padding: 20px 0; border-top: 1px solid #262624">
+<span class="mono" style="width: 32px; font-size: 18px; color: #F08A6E">{{u.score}}</span>
+<span style="flex: 1 1 480px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 18px; line-height: 1.4">{{u.title}}</span><span class="mono" style="font-size: 11px; color: #9B9890">{{u.source}} · {{u.why}}</span></span>
+<span style="display: flex; gap: 16px"><button class="btn" style="padding: 6px 12px">Make task</button><button class="btn" style="padding: 6px 12px">Dismiss</button></span>
+</div>
+</sc-for>
+</section>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch">
+<section aria-label="Feed" style="background: #161615; border: 1px solid #232321; border-radius: 24px; padding: 24px 28px; box-sizing: border-box; flex: 3 1 560px; min-width: 0">
+<div style="display: flex; flex-wrap: wrap; gap: 28px; border-bottom: 1px solid #262624" role="tablist">
+<sc-for list="{{tabs}}" as="tb" hint-placeholder-count="5"><button class="{{tb.cls}}" onClick="{{tb.pick}}" role="tab">{{tb.label}}</button></sc-for>
+</div>
+<div class="scroll" style="max-height: 560px">
+<sc-for list="{{news}}" as="n" hint-placeholder-count="6">
+<article style="display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 16px; padding: 20px 0; border-bottom: 1px solid #1E1E1C">
+<span class="mono" style="font-size: 12px; color: #9B9890">{{n.time}}</span>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 16px; line-height: 1.45">{{n.title}}</span>
+<span style="color: #9B9890; font-size: 13px">{{n.summary}}</span>
+<span class="lbl">{{n.source}} · {{n.cat}}</span>
+</div>
+</article>
+</sc-for>
+</div>
+</section>
+<aside aria-label="By source" style="background: #161615; border: 1px solid #232321; border-radius: 24px; padding: 24px 28px; box-sizing: border-box; flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<span class="lbl" style="padding: 12px 0; border-bottom: 1px solid #262624">Today by source</span>
+<sc-for list="{{sources}}" as="s" hint-placeholder-count="6">
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between"><span style="font-size: 13px">{{s.name}}</span><span class="mono" style="font-size: 12px">{{s.n}}</span></div><div style="height: 6px; border-radius: 3px; background: #262624"><div style="height: 6px; border-radius: 3px; background: #EDEBE6; width: {{s.w}}"></div></div></div>
+</sc-for>
+</aside>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1480}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 'All' }; }
+  renderVals() {
+    const all = [
+      { time: '14:12', source: 'Hacker News', cat: 'Tech', title: 'Sample headline: open-source vector database reaches 1.0', summary: 'Relevant to your clustering pipeline.' },
+      { time: '13:40', source: 'Y Combinator', cat: 'YC', title: 'Sample headline: applications open for the next batch', summary: 'Deadline lines up with your fund plans.' },
+      { time: '13:05', source: 'Reuters', cat: 'World', title: 'Sample headline: EU agrees rules for cross-border holdings', summary: 'Touches your holding structure topic.' },
+      { time: '12:30', source: 'arXiv', cat: 'Research', title: 'Sample headline: faster topic labeling with small models', summary: 'cs.CL · 12 pages · saved to Reading.' },
+      { time: '11:48', source: 'TechCrunch', cat: 'Tech', title: 'Sample headline: European seed rounds rise in Q4', summary: 'Two deals in Germany.' },
+      { time: '10:22', source: 'Tagesschau', cat: 'World', title: 'Sample headline: Bundestag passes digital administration bill', summary: 'Short read, 3 min.' }
+    ];
+    const names = ['All', 'Tech', 'YC', 'World', 'Research'];
+    const tab = this.state.tab;
+    return {
+      urgent: [
+        { score: '96', source: 'Security', title: 'Sample: critical vulnerability in a reverse proxy you run on Coolify', why: 'rule “my stack + security”' },
+        { score: '88', source: 'Y Combinator', title: 'Sample: application deadline for the next batch in 5 days', why: 'rule “deadlines for my ventures”' },
+        { score: '81', source: 'Markets', title: 'Sample: major move in European tech stocks', why: 'rule “markets, high impact only”' }
+      ],
+      tabs: names.map((n) => ({ label: n, cls: n === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: n }) })),
+      news: tab === 'All' ? all : all.filter((x) => x.cat === tab),
+      sources: [
+        { name: 'Hacker News', n: '58', w: '100%' }, { name: 'Reuters World', n: '41', w: '71%' }, { name: 'arXiv cs.CL / cs.IR', n: '43', w: '74%' },
+        { name: 'TechCrunch', n: '34', w: '59%' }, { name: 'Tagesschau', n: '20', w: '34%' }, { name: 'Y Combinator', n: '18', w: '31%' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

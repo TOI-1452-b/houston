@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Overview</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Inter+Tight:wght@300;400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0F0F0E}
+a{color:#EDEBE6}a:hover{color:#FFFFFF}
+.lbl{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#9B9890}
+.mono{font-family:'JetBrains Mono',monospace}
+.big{font-family:'Inter Tight',sans-serif;font-weight:300;line-height:1;letter-spacing:-0.02em}
+.tile{display:flex;flex-direction:column;gap:20px;padding:28px;background:#161615;border:1px solid #232321;border-radius:24px;text-decoration:none;color:#EDEBE6;box-sizing:border-box;min-width:0;transition:background .25s,border-color .25s,transform .25s}
+.tile:hover{background:#1B1B1A;border-color:#34342F;transform:translateY(-2px)}
+.ib{all:unset;cursor:pointer;width:40px;height:40px;border-radius:20px;display:grid;place-items:center;background:#161615;border:1px solid #232321;box-sizing:border-box;flex-shrink:0;transition:background .2s,border-color .2s}.ib:hover{background:#1E1E1C;border-color:#34342F}
+.gear svg{transition:transform .5s}.gear:hover svg{transform:rotate(60deg)}
+.mic{position:relative}.mic .ring{position:absolute;inset:-4px;border-radius:50%;opacity:0;pointer-events:none}
+.mic.thinking .ring{opacity:1;background:conic-gradient(from 0deg,transparent 0 55%,#A89BE0 70%,#7FA6D9 85%,#8DB8A9 100%);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 2px));animation:spin 1.2s linear infinite}
+.mic.speaking{background:#1E1E1C;border-color:#8DB8A9}
+.mic.speaking .ring{opacity:1;border:1px solid rgba(141,184,169,.5);animation:pulse 1.6s ease-out infinite}
+.bars{display:flex;align-items:center;gap:2px;height:16px}.bars i{display:block;width:2.5px;border-radius:2px;background:#8DB8A9;animation:wave 1s ease-in-out infinite}
+.bars i:nth-child(2){animation-delay:.15s}.bars i:nth-child(3){animation-delay:.3s}.bars i:nth-child(4){animation-delay:.45s}.bars i:nth-child(5){animation-delay:.6s}
+.dots{display:flex;gap:3px}.dots i{width:4px;height:4px;border-radius:2px;background:#A89BE0;animation:blink 1.2s infinite}.dots i:nth-child(2){animation-delay:.2s;background:#7FA6D9}.dots i:nth-child(3){animation-delay:.4s;background:#8DB8A9}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.45);opacity:0}}
+@keyframes wave{0%,100%{height:4px}50%{height:16px}}
+@keyframes blink{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-2px)}}
+@media (prefers-reduced-motion:reduce){.mic .ring,.bars i,.dots i{animation:none}}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-family:'JetBrains Mono',monospace;font-size:11px}
+</style>
+</helmet>
+<div style="position: relative; height: 100vh; min-height: 720px; display: flex; flex-direction: column; overflow: hidden; background: #0F0F0E; color: #EDEBE6; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.6">
+<header style="flex-shrink: 0; position: relative; z-index: 15; border-bottom: 1px solid #1C1C1B; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding: 20px clamp(20px, 5vw, 64px)">
+<div style="display: flex; align-items: center; gap: 12px">
+<span class="mono" style="width: 32px; height: 32px; border-radius: 10px; background: #EDEBE6; color: #0F0F0E; display: grid; place-items: center; font-size: 11px; font-weight: 500">LT</span>
+<span style="font-size: 15px; font-weight: 500">Command Center</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; flex: 0 1 470px; min-width: 290px">
+<button onClick="{{openK}}" aria-label="Open command palette" style="display: flex; align-items: center; gap: 10px; background: #161615; border: 1px solid #232321; border-radius: 999px; padding: 8px 8px 8px 16px; flex: 1 1 auto; min-width: 0; cursor: pointer; font: inherit; color: #9B9890; text-align: left">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9B9890" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+<span style="flex: 1">Ask Claude, search or jump…</span>
+<span class="mono" style="font-size: 11px; color: #9B9890; background: #222220; border-radius: 8px; padding: 3px 8px">⌘K</span>
+</button>
+<button class="ib mic {{vState}}" onClick="{{toggleVoice}}" aria-label="{{vLabel}}" title="{{vLabel}}">
+<span class="ring" aria-hidden="true"></span>
+<svg sc-if="{{vIdle}}" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#C9C6BE" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+<span sc-if="{{vThinking}}" class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+<span sc-if="{{vSpeaking}}" class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+</button>
+</div>
+<div style="display: flex; align-items: center; gap: 12px">
+<span class="chip" style="background: rgba(141,184,169,.12); color: #8DB8A9"><span style="width: 6px; height: 6px; border-radius: 3px; background: #8DB8A9"></span>MCP connected</span>
+<a href="Preferences.dc.html" class="ib gear" aria-label="Settings" title="Settings (⌘,)">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C9C6BE" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>
+</a>
+</div>
+</header>
+<div sc-if="{{vActive}}" role="status" aria-live="polite" style="position: absolute; z-index: 14; left: 50%; transform: translateX(-50%); top: 92px; width: min(560px, calc(100% - 40px)); display: flex; align-items: center; gap: 14px; padding: 12px 14px 12px 18px; background: #1B1B1A; border: 1px solid #34342F; border-radius: 20px; box-shadow: 0 18px 40px rgba(0,0,0,.45)">
+<span sc-if="{{vThinking}}" class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+<span sc-if="{{vSpeaking}}" class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span class="lbl" style="color: {{vColor}}">{{vTitle}}</span><span style="font-size: 13px; color: #D6D3CC; line-height: 1.45">{{vText}}</span></span>
+<button onClick="{{stopVoice}}" style="all: unset; cursor: pointer; font-size: 12px; padding: 6px 12px; border-radius: 999px; background: #2A2A28; color: #EDEBE6">Stop</button>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #34342F transparent">
+<main style="max-width: 1200px; margin: 0 auto; padding: 48px clamp(20px, 5vw, 64px) 80px; display: flex; flex-direction: column; gap: 40px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span class="lbl">Tuesday · 8 December · 14:31</span>
+<h1 style="margin: 0; font-family: 'Inter Tight', sans-serif; font-weight: 300; font-size: 48px; line-height: 1.1; letter-spacing: -0.02em">Good afternoon, Lenny. <span style="color: #9B9890">Three things need you.</span></h1>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<a href="News.dc.html" class="tile" style="flex: 3 1 600px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span class="lbl">News &amp; urgent</span><span class="chip" style="background: rgba(229,96,63,.14); color: #F08A6E">3 urgent</span></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 6px"><span class="big" style="font-size: 64px">214</span><span style="color: #9B9890; font-size: 13px">new today<br>17 important</span></div>
+<div style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span class="lbl">Top 3 now</span><span class="mono" style="font-size: 10px; color: #6E6D68">scroll ↓</span></div>
+<div aria-label="Top 3 news" tabindex="0" style="max-height: 132px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; scrollbar-width: thin; scrollbar-color: #34342F transparent">
+<sc-for list="{{top}}" as="n" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 14px; padding: 10px 12px; background: #1E1E1C; border-radius: 14px; flex-shrink: 0">
+<span class="mono" style="width: 26px; height: 26px; border-radius: 13px; display: grid; place-items: center; font-size: 11px; background: {{n.bg}}; color: {{n.fg}}; flex-shrink: 0">{{n.score}}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{n.title}}</span><span class="mono" style="font-size: 10px; color: #9B9890">{{n.source}} · {{n.time}}</span></span>
+</div>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; align-items: flex-end; gap: 8px; height: 112px" aria-label="Items by category">
+<sc-for list="{{cats}}" as="c" hint-placeholder-count="4"><div style="display: flex; flex-direction: column; align-items: center; gap: 6px"><span style="width: 24px; height: {{c.h}}; border-radius: 8px; background: {{c.bg}}"></span><span class="mono" style="font-size: 10px; color: #9B9890">{{c.name}}</span></div></sc-for>
+</div>
+</div>
+</a>
+<a href="Projects.dc.html" class="tile" style="flex: 2 1 400px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span class="lbl">Projects &amp; tasks</span><span class="chip" style="background: rgba(229,96,63,.14); color: #F08A6E">1 at risk</span></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 6px"><span class="big" style="font-size: 80px">4</span><span style="color: #9B9890">due today · 27 open · 5 projects</span></div>
+<svg width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="62 percent of this week's tasks done"><circle cx="60" cy="60" r="48" fill="none" stroke="#262624" stroke-width="10"></circle><circle cx="60" cy="60" r="48" fill="none" stroke="#EDEBE6" stroke-width="10" stroke-linecap="round" stroke-dasharray="187 302" transform="rotate(-90 60 60)"></circle><text x="60" y="58" text-anchor="middle" fill="#EDEBE6" font-family="Inter Tight" font-size="22" font-weight="300">62%</text><text x="60" y="76" text-anchor="middle" fill="#9B9890" font-family="JetBrains Mono" font-size="9">THIS WEEK</text></svg>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{projects}}" as="p" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 12px"><span style="width: 150px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.name}}</span><span style="flex: 1; height: 6px; border-radius: 3px; background: #262624"><span style="display: block; height: 6px; border-radius: 3px; background: {{p.c}}; width: {{p.pct}}"></span></span><span class="mono" style="width: 36px; text-align: right; font-size: 11px; color: #9B9890">{{p.pct}}</span></div>
+</sc-for>
+</div>
+</a>
+<a href="Calendar.dc.html" class="tile" style="flex: 2 1 460px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span class="lbl">Calendar</span><span class="chip" style="background: #222220; color: #C9C6BE">4 calendars · synced</span></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px"><span class="big" style="font-size: 64px">5</span><span style="color: #9B9890; font-size: 13px">events today<br>2 h 30 free</span></div>
+<div style="flex: 1 1 260px; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: #1E1E1C; border-radius: 16px">
+<span style="width: 4px; align-self: stretch; border-radius: 2px; background: #7FA6D9"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span class="lbl" style="color: #F08A6E">Next · in 28 min</span><span style="font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Call with notary</span><span class="mono" style="font-size: 11px; color: #9B9890">15:00–16:00 · Google</span></span>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="position: relative; height: 28px; border-radius: 10px; background: #1E1E1C" aria-label="Today from 08:00 to 20:00">
+<sc-for list="{{agenda}}" as="g" hint-placeholder-count="5"><span style="position: absolute; top: 4px; bottom: 4px; left: {{g.left}}; width: {{g.w}}; border-radius: 6px; background: {{g.c}}"></span></sc-for>
+<span style="position: absolute; top: -3px; bottom: -3px; left: 54.2%; width: 2px; border-radius: 1px; background: #F08A6E"></span>
+</div>
+<div class="mono" style="display: flex; justify-content: space-between; font-size: 10px; color: #6E6D68"><span>08</span><span>11</span><span>14</span><span>17</span><span>20</span></div>
+</div>
+</a>
+<a href="Reader.dc.html" class="tile" style="flex: 1 1 250px">
+<span class="lbl">Reading</span>
+<div style="display: flex; align-items: center; gap: 20px">
+<svg width="96" height="96" viewBox="0 0 96 96" role="img" aria-label="37 percent read"><circle cx="48" cy="48" r="38" fill="none" stroke="#262624" stroke-width="8"></circle><circle cx="48" cy="48" r="38" fill="none" stroke="#EDEBE6" stroke-width="8" stroke-linecap="round" stroke-dasharray="88 239" transform="rotate(-90 48 48)"></circle><text x="48" y="54" text-anchor="middle" fill="#EDEBE6" font-family="Inter Tight" font-size="20" font-weight="300">37%</text></svg>
+<div style="display: flex; flex-direction: column; gap: 4px"><span class="mono" style="font-size: 12px">p. 142 / 380</span><span class="mono" style="font-size: 12px; color: #9B9890">10.4 p/day</span><span class="mono" style="font-size: 12px; color: #8DB8A9">on track</span></div>
+</div>
+<div style="display: flex; align-items: center; gap: 14px; padding: 12px; background: #1E1E1C; border-radius: 16px">
+<div aria-label="Book cover" style="width: 60px; height: 90px; flex-shrink: 0; border-radius: 6px; background: #2E4A45; box-shadow: 0 6px 16px rgba(0,0,0,.45); padding: 8px 7px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden">
+<span style="font-family: 'Inter Tight', sans-serif; font-size: 9px; line-height: 1.15; color: #EDEBE6">[Book title]</span>
+<span style="width: 26px; height: 26px; border-radius: 13px; border: 1.5px solid #F08A6E; align-self: flex-end"></span>
+<span class="mono" style="font-size: 6px; letter-spacing: .1em; color: #C9C6BE">[AUTHOR]</span>
+</div>
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; line-height: 1.35">[Book title]</span>
+<span style="font-size: 12px; color: #9B9890">[Author]</span>
+<span class="mono" style="font-size: 10px; color: #6E6D68">Cover from page 1 · or made by Claude</span>
+</div>
+</div>
+</a>
+<a href="Settings.dc.html" class="tile" style="flex: 1 1 250px">
+<span class="lbl">Assistant</span>
+<div style="display: flex; flex-direction: column; gap: 6px"><span class="big" style="font-size: 56px">42</span><span style="color: #9B9890">MCP calls today</span></div>
+<span class="mono" style="font-size: 12px; color: #9B9890">Last · add_task · 14:02</span>
+</a>
+<a href="Reminders.dc.html" class="tile" style="flex: 1 1 250px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span class="lbl">Reminders</span><span class="chip" style="background: rgba(240,138,110,.14); color: #F08A6E">1 overdue</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span class="big" style="font-size: 56px">3</span><span style="color: #9B9890">due today</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px">
+<sc-for list="{{rem}}" as="r" hint-placeholder-count="2"><span style="display: flex; gap: 8px; align-items: baseline"><span class="mono" style="font-size: 11px; color: {{r.c}}; flex-shrink: 0">{{r.at}}</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.t}}</span><span class="mono" style="font-size: 10px; color: #6E6D68; margin-left: auto; flex-shrink: 0">{{r.ch}}</span></span></sc-for>
+</div>
+</a>
+<a href="MailChat.dc.html" class="tile" style="flex: 2 1 430px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span class="lbl">Mail</span><span class="chip" style="background: rgba(240,138,110,.14); color: #F08A6E">3 waiting on you</span></div>
+<div style="display: flex; align-items: baseline; gap: 10px"><span class="big" style="font-size: 64px">12</span><span style="color: #9B9890; font-size: 13px">unread in Focus<br>only mail to you personally</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{mailBoxes}}" as="b" hint-placeholder-count="4"><span style="display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: #1E1E1C; font-size: 12px; color: #D6D3CC">{{b.name}}<span class="mono" style="font-size: 11px; color: #9B9890">{{b.n}}</span></span></sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: #1E1E1C; border-radius: 14px">
+<span style="width: 28px; height: 28px; border-radius: 14px; background: #2E4A45; display: grid; place-items: center; font-size: 11px; flex-shrink: 0">JK</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px">Jonas Keller <span style="color: #9B9890">· longest waiting</span></span><span style="font-size: 12px; color: #9B9890; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Perfect, see you then.</span></span>
+<span class="mono" style="font-size: 11px; color: #9B9890">2 h</span>
+</div>
+</a>
+<section aria-label="Quick note" class="tile" style="flex: 1 1 230px; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center"><a href="Notes.dc.html" class="lbl" style="text-decoration: none">Notes →</a></div>
+<span style="font-size: 15px; font-weight: 500">Quick note</span>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{quick}}" as="q" hint-placeholder-count="3"><label style="display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.4; color: {{q.c}}; text-decoration: {{q.td}}"><input type="checkbox" defaultChecked="{{q.done}}" style="accent-color: #EDEBE6; width: 14px; height: 14px; margin: 2px 0 0"><span>{{q.t}}</span></label></sc-for>
+</div>
+<input placeholder="+ Jot something…" aria-label="Add to quick note" style="margin-top: auto; background: #1E1E1C; border: 0; border-radius: 12px; color: #EDEBE6; padding: 9px 12px; font: inherit; font-size: 13px; outline: none">
+</section>
+<section aria-label="Last 7 days" class="tile" style="flex: 2 1 330px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px">
+<span class="lbl">Last 7 days</span>
+<span style="display: flex; gap: 16px"><span class="lbl" style="display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 4px; background: #EDEBE6"></span>Tasks done</span><span class="lbl" style="display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 4px; background: #8DB8A9"></span>Pages read</span></span>
+</div>
+<svg viewBox="0 0 600 150" width="100%" height="150" preserveAspectRatio="none" role="img" aria-label="Tasks done and pages read over the last 7 days">
+<path d="{{areaP}}" fill="rgba(141,184,169,.12)"></path>
+<path d="{{lineP}}" fill="none" stroke="#8DB8A9" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>
+<path d="{{areaT}}" fill="rgba(237,235,230,.08)"></path>
+<path d="{{lineT}}" fill="none" stroke="#EDEBE6" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>
+</svg>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: -8px">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="7"><span class="mono" style="font-size: 11px; text-align: center; color: {{d.c}}">{{d.d}}</span></sc-for>
+</div>
+</section>
+</div>
+</main>
+</div>
+<sc-if value="{{kOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 30; background: rgba(8,8,7,.62); backdrop-filter: blur(3px); display: flex; flex-direction: column; align-items: center; padding-top: 96px; gap: 12px">
+<dc-import name="CmdPalette" hint-size="600px,560px"></dc-import>
+<button onClick="{{closeK}}" style="background: #222220; border: 0; color: #C9C6BE; border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 12px; cursor: pointer">Close · esc</button>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"showPalette":{"editor":"boolean","default":false,"section":"States"},"voice":{"editor":"select","options":["idle","thinking","speaking"],"default":"idle","section":"States"},"$preview":{"width":1440,"height":1420}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { k: null, v: null }; }
+  renderVals() {
+    const kOpen = this.state.k === null ? !!this.props.showPalette : this.state.k;
+    const W = 600, H = 150, pad = 12;
+    const toPts = (vals, max) => vals.map((v, i) => [pad + i * (W - 2 * pad) / (vals.length - 1), H - 8 - (v / max) * (H - 24)]);
+    const smooth = (p) => {
+      let d = 'M' + p[0][0] + ',' + p[0][1];
+      for (let i = 0; i < p.length - 1; i++) {
+        const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], e = p[i + 2] || c;
+        d += ' C' + (b[0] + (c[0] - a[0]) / 6) + ',' + (b[1] + (c[1] - a[1]) / 6) + ' ' + (c[0] - (e[0] - b[0]) / 6) + ',' + (c[1] - (e[1] - b[1]) / 6) + ' ' + c[0] + ',' + c[1];
+      }
+      return d;
+    };
+    const area = (p) => smooth(p) + ' L' + p[p.length - 1][0] + ',' + H + ' L' + p[0][0] + ',' + H + ' Z';
+    const t = toPts([5, 7, 4, 1, 2, 6, 4], 10), pg = toPts([12, 8, 16, 18, 14, 16, 11], 20);
+    const names = ['Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Today'];
+    return {
+      kOpen,
+      openK: () => this.setState({ k: true }),
+      closeK: () => this.setState({ k: false }),
+      ...(() => {
+        const v = this.state.v || this.props.voice || 'idle';
+        const clear = () => { (this.tm || []).forEach(clearTimeout); this.tm = []; };
+        const start = () => { clear(); this.setState({ v: 'thinking' }); this.tm = [setTimeout(() => this.setState({ v: 'speaking' }), 2200), setTimeout(() => this.setState({ v: 'idle' }), 11000)]; };
+        return {
+          vState: v, vIdle: v === 'idle', vThinking: v === 'thinking', vSpeaking: v === 'speaking', vActive: v !== 'idle',
+          vLabel: v === 'idle' ? 'Voice briefing: read me what matters now' : 'Stop voice briefing',
+          vTitle: v === 'thinking' ? 'Claude is preparing your briefing' : 'Speaking · 0:12 / 0:48',
+          vColor: v === 'thinking' ? '#A89BE0' : '#8DB8A9',
+          vText: v === 'thinking' ? 'Reading news, projects, calendar, mail and reminders…' : 'Good afternoon, Lenny. Three things need you: the notary call is two hours late, the Atlas data room deadline is Friday, and Jonas has been waiting on your reply for two hours…',
+          toggleVoice: () => (v === 'idle' ? start() : (clear(), this.setState({ v: 'idle' }))),
+          stopVoice: () => { clear(); this.setState({ v: 'idle' }); }
+        };
+      })(),
+      cats: [
+        { name: 'Tech', h: '88px', bg: '#EDEBE6' }, { name: 'World', h: '58px', bg: '#8F8D87' },
+        { name: 'Res.', h: '42px', bg: '#5E5D59' }, { name: 'YC', h: '18px', bg: '#F08A6E' }
+      ],
+      top: [
+        { score: '96', title: 'Sample: critical vulnerability in a reverse proxy you run on Coolify', source: 'Security', time: '14:05', bg: 'rgba(229,96,63,.16)', fg: '#F08A6E' },
+        { score: '88', title: 'Sample: YC application deadline for the next batch in 5 days', source: 'Y Combinator', time: '13:40', bg: 'rgba(229,96,63,.16)', fg: '#F08A6E' },
+        { score: '81', title: 'Sample: major move in European tech stocks', source: 'Markets', time: '13:12', bg: 'rgba(229,96,63,.16)', fg: '#F08A6E' }
+      ],
+      rem: [{ at: '16:00', t: 'Call the notary', ch: 'WA', c: '#F08A6E' }, { at: '20:30', t: 'CrossFit bag packen', ch: 'TG', c: '#9B9890' }],
+      quick: [{ t: 'Call notary about the signed draft', done: false, c: '#EDEBE6', td: 'none' }, { t: 'Send NDA addendum', done: false, c: '#EDEBE6', td: 'none' }, { t: 'Book Coolify backup test', done: true, c: '#9B9890', td: 'line-through' }],
+      mailBoxes: [{ name: 'Waiting', n: '3' }, { name: '✦ Deal-related', n: '5' }, { name: 'Newsletters', n: '21' }, { name: 'Receipts', n: '4' }],
+      agenda: [[9, 0.5, '#A89BE0'], [10, 1.5, '#7FA6D9'], [13, 1, '#8DB8A9'], [14, 0.75, '#A89BE0'], [15, 1, '#7FA6D9']].map(([st, d, c]) => ({ left: ((st - 8) / 12 * 100) + '%', w: (d / 12 * 100) + '%', c })),
+      projects: [
+        { name: 'DD Request Tracker', pct: '55%', c: '#F08A6E' },
+        { name: 'lennardtappe.com', pct: '70%', c: '#EDEBE6' },
+        { name: 'Trend Dashboard', pct: '40%', c: '#EDEBE6' }
+      ],
+      lineT: smooth(t), areaT: area(t), lineP: smooth(pg), areaP: area(pg),
+      days: names.map((d, i) => ({ d, c: i === 6 ? '#EDEBE6' : '#9B9890' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Assistant settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Inter+Tight:wght@300;400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0F0F0E}
+a{color:#EDEBE6}a:hover{color:#FFFFFF}
+.lbl{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#9B9890}
+.mono{font-family:'JetBrains Mono',monospace}
+.big{font-family:'Inter Tight',sans-serif;font-weight:300;font-size:44px;line-height:1}
+.fld{background:#161615;border:1px solid #262624;border-radius:12px;color:#EDEBE6;padding:10px 14px;font-family:'JetBrains Mono',monospace;font-size:13px}
+.btn{background:none;border:1px solid #262624;color:#EDEBE6;padding:8px 14px;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.12em;cursor:pointer;border-radius:999px}
+.scroll{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#34342F transparent;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent);padding-bottom:20px;padding-right:4px}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; display: flex; flex-direction: column; overflow: hidden; background: #0F0F0E; color: #EDEBE6; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.6">
+<header style="flex-shrink: 0; border-bottom: 1px solid #1C1C1B; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding: 20px clamp(20px, 5vw, 64px)">
+<nav aria-label="Breadcrumb" style="display: flex; align-items: center; gap: 12px">
+<a href="Main.dc.html" class="mono" style="width: 32px; height: 32px; border-radius: 10px; background: #EDEBE6; color: #0F0F0E; display: grid; place-items: center; font-size: 11px; text-decoration: none">LT</a>
+<a href="Main.dc.html" class="lbl" style="text-decoration: none">Overview</a><span class="lbl">/</span><span class="lbl" style="color: #EDEBE6">Assistant</span>
+</nav>
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: rgba(141,184,169,.12); color: #8DB8A9; font-family: 'JetBrains Mono', monospace; font-size: 11px"><span style="width: 6px; height: 6px; border-radius: 3px; background: #8DB8A9"></span>Connected · Claude Desktop</span>
+</header>
+<div style="flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #34342F transparent">
+<main style="max-width: 1200px; margin: 0 auto; padding: 40px clamp(20px, 5vw, 64px) 80px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 10px; background: #161615; border: 1px solid #232321; border-radius: 20px; padding: 22px 24px"><span class="lbl">MCP calls today</span><span class="big">42</span></div>
+<div style="display: flex; flex-direction: column; gap: 10px; background: #161615; border: 1px solid #232321; border-radius: 20px; padding: 22px 24px"><span class="lbl">Urgency threshold</span><span class="big">80</span></div>
+<div style="display: flex; flex-direction: column; gap: 10px; background: #161615; border: 1px solid #232321; border-radius: 20px; padding: 22px 24px"><span class="lbl">Active rules</span><span class="big">4</span></div>
+<div style="display: flex; flex-direction: column; gap: 10px; background: #161615; border: 1px solid #232321; border-radius: 20px; padding: 22px 24px"><span class="lbl">Items scored today</span><span class="big">214</span></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch">
+<section aria-label="Urgency rules" style="background: #161615; border: 1px solid #232321; border-radius: 24px; padding: 24px 28px; box-sizing: border-box; flex: 3 1 540px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span class="lbl" style="color: #EDEBE6">Urgency engine</span>
+<p style="margin: 0; color: #9B9890; max-width: 60ch">Every new item gets a score from 0 to 100 based on this prompt and your rules. Items above the threshold appear at the top of the overview.</p>
+</div>
+<label style="display: flex; flex-direction: column; gap: 8px">
+<span class="lbl">Base prompt</span>
+<textarea rows="5" style="resize: vertical; background: #0F0F0E; border: 1px solid #262624; border-radius: 16px; color: #EDEBE6; padding: 16px; font-family: Inter, sans-serif; font-size: 14px; line-height: 1.7">I'm an IT project manager in M&amp;A and build ventures on the side. Flag news as urgent if it needs action from me within 48 hours, affects software I run, or changes funding, regulation or deadlines for my projects. Ignore opinion pieces.</textarea>
+</label>
+<div style="display: flex; flex-direction: column">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 70px 40px; gap: 16px; padding-bottom: 10px"><span class="lbl">Rule</span><span class="lbl">Weight</span><span class="lbl">On</span></div>
+<div class="scroll" style="max-height: 230px">
+<sc-for list="{{rules}}" as="r" hint-placeholder-count="4">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 70px 40px; gap: 16px; align-items: center; padding: 14px 0; border-top: 1px solid #262624">
+<span style="display: flex; flex-direction: column"><span>{{r.name}}</span><span class="mono" style="font-size: 11px; color: #9B9890">{{r.match}}</span></span>
+<span class="mono">{{r.w}}</span>
+<input type="checkbox" checked aria-label="Rule active" style="accent-color: #EDEBE6; width: 16px; height: 16px">
+</div>
+</sc-for>
+</div>
+<button class="btn" style="align-self: flex-start; margin-top: 14px">+ ADD RULE</button>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 32px">
+<label style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Threshold · 80</span><input type="range" min="50" max="100" value="80" style="accent-color: #F08A6E"></label>
+<label style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Model</span><select class="fld"><option>Claude Haiku · fast</option><option>Claude Sonnet · better reasons</option></select></label>
+<label style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Notify</span><select class="fld"><option>Push at 90+</option><option>Daily digest</option><option>Off</option></select></label>
+</div>
+</section>
+<div style="flex: 2 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<section aria-label="MCP server" style="background: #161615; border: 1px solid #232321; border-radius: 24px; padding: 24px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<span class="lbl" style="color: #EDEBE6">MCP server</span>
+<label style="display: flex; flex-direction: column; gap: 4px"><span class="lbl">Endpoint</span><input class="fld" value="https://dash.[your-domain]/mcp"></label>
+<label style="display: flex; flex-direction: column; gap: 4px"><span class="lbl">Access token</span><span style="display: flex; gap: 12px; align-items: center"><input class="fld" value="••••••••••••••••" style="flex: 1; min-width: 0"><button class="btn" type="button">ROTATE</button></span></label>
+<span class="lbl" style="margin-top: 8px">Tools Claude can use</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{tools}}" as="t" hint-placeholder-count="8"><span class="mono" style="font-size: 12px; background: #222220; border-radius: 999px; padding: 4px 10px">{{t}}</span></sc-for></div>
+<pre class="mono" style="margin: 0; background: #0F0F0E; border-radius: 14px; padding: 16px; font-size: 12px; line-height: 1.6; color: #9B9890; overflow-x: auto">"command-center": {
+  "url": "https://dash.[your-domain]/mcp",
+  "headers": { "Authorization": "Bearer …" }
+}</pre>
+<button class="btn" style="align-self: flex-start">COPY CONFIG</button>
+</section>
+<section aria-label="Sources" style="background: #161615; border: 1px solid #232321; border-radius: 24px; padding: 24px 28px; box-sizing: border-box; display: flex; flex-direction: column; flex: 1; min-height: 0">
+<div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px"><span class="lbl" style="color: #EDEBE6">Sources</span><button class="btn" style="padding: 4px 10px">+ RSS</button></div>
+<div class="scroll" style="flex: 1 1 auto; min-height: 120px; max-height: 300px">
+<sc-for list="{{sources}}" as="s" hint-placeholder-count="6">
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #262624"><span>{{s.name}}</span><span class="mono" style="font-size: 11px; color: #9B9890">{{s.cat}} · {{s.freq}}</span></div>
+</sc-for>
+</div>
+</section>
+</div>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1160}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      rules: [
+        { name: 'My stack + security', match: 'coolify, postgres, power apps, azure · CVE', w: '×2.0' },
+        { name: 'Deadlines for my ventures', match: 'YC, grants, EXIST, funding calls', w: '×1.6' },
+        { name: 'M&A and regulation', match: 'EU, BaFin, holding, tax', w: '×1.3' },
+        { name: 'Markets, high impact only', match: 'index move over 3 %', w: '×1.0' }
+      ],
+      tools: ['get_overview', 'get_urgent', 'list_tasks', 'add_task', 'update_project', 'search_news', 'reading_progress', 'set_reading_goal'],
+      sources: [
+        { name: 'Hacker News', cat: 'Tech', freq: '15 min' }, { name: 'Y Combinator', cat: 'YC', freq: '1 h' },
+        { name: 'TechCrunch', cat: 'Tech', freq: '30 min' }, { name: 'Reuters World', cat: 'World', freq: '15 min' },
+        { name: 'Tagesschau', cat: 'World', freq: '30 min' }, { name: 'arXiv cs.CL / cs.IR', cat: 'Research', freq: 'daily' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

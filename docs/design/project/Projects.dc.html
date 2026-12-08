@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Projects and tasks</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Inter+Tight:wght@300;400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0F0F0E}
+a{color:#EDEBE6}a:hover{color:#FFFFFF}
+.lbl{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#9B9890}
+.mono{font-family:'JetBrains Mono',monospace}
+.big{font-family:'Inter Tight',sans-serif;font-weight:300;font-size:44px;line-height:1}
+.row{display:grid;grid-template-columns:minmax(0,2.4fr) 100px minmax(0,1.6fr) minmax(0,1.2fr) 70px 24px;gap:24px;align-items:center;padding:20px 12px;margin:0 -12px;border-radius:14px;border-top:1px solid #262624;text-decoration:none;color:#EDEBE6}
+.row:hover{background:#1C1C1B}
+.scroll{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#34342F transparent;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent);padding-bottom:20px;padding-right:4px}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; display: flex; flex-direction: column; overflow: hidden; background: #0F0F0E; color: #EDEBE6; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.6">
+<header style="flex-shrink: 0; border-bottom: 1px solid #1C1C1B; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding: 20px clamp(20px, 5vw, 64px)">
+<nav aria-label="Breadcrumb" style="display: flex; align-items: center; gap: 12px">
+<a href="Main.dc.html" class="mono" style="width: 32px; height: 32px; border-radius: 10px; background: #EDEBE6; color: #0F0F0E; display: grid; place-items: center; font-size: 11px; text-decoration: none">LT</a>
+<a href="Main.dc.html" class="lbl" style="text-decoration: none">Overview</a><span class="lbl">/</span><span class="lbl" style="color: #EDEBE6">Projects &amp; tasks</span>
+</nav>
+<button style="background: #EDEBE6; border: 0; color: #0F0F0E; padding: 10px 18px; border-radius: 999px; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: .12em; cursor: pointer">+ NEW TASK</button>
+</header>
+<div style="flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #34342F transparent">
+<main style="max-width: 1200px; margin: 0 auto; padding: 40px clamp(20px, 5vw, 64px) 80px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 10px; background: #161615; border: 1px solid #232321; border-radius: 20px; padding: 22px 24px"><span class="lbl">Active projects</span><span class="big">5</span></div>
+<div style="display: flex; flex-direction: column; gap: 10px; background: #161615; border: 1px solid #232321; border-radius: 20px; padding: 22px 24px"><span class="lbl">Open tasks</span><span class="big">27</span></div>
+<div style="display: flex; flex-direction: column; gap: 10px; background: #161615; border: 1px solid #232321; border-radius: 20px; padding: 22px 24px"><span class="lbl">Due today</span><span class="big">4</span></div>
+<div style="display: flex; flex-direction: column; gap: 10px; background: rgba(229,96,63,.08); border: 1px solid rgba(229,96,63,.28); border-radius: 20px; padding: 22px 24px"><span class="lbl">At risk</span><span class="big" style="color: #F08A6E">1</span></div>
+</div>
+<section aria-label="Projects" style="background: #161615; border: 1px solid #232321; border-radius: 24px; padding: 24px 28px; box-sizing: border-box; overflow-x: auto">
+<div style="min-width: 820px">
+<div style="display: grid; grid-template-columns: minmax(0, 2.4fr) 100px minmax(0, 1.6fr) minmax(0, 1.2fr) 70px 24px; gap: 24px; padding-bottom: 12px"><span class="lbl">Project</span><span class="lbl">Status</span><span class="lbl">Progress</span><span class="lbl">Next milestone</span><span class="lbl">Open</span><span></span></div>
+<sc-for list="{{projects}}" as="p" hint-placeholder-count="5">
+<a href="ProjectDetail.dc.html" class="row">
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px">{{p.name}}</span><span style="color: #9B9890; font-size: 13px">{{p.desc}}</span></span>
+<span class="lbl" style="color: {{p.color}}">{{p.status}}</span>
+<span style="display: flex; align-items: center; gap: 12px"><span style="flex: 1; height: 6px; border-radius: 3px; background: #262624"><span style="display: block; height: 6px; border-radius: 3px; background: #EDEBE6; width: {{p.pct}}"></span></span><span class="mono" style="font-size: 12px; width: 36px">{{p.pct}}</span></span>
+<span class="mono" style="font-size: 12px">{{p.next}}</span>
+<span class="mono" style="font-size: 12px; color: #9B9890">{{p.open}}</span>
+<span class="mono" style="color: #9B9890">→</span>
+</a>
+</sc-for>
+</div>
+</section>
+<section aria-label="Due today" style="background: #161615; border: 1px solid #232321; border-radius: 24px; padding: 24px 28px; box-sizing: border-box; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; padding-bottom: 12px"><span class="lbl">Due today</span><span class="lbl">4</span></div>
+<div class="scroll" style="max-height: 280px">
+<sc-for list="{{tasks}}" as="t" hint-placeholder-count="4">
+<label style="display: flex; align-items: center; gap: 16px; padding: 16px 0; border-top: 1px solid #262624; cursor: pointer">
+<input type="checkbox" style="accent-color: #EDEBE6; width: 16px; height: 16px">
+<span style="flex: 1">{{t.title}}</span>
+<span class="lbl">{{t.project}}</span>
+<span class="mono" style="width: 56px; text-align: right; font-size: 12px; color: {{t.c}}">{{t.due}}</span>
+</label>
+</sc-for>
+</div>
+</section>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1160}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ok = '#8DB8A9', g = '#9B9890', r = '#F08A6E';
+    return {
+      projects: [
+        { name: 'DD Request Tracker', desc: 'Power App for due diligence requests.', status: 'At risk', color: r, pct: '55%', next: 'Approval flow · Thu', open: '4' },
+        { name: 'lennardtappe.com', desc: 'Personal site and blog.', status: 'Building', color: ok, pct: '70%', next: 'Blog launch', open: '6' },
+        { name: 'Trend Dashboard', desc: 'Lag score across papers and patents.', status: 'Building', color: ok, pct: '40%', next: 'D2 checks', open: '7' },
+        { name: 'TT Combinator', desc: 'A venture fund for technical founders.', status: 'Planning', color: g, pct: '20%', next: 'Fund thesis', open: '9' },
+        { name: 'Gründungsradar Ruhr', desc: 'Daily startup and industry digest.', status: 'Daily', color: ok, pct: '—', next: 'Digest 17:00', open: '1' }
+      ],
+      tasks: [
+        { title: 'Review DD request list for new deal', project: 'DD Tracker', due: '12:00', c: r },
+        { title: 'Family dedup check for patents', project: 'Trend Dashboard', due: '16:00', c: g },
+        { title: 'Send Gründungsradar digest', project: 'Gründungsradar', due: '17:00', c: g },
+        { title: 'Write first blog note', project: 'lennardtappe.com', due: '20:00', c: g }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
