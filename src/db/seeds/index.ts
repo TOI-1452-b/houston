@@ -3,9 +3,10 @@ import { seedAnalytics } from "./analytics";
 import { seedProjects } from "./projects";
 import { seedNews } from "./news";
 import { seedReading } from "./reading";
+import { seedNotes } from "./notes";
 import { seedReminders } from "./reminders";
 import { seedAuth } from "./auth";
 
 export type SeedFn = (opts: { sample: boolean }) => Promise<void>;
 
-export const moduleSeeds: SeedFn[] = [seedAnalytics, seedProjects, seedNews, seedReading, seedReminders, seedAuth];
+export const moduleSeeds: SeedFn[] = [seedAnalytics, seedProjects, seedNews, seedReading, seedNotes, seedReminders, seedAuth];
