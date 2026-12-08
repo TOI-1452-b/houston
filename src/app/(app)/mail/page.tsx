@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Shell } from "@/components/shell/Shell";
-import { Page } from "@/components/ui/layout";
+import { Page, PageTitle } from "@/components/ui/layout";
 import { Card, EmptyState } from "@/components/ui/primitives";
 import { MailChrome } from "@/components/mail/MailChrome";
 import { MailHeaderActions } from "@/components/mail/MailHeaderActions";
@@ -22,8 +22,9 @@ export default async function MailPage({ searchParams }: { searchParams: Promise
 
   if (!base.accounts.length) {
     return (
-      <Shell crumbs={[{ label: "Mail" }]} actions={<MailHeaderActions view="list" />}>
+      <Shell crumbs={[{ label: "Mail" }]}>
         <Page>
+          <PageTitle title="Mail" actions={<MailHeaderActions view="list" />} />
           <Card>
             <EmptyState
               text="No mailbox connected yet."
@@ -54,8 +55,10 @@ export default async function MailPage({ searchParams }: { searchParams: Promise
   ]);
 
   return (
-    <Shell crumbs={[{ label: "Mail" }]} actions={<MailHeaderActions view="list" />}>
-      <MailInbox
+    <Shell crumbs={[{ label: "Mail" }]}>
+      <Page full>
+        <PageTitle title="Mail" actions={<MailHeaderActions view="list" />} />
+        <MailInbox
         counts={counts}
         list={list}
         state={state}
@@ -67,7 +70,8 @@ export default async function MailPage({ searchParams }: { searchParams: Promise
         replyFromReceiving={base.settings.sending.replyFromReceiving}
         defaultSort={base.settings.defaultSort}
         ai={base.ai}
-      />
+        />
+      </Page>
       <MailChrome accounts={base.composeAccounts} undoSeconds={base.undoSeconds} sendLater={base.settings.sending.sendLater} />
     </Shell>
   );

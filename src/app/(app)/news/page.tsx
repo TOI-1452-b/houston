@@ -1,7 +1,7 @@
 // Owned by milestone "3 · News & urgent" (VITA-94, VITA-95, VITA-96, VITA-108, VITA-109). Design: docs/design/project/News.dc.html.
 import Link from "next/link";
 import { Shell } from "@/components/shell/Shell";
-import { CardRow, Page, ScrollArea } from "@/components/ui/layout";
+import { CardRow, Page, PageTitle, ScrollArea } from "@/components/ui/layout";
 import { Card, CardHeader, EmptyState, KpiCard, KpiRow, ProgressBar } from "@/components/ui/primitives";
 import { Feed } from "@/components/news/Feed";
 import { UrgentList } from "@/components/news/UrgentList";
@@ -33,21 +33,22 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
     stats.failingSources ? `${stats.failingSources} source${stats.failingSources > 1 ? "s" : ""} failing` : null,
   ]
     .filter(Boolean)
+    .slice(0, 2) // at most one "·" per line (ux-rules 3.3)
     .join(" · ");
 
   return (
-    <Shell
-      crumbs={[{ label: "News & urgent" }]}
-      actions={
-        <span className="flex items-center gap-4">
-          <span className="text-muted hidden font-mono text-[11px] sm:inline">{statusLine}</span>
-          <RescoreButton />
-          <RefreshButton />
-        </span>
-      }
-    >
+    <Shell crumbs={[{ label: "News & urgent" }]}>
       <Page>
-        <span className="text-muted font-mono text-[11px] sm:hidden">{statusLine}</span>
+        <PageTitle
+          title="News & urgent"
+          summary={statusLine}
+          actions={
+            <>
+              <RescoreButton />
+              <RefreshButton />
+            </>
+          }
+        />
         <KpiRow>
           <KpiCard label="Urgent" value={stats.urgent} accent />
           <KpiCard label="Important" value={stats.important} />

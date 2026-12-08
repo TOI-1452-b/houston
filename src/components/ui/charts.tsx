@@ -122,7 +122,7 @@ export function MiniBars({
             style={{ height: Math.max(4, (b.value / max) * (height - 22)), background: b.color ?? "#3A3A37" }}
             title={`${b.label}: ${b.value}`}
           />
-          <span className="text-muted font-mono text-[10px]">{b.label}</span>
+          <span className="text-muted text-[11px]">{b.label}</span>
         </div>
       ))}
     </div>

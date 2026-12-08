@@ -92,7 +92,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
 
   return (
     <Shell>
-      <Page className="gap-10 pt-12">
+      <Page>
         <div className="flex flex-col gap-2">
           <span className="lbl">
             {dateLine} · {time}

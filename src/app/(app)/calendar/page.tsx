@@ -1,6 +1,6 @@
 // Owned by milestone "8 · Calendar" (VITA-119..125). Design: docs/design/project/Calendar.dc.html.
 import { Shell } from "@/components/shell/Shell";
-import { Page } from "@/components/ui/layout";
+import { Page, PageTitle } from "@/components/ui/layout";
 import { KpiCard, KpiRow } from "@/components/ui/primitives";
 import { requireModule } from "@/server/guards";
 import { getRange, getOpenTasks, getSummary, getTargetRules, getTaskBars, listCalendarViews } from "@/server/calendar/events";
@@ -77,8 +77,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   };
 
   return (
-    <Shell crumbs={[{ label: "Calendar" }]} actions={<CalendarToolbar view={view} date={data.date} today={data.today} hasViewParam={!!str("view")} />}>
-      <Page wide className="gap-4 pt-8">
+    <Shell crumbs={[{ label: "Calendar" }]}>
+      <Page>
+        <PageTitle title="Calendar" actions={<CalendarToolbar view={view} date={data.date} today={data.today} hasViewParam={!!str("view")} />} />
         <KpiRow>
           <KpiCard label="Events today" value={summary.eventsToday} />
           <KpiCard label="Free today" value={formatDuration(summary.freeTodayMin)} />

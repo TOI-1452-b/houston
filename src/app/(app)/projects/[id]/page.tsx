@@ -1,6 +1,7 @@
 // Owned by milestone "4 · Projects & tasks" (VITA-99). Level 3 project detail: Kanban, milestones, detail panel, activity.
 import { notFound } from "next/navigation";
 import { Shell } from "@/components/shell/Shell";
+import { Page } from "@/components/ui/layout";
 import { requireModule } from "@/server/guards";
 import { getSetting } from "@/lib/settings";
 import { ToastProvider } from "@/components/projects/Toast";
@@ -43,34 +44,34 @@ export default async function ProjectDetailPage({
 
   return (
     <ToastProvider>
-      <Shell
-        crumbs={[{ label: "Projects", href: "/projects" }, { label: p.name }]}
-        actions={
-          <div className="flex gap-2">
-            <ProjectSettings
-              project={{
-                id: p.id,
-                name: p.name,
-                description: p.description,
-                status: p.status,
-                statusManual: p.statusManual,
-                progress: p.progress,
-                archived: !!p.archivedAt,
-              }}
-            />
-            <NewTaskButton projects={projects} defaultProjectId={p.id} label="+ Add task" />
-          </div>
-        }
-      >
-        <ProjectView
-          data={plain(data) as ProjectDetail}
-          selectedTask={task && task.projectId === p.id ? (plain(task) as TaskDetail) : null}
-          selectedMilestoneId={msId}
-          projects={projects}
-          prefs={prefs}
-          activityOpen={!!activityOpen}
-          serverNow={now.toISOString()}
-        />
+      <Shell crumbs={[{ label: "Projects", href: "/projects" }, { label: p.name }]}>
+        <Page full>
+          <ProjectView
+            titleActions={
+              <>
+                <ProjectSettings
+                  project={{
+                    id: p.id,
+                    name: p.name,
+                    description: p.description,
+                    status: p.status,
+                    statusManual: p.statusManual,
+                    progress: p.progress,
+                    archived: !!p.archivedAt,
+                  }}
+                />
+                <NewTaskButton projects={projects} defaultProjectId={p.id} label="+ Add task" />
+              </>
+            }
+            data={plain(data) as ProjectDetail}
+            selectedTask={task && task.projectId === p.id ? (plain(task) as TaskDetail) : null}
+            selectedMilestoneId={msId}
+            projects={projects}
+            prefs={prefs}
+            activityOpen={!!activityOpen}
+            serverNow={now.toISOString()}
+          />
+        </Page>
       </Shell>
     </ToastProvider>
   );

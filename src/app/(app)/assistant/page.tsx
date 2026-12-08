@@ -1,6 +1,6 @@
 // Owned by milestone "6 · Assistant & MCP" (VITA-104). Design: docs/design/project/Settings.dc.html.
 import { Shell } from "@/components/shell/Shell";
-import { CardRow, Page } from "@/components/ui/layout";
+import { CardRow, Page, PageTitle } from "@/components/ui/layout";
 import { Chip, KpiCard, KpiRow } from "@/components/ui/primitives";
 import { McpCard } from "@/components/assistant/McpCard";
 import { SourcesCard } from "@/components/assistant/SourcesCard";
@@ -21,9 +21,11 @@ export default async function AssistantPage() {
     mcpCardProps(),
   ]);
   return (
-    <Shell
-      crumbs={[{ label: "Assistant" }]}
-      actions={
+    <Shell crumbs={[{ label: "Assistant" }]}>
+      <Page>
+        <PageTitle
+          title="Assistant"
+          actions={
         mcp.connected ? (
           <Chip tone="ok" dot>
             Connected · {mcp.clientLabel ?? "Claude"}
@@ -33,9 +35,8 @@ export default async function AssistantPage() {
             Claude not connected
           </Chip>
         )
-      }
-    >
-      <Page>
+          }
+        />
         <KpiRow>
           <KpiCard label="MCP calls today" value={stats.mcpCallsToday} />
           <KpiCard label="Urgency threshold" value={stats.urgencyThreshold} />

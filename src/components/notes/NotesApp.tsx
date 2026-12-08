@@ -167,7 +167,7 @@ export function NotesApp({
   const activeKey = pillKey(filter);
 
   return (
-    <div className="notes-shell flex h-full min-h-0 gap-3 px-[clamp(16px,3vw,40px)] pt-4 pb-5">
+    <div className="notes-shell flex min-h-0 flex-1 gap-3">
       <aside
         aria-label="Notes"
         className={cn(

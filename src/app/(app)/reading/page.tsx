@@ -1,7 +1,7 @@
 // Owned by milestone "5 · Reading" (VITA-100, 101, 102, 111, 115, 116). Design: docs/design/project/Reader.dc.html.
 import Link from "next/link";
 import { Shell } from "@/components/shell/Shell";
-import { CardRow, Page, ScrollArea } from "@/components/ui/layout";
+import { CardRow, Page, PageTitle, ScrollArea } from "@/components/ui/layout";
 import { Card, EmptyState, KpiCard, KpiRow } from "@/components/ui/primitives";
 import { Heatmap } from "@/components/ui/charts";
 import { requireModule } from "@/server/guards";
@@ -28,8 +28,9 @@ export default async function ReadingPage({ searchParams }: PageProps<"/reading"
   const year = stats.year;
 
   return (
-    <Shell crumbs={[{ label: "Reading" }]} actions={<UploadButton maxMb={Math.round(maxBytes / 1024 / 1024)} />}>
+    <Shell crumbs={[{ label: "Reading" }]}>
       <Page>
+        <PageTitle title="Reading" actions={<UploadButton maxMb={Math.round(maxBytes / 1024 / 1024)} />} />
         <KpiRow>
           <KpiCard label="Pinned book" value={stats.pinnedPercent === null ? "–" : `${stats.pinnedPercent}%`} />
           <KpiCard label="Needed per day" value={stats.neededPerDay === null ? "–" : fmt(stats.neededPerDay)} unit={stats.neededPerDay === null ? undefined : "pages"} />

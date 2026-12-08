@@ -1,6 +1,6 @@
 // Component gallery (VITA-91). Every base component in its states.
 import { Shell } from "@/components/shell/Shell";
-import { Page, CardRow, ScrollArea, SideNav } from "@/components/ui/layout";
+import { Page, PageTitle, CardRow, ScrollArea, SideNav } from "@/components/ui/layout";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { Settings, Mic } from "lucide-react";
 import { Card, CardHeader, Chip, KpiCard, KpiRow, PillButton, ProgressBar, ScoreBadge, Tile, EmptyState, Skeleton, Field, fieldClass, IconButton } from "@/components/ui/primitives";
@@ -11,6 +11,7 @@ export default function ComponentsPage() {
   return (
     <Shell crumbs={[{ label: "Components" }]}>
       <Page>
+        <PageTitle title="Components" summary="Shared UI building blocks (dev only)." />
         <KpiRow>
           <KpiCard label="Urgent" value={3} accent />
           <KpiCard label="Important" value={17} />

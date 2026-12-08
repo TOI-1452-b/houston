@@ -1,6 +1,7 @@
 // Owned by milestone "9 · Mail" (VITA-129). One conversation as a chat.
 import { notFound } from "next/navigation";
 import { Shell } from "@/components/shell/Shell";
+import { Page, PageTitle } from "@/components/ui/layout";
 import { ChatLayout } from "@/components/mail/ChatLayout";
 import { chatSearch, parseChatFilters } from "@/components/mail/chat-params";
 import { ChatView } from "@/components/mail/ChatView";
@@ -28,7 +29,9 @@ export default async function MailChatDetailPage({
   if (!data) notFound();
   const candidates = data.conv.kind === "person" && data.conv.contactId ? await mergeCandidates(data.conv.contactId) : [];
   return (
-    <Shell crumbs={[{ label: "Mail", href: "/mail?box=focus" }, { label: "Chat", href: "/mail/chat" }, { label: data.conv.title }]} actions={<MailHeaderActions view="chat" />}>
+    <Shell crumbs={[{ label: "Mail", href: "/mail?box=focus" }, { label: "Chat", href: "/mail/chat" }, { label: data.conv.title }]} >
+      <Page full>
+        <PageTitle title="Mail" actions={<MailHeaderActions view="chat" />} />
       <ChatLayout rows={rows} filters={filters} selected={id} accountColors={Object.fromEntries(base.accounts.map((a) => [a.id, a.color]))} tz={base.tz}>
         <ChatView
           key={id}
@@ -44,6 +47,7 @@ export default async function MailChatDetailPage({
           ai={base.ai}
         />
       </ChatLayout>
+      </Page>
       <MailChrome accounts={base.composeAccounts} undoSeconds={base.undoSeconds} sendLater={base.settings.sending.sendLater} />
     </Shell>
   );

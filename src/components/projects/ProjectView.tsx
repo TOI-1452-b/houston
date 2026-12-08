@@ -59,6 +59,7 @@ export function ProjectView({
   prefs,
   activityOpen: activityOpenInitial,
   serverNow,
+  titleActions,
 }: {
   data: ProjectDetail;
   selectedTask: TaskDetail | null;
@@ -67,6 +68,8 @@ export function ProjectView({
   prefs: Prefs;
   activityOpen: boolean;
   serverNow: string;
+  /** Page actions for the title row (VITA-140: never in the global header). */
+  titleActions?: React.ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -188,16 +191,19 @@ export function ProjectView({
 
   return (
     <div className="flex h-full min-h-0">
-      <div data-scroll-root className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-[clamp(20px,3vw,40px)] pt-6 pb-12">
+      <div data-scroll-root className="flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto pb-16">
         {/* Title block + KPIs */}
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <div data-page-title className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-1.5">
             <span className={cn("lbl", atRisk ? "text-accent" : "")}>
               {PROJECT_STATUS_LABEL[project.status]}
               {summary.behindDays > 0 && ` · ${summary.behindDays} ${summary.behindDays === 1 ? "day" : "days"} behind`}
               {project.archivedAt && " · Archived"}
             </span>
-            <h1 className="font-display m-0 text-[40px] leading-[1.1] font-light tracking-[-0.02em]">{project.name}</h1>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+              <h1 className="font-display m-0 min-w-0 text-[28px] leading-[1.15] font-light tracking-[-0.02em] break-words md:text-[32px]">{project.name}</h1>
+              {titleActions && <div className="flex shrink-0 items-center gap-2">{titleActions}</div>}
+            </div>
             {project.description && <span className="text-muted">{project.description}</span>}
           </div>
           <div className="grid w-full grid-cols-2 gap-2.5 sm:w-auto sm:grid-cols-[repeat(4,minmax(110px,1fr))]">
