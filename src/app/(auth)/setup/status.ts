@@ -6,6 +6,7 @@ import { getSmtpPublic } from "@/server/auth/mail";
 import { anthropicStatus } from "@/server/auth/keys";
 import { getViewer } from "@/server/auth/session";
 import { getOwner, getSetupWindow } from "@/server/auth/state";
+import { timeZones } from "@/lib/timezones";
 
 export type SetupStatus = Awaited<ReturnType<typeof loadStatus>>;
 
@@ -33,6 +34,7 @@ export async function loadStatus() {
     smtp,
     ai,
     basics: { timezone, language, dateFormat },
+    zones: timeZones(timezone),
     windowEnd: window?.end.toISOString() ?? null,
     verificationSentAt: sentAt,
   };

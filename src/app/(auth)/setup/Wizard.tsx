@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Check, Copy } from "lucide-react";
 import { Notice } from "@/components/auth/AuthFrame";
 import { PasswordStrength } from "@/components/auth/PasswordStrength";
@@ -288,18 +288,9 @@ const DATE_FORMATS = [
 
 const noopSubscribe = () => () => {};
 
-export function useTimeZones() {
-  return useMemo(() => {
-    try {
-      return Intl.supportedValuesOf("timeZone");
-    } catch {
-      return ["Europe/Berlin", "Europe/London", "America/New_York", "UTC"];
-    }
-  }, []);
-}
 
 function BasicsStep({ status, onDone }: { status: SetupStatus; onDone: () => void }) {
-  const zones = useTimeZones();
+  const zones = status.zones;
   const detected = useSyncExternalStore(
     noopSubscribe,
     () => Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Berlin",

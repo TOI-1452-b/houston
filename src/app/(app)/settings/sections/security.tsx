@@ -1,11 +1,45 @@
-// Owned by "Auth & Setup". Settings › Security.
+// Owned by "Auth & Setup". Settings › Security: password, two-factor, passkeys, active sessions.
+import { desc, eq } from "drizzle-orm";
 import { Card, CardHeader, EmptyState } from "@/components/ui/primitives";
+import { SecurityPanel } from "@/components/settings/SecurityPanel";
+import { db } from "@/db";
+import { passkey, session as sessionTable } from "@/db/schema";
+import { describeUserAgent } from "@/lib/user-agent";
+import { getSession } from "@/server/auth/session";
 
 export async function SecuritySection() {
+  const current = await getSession();
+  if (!current) {
+    return (
+      <Card>
+        <CardHeader title="Security" titleClassName="text-text" />
+        <EmptyState text="Sign-in is disabled (DEV_AUTH_BYPASS)." />
+      </Card>
+    );
+  }
+  const [sessions, keys] = await Promise.all([
+    db.select().from(sessionTable).where(eq(sessionTable.userId, current.user.id)).orderBy(desc(sessionTable.updatedAt)),
+    db
+      .select({ id: passkey.id, name: passkey.name, createdAt: passkey.createdAt, deviceType: passkey.deviceType })
+      .from(passkey)
+      .where(eq(passkey.userId, current.user.id)),
+  ]);
   return (
-    <Card>
-      <CardHeader title="Security" titleClassName="text-text" />
-      <EmptyState text="Coming soon." />
+    <Card className="gap-4">
+      <CardHeader title="Security" titleClassName="text-text" className="pb-0" />
+      <SecurityPanel
+        twoFactorEnabled={!!(current.user as { twoFactorEnabled?: boolean | null }).twoFactorEnabled}
+        passkeys={keys.map((k) => ({ id: k.id, name: k.name ?? "Passkey", createdAt: k.createdAt?.toISOString() ?? null }))}
+        sessions={sessions
+          .filter((s) => s.expiresAt > new Date())
+          .map((s) => ({
+            id: s.id,
+            device: describeUserAgent(s.userAgent),
+            ip: s.ipAddress && /^(::1|127\.0\.0\.1|(0{1,4}:){7}0{0,3}1)$/.test(s.ipAddress) ? "localhost" : s.ipAddress,
+            lastSeen: s.updatedAt.toISOString(),
+            current: s.id === current.session.id,
+          }))}
+      />
     </Card>
   );
 }

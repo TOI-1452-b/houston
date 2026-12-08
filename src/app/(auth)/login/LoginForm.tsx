@@ -30,7 +30,11 @@ export function LoginForm({ next, setupDone }: { next: string; setupDone: boolea
     setError("");
     try {
       if (step === "totp") {
-        const r = await authClient.twoFactor.verifyTotp({ code: code.replace(/\s/g, ""), trustDevice: true });
+        const c = code.replace(/\s/g, "");
+        // 6 digits = authenticator app; anything else = one of the backup codes.
+        const r = /^\d{6}$/.test(c)
+          ? await authClient.twoFactor.verifyTotp({ code: c, trustDevice: true })
+          : await authClient.twoFactor.verifyBackupCode({ code: c, trustDevice: true });
         if (r.error) return setError(explain(r.error));
         return done();
       }
@@ -86,7 +90,6 @@ export function LoginForm({ next, setupDone }: { next: string; setupDone: boolea
         <Field label="Code from your authenticator app" hint="Or one of your backup codes.">
           <input
             className={fieldClass}
-            inputMode="numeric"
             autoComplete="one-time-code"
             autoFocus
             required
