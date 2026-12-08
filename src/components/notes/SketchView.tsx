@@ -2,12 +2,12 @@
 // Sketch block: vector strokes (perfect-freehand), rendered as SVG. Mouse, touch and pen (pressure).
 import { useEffect, useRef, useState } from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
-import { getStroke } from "perfect-freehand";
 import { Eraser, Highlighter, Lasso, PenLine, Trash2 } from "lucide-react";
 import type { SketchStroke } from "@/server/notes/doc";
+import { SKETCH_W, strokePath } from "@/server/notes/sketch";
 import { cn } from "@/lib/cn";
 
-export const SKETCH_W = 720;
+export { SKETCH_W, strokePath };
 export const SKETCH_COLORS = [
   { c: "#EDEBE6", label: "White" },
   { c: "#F08A6E", label: "Coral" },
@@ -18,32 +18,6 @@ export const SKETCH_COLORS = [
 
 type Tool = "pen" | "marker" | "eraser" | "lasso";
 type Pt = [number, number, number];
-
-function pathFromStroke(pts: number[][]): string {
-  if (pts.length < 2) return "";
-  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)} Q`;
-  for (let i = 0; i < pts.length; i++) {
-    const [x0, y0] = pts[i];
-    const [x1, y1] = pts[(i + 1) % pts.length];
-    d += `${x0.toFixed(1)},${y0.toFixed(1)} ${((x0 + x1) / 2).toFixed(1)},${((y0 + y1) / 2).toFixed(1)} `;
-  }
-  return d + "Z";
-}
-
-export function strokePath(s: SketchStroke, complete = true) {
-  const simulate = s.points.every((p) => p[2] === 0.5);
-  const marker = s.tool === "marker";
-  return pathFromStroke(
-    getStroke(s.points, {
-      size: s.size,
-      thinning: marker ? 0 : 0.55,
-      smoothing: 0.6,
-      streamline: 0.45,
-      simulatePressure: simulate && !marker,
-      last: complete,
-    }),
-  );
-}
 
 /** Read-only SVG of strokes (also used by exports/previews). */
 export function SketchSvg({ strokes, height, className }: { strokes: SketchStroke[]; height: number; className?: string }) {

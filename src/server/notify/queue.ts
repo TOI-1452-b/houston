@@ -1,14 +1,15 @@
 // Outbound queue: idempotent enqueue (unique key), batching per channel, retry with
 // backoff (3 tries), fallback to mail, CallMeBot rate limit. Used by the worker and by
 // "send now" paths (test buttons, MCP). No "server-only": the worker imports it too.
-import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { notifications, reminderDeliveries, type NotifyAction } from "@/db/schema";
+import { notifications, reminderDeliveries, reminders, type NotifyAction } from "@/db/schema";
 import { absUrl, appUrl, getCallMeBotConfig, getSmtpConfig, getTelegramConfig } from "./config";
 import { renderChat, renderMail, telegramButtons, type OutItem } from "./format";
 import { actionPath, signAction } from "./links";
 import { CHANNEL_LABEL, channelNotReadyMessage, clearChannelError, getChannelStatus, getPrefs, recordChannelError, type Channel } from "./prefs";
 import { sendMail, sendTelegram, sendWhatsApp } from "./senders";
+import { obsoleteReason, planBatches } from "./plan";
 
 export const MAX_ATTEMPTS = 3;
 const BACKOFF_MIN = [1, 5, 15];
@@ -28,7 +29,12 @@ export type NewNotification = {
   reminderId?: number | null;
   actions?: NotifyAction[] | null;
   scheduledFor?: Date;
+  /** "sending" = claimed right away by the caller (sendNow), the worker never picks it up. */
+  status?: "pending" | "sending";
 };
+
+/** A row stuck in "sending" this long was interrupted (crash); it is failed, never resent. */
+const SENDING_TIMEOUT_MS = 10 * 60000;
 
 type Row = typeof notifications.$inferSelect;
 
@@ -154,11 +160,74 @@ async function markFailed(rows: Row[], err: unknown, now: Date, opts: { final?: 
   }
 }
 
-/** Processes due queue rows. Rows of one channel that are due together go out as one message. */
+/** Atomically moves rows from pending to sending; only rows this call claimed are sent. */
+async function claim(ids: number[], now: Date): Promise<Row[]> {
+  if (!ids.length) return [];
+  return db
+    .update(notifications)
+    .set({ status: "sending", nextAttemptAt: now })
+    .where(and(inArray(notifications.id, ids), eq(notifications.status, "pending")))
+    .returning();
+}
+
+async function release(rows: Row[]) {
+  if (!rows.length) return;
+  await db
+    .update(notifications)
+    .set({ status: "pending" })
+    .where(and(inArray(notifications.id, rows.map((r) => r.id)), eq(notifications.status, "sending")));
+}
+
+/**
+ * Processes due queue rows. Rows are claimed first (pending → sending) so a row is never
+ * sent twice, even when the worker and a "send now" path run at the same time. Queued
+ * reminder alerts that became obsolete (done, snoozed, paused, deleted) are skipped.
+ * Rows of one channel that are due together go out as one message.
+ */
 export async function processQueue(now = new Date(), onlyIds?: number[]): Promise<{ sent: number; failed: number }> {
+  // Crash recovery: never resend, fail instead (the delivery log shows it).
+  const stuck = await db
+    .update(notifications)
+    .set({ status: "failed", error: "Interrupted while sending (not resent)" })
+    .where(and(eq(notifications.status, "sending"), lt(notifications.nextAttemptAt, new Date(now.getTime() - SENDING_TIMEOUT_MS))))
+    .returning({ id: notifications.id });
+  await syncDeliveries(
+    stuck.map((r) => r.id),
+    "failed",
+    1,
+    "Interrupted while sending · not resent",
+  );
+
   const conds = [eq(notifications.status, "pending"), lte(notifications.nextAttemptAt, now), lte(notifications.scheduledFor, now)];
   if (onlyIds) conds.push(inArray(notifications.id, onlyIds.length ? onlyIds : [-1]));
-  const rows = await db.select().from(notifications).where(and(...conds)).orderBy(notifications.id).limit(100);
+  const candidates = await db.select().from(notifications).where(and(...conds)).orderBy(notifications.id).limit(100);
+  if (!candidates.length) return { sent: 0, failed: 0 };
+
+  // Skip alerts whose reminder changed after they were queued (e.g. held for quiet hours).
+  const remIds = [...new Set(candidates.map((r) => r.reminderId).filter((x): x is number => !!x))];
+  const remRows = remIds.length
+    ? await db
+        .select({ id: reminders.id, status: reminders.status, paused: reminders.paused, dueAt: reminders.dueAt })
+        .from(reminders)
+        .where(inArray(reminders.id, remIds))
+    : [];
+  const remById = new Map(remRows.map((r) => [r.id, r]));
+  const live: number[] = [];
+  for (const r of candidates) {
+    const why = obsoleteReason(r, r.reminderId ? remById.get(r.reminderId) : null, now);
+    if (!why) {
+      live.push(r.id);
+      continue;
+    }
+    const [u] = await db
+      .update(notifications)
+      .set({ status: "skipped", error: why })
+      .where(and(eq(notifications.id, r.id), eq(notifications.status, "pending")))
+      .returning({ id: notifications.id });
+    if (u) await syncDeliveries([r.id], "skipped", r.attempts, `${CHANNEL_LABEL[r.channel as Channel] ?? r.channel} · ${why}`);
+  }
+
+  const rows = await claim(live, now);
   if (!rows.length) return { sent: 0, failed: 0 };
   const status = await getChannelStatus();
   let sent = 0;
@@ -172,10 +241,7 @@ export async function processQueue(now = new Date(), onlyIds?: number[]): Promis
       failed += mine.length;
       continue;
     }
-    // Tests and direct messages go alone; everything else due now is batched.
-    const singles = mine.filter((r) => r.type === "test" || r.type === "message");
-    const batchable = mine.filter((r) => !singles.includes(r));
-    const batches: Row[][] = [...singles.map((r) => [r]), ...(batchable.length ? [batchable.slice(0, 10)] : [])];
+    const batches = planBatches(mine);
 
     let budget = Infinity;
     if (channel === "whatsapp") {
@@ -187,7 +253,10 @@ export async function processQueue(now = new Date(), onlyIds?: number[]): Promis
       budget = WHATSAPP_PER_MINUTE - n;
     }
     for (const batch of batches) {
-      if (budget <= 0) break; // stays pending, next minute
+      if (budget <= 0) {
+        await release(batch); // stays pending, next minute
+        continue;
+      }
       budget--;
       try {
         const ext = await deliver(channel, batch);
@@ -215,6 +284,7 @@ export async function sendNow(channel: Channel, item: { type?: string; title: st
     link: item.link ?? null,
     actions: item.actions ?? null,
     reminderId: item.reminderId ?? null,
+    status: "sending",
   });
   if (item.reminderId && id)
     await db.insert(reminderDeliveries).values({

@@ -15,6 +15,7 @@ import {
 } from "@/server/reminders/service";
 import { fmtTime, fmtWhen } from "@/server/reminders/lib/time";
 import { parseReply } from "./reply";
+import { occToken } from "./format";
 import { appUrl, getTelegramToken } from "./config";
 import { getTimeZone } from "./prefs";
 import { telegramCall } from "./senders";
@@ -149,13 +150,14 @@ export async function handleUpdate(update: TgUpdate, fetchImpl: FetchFn = fetch)
   }
 
   if (cb?.data) {
-    const [kind, action, idStr] = cb.data.split(":");
+    const [kind, action, idStr, occ] = cb.data.split(":");
     const id = Number(idStr);
     let result = "";
     try {
       if (kind === "r") {
         const r = await getReminderRow(id);
         if (!r) result = "Reminder was deleted";
+        else if (occ && (r.status === "done" || occToken(r.occurrenceAt) !== occ)) result = "Already handled";
         else if (action === "done") {
           await completeReminder(id, "user", "telegram");
           result = `✓ Done ${fmtTime(now, tz)}`;
@@ -187,6 +189,8 @@ export async function handleUpdate(update: TgUpdate, fetchImpl: FetchFn = fetch)
     const cmd = parseReply(msg.text, tz, now);
     const replyTo = msg.reply_to_message ? await reminderForTelegramMessage(`${chat.id}:${msg.reply_to_message.message_id}`) : [];
     const target = replyTo[0] ?? (await latestTelegramReminder());
+    // Any answer to a reminder message counts as a reaction and stops nagging.
+    if (replyTo[0]) await markReacted(replyTo[0]);
     if (!cmd) {
       await call("sendMessage", { chat_id: chat.id, text: "Reply done, snooze 30m, snooze 2h, tomorrow or tomorrow 10:00 to a reminder." });
       return "unknown text";

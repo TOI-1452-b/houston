@@ -7,6 +7,7 @@ import type { NoteDoc } from "@/db/schema/notes";
 import { noteExtensions } from "./extensions";
 import { Toolbar } from "./Toolbar";
 import { notesApi, notesChannel, relTime, type NoteFull, type VersionSummary } from "./api";
+import { PdfViewer } from "./PdfViewer";
 import { deriveKey, seal, unseal, unsealWithKey, type LockKey } from "./lock";
 import { cn } from "@/lib/cn";
 
@@ -37,6 +38,7 @@ export function NoteEditor({ note: initial, folders = [], compact, onChange, onD
   const [lockKey, setLockKey] = useState<LockKey | null>(null);
   const [panel, setPanel] = useState<null | "lock" | "history" | "export">(null);
   const [, setTick] = useState(0);
+  const [pdf, setPdf] = useState<{ url: string; name: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dirty = useRef(false);
@@ -154,7 +156,21 @@ export function NoteEditor({ note: initial, folders = [], compact, onChange, onD
             router.push(a.getAttribute("href") ?? "/");
             return true;
           }
-          if (a.closest(".file-chip, [data-type=fileAttachment]")) return false;
+          const fileBlock = a.closest<HTMLElement>("[data-type=fileAttachment]");
+          if (fileBlock || a.classList.contains("file-chip")) {
+            // PDFs open in the in-app reader; other files keep the browser default (new tab / download).
+            let attrs: { mime?: string | null; name?: string; href?: string } = {};
+            try {
+              attrs = JSON.parse(fileBlock?.getAttribute("data-attrs") ?? "{}");
+            } catch {}
+            const name = attrs.name ?? a.textContent ?? "file";
+            if (attrs.mime === "application/pdf" || /\.pdf$/i.test(name)) {
+              event.preventDefault();
+              setPdf({ url: attrs.href || a.getAttribute("href") || "", name });
+              return true;
+            }
+            return false;
+          }
           if (event.metaKey || event.ctrlKey || !editorRef.current?.isEditable) {
             event.preventDefault();
             window.open(a.href, "_blank", "noopener");
@@ -313,6 +329,7 @@ export function NoteEditor({ note: initial, folders = [], compact, onChange, onD
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col", compact && "note-compact")}>
       <input ref={fileInput} type="file" multiple hidden onChange={onFiles} />
+      {pdf && <PdfViewer url={pdf.url} name={pdf.name} onClose={() => setPdf(null)} />}
       {editor && !readOnly && (
         <div className={cn("border-border flex flex-wrap items-start border-b", compact && "-mx-1")}>
           <div className="min-w-0 flex-1">

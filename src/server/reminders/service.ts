@@ -481,6 +481,36 @@ export async function runReminderScheduler(now = new Date()): Promise<{ queued: 
         if (status[c].ready) targets.set(c, targets.get(c) ?? null);
         else if (status.mail.ready && !targets.has("mail")) targets.set("mail", `${CHANNEL_LABEL[c]} is off or not set up · sent by Mail instead`);
       }
+      if (chans.length && !targets.size) {
+        // No usable channel and no mail fallback: log it once (the key keeps it idempotent).
+        const first = chans[0];
+        const [skip] = await db
+          .insert(notifications)
+          .values({
+            key: `${a.key}:none`,
+            type: "reminder",
+            channel: first,
+            title: r.title,
+            reminderId: r.id,
+            status: "skipped",
+            error: "No channel ready",
+            scheduledFor: a.sendAt,
+            nextAttemptAt: a.sendAt,
+          })
+          .onConflictDoNothing({ target: notifications.key })
+          .returning({ id: notifications.id });
+        if (skip)
+          await db.insert(reminderDeliveries).values({
+            reminderId: r.id,
+            notificationId: skip.id,
+            occurrenceAt: r.dueAt,
+            kind: a.kind,
+            offset: a.offset,
+            channel: first,
+            status: "skipped",
+            text: `Not sent: ${chans.map((c) => CHANNEL_LABEL[c]).join(", ")} off or not set up and Mail is not set up`,
+          });
+      }
       for (const [channel, note] of targets) {
         const due = r.dueAt!;
         const body = [
@@ -499,7 +529,7 @@ export async function runReminderScheduler(now = new Date()): Promise<{ queued: 
           shortText: `Reminder due ${fmtTime(due, r.timeZone)}`,
           link: `/reminders/${r.id}`,
           reminderId: r.id,
-          actions: [{ kind: "reminder", id: r.id, occ: due.toISOString() }],
+          actions: [{ kind: "reminder", id: r.id, occ: (r.occurrenceAt ?? due).toISOString(), due: due.toISOString() }],
           scheduledFor: a.sendAt,
         });
         if (!id) continue;
@@ -544,4 +574,16 @@ export async function latestTelegramReminder(): Promise<number | null> {
 export async function remindersByIds(ids: number[]) {
   if (!ids.length) return [];
   return db.select().from(reminders).where(inArray(reminders.id, ids));
+}
+
+/**
+ * Cheap change marker for the page: changes whenever a reminder is created, updated
+ * (also from Telegram, the mail link or MCP), deleted, or a delivery is logged.
+ */
+export async function remindersVersion(): Promise<string> {
+  const [[r], [d]] = await Promise.all([
+    db.select({ n: sql<number>`count(*)::int`, u: sql<string | null>`max(${reminders.updatedAt})::text` }).from(reminders),
+    db.select({ m: sql<number | null>`max(${reminderDeliveries.id})` }).from(reminderDeliveries),
+  ]);
+  return `${r.n}:${r.u ?? ""}:${d.m ?? 0}`;
 }
