@@ -1,0 +1,73 @@
+"use client";
+import { useEffect, useId, useRef, useState } from "react";
+import { cn } from "@/lib/cn";
+
+/**
+ * Round ⓘ button with a popover (VITA-117/118): opens on hover, focus, click/Enter and
+ * tap; closes ~150 ms after leaving, on Esc and on outside click; flips to stay on screen.
+ */
+export function InfoTip({ label, title, children }: { label: string; title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [flip, setFlip] = useState({ x: false, y: false });
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wrap = useRef<HTMLSpanElement>(null);
+  const pop = useRef<HTMLSpanElement>(null);
+  const id = useId();
+
+  const show = () => {
+    if (timer.current) clearTimeout(timer.current);
+    setOpen(true);
+  };
+  const hide = (delay = 150) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setOpen(false), delay);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const r = pop.current?.getBoundingClientRect();
+    if (r) setFlip({ x: r.right > window.innerWidth - 8, y: r.bottom > window.innerHeight - 8 });
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onDown = (e: PointerEvent) => !wrap.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
+  }, [open]);
+
+  return (
+    <span ref={wrap} className="relative inline-flex" onMouseEnter={show} onMouseLeave={() => hide()}>
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={show}
+        onFocus={show}
+        onBlur={(e) => !wrap.current?.contains(e.relatedTarget as Node) && hide()}
+        className="border-border-strong bg-inner grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full border text-[13px] font-medium text-[#C9C6BE] transition-colors hover:text-white"
+      >
+        i
+      </button>
+      {open && (
+        <span
+          ref={pop}
+          id={id}
+          role="tooltip"
+          className={cn(
+            "bg-card border-border-strong text-text-soft absolute z-30 flex w-[280px] flex-col gap-1.5 rounded-2xl border p-4 text-[13px] leading-snug shadow-xl",
+            flip.y ? "bottom-full mb-2" : "top-full mt-2",
+            flip.x ? "right-0" : "left-0",
+          )}
+          onFocus={show}
+          onBlur={(e) => !wrap.current?.contains(e.relatedTarget as Node) && hide()}
+        >
+          <span className="text-text font-medium">{title}</span>
+          {children}
+        </span>
+      )}
+    </span>
+  );
+}

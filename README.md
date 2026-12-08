@@ -67,6 +67,20 @@ pnpm dev               # http://localhost:3000   (and `pnpm worker` in a second 
 - `src/db` – Drizzle schema, one file per module; migrations in `drizzle/`.
 - `scripts/cli.ts` – admin CLI (`reset-owner`, `mcp-token`), available as `cli` in the container.
 
+## Notifications & reminders
+
+Settings › Notifications chooses per notification type (morning digest, due soon, overdue, project at risk, task added by Claude, urgent news, reminders) whether it goes by **email**, **WhatsApp**, **Telegram** or nowhere. Everything is free. The worker (`pnpm worker`) sends; removing the Reminders widget from the dashboard stops all sends.
+
+**WhatsApp via CallMeBot** (free, personal use; messages pass through CallMeBot):
+
+1. Add the CallMeBot WhatsApp number to your contacts (the current number is in the [CallMeBot guide](https://www.callmebot.com/blog/free-api-whatsapp-messages/)).
+2. Send it the message "I allow callmebot to send me messages".
+3. Paste the API key from its reply into Settings › Notifications, together with your number in international format, and press **Send test**.
+
+**Telegram** (free, official Bot API, with Done · Snooze · Tomorrow buttons): message @BotFather, send `/newbot`, paste the token in Settings › Notifications, press **Link chat** and send the shown `/start CODE` to your bot. With an `https://` `APP_URL` the app registers a webhook (`/api/telegram/webhook/{secret}`); otherwise the worker long-polls. Both `/api/telegram/*` and `/api/notify/action` (signed mark-done links from mails) must stay reachable without a login.
+
+Email uses the SMTP settings (`smtp.host`, `smtp.port`, `smtp.secure`, `smtp.user`, `smtp.password`, `smtp.from`) and sends to `notify.email`, else the account email.
+
 ## Claude Desktop (MCP)
 
 The setup wizard shows your MCP token once; rotate it any time in **Settings › Claude & MCP**. Add this to `claude_desktop_config.json`:

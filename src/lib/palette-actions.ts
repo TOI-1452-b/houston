@@ -11,4 +11,5 @@ export const PALETTE_ACTIONS: PaletteAction[] = [
   { label: "Upload PDF", href: "/reading?upload=1", module: "reading" },
   { label: "Add RSS source", href: "/assistant#sources", module: "news" },
   { label: "Send test WhatsApp message", href: "/settings#notifications", module: "reminders" },
+  { label: "New reminder", href: "/reminders?new=1", module: "reminders", keywords: "remind me alert" },
 ];
