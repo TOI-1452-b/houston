@@ -1,0 +1,290 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { discardDraftMail, saveDraftMail, type ComposeInput } from "@/app/(app)/mail/actions";
+import type { MailAddress } from "@/db/schema/mail";
+import { cn } from "@/lib/cn";
+import { selectClass, SoftButton } from "./bits";
+import { toast, type ComposePrefill } from "./events";
+import { fileSize } from "./format";
+import { RecipientInput } from "./RecipientInput";
+import { sendWithUndo } from "./send-client";
+
+export type ComposeAccount = { id: number; label: string; address: string; color: string; signature: string | null };
+
+type Upload = { filename: string; contentType: string; size: number; key: string };
+
+/**
+ * Compose side panel (not a modal, VITA-128): From, To/Cc/Bcc with autocomplete,
+ * subject, rich text, attachments, signature, undo send, send later, drafts every 5 s.
+ */
+export function ComposePanel({ accounts, defaultAccountId, undoSeconds, sendLater }: { accounts: ComposeAccount[]; defaultAccountId?: number; undoSeconds: number; sendLater: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [accountId, setAccountId] = useState<number>(defaultAccountId ?? accounts[0]?.id ?? 0);
+  const [to, setTo] = useState<MailAddress[]>([]);
+  const [cc, setCc] = useState<MailAddress[]>([]);
+  const [bcc, setBcc] = useState<MailAddress[]>([]);
+  const [showCc, setShowCc] = useState(false);
+  const [subject, setSubject] = useState("");
+  const [replyTo, setReplyTo] = useState<number | null>(null);
+  const [draftId, setDraftId] = useState<number | null>(null);
+  const [uploads, setUploads] = useState<Upload[]>([]);
+  const [later, setLater] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const dirty = useRef(false);
+  const editor = useRef<HTMLDivElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLElement>(null);
+
+  const account = accounts.find((a) => a.id === accountId);
+
+  const reset = useCallback((p: ComposePrefill) => {
+    setAccountId(p.accountId ?? defaultAccountId ?? accounts[0]?.id ?? 0);
+    setTo(p.to ?? []);
+    setCc(p.cc ?? []);
+    setBcc([]);
+    setShowCc(!!p.cc?.length);
+    setSubject(p.subject ?? "");
+    setReplyTo(p.replyToMessageId ?? null);
+    setDraftId(p.draftId ?? null);
+    setUploads([]);
+    setLater("");
+    setSavedAt(null);
+    dirty.current = false;
+    requestAnimationFrame(() => {
+      if (editor.current) editor.current.innerText = p.text ?? "";
+    });
+  }, [accounts, defaultAccountId]);
+
+  useEffect(() => {
+    const on = (e: Event) => {
+      reset((e as CustomEvent<ComposePrefill>).detail ?? {});
+      setOpen(true);
+    };
+    window.addEventListener("mail:compose", on);
+    return () => window.removeEventListener("mail:compose", on);
+  }, [reset]);
+
+  const input = useCallback((): ComposeInput => {
+    const html = editor.current?.innerHTML ?? "";
+    const text = editor.current?.innerText ?? "";
+    return { accountId, to, cc, bcc, subject, text, html: /<(b|strong|a|ul|ol|li|i|em)\b/i.test(html) ? html : null, replyToMessageId: replyTo, attachments: uploads, draftId, sendAt: later ? new Date(later).toISOString() : null };
+  }, [accountId, to, cc, bcc, subject, replyTo, uploads, draftId, later]);
+
+  // Drafts saved every 5 s while something changed.
+  useEffect(() => {
+    if (!open) return;
+    const t = setInterval(async () => {
+      if (!dirty.current || busy) return;
+      const i = input();
+      if (!i.text.trim() && !i.subject.trim() && !i.to.length) return;
+      dirty.current = false;
+      const r = await saveDraftMail(i);
+      if (r.ok && r.data) {
+        setDraftId(r.data.draftId);
+        setSavedAt(new Date());
+      }
+    }, 5000);
+    return () => clearInterval(t);
+  }, [open, input, busy]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && panel.current?.contains(document.activeElement)) setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const markDirty = () => (dirty.current = true);
+
+  const send = async () => {
+    const i = input();
+    if (!i.to.length && !i.cc?.length && !i.bcc?.length) return toast({ text: "Add a recipient first.", error: true });
+    setBusy(true);
+    const snapshot = { ...i };
+    const ok = await sendWithUndo(i, {
+      undoSeconds,
+      onUndo: () => {
+        reset({ accountId: snapshot.accountId, to: snapshot.to, cc: snapshot.cc, subject: snapshot.subject, text: snapshot.text, replyToMessageId: snapshot.replyToMessageId });
+        setOpen(true);
+      },
+    });
+    setBusy(false);
+    if (ok) setOpen(false);
+  };
+
+  const upload = async (files: FileList | null) => {
+    if (!files) return;
+    for (const f of Array.from(files)) {
+      const fd = new FormData();
+      fd.append("file", f);
+      const r = await fetch("/api/mail/upload", { method: "POST", body: fd });
+      const d = (await r.json()) as Upload & { error?: string };
+      if (!r.ok) toast({ text: d.error ?? "Upload failed", error: true });
+      else setUploads((u) => [...u, d]);
+    }
+    markDirty();
+  };
+
+  const cmd = (c: string, v?: string) => {
+    editor.current?.focus();
+    document.execCommand(c, false, v);
+    markDirty();
+  };
+
+  if (!open) return null;
+  return (
+    <aside
+      ref={panel}
+      aria-label="Compose"
+      className="bg-card border-border-strong fixed top-0 right-0 bottom-0 z-40 flex w-full max-w-[560px] flex-col border-l shadow-[-16px_0_48px_rgba(0,0,0,.45)]"
+    >
+      <div className="border-border flex items-center justify-between border-b px-6 py-4">
+        <span className="text-[17px] font-medium">{replyTo ? "Reply" : "New message"}</span>
+        <div className="flex items-center gap-2">
+          {savedAt && <span className="text-faint font-mono text-[11px]">Draft saved</span>}
+          {draftId && (
+            <button
+              type="button"
+              className="text-muted hover:text-text cursor-pointer font-mono text-[11px] uppercase"
+              onClick={async () => {
+                await discardDraftMail(draftId);
+                setOpen(false);
+                toast({ text: "Draft discarded" });
+              }}
+            >
+              Discard
+            </button>
+          )}
+          <button type="button" aria-label="Close compose" className="text-muted hover:text-text hover:bg-inner grid h-8 w-8 cursor-pointer place-items-center rounded-full" onClick={() => setOpen(false)}>
+            ×
+          </button>
+        </div>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-2" onInput={markDirty}>
+        <label className="border-line flex items-center gap-2 border-b py-2">
+          <span className="text-muted w-9 shrink-0 font-mono text-[11px]">From</span>
+          <select className={selectClass} value={accountId} onChange={(e) => (setAccountId(Number(e.target.value)), markDirty())}>
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.address}
+              </option>
+            ))}
+          </select>
+          {!showCc && (
+            <button type="button" className="text-muted hover:text-text ml-auto cursor-pointer font-mono text-[11px]" onClick={() => setShowCc(true)}>
+              Cc / Bcc
+            </button>
+          )}
+        </label>
+        <RecipientInput label="To" value={to} onChange={(v) => (setTo(v), markDirty())} autoFocus={!to.length} />
+        {showCc && (
+          <>
+            <RecipientInput label="Cc" value={cc} onChange={(v) => (setCc(v), markDirty())} />
+            <RecipientInput label="Bcc" value={bcc} onChange={(v) => (setBcc(v), markDirty())} />
+          </>
+        )}
+        <input
+          value={subject}
+          onChange={(e) => (setSubject(e.target.value), markDirty())}
+          placeholder="Subject"
+          aria-label="Subject"
+          className="border-line text-text placeholder:text-faint border-b bg-transparent py-3 text-[15px] outline-none"
+        />
+        <div className="flex gap-1 py-2" role="toolbar" aria-label="Formatting">
+          <ToolButton label="Bold" onClick={() => cmd("bold")}>
+            <b>B</b>
+          </ToolButton>
+          <ToolButton label="Italic" onClick={() => cmd("italic")}>
+            <i>I</i>
+          </ToolButton>
+          <ToolButton
+            label="Link"
+            onClick={() => {
+              const url = window.prompt("Link URL");
+              if (url) cmd("createLink", /^https?:|^mailto:/.test(url) ? url : `https://${url}`);
+            }}
+          >
+            Link
+          </ToolButton>
+          <ToolButton label="Bulleted list" onClick={() => cmd("insertUnorderedList")}>
+            • List
+          </ToolButton>
+          <ToolButton label="Numbered list" onClick={() => cmd("insertOrderedList")}>
+            1. List
+          </ToolButton>
+        </div>
+        <div
+          ref={editor}
+          contentEditable
+          role="textbox"
+          aria-multiline="true"
+          aria-label="Message"
+          suppressContentEditableWarning
+          className="text-text min-h-[220px] flex-1 py-2 text-sm leading-relaxed outline-none [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault();
+              void send();
+            }
+          }}
+        />
+        {account?.signature && (
+          <div className="text-faint border-line mb-2 border-t pt-2 text-xs whitespace-pre-line">
+            <span className="font-mono text-[10px] tracking-[0.1em] uppercase">Signature · added on send</span>
+            {"\n"}
+            {account.signature}
+          </div>
+        )}
+        {uploads.length > 0 && (
+          <div className="flex flex-wrap gap-2 py-2">
+            {uploads.map((u) => (
+              <span key={u.key} className="bg-inner inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 font-mono text-[11px] text-[#C9C6BE]">
+                {u.filename} · {fileSize(u.size)}
+                <button type="button" aria-label={`Remove ${u.filename}`} className="text-muted hover:text-text cursor-pointer" onClick={() => setUploads((x) => x.filter((y) => y.key !== u.key))}>
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="border-border flex flex-wrap items-center gap-2 border-t px-6 py-4">
+        <input ref={fileInput} type="file" multiple hidden onChange={(e) => void upload(e.target.files)} />
+        <SoftButton onClick={() => fileInput.current?.click()}>Attach</SoftButton>
+        {sendLater && (
+          <label className="text-muted flex items-center gap-2 font-mono text-[11px]">
+            Send later
+            <input
+              type="datetime-local"
+              value={later}
+              onChange={(e) => setLater(e.target.value)}
+              className="bg-ground text-text rounded-full border border-[#2E2E2B] px-2.5 py-1 text-xs [color-scheme:dark]"
+            />
+          </label>
+        )}
+        <span className="text-faint ml-auto hidden font-mono text-[10px] sm:inline">⌘↵ send</span>
+        <SoftButton primary disabled={busy} onClick={() => void send()} className={cn("px-5 py-2.5")}>
+          {later ? "Schedule" : "Send"}
+        </SoftButton>
+      </div>
+    </aside>
+  );
+}
+
+function ToolButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      className="text-muted hover:text-text hover:bg-inner cursor-pointer rounded-lg px-2.5 py-1 text-xs"
+    >
+      {children}
+    </button>
+  );
+}
