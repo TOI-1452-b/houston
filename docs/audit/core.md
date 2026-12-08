@@ -38,7 +38,7 @@ Checked against `docs/tickets/VITA-*.md` on 2026-12-08. Legend: **✔** met befo
 - ✔ Better Auth + Drizzle, 12–128 chars, verification required, reset 1 h, 30-day sessions, cookie flags, rate limit, username/TOTP/passkey plugins
 - ✔ Login page; no second account by any route (403 hook + DB hook); unverified owner blocked; pages and `/api/*` need a session; `/mcp` needs the hashed token
 - ✔ Reset link works once (code) · needs-human: real delivery through a real SMTP account
-- needs-human "Logout in the header menu": VITA-113 replaced the profile menu with the gear button, so Sign out / Sign out everywhere live in Settings › Security only. Decide which ticket wins.
+- decided "Logout in the header menu": VITA-113 wins (owner decision, 2026-12-09). Sign out / Sign out everywhere live in Settings › Security only; the header keeps the gear button.
 
 ## VITA-113 · Settings
 - ✔ ⌘K finds Settings and every section (↵, ⌘↵ new tab); gear button (mouse, Tab+Enter, touch); ⌘, / Ctrl+, from every page; deep links incl. `#keys`
