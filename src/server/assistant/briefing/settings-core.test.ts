@@ -27,6 +27,20 @@ describe("briefing settings", () => {
   it("estimates duration and cost", () => {
     expect(estimateDurationSec("one two three four five", 1)).toBe(2);
     expect(estimateCostUsd("claude-haiku-5-5", 1_000_000, 0, "browser", 100)).toBe(0.1);
-    expect(estimateCostUsd("claude-haiku-5-5", 0, 0, "elevenlabs", 1000)).toBeCloseTo(0.15);
+    expect(estimateCostUsd("claude-haiku-5-5", 0, 0, "openai", 60)).toBeCloseTo(0.015);
+    expect(estimateCostUsd("claude-haiku-5-5", 0, 0, "openai", 120)).toBeCloseTo(0.03);
+  });
+
+  it("migrates a retired engine value: browser, or openai when an OpenAI key exists", () => {
+    const old = { engine: "retired-engine", voice: "21m00Tcm4TlvDq8ikWAM", language: "de" };
+    expect(normalizeBriefingSettings(old)).toMatchObject({ engine: "browser", voice: "", language: "de" });
+    expect(normalizeBriefingSettings(old, { openaiKey: true })).toMatchObject({ engine: "openai", voice: "" });
+    expect(normalizeBriefingSettings({}, { openaiKey: true }).engine).toBe("browser");
+  });
+
+  it("keeps only known OpenAI voices", () => {
+    expect(normalizeBriefingSettings({ engine: "openai", voice: "coral" }).voice).toBe("coral");
+    expect(normalizeBriefingSettings({ engine: "openai", voice: "Samantha" }).voice).toBe("");
+    expect(normalizeBriefingSettings({ engine: "browser", voice: "Samantha" }).voice).toBe("Samantha");
   });
 });

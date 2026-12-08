@@ -3,7 +3,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { briefings } from "@/db/schema";
+import { briefings, settings as settingsTable } from "@/db/schema";
 import { sha256 } from "@/lib/crypto";
 import { getSetting, hasSetting, setSetting } from "@/lib/settings";
 import { getActiveModules } from "@/server/dashboard";
@@ -27,8 +27,21 @@ export * from "./settings-core";
 const KEY = "voice.briefing";
 export const CACHE_MS = 2 * 60 * 1000;
 
+/** Secret setting of the engine OpenAI TTS replaced on 2026-12-09; deleted on first read. */
+const LEGACY_TTS_KEY = "elevenlabs.apiKey";
+let legacyChecked = false;
+
 export async function getBriefingSettings(): Promise<BriefingSettings> {
-  return normalizeBriefingSettings(await getSetting(KEY, null));
+  const raw = await getSetting<Partial<BriefingSettings> | null>(KEY, null);
+  const openaiKey = await hasSetting("openai.apiKey");
+  const s = normalizeBriefingSettings(raw, { openaiKey });
+  // One-time migration (2026-12-09): the retired third-party engine and its key are dropped.
+  if (!legacyChecked) {
+    legacyChecked = true;
+    if (raw && raw.engine && raw.engine !== s.engine) await setSetting(KEY, s);
+    await db.delete(settingsTable).where(eq(settingsTable.key, LEGACY_TTS_KEY));
+  }
+  return s;
 }
 
 export async function updateBriefingSettings(patch: Partial<BriefingSettings>, actor: Actor) {
@@ -193,7 +206,7 @@ export async function* streamBriefing(opts: { overrides?: Partial<BriefingSettin
       model,
       engine: s.engine,
       durationSec,
-      costUsd: estimateCostUsd(model, usage.input, usage.output, s.engine, clean.length),
+      costUsd: estimateCostUsd(model, usage.input, usage.output, s.engine, durationSec),
       inputTokens: usage.input,
       outputTokens: usage.output,
       source: opts.source ?? "ui",

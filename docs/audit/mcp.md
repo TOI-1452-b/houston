@@ -125,7 +125,7 @@ How it was checked: code read per criterion; MCP exercised live on `localhost:31
 | `briefings` table; Recent briefings (last 20); 2-minute cache | ✔ | |
 | MCP `get/update_voice_briefing_settings`, `get_briefing_text` | ✔ | Without a key the tools return a short error with a Settings link. |
 | With only the Anthropic key, plays with the browser voice for free | needs-human | Needs a key and ears. |
-| Speech starts < 3 s (ElevenLabs) / < 5 s (browser) | needs-human | The ElevenLabs path downloads each sentence's whole audio before playing it, which is likely slower than 3 s. If so: play the `/api/voice/tts` stream through an `<audio>` element and `createMediaElementSource` → AnalyserNode. |
+| Speech starts < 3 s (OpenAI TTS) / < 5 s (browser) | needs-human | The natural-voice path (OpenAI TTS since 2026-12-09) downloaded each sentence's whole audio before playing it, which is likely slower than 3 s. If so: play the `/api/voice/tts` stream through an `<audio>` element and `createMediaElementSource` → AnalyserNode. |
 | Animation matches the design | needs-human | |
 
 ## VITA-115 · PDF storage on RustFS

@@ -63,17 +63,17 @@ export async function saveBriefingSettingsAction(s: Partial<BriefingSettings>): 
   return { ok: true, data: next };
 }
 
-export async function saveElevenLabsKeyAction(key: string): Promise<Res> {
+export async function saveOpenAIKeyAction(key: string): Promise<Res> {
   const { setSetting } = await import("@/lib/settings");
   const { db } = await import("@/db");
   const { settings } = await import("@/db/schema");
   const { eq } = await import("drizzle-orm");
   const { logSettingsChange } = await import("./profile");
   const k = key.trim();
-  if (!k) await db.delete(settings).where(eq(settings.key, "elevenlabs.apiKey"));
-  else if (k.length < 20) return { ok: false, error: "That doesn't look like an ElevenLabs API key." };
-  else await setSetting("elevenlabs.apiKey", k);
-  await logSettingsChange([k ? "ElevenLabs key" : "ElevenLabs key removed"], "user");
+  if (!k) await db.delete(settings).where(eq(settings.key, "openai.apiKey"));
+  else if (!k.startsWith("sk-") || k.length < 20) return { ok: false, error: "That doesn't look like an OpenAI API key (starts with sk-)." };
+  else await setSetting("openai.apiKey", k);
+  await logSettingsChange([k ? "OpenAI key" : "OpenAI key removed"], "user");
   revalidatePath("/settings");
   return { ok: true };
 }

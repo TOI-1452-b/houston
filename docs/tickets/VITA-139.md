@@ -23,13 +23,16 @@ One click on the microphone and Claude tells me what matters right now: what's o
 | Engine | Cost | Notes |
 | -- | -- | -- |
 | **Browser voice** (default) | Free | Web Speech API `speechSynthesis`, voices from the OS/browser; quality depends on the device |
-| **ElevenLabs** (optional) | Paid by ElevenLabs per character | Natural voices; key in Settings, stored encrypted, in the secrets denylist (VITA-107). Streaming playback so speech starts while Claude is still writing |
+| **OpenAI TTS** (optional) | Paid by OpenAI, about $0.015 per minute of speech | Model `gpt-4o-mini-tts`, natural voices (alloy, ash, coral, nova, sage, …), English and German; key in Settings, stored encrypted, in the secrets denylist (VITA-107). Streaming playback so speech starts while Claude is still writing |
+
+> [!NOTE]
+> Changed 2026-12-09: OpenAI TTS replaces ElevenLabs as the optional natural-voice engine (owner decision). The Claude API has no text-to-speech.
 
 ## Microphone states and animation
 
 - [ ] **Idle:** round 40 px button, mic icon, same style as the gear
 - [ ] **Thinking** (collecting + Claude writing): a thin rotating gradient ring around the button (violet → blue → green) and three softly bouncing dots instead of the icon
-- [ ] **Speaking:** green border, 5 moving bars (equalizer) and a soft pulse ring; with ElevenLabs the bars follow the real audio level (Web Audio `AnalyserNode`), with the browser voice they animate on a loop
+- [ ] **Speaking:** green border, 5 moving bars (equalizer) and a soft pulse ring; with OpenAI TTS the bars follow the real audio level (Web Audio `AnalyserNode`), with the browser voice they animate on a loop
 - [ ] Caption card under the header: state label, live text (current sentence highlighted), elapsed / total time, **Stop**
 - [ ] Click again or Esc stops at once; errors (no key, no voice available) show in the caption with a link to Settings
 - [ ] `prefers-reduced-motion`: no spinning or bouncing, only a color change
@@ -38,7 +41,7 @@ One click on the microphone and Claude tells me what matters right now: what's o
 
 - [ ] **Summary prompt:** multi-line editable text with a sensible default, variables `{today}`, `{time}`, `{name}`, `{categories}`, **Reset to default**
 - [ ] **Categories:** one switch per module (News, Projects, Calendar, Mail, Reminders, Reading, Notes, Assistant). A category whose widget is **not on the dashboard** is shown **greyed out and disabled** ("Not on dashboard", tooltip: add the widget to use it); its old on/off choice is kept and comes back when the widget is added
-- [ ] **Voice engine:** Browser voice (free) / ElevenLabs (+ API key field); **Voice** picker filled from the engine; **Language** (English / Deutsch); **Length** (30 s / 60 s / 2 min); **Speed**; **Model**
+- [ ] **Voice engine:** Browser voice (free) / OpenAI TTS (+ API key field); **Voice** picker filled from the engine; **Language** (English / Deutsch); **Length** (30 s / 60 s / 2 min); **Speed**; **Model**
 - [ ] Switch "Show the text as live caption"
 - [ ] **▶ Preview** plays a briefing with the current settings
 
@@ -57,5 +60,5 @@ One click on the microphone and Claude tells me what matters right now: what's o
 
 - [ ] With only the Anthropic key set, the briefing plays with the browser voice at no extra cost
 - [ ] Removing a widget greys out its category in Settings and removes it from the next briefing
-- [ ] Speech starts within 3 s with ElevenLabs streaming, within 5 s with the browser voice
+- [ ] Speech starts within 3 s with OpenAI TTS streaming, within 5 s with the browser voice
 - [ ] The animation matches the design: rotating ring while thinking, moving bars while speaking

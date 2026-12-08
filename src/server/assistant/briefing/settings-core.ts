@@ -14,7 +14,10 @@ export const CATEGORY_INFO: Record<BriefingCategory, { label: string; desc: stri
 };
 
 export const LENGTHS = [30, 60, 120] as const;
-export const ENGINES = ["browser", "elevenlabs"] as const;
+export const ENGINES = ["browser", "openai"] as const;
+/** Built-in OpenAI TTS voices (gpt-4o-mini-tts). */
+export const OPENAI_VOICES = ["marin", "cedar", "alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse"] as const;
+export const DEFAULT_OPENAI_VOICE = "marin";
 export const BRIEFING_MODELS = ["haiku", "sonnet"] as const;
 export type Engine = (typeof ENGINES)[number];
 
@@ -35,7 +38,7 @@ export type BriefingSettings = {
   /** Stored on/off choice per category; kept even while the widget is not on the dashboard. */
   categories: Record<BriefingCategory, boolean>;
   engine: Engine;
-  /** Browser: voice name (empty = default for the language). ElevenLabs: voice id. */
+  /** Browser: voice name (empty = default for the language). OpenAI: one of OPENAI_VOICES. */
   voice: string;
   language: "en" | "de";
   lengthSec: (typeof LENGTHS)[number];
@@ -56,18 +59,26 @@ export const DEFAULT_BRIEFING_SETTINGS: BriefingSettings = {
   caption: true,
 };
 
-/** Merges a stored/partial value onto the defaults and clamps every field. */
-export function normalizeBriefingSettings(raw: unknown): BriefingSettings {
+/**
+ * Merges a stored/partial value onto the defaults and clamps every field.
+ * A retired engine value (e.g. the old third-party engine) falls back to "browser",
+ * or to "openai" when `opts.openaiKey` says an OpenAI key is set; its voice is reset.
+ */
+export function normalizeBriefingSettings(raw: unknown, opts: { openaiKey?: boolean } = {}): BriefingSettings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<BriefingSettings>;
   const d = DEFAULT_BRIEFING_SETTINGS;
+  const known = (ENGINES as readonly string[]).includes(r.engine as string);
+  const engine: Engine = known ? (r.engine as Engine) : r.engine != null && opts.openaiKey ? "openai" : d.engine;
+  let voice = known && typeof r.voice === "string" ? r.voice.slice(0, 120) : d.voice;
+  if (engine === "openai" && voice && !(OPENAI_VOICES as readonly string[]).includes(voice)) voice = "";
   const cats = { ...d.categories };
   if (r.categories && typeof r.categories === "object")
     for (const c of BRIEFING_CATEGORIES) if (typeof r.categories[c] === "boolean") cats[c] = r.categories[c];
   return {
     prompt: typeof r.prompt === "string" && r.prompt.trim() ? r.prompt.slice(0, 4000) : d.prompt,
     categories: cats,
-    engine: (ENGINES as readonly string[]).includes(r.engine as string) ? (r.engine as Engine) : d.engine,
-    voice: typeof r.voice === "string" ? r.voice.slice(0, 120) : d.voice,
+    engine,
+    voice,
     language: r.language === "de" ? "de" : "en",
     lengthSec: (LENGTHS as readonly number[]).includes(Number(r.lengthSec)) ? (Number(r.lengthSec) as BriefingSettings["lengthSec"]) : d.lengthSec,
     speed: Number.isFinite(Number(r.speed)) ? Math.min(1.5, Math.max(0.7, Math.round(Number(r.speed) * 10) / 10)) : d.speed,
@@ -98,11 +109,12 @@ export function estimateDurationSec(text: string, speed = 1) {
 
 /** USD per million tokens (input, output). */
 const PRICES: Record<string, [number, number]> = { "claude-haiku-5-5": [0.1, 0.5], "claude-sonnet-5-5": [2, 10] };
-/** ElevenLabs is billed per character by ElevenLabs; rough list-price estimate. */
-export const ELEVENLABS_USD_PER_CHAR = 0.00015;
+/** OpenAI TTS (gpt-4o-mini-tts) is billed by OpenAI; about $0.015 per minute of speech. */
+export const OPENAI_TTS_USD_PER_MIN = 0.015;
 
-export function estimateCostUsd(model: string, inTok: number, outTok: number, engine: Engine, chars: number) {
+/** Claude tokens + (OpenAI only) spoken seconds. */
+export function estimateCostUsd(model: string, inTok: number, outTok: number, engine: Engine, spokenSec: number) {
   const [i, o] = PRICES[model] ?? [0, 0];
   const claude = (inTok * i + outTok * o) / 1e6;
-  return Math.round((claude + (engine === "elevenlabs" ? chars * ELEVENLABS_USD_PER_CHAR : 0)) * 1e5) / 1e5;
+  return Math.round((claude + (engine === "openai" ? (spokenSec / 60) * OPENAI_TTS_USD_PER_MIN : 0)) * 1e5) / 1e5;
 }

@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Card, Chip, PillButton, PillLink, Segmented, fieldClass } from "@/components/ui/primitives";
 import { ScrollArea } from "@/components/ui/layout";
 import { cn } from "@/lib/cn";
-import { saveBriefingSettingsAction, saveElevenLabsKeyAction } from "@/server/assistant/actions";
-import { DEFAULT_PROMPT, PROMPT_VARIABLES, type BriefingSettings } from "@/server/assistant/briefing/settings-core";
+import { saveBriefingSettingsAction, saveOpenAIKeyAction } from "@/server/assistant/actions";
+import { DEFAULT_OPENAI_VOICE, DEFAULT_PROMPT, OPENAI_VOICES, PROMPT_VARIABLES, type BriefingSettings } from "@/server/assistant/briefing/settings-core";
 import { useSectionSave } from "@/components/settings/save-context";
 import { BriefingCaption } from "./BriefingCaption";
 import { useBriefingPlayer } from "./useBriefingPlayer";
@@ -16,23 +16,22 @@ type Recent = { id: number; at: string; text: string; model: string; engine: str
 export function VoiceSettingsForm({
   initial,
   categories,
-  elevenKeySet,
+  openaiKeySet,
   anthropicKeySet,
   recent,
 }: {
   initial: BriefingSettings;
   categories: Cat[];
-  elevenKeySet: boolean;
+  openaiKeySet: boolean;
   anthropicKeySet: boolean;
   recent: Recent[];
 }) {
   const [saved, setSaved] = useState(initial);
   const [s, setS] = useState(initial);
   const [key, setKey] = useState("");
-  const [keySet, setKeySet] = useState(elevenKeySet);
+  const [keySet, setKeySet] = useState(openaiKeySet);
   const [msg, setMsg] = useState<string | null>(null);
   const [browserVoices, setBrowserVoices] = useState<SpeechSynthesisVoice[] | null>(null);
-  const [eleven, setEleven] = useState<{ voices: { id: string; name: string }[]; error: string | null } | null>(null);
   const { snap, start: play, stop } = useBriefingPlayer();
   const dirty = useMemo(() => JSON.stringify(s) !== JSON.stringify(saved) || key !== "", [s, saved, key]);
 
@@ -48,19 +47,6 @@ export function VoiceSettingsForm({
     };
   }, []);
 
-  // ElevenLabs voices once the engine is selected and a key is set.
-  useEffect(() => {
-    if (s.engine !== "elevenlabs" || !keySet || eleven) return;
-    let cancelled = false;
-    fetch("/api/voice/voices")
-      .then((r) => r.json())
-      .then((j: { voices: { id: string; name: string }[]; error?: string }) => !cancelled && setEleven({ voices: j.voices, error: j.error ?? null }))
-      .catch(() => !cancelled && setEleven({ voices: [], error: "Couldn't load ElevenLabs voices." }));
-    return () => {
-      cancelled = true;
-    };
-  }, [s.engine, keySet, eleven]);
-
   let voices: { id: string; name: string }[] = [];
   let voiceNote: string | null = null;
   if (s.engine === "browser") {
@@ -69,16 +55,15 @@ export function VoiceSettingsForm({
       voices = browserVoices.filter((v) => v.lang.toLowerCase().startsWith(s.language)).map((v) => ({ id: v.name, name: `${v.name} (${v.lang})` }));
       if (!voices.length) voiceNote = `No ${s.language === "de" ? "German" : "English"} voice found in this browser.`;
     }
-  } else if (!keySet) voiceNote = "Add an ElevenLabs key and save to pick a voice.";
-  else {
-    voices = eleven?.voices ?? [];
-    voiceNote = eleven?.error ?? (eleven ? null : "Loading voices…");
+  } else {
+    voices = OPENAI_VOICES.map((v) => ({ id: v, name: v[0].toUpperCase() + v.slice(1) }));
+    voiceNote = keySet ? "OpenAI voices speak English and German; marin and cedar sound best." : "Add an OpenAI key and save to hear these voices.";
   }
 
   // Saved by the page-level "Save changes" pill (VITA-113).
   useSectionSave("voice", dirty, async () => {
     if (key !== "") {
-      const r = await saveElevenLabsKeyAction(key);
+      const r = await saveOpenAIKeyAction(key);
       if (!r.ok) {
         setMsg(r.error);
         return r.error;
@@ -113,7 +98,7 @@ export function VoiceSettingsForm({
       </div>
       {!anthropicKeySet && (
         <span className="text-accent text-xs">
-          Needs the Anthropic API key (Settings › Email & API keys). Claude writes the briefing; your browser or ElevenLabs reads it.
+          Needs the Anthropic API key (Settings › Email & API keys). Claude writes the briefing; your browser or OpenAI TTS reads it.
         </span>
       )}
       <BriefingCaption snap={snap} onStop={stop} inline />
@@ -199,24 +184,24 @@ export function VoiceSettingsForm({
             onChange={(engine) => setS({ ...s, engine, voice: "" })}
             options={[
               { value: "browser", label: "Browser voice (free)" },
-              { value: "elevenlabs", label: "ElevenLabs" },
+              { value: "openai", label: "OpenAI TTS" },
             ]}
           />
           <span className="text-muted text-xs">
-            {s.engine === "elevenlabs"
-              ? "Natural voices, needs an ElevenLabs key; billed by ElevenLabs per character."
+            {s.engine === "openai"
+              ? "Natural voices (gpt-4o-mini-tts), needs an OpenAI key; billed by OpenAI, about $0.015 per minute of speech."
               : "Uses the voices built into your browser and OS. No key, no cost."}
           </span>
         </div>
-        {s.engine === "elevenlabs" && (
+        {s.engine === "openai" && (
           <label className="flex flex-[1_1_240px] flex-col gap-1.5">
             <span className="lbl flex items-center gap-2">
-              ElevenLabs API key <Chip tone={keySet ? "ok" : "muted"}>{keySet ? "set" : "not set"}</Chip>
+              OpenAI API key <Chip tone={keySet ? "ok" : "muted"}>{keySet ? "set" : "not set"}</Chip>
             </span>
             <input
               type="password"
               autoComplete="off"
-              placeholder={keySet ? "•••••••••••• (type to replace)" : "sk_…"}
+              placeholder={keySet ? "•••••••••••• (type to replace)" : "sk-…"}
               value={key}
               onChange={(e) => setKey(e.target.value)}
               className={fieldClass}
@@ -229,7 +214,7 @@ export function VoiceSettingsForm({
         <label className="flex flex-[1_1_200px] flex-col gap-1.5">
           <span className="lbl">Voice</span>
           <select value={s.voice} onChange={(e) => setS({ ...s, voice: e.target.value })} className={fieldClass}>
-            <option value="">Default</option>
+            <option value="">{s.engine === "openai" ? `Default (${DEFAULT_OPENAI_VOICE})` : "Default"}</option>
             {voices.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.name}
@@ -297,7 +282,7 @@ export function VoiceSettingsForm({
                   <span className="min-w-0 truncate text-sm">{b.text}</span>
                   <span className="text-muted shrink-0 font-mono text-[11px]">
                     {new Date(b.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {b.durationSec ?? "?"} s ·{" "}
-                    {b.engine === "elevenlabs" ? "ElevenLabs" : "browser"} · ${(b.costUsd ?? 0).toFixed(4)}
+                    {b.engine === "openai" ? "OpenAI TTS" : "browser"} · ${(b.costUsd ?? 0).toFixed(4)}
                   </span>
                 </summary>
                 <p className="text-text-soft mt-2 mb-0 text-sm">{b.text}</p>

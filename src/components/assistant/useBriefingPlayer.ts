@@ -1,12 +1,12 @@
 "use client";
 // Voice briefing player (VITA-139): streams the text from /api/voice/briefing, speaks it
-// sentence by sentence while Claude is still writing (browser speechSynthesis or ElevenLabs).
-// ElevenLabs audio streams from GET /api/voice/tts into an <audio> element (playback starts with
+// sentence by sentence while Claude is still writing (browser speechSynthesis or OpenAI TTS).
+// OpenAI TTS audio streams from GET /api/voice/tts into an <audio> element (playback starts with
 // the first bytes), routed through createMediaElementSource → AnalyserNode for the level bars.
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type PlayerState = "idle" | "thinking" | "speaking" | "error";
-type Meta = { engine: "browser" | "elevenlabs"; voice: string; language: "en" | "de"; speed: number; caption: boolean };
+type Meta = { engine: "browser" | "openai"; voice: string; language: "en" | "de"; speed: number; caption: boolean };
 export type PlayerSnapshot = {
   state: PlayerState;
   sentences: string[];
@@ -16,7 +16,7 @@ export type PlayerSnapshot = {
   error: { message: string; link?: string } | null;
   caption: boolean;
   engine: Meta["engine"];
-  levels: number[] | null; // 5 bar levels 0..1 (ElevenLabs only)
+  levels: number[] | null; // 5 bar levels 0..1 (OpenAI TTS only)
   cached: boolean;
 };
 
@@ -187,14 +187,14 @@ export function useBriefingPlayer() {
             body: JSON.stringify({ text: text.slice(0, 40), voice: meta.voice, speed: meta.speed, language: meta.language }),
             signal: abort.current?.signal,
           });
-          if (r.ok) return "ElevenLabs audio couldn't be played in this browser.";
-          return ((await r.json().catch(() => ({}))) as { error?: string }).error ?? "ElevenLabs failed.";
+          if (r.ok) return "OpenAI TTS audio couldn't be played in this browser.";
+          return ((await r.json().catch(() => ({}))) as { error?: string }).error ?? "OpenAI TTS failed.";
         } catch {
-          return "ElevenLabs failed.";
+          return "OpenAI TTS failed.";
         }
       };
 
-      const speakNextEleven = async () => {
+      const speakNextOpenAI = async () => {
         const item = queue.shift();
         if (!item) return finishIfDone();
         speaking = true;
@@ -219,7 +219,7 @@ export function useBriefingPlayer() {
             if (!alive()) return;
             if (audio.current?.raf) cancelAnimationFrame(audio.current.raf);
             speaking = false;
-            void speakNextEleven();
+            void speakNextOpenAI();
           };
           el.onerror = async () => {
             if (!alive()) return;
@@ -237,7 +237,10 @@ export function useBriefingPlayer() {
           await el.play();
           tick();
         } catch (e) {
-          if (alive() && (e as Error).name !== "AbortError") fail((e as Error).message, "/settings#voice");
+          // A source that fails to load (e.g. the server answered 502) rejects play() with
+          // NotSupportedError; el.onerror then shows the server's message, so don't race it.
+          const name = (e as Error).name;
+          if (alive() && name !== "AbortError" && name !== "NotSupportedError") fail((e as Error).message, "/settings#voice");
         }
       };
 
@@ -252,7 +255,7 @@ export function useBriefingPlayer() {
         patch({ sentences: list, total: Math.max(1, Math.round(allWords / 2.5 / meta.speed)) });
         queueMicrotask(() => {
           if (!alive() || speaking) return;
-          if (meta.engine === "elevenlabs") void speakNextEleven();
+          if (meta.engine === "openai") void speakNextOpenAI();
           else speakNextBrowser();
         });
       };
@@ -291,7 +294,7 @@ export function useBriefingPlayer() {
             if (ev.t === "meta") {
               meta = ev.settings;
               if (meta.engine === "browser" && !("speechSynthesis" in window))
-                return fail("This browser has no speech voice. Use ElevenLabs or another browser.", "/settings#voice");
+                return fail("This browser has no speech voice. Use OpenAI TTS or another browser.", "/settings#voice");
               patch({ caption: meta.caption, engine: meta.engine, cached: ev.cached });
             } else if (ev.t === "text") {
               textBuf += ev.v;

@@ -11,10 +11,10 @@ export const briefings = pgTable(
     promptVersion: text("prompt_version").notNull(),
     text: text("text").notNull(),
     model: text("model").notNull(),
-    engine: text("engine").notNull(), // browser | elevenlabs
+    engine: text("engine").notNull(), // browser | openai
     /** Estimated spoken duration in seconds. */
     durationSec: integer("duration_sec"),
-    /** Estimated cost in USD (Claude tokens + ElevenLabs characters). */
+    /** Estimated cost in USD (Claude tokens + OpenAI TTS minutes). */
     costUsd: real("cost_usd"),
     inputTokens: integer("input_tokens"),
     outputTokens: integer("output_tokens"),
