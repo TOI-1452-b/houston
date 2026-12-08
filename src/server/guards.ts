@@ -1,12 +1,13 @@
 import "server-only";
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import type { ModuleId } from "@/lib/modules";
 import { isModuleActive } from "./dashboard";
 
 /**
- * Module on/off rule: a module's page only exists while its widget is on the dashboard.
- * The Overview milestone replaces notFound() with the friendly "not on your dashboard" page.
+ * Module on/off rule (VITA-132): a module's page only exists while its widget is on
+ * the dashboard. Otherwise the user lands on the friendly "X is not on your dashboard"
+ * page with an "Add widget" button.
  */
 export async function requireModule(id: ModuleId) {
-  if (!(await isModuleActive(id))) notFound();
+  if (!(await isModuleActive(id))) redirect(`/not-on-dashboard/${id}`);
 }
