@@ -27,11 +27,29 @@ New resource → Public repository → this repo → build pack **Docker Compose
 
 ## Claude Desktop
 
-Settings › Claude & MCP shows the endpoint and lets you rotate the token. Config:
+The MCP server lives at `https://<your-domain>/mcp` (Streamable HTTP, `Authorization: Bearer <token>`). Settings › Claude & MCP (or Assistant › MCP server) shows the endpoint, rotates the token (the old one stops at once; the new one is shown once) and copies a ready config. On the server you can also print a fresh token with `node dist/cli.mjs mcp-token` (`pnpm cli mcp-token` locally).
+
+Claude Desktop (`Settings › Developer › Edit config` → `claude_desktop_config.json`, then restart; needs Node.js for `npx`):
 
 ```json
-"command-center": { "url": "https://<your-domain>/mcp", "headers": { "Authorization": "Bearer <token>" } }
+{
+  "mcpServers": {
+    "command-center": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://<your-domain>/mcp", "--header", "Authorization:${AUTH_HEADER}"],
+      "env": { "AUTH_HEADER": "Bearer <token>" }
+    }
+  }
+}
 ```
+
+Claude Code:
+
+```bash
+claude mcp add --transport http command-center https://<your-domain>/mcp --header "Authorization: Bearer <token>"
+```
+
+Guardrails (`src/mcp/guardrails.ts`): secrets (API keys, SMTP/Resend, MCP token, auth/encryption secrets, DB/RustFS credentials) are never returned, set or logged; deletes need `confirm: true` and otherwise return a preview; IDs or unique names are accepted; 60 calls per minute; every call is logged in `mcp_calls`.
 
 ## License
 
