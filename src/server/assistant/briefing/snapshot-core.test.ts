@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { formatAssistant, formatLines, formatNews, formatProjects, formatReading, renderSnapshot, type Ctx } from "./snapshot-core";
+import {
+  formatAssistant,
+  formatCalendar,
+  formatLines,
+  formatNews,
+  formatNotes,
+  formatProjects,
+  formatReading,
+  formatReminders,
+  renderSnapshot,
+  type Ctx,
+} from "./snapshot-core";
 
 const ctx: Ctx = { tz: "Europe/Berlin", now: new Date("2026-12-08T13:31:00Z"), lang: "en" };
 const long = "x".repeat(500);
@@ -50,6 +61,34 @@ describe("snapshot per category (only titles, times, names)", () => {
     const s = formatLines("mail", "Mail", Array.from({ length: 20 }, (_, i) => `Jonas waiting ${i} ${long}`));
     expect(s.lines).toHaveLength(10);
     expect(s.lines.every((l) => l.length <= 200)).toBe(true);
+  });
+
+  it("calendar: next 3 events with local times and today's free slots, no notes or attendees", () => {
+    const ev = (h: number, title: string) => ({
+      title,
+      start: new Date(`2026-12-08T${String(h).padStart(2, "0")}:00:00Z`),
+      end: new Date(`2026-12-08T${String(h + 1).padStart(2, "0")}:00:00Z`),
+      allDay: false,
+      location: h === 14 ? "Office" : null,
+    });
+    const s = formatCalendar({ next: [ev(14, "Investor call"), ev(15, "1:1"), ev(16, "Gym"), ev(17, "Dinner")], freeToday: [{ start: new Date("2026-12-08T17:00:00Z"), end: new Date("2026-12-08T18:00:00Z") }] }, ctx);
+    expect(s.category).toBe("calendar");
+    expect(s.lines).toHaveLength(4);
+    expect(s.lines[0]).toBe("Investor call: Tue 15:00–16:00 at Office");
+    expect(s.lines[3]).toBe("Free today: 18:00–19:00.");
+    expect(formatCalendar({ next: [], freeToday: [] }, ctx).lines).toEqual(["No upcoming events.", "No free slot of 30 min or more left today."]);
+  });
+
+  it("reminders: overdue and later today, titles and times only", () => {
+    const s = formatReminders({ overdue: [{ title: "Pay invoice", dueAt: new Date("2026-12-08T08:00:00Z") }], dueToday: [] }, ctx);
+    expect(s.lines).toEqual(["Overdue (1): Pay invoice (Tue 09:00)", "Nothing else due today."]);
+  });
+
+  it("notes: only titles, never bodies", () => {
+    const s = formatNotes({ pinned: ["Ideas"], recent: [`Board prep ${long}`], editedToday: 2 });
+    expect(s.lines[0]).toBe("Pinned notes: Ideas.");
+    expect(s.lines[1].length).toBeLessThan(90);
+    expect(s.lines[2]).toBe("2 notes edited today.");
   });
 
   it("renders sections as compact text", () => {

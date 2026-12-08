@@ -46,6 +46,8 @@ export interface Storage {
 }
 
 const DEFAULT_CREDENTIAL = "rustfsadmin";
+/** Well-known values: RustFS defaults and the local dev compose fallbacks. Refused in production. */
+const KNOWN_CREDENTIALS = new Set([DEFAULT_CREDENTIAL, "houston", "houston-secret", "minioadmin"]);
 
 export function storageConfig() {
   // Scripts and the worker run outside Next.js, which normally loads .env.
@@ -69,6 +71,10 @@ export function assertSafeCredentials() {
   if (!c.accessKeyId || !c.secretAccessKey) throw new Error("S3_ACCESS_KEY / S3_SECRET_KEY are not set.");
   if (c.accessKeyId === DEFAULT_CREDENTIAL || c.secretAccessKey === DEFAULT_CREDENTIAL)
     throw new Error("RustFS uses the default credentials (rustfsadmin). Set S3_ACCESS_KEY / S3_SECRET_KEY to generated values.");
+  if (process.env.NODE_ENV === "production" && (KNOWN_CREDENTIALS.has(c.accessKeyId) || KNOWN_CREDENTIALS.has(c.secretAccessKey)))
+    throw new Error(
+      "RustFS uses well-known credentials. Set S3_ACCESS_KEY / S3_SECRET_KEY (Coolify: SERVICE_USER_RUSTFS / SERVICE_PASSWORD_RUSTFS).",
+    );
 }
 
 class S3Storage implements Storage {

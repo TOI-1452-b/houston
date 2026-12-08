@@ -3,7 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { mcpCalls, mcpTokens } from "@/db/schema";
+import { activity, mcpCalls, mcpTokens } from "@/db/schema";
 import { sha256, randomToken } from "@/lib/crypto";
 import { getActiveModules } from "@/server/dashboard";
 import { TOOL_GROUPS } from "./registry";
@@ -11,13 +11,15 @@ import {
   collectSecretValues,
   rateLimit,
   RATE_LIMIT_PER_MINUTE,
+  RefError,
+  absolutizeLinks,
   redact,
   scrubSecrets,
   shortError,
   summarizeArgs,
   toolPolicyViolation,
 } from "./guardrails";
-import type { ToolDef } from "./types";
+import type { ToolDef, ToolResult } from "./types";
 import { registerReadingResources } from "./tools/reading-resources";
 
 const appUrl = () => (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
@@ -35,7 +37,10 @@ export async function exposedTools(): Promise<{ module: string; tool: ToolDef }[
         console.warn(`[mcp] not exposing ${t.name}: ${why}`);
         continue;
       }
-      if (seen.has(t.name)) continue;
+      if (seen.has(t.name)) {
+        console.warn(`[mcp] duplicate tool name ${t.name} in module ${g.module}; only the first one is exposed`);
+        continue;
+      }
       seen.add(t.name);
       out.push({ module: g.module, tool: t });
     }
@@ -72,8 +77,8 @@ export type ToolCallOutcome = { payload: Record<string, unknown>; isError: boole
  */
 export async function runTool(t: ToolDef, args: Record<string, unknown>): Promise<ToolCallOutcome> {
   const secrets = await collectSecretValues();
-  const finish = async (payload: Record<string, unknown>, status: "ok" | "error" | "denied") => {
-    await log(t.name, args, status, secrets);
+  const finish = async (payload: Record<string, unknown>, status: "ok" | "error" | "denied", usage?: ToolResult["usage"]) => {
+    await log(t.name, args, status, secrets, usage);
     const clean = JSON.parse(scrubSecrets(JSON.stringify(payload), secrets)) as Record<string, unknown>;
     return { payload: clean, isError: status !== "ok" };
   };
@@ -88,16 +93,18 @@ export async function runTool(t: ToolDef, args: Record<string, unknown>): Promis
       try {
         const p = await t.preview(args as never);
         if (p.error) return finish({ error: p.error }, "error");
-        preview = redact(p.data);
+        preview = absoluteLinks(redact(p.data));
         link = p.link;
       } catch (e) {
-        return finish({ error: shortError(e) }, "error");
+        return finish(errorPayload(e), "error");
       }
     }
+    const { confirm: _c, ...rest } = args;
+    void _c;
     return finish(
       {
         error: "Not deleted yet. Show the user what would be deleted, ask, then call again with confirm: true.",
-        wouldDelete: preview ?? "see arguments",
+        wouldDelete: preview ?? { arguments: redact(rest) },
         ...(link ? { link: absolute(link) } : {}),
       },
       "denied",
@@ -106,15 +113,28 @@ export async function runTool(t: ToolDef, args: Record<string, unknown>): Promis
 
   try {
     const res = await t.handler(args as never);
-    const payload: Record<string, unknown> = { ...(res.error ? { error: res.error } : {}), data: redact(res.data) };
+    const payload: Record<string, unknown> = { ...(res.error ? { error: res.error } : {}), data: absoluteLinks(redact(res.data)) };
     if (res.link) payload.link = absolute(res.link);
-    return finish(payload, res.error ? "error" : "ok");
+    if (!res.error && res.activity) await logActivity(scrubSecrets(res.activity, secrets));
+    return finish(payload, res.error ? "error" : "ok", res.usage);
   } catch (e) {
-    return finish({ error: shortError(e) }, "error");
+    return finish(errorPayload(e), "error");
   }
 }
 
+const errorPayload = (e: unknown): Record<string, unknown> =>
+  e instanceof RefError && e.candidates.length ? { error: shortError(e), data: { candidates: e.candidates } } : { error: shortError(e) };
+
 const absolute = (link: string) => (link.startsWith("http") ? link : `${appUrl()}${link}`);
+
+/** Makes every nested `link: "/..."` absolute, so list items carry their own deep link (VITA-107). */
+const absoluteLinks = (value: unknown) => absolutizeLinks(value, appUrl());
+
+async function logActivity(text: string) {
+  try {
+    await db.insert(activity).values({ text: text.slice(0, 300), actor: "claude_mcp" });
+  } catch {}
+}
 
 function register(server: McpServer, t: ToolDef) {
   server.registerTool(
@@ -135,9 +155,20 @@ function text(obj: unknown, isError = false) {
   return { content: [{ type: "text" as const, text: JSON.stringify(obj, null, 2) }], isError };
 }
 
-async function log(tool: string, args: unknown, status: "ok" | "error" | "denied", secrets: string[]) {
+async function log(
+  tool: string,
+  args: unknown,
+  status: "ok" | "error" | "denied",
+  secrets: string[],
+  usage?: ToolResult["usage"],
+) {
   try {
-    await db.insert(mcpCalls).values({ tool, argsSummary: summarizeArgs(args, secrets), resultStatus: status });
+    await db.insert(mcpCalls).values({
+      tool,
+      argsSummary: summarizeArgs(args, secrets),
+      resultStatus: status,
+      ...(usage ? { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, costUsd: usage.costUsd } : {}),
+    });
   } catch {}
 }
 

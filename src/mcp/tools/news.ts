@@ -35,10 +35,26 @@ import {
 } from "@/server/news/queries";
 import { rescoreRecent, scoringStatus, testUrgencySettings } from "@/server/news/scoring";
 import { modelId } from "@/server/news/scoring-core";
+import { db } from "@/db";
+import { projects } from "@/db/schema";
+import { requireRef } from "../guardrails";
 
 const category = z.enum(CATEGORIES);
 const tier = z.enum(["urgent", "important", "normal"]);
 const id = z.number().int().positive();
+/** ID or unique name (VITA-107). */
+const ref = (what: string) => z.union([z.number().int().positive(), z.string().min(1)]).describe(`${what} id or unique name`);
+
+async function ruleRef(r: number | string) {
+  return Number(requireRef(r, await listRules(), "rule").id);
+}
+async function sourceRef(r: number | string) {
+  return Number(requireRef(r, await listSources(), "source").id);
+}
+async function projectRef(r: number | string) {
+  const rows = await db.select({ id: projects.id, name: projects.name }).from(projects);
+  return Number(requireRef(r, rows, "project").id);
+}
 
 const item = (r: NewsRow) => ({
   id: r.id,
@@ -85,6 +101,47 @@ const ruleShape = z.object({
 });
 
 export const newsTools: ToolDef[] = [
+  /* ---------- VITA-103 core ---------- */
+  tool({
+    name: "get_urgent",
+    description: "What's urgent: items scored at or above the urgency threshold (last 48 h, not dismissed), each with score, tier, matched rule and reason. includeImportant adds the important tier.",
+    input: {
+      includeImportant: z.boolean().optional().describe("Also return important items (score ≥ 60). Default false."),
+      limit: z.number().int().min(1).max(50).optional().describe("Default 10"),
+    },
+    readOnly: true,
+    handler: async ({ includeImportant, limit }) => {
+      const n = limit ?? 10;
+      const urgent = (await getUrgent(n)).map(item);
+      const important = includeImportant
+        ? (await listNews({ tier: "important", since: new Date(Date.now() - 48 * 3600_000), limit: n })).items.filter((r) => !r.dismissed).map(item)
+        : undefined;
+      const { threshold } = await getUrgencySettings();
+      return { data: { threshold, urgent, ...(important ? { important } : {}) }, link: "/news" };
+    },
+  }),
+  tool({
+    name: "search_news",
+    description: "Search news items by text (title and summaries), optionally by category and date (since/until, ISO). For browsing the feed with tabs use list_news.",
+    input: {
+      query: z.string().min(1),
+      category: category.optional(),
+      since: z.string().optional().describe("ISO date, e.g. 2026-12-01"),
+      until: z.string().optional().describe("ISO date (inclusive day)"),
+      limit: z.number().int().min(1).max(50).optional().describe("Default 20"),
+    },
+    readOnly: true,
+    handler: async ({ query, category, since, until, limit }) => {
+      const from = since ? new Date(since) : undefined;
+      const to = until ? new Date(until.length === 10 ? `${until}T23:59:59` : until) : undefined;
+      if ((from && isNaN(from.getTime())) || (to && isNaN(to.getTime()))) return { error: "since/until must be ISO dates like 2026-12-08" };
+      const n = limit ?? 20;
+      const page = await listNews({ query, category, since: from, limit: to ? 100 : n });
+      const rows = (to ? page.items.filter((r) => r.publishedAt <= to) : page.items).slice(0, n);
+      return { data: { items: rows.map(item), count: rows.length }, link: "/news" };
+    },
+  }),
+
   /* ---------- VITA-108: News & urgent ---------- */
   tool({
     name: "get_news_stats",
@@ -111,7 +168,7 @@ export const newsTools: ToolDef[] = [
     input: {
       category: category.optional(),
       tier: tier.optional(),
-      sourceId: id.optional(),
+      sourceId: ref("Source").optional(),
       since: z.string().optional().describe("ISO date/time, e.g. 2026-12-08"),
       query: z.string().optional(),
       urgentOnly: z.boolean().optional().describe("Only the Urgent card (above threshold, not dismissed, last 48 h)"),
@@ -123,7 +180,8 @@ export const newsTools: ToolDef[] = [
       if (a.urgentOnly) return { data: { items: (await getUrgent(a.limit ?? 20)).map(item), nextCursor: null }, link: "/news" };
       const since = a.since ? new Date(a.since) : undefined;
       if (since && isNaN(since.getTime())) return { error: "since is not a valid date" };
-      const page = await listNews({ ...a, since, limit: a.limit ?? 20 });
+      const sourceId = a.sourceId !== undefined ? await sourceRef(a.sourceId) : undefined;
+      const page = await listNews({ ...a, sourceId, since, limit: a.limit ?? 20 });
       return { data: { items: page.items.map(item), nextCursor: page.nextCursor }, link: "/news" };
     },
   }),
@@ -168,11 +226,12 @@ export const newsTools: ToolDef[] = [
       'Make task button: creates a task from a news item, linked back to it, in a project (omit projectId for the inbox). Logs activity "Task created from news by Claude · MCP".',
     input: {
       id: id.describe("News item id"),
-      projectId: id.optional(),
+      projectId: ref("Project").optional().describe('Project id or unique name, e.g. "TT Combinator"; omit for the inbox'),
       title: z.string().optional().describe("Defaults to the headline"),
     },
     handler: async ({ id, projectId, title }) => {
-      const task = await makeTaskFromNews(id, { projectId: projectId ?? null, title, actor: "claude_mcp" });
+      const pid = projectId !== undefined ? await projectRef(projectId) : null;
+      const task = await makeTaskFromNews(id, { projectId: pid, title, actor: "claude_mcp" });
       return {
         data: { taskId: task.id, title: task.title, projectId: task.projectId, priority: task.priority, linkedItemId: id },
         link: task.projectId ? `/projects/${task.projectId}` : "/projects",
@@ -185,14 +244,15 @@ export const newsTools: ToolDef[] = [
     input: { id },
     handler: async ({ id }) => {
       const r = await saveNewsToReading(id);
-      return { data: r, link: "/reading" };
+      return { data: r, link: r.link };
     },
   }),
   tool({
     name: "refresh_feeds",
     description: "Fetch all active sources now (or one with sourceId), ignoring their interval. New items are scored by the worker within a minute.",
-    input: { sourceId: id.optional() },
-    handler: async ({ sourceId }) => {
+    input: { sourceId: ref("Source").optional() },
+    handler: async ({ sourceId: sref }) => {
+      const sourceId = sref !== undefined ? await sourceRef(sref) : undefined;
       const results = await ingestDue(sourceId ? { sourceIds: [sourceId] } : { force: true });
       const names = new Map((await listSources()).map((s) => [s.id, s.name]));
       return {
@@ -226,7 +286,11 @@ export const newsTools: ToolDef[] = [
       model: z.enum(["haiku", "sonnet"]).optional(),
       notifyMode: z.enum(NOTIFY_MODES).optional(),
     },
-    handler: async (a) => ({ data: await updateUrgencySettings(a), link: "/assistant#urgency" }),
+    handler: async (a) => ({
+      data: await updateUrgencySettings(a),
+      link: "/assistant#urgency",
+      activity: `Urgency settings changed by Claude · MCP: ${Object.keys(a).filter((k) => a[k as keyof typeof a] !== undefined).join(", ") || "nothing"}`,
+    }),
   }),
   tool({
     name: "list_urgency_rules",
@@ -244,41 +308,60 @@ export const newsTools: ToolDef[] = [
       weight: z.number().min(0.1).max(5).optional().describe("Default 1"),
       active: z.boolean().optional(),
     },
-    handler: async (a) => ({ data: ruleOut(await addRule(a)), link: "/assistant#urgency" }),
+    handler: async (a) => {
+      const r = await addRule(a);
+      return { data: ruleOut(r), link: "/assistant#urgency", activity: `Urgency rule added by Claude · MCP: ${r.name}` };
+    },
   }),
   tool({
     name: "update_urgency_rule",
     description: "Edit a rule's name, match terms or weight.",
     input: {
-      id,
+      id: ref("Rule"),
       name: z.string().min(1).optional(),
       matchTerms: z.union([z.string(), z.array(z.string())]).optional(),
       weight: z.number().min(0.1).max(5).optional(),
     },
-    handler: async ({ id, ...p }) => {
+    handler: async ({ id: rref, ...p }) => {
+      const id = await ruleRef(rref);
       const r = await updateRule(id, p);
-      return r ? { data: ruleOut(r), link: "/assistant#urgency" } : { error: `Rule ${id} not found` };
+      return r
+        ? { data: ruleOut(r), link: "/assistant#urgency", activity: `Urgency rule changed by Claude · MCP: ${r.name}` }
+        : { error: `Rule ${id} not found` };
     },
   }),
   tool({
     name: "toggle_urgency_rule",
     description: "Turn a rule on or off (omit active to flip it).",
-    input: { id, active: z.boolean().optional() },
-    handler: async ({ id, active }) => {
+    input: { id: ref("Rule"), active: z.boolean().optional() },
+    handler: async ({ id: rref, active }) => {
+      const id = await ruleRef(rref);
       const cur = (await listRules()).find((r) => r.id === id);
       if (!cur) return { error: `Rule ${id} not found` };
       const r = await updateRule(id, { active: active ?? !cur.active });
-      return { data: ruleOut(r!), link: "/assistant#urgency" };
+      return {
+        data: ruleOut(r!),
+        link: "/assistant#urgency",
+        activity: `Urgency rule turned ${r!.active ? "on" : "off"} by Claude · MCP: ${r!.name}`,
+      };
     },
   }),
   tool({
     name: "delete_urgency_rule",
     description: "Delete a rule. Needs confirm: true.",
-    input: { id },
+    input: { id: ref("Rule") },
     destructive: true,
-    handler: async ({ id }) => {
+    preview: async ({ id: rref }) => {
+      const id = await ruleRef(rref);
+      const r = (await listRules()).find((x) => x.id === id)!;
+      return { data: { rule: ruleOut(r) }, link: "/assistant#urgency" };
+    },
+    handler: async ({ id: rref }) => {
+      const id = await ruleRef(rref);
       const r = await deleteRule(id);
-      return r ? { data: { deleted: ruleOut(r) }, link: "/assistant#urgency" } : { error: `Rule ${id} not found` };
+      return r
+        ? { data: { deleted: ruleOut(r) }, link: "/assistant#urgency", activity: `Urgency rule deleted by Claude · MCP: ${r.name}` }
+        : { error: `Rule ${id} not found` };
     },
   }),
   tool({
@@ -308,7 +391,11 @@ export const newsTools: ToolDef[] = [
     name: "rescore_news",
     description: "Re-score the last 24 h with the saved settings and store the result (dismissed items stay dismissed).",
     input: { hours: z.number().int().min(1).max(72).optional() },
-    handler: async ({ hours }) => ({ data: await rescoreRecent(hours ?? 24), link: "/news" }),
+    handler: async ({ hours }) => ({
+      data: await rescoreRecent(hours ?? 24),
+      link: "/news",
+      activity: `News re-scored by Claude · MCP (last ${hours ?? 24} h)`,
+    }),
   }),
   tool({
     name: "list_sources",
@@ -328,41 +415,59 @@ export const newsTools: ToolDef[] = [
     },
     handler: async (a) => {
       const r = await addSource(a);
-      return { data: { source: source(r.source), check: r.check }, link: "/assistant#sources" };
+      return {
+        data: { source: source(r.source), check: r.check },
+        link: "/assistant#sources",
+        activity: `Source added by Claude · MCP: ${r.source.name}`,
+      };
     },
   }),
   tool({
     name: "update_source",
     description: "Edit a source's name, URL (re-validated), category or interval.",
     input: {
-      id,
+      id: ref("Source"),
       name: z.string().optional(),
       url: z.string().url().optional(),
       category: category.optional(),
       fetchIntervalMinutes: z.number().int().min(5).max(10080).optional(),
     },
-    handler: async ({ id, ...p }) => {
+    handler: async ({ id: sref, ...p }) => {
+      const id = await sourceRef(sref);
       const r = await updateSource(id, p);
-      return r ? { data: source(r), link: "/assistant#sources" } : { error: `Source ${id} not found` };
+      return r
+        ? { data: source(r), link: "/assistant#sources", activity: `Source changed by Claude · MCP: ${r.name}` }
+        : { error: `Source ${id} not found` };
     },
   }),
   tool({
     name: "pause_source",
     description: "Pause or resume a source (paused = not fetched). Defaults to pause.",
-    input: { id, paused: z.boolean().optional() },
-    handler: async ({ id, paused }) => {
+    input: { id: ref("Source"), paused: z.boolean().optional() },
+    handler: async ({ id: sref, paused }) => {
+      const id = await sourceRef(sref);
       const r = await updateSource(id, { active: !(paused ?? true) });
-      return r ? { data: source(r), link: "/assistant#sources" } : { error: `Source ${id} not found` };
+      return r
+        ? { data: source(r), link: "/assistant#sources", activity: `Source ${r.active ? "resumed" : "paused"} by Claude · MCP: ${r.name}` }
+        : { error: `Source ${id} not found` };
     },
   }),
   tool({
     name: "delete_source",
     description: "Delete a source and its stored items. Needs confirm: true.",
-    input: { id },
+    input: { id: ref("Source") },
     destructive: true,
-    handler: async ({ id }) => {
+    preview: async ({ id: sref }) => {
+      const id = await sourceRef(sref);
+      const s = (await listSources()).find((x) => x.id === id)!;
+      return { data: { source: source(s), alsoDeletes: "items that only this source carried" }, link: "/assistant#sources" };
+    },
+    handler: async ({ id: sref }) => {
+      const id = await sourceRef(sref);
       const r = await deleteSource(id);
-      return r ? { data: { deleted: source(r) }, link: "/assistant#sources" } : { error: `Source ${id} not found` };
+      return r
+        ? { data: { deleted: source(r) }, link: "/assistant#sources", activity: `Source deleted by Claude · MCP: ${r.name}` }
+        : { error: `Source ${id} not found` };
     },
   }),
 ];

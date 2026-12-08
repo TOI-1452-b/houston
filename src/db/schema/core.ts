@@ -1,5 +1,5 @@
 // Cross-module tables: settings, dashboard layout, MCP call log, app state.
-import { integer, jsonb, pgTable, serial, text, timestamp, index, boolean } from "drizzle-orm/pg-core";
+import { integer, jsonb, pgTable, serial, text, timestamp, index, boolean, doublePrecision } from "drizzle-orm/pg-core";
 
 /** Key/value settings. `secret` values are encrypted with ENCRYPTION_KEY (see src/lib/crypto.ts). */
 export const settings = pgTable("settings", {
@@ -32,6 +32,10 @@ export const mcpCalls = pgTable(
     tool: text("tool").notNull(),
     argsSummary: text("args_summary"),
     resultStatus: text("result_status").notNull(), // ok | error | denied
+    /** Anthropic usage of the call (e.g. summarize_file, VITA-116); null when the tool used no model. */
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+    costUsd: doublePrecision("cost_usd"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [index("mcp_calls_created_idx").on(t.createdAt)],

@@ -5,8 +5,8 @@ import { pdfjs, type PdfDoc } from "./pdf";
 import { getAnthropic, HAIKU, textOf } from "./anthropic";
 import { autoCoverSpec, SHAPES } from "./cover-spec";
 
-export const COVER_W = 320;
-export const COVER_H = 480; // 2:3
+export const COVER_W = 240; // VITA-102: ~240 px wide
+export const COVER_H = 360; // 2:3
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 

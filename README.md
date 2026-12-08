@@ -33,6 +33,24 @@ Redeploy (or pull a newer image). Migrations run automatically on start, then th
 docker compose exec postgres pg_dump -U "$SERVICE_USER_POSTGRES" houston > houston-$(date +%F).sql
 ```
 
+PDFs, covers, extracted page text and summaries live in RustFS (volume `rustfsdata`), not in Postgres. Back it up together with the database (in Coolify: add the volume to *Backups*), or by hand:
+
+```bash
+docker run --rm --volumes-from "$(docker compose ps -q rustfs)" -v "$PWD":/backup alpine tar czf /backup/rustfs-$(date +%F).tgz -C /data .
+```
+
+Restore: stop the stack, then unpack into the volume and start again (restore the matching Postgres dump too, since book rows point at these files):
+
+```bash
+docker compose stop web worker rustfs
+docker run --rm --volumes-from "$(docker compose ps -aq rustfs)" -v "$PWD":/backup alpine sh -c "rm -rf /data/* && tar xzf /backup/rustfs-2026-01-01.tgz -C /data"
+docker compose start rustfs web worker
+```
+
+RustFS has no published port and its console is off; only `web` and `worker` reach it at `http://rustfs:9000`. The app refuses to start with well-known credentials (`rustfsadmin`, the dev fallbacks) and creates the bucket on boot.
+
+**Other S3 storage (optional):** storage is plain S3, so you can use AWS S3, Cloudflare R2 or MinIO instead by overriding four variables on `web` and `worker`: `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET` (plus `S3_REGION` if not `us-east-1`; path-style addressing is used). The `rustfs` service can then be removed.
+
 ### Lost password
 
 - With email access: *Forgot password?* on the login page sends a reset link (valid 1 hour, works once).

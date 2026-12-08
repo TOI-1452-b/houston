@@ -73,7 +73,7 @@ function hashFor(book: Book, req: SummaryRequest, from: number, to: number) {
 }
 
 export type SummarizeOutcome =
-  | { status: "done"; cached: boolean; result: SummaryResult }
+  | { status: "done"; cached: boolean; result: SummaryResult; jobId?: number; bookId?: number }
   | { status: "running"; jobId: number; doneChunks: number; totalChunks: number }
   | { status: "no_key"; outline: unknown; firstChunk: string; pages: [number, number]; instructions: string }
   | { status: "unavailable"; message: string };
@@ -228,6 +228,19 @@ async function runJob(
   }
 }
 
+/**
+ * Returns the job's Anthropic usage exactly once (the first caller wins), for the mcp_calls log.
+ * Later calls (polling, cache hits) get null.
+ */
+export async function claimJobUsage(jobId: number): Promise<{ inputTokens: number; outputTokens: number; costUsd: number } | null> {
+  const [row] = await db
+    .update(summaryJobs)
+    .set({ usageLogged: true })
+    .where(and(eq(summaryJobs.id, jobId), eq(summaryJobs.status, "done"), eq(summaryJobs.usageLogged, false)))
+    .returning({ inputTokens: summaryJobs.inputTokens, outputTokens: summaryJobs.outputTokens, costUsd: summaryJobs.costUsd });
+  return row ? { inputTokens: row.inputTokens, outputTokens: row.outputTokens, costUsd: Math.round(row.costUsd * 10000) / 10000 } : null;
+}
+
 const sqlInc = () => sql`${summaryJobs.doneChunks} + 1`;
 
 export async function summaryStatus(jobId: number): Promise<SummarizeOutcome | { status: "failed"; error: string }> {
@@ -236,7 +249,7 @@ export async function summaryStatus(jobId: number): Promise<SummarizeOutcome | {
   if (job.status === "failed") return { status: "failed", error: job.error ?? "unknown error" };
   if (job.status === "done") {
     const buf = await storage().getBuffer(bookKeys.summary(job.bookId, job.hash));
-    if (buf) return { status: "done", cached: false, result: JSON.parse(buf.toString("utf8")) };
+    if (buf) return { status: "done", cached: false, result: JSON.parse(buf.toString("utf8")), jobId: job.id, bookId: job.bookId };
   }
   return { status: "running", jobId: job.id, doneChunks: job.doneChunks, totalChunks: job.totalChunks };
 }
