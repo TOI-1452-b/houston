@@ -57,11 +57,13 @@ async function loadOverviewNumbers(): Promise<OverviewNumbers> {
     last_call as (select tool, created_at from mcp_calls order by created_at desc limit 1)
     select
       (select array_agg(distinct widget) from dashboard_widgets) as active,
-      (select count(*)::int from item_scores s where s.tier = 'urgent' and s.dismissed_at is null
-         and s.created_at > now() - interval '48 hours') as news_urgent,
+      (select count(*)::int from item_scores s join items i on i.id = s.item_id
+         where s.tier = 'urgent' and s.dismissed_at is null
+         and coalesce(i.published_at, i.created_at) > now() - interval '48 hours') as news_urgent,
       (select count(*)::int from items i, t where (i.created_at at time zone 'UTC' at time zone t.z)::date = t.today) as news_new,
-      (select count(*)::int from item_scores s, t where s.tier = 'important' and s.dismissed_at is null
-         and (s.created_at at time zone 'UTC' at time zone t.z)::date = t.today) as news_important,
+      (select count(*)::int from item_scores s join items i on i.id = s.item_id
+         where s.tier = 'important'
+         and coalesce(i.published_at, i.created_at) > now() - interval '48 hours') as news_important,
       (select count(*)::int from tasks k, t where k.status <> 'done' and (k.due_at at time zone t.z)::date = t.today) as due_today,
       (select count(*)::int from tasks k, t where k.status <> 'done' and (k.due_at at time zone t.z)::date < t.today) as overdue,
       (select count(*)::int from tasks k where k.status <> 'done') as open,

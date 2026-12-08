@@ -1,21 +1,24 @@
 // Task/project/news notifications (VITA-117). Reads tasks, projects and news read-only;
-// the only write is `completeTask` for the signed "Mark done" link and Telegram "Done".
-// TODO(integration): switch completeTask to the Projects service once it exists.
-import { and, desc, eq, gt, gte, inArray, isNotNull, lt, lte, ne, sql } from "drizzle-orm";
+// the only write is `completeTask` for the signed "Mark done" link and Telegram "Done",
+// which goes through the Projects service.
+import { and, desc, eq, gt, gte, inArray, isNotNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { activity, itemScores, items, projects, tasks, urgencySettings } from "@/db/schema";
+import { itemScores, items, milestones, projects, tasks, urgencySettings } from "@/db/schema";
 import { getSetting, setSetting } from "@/lib/settings";
 import { fmtTime, inQuietHours, parseHHMM, startOfLocalDay, zonedParts, fmtDateInput } from "@/server/reminders/lib/time";
 import { notify } from "./index";
+import { completeTask as completeTaskInService } from "@/server/projects/service";
 import { getPrefs, getTimeZone } from "./prefs";
 
+/**
+ * Signed "Mark done" link and Telegram "Done": goes through the Projects service so positions,
+ * completed_at, project status and the activity log (actor System) behave like a board move.
+ */
 export async function completeTask(id: number): Promise<"done" | "already" | "missing"> {
-  const [t] = await db.select({ id: tasks.id, status: tasks.status, title: tasks.title, projectId: tasks.projectId }).from(tasks).where(eq(tasks.id, id));
+  const [t] = await db.select({ id: tasks.id, status: tasks.status }).from(tasks).where(eq(tasks.id, id));
   if (!t) return "missing";
   if (t.status === "done") return "already";
-  const now = new Date();
-  await db.update(tasks).set({ status: "done", completedAt: now, updatedAt: now, updatedBy: "system" }).where(eq(tasks.id, id));
-  if (t.projectId) await db.insert(activity).values({ projectId: t.projectId, text: `Task "${t.title}" marked done from a notification`, actor: "system" });
+  await completeTaskInService(id, { actor: "system" });
   return "done";
 }
 
@@ -86,15 +89,27 @@ export async function runTaskNotifications(now = new Date()) {
     }
     if (prefs.matrix.overdue !== "off") {
       const late = await db
-        .select({ id: tasks.id, title: tasks.title, dueAt: tasks.dueAt, projectId: tasks.projectId })
+        .select({ id: tasks.id, title: tasks.title, dueAt: tasks.dueAt, dueHasTime: tasks.dueHasTime, projectId: tasks.projectId })
         .from(tasks)
-        .where(and(open, eq(tasks.dueHasTime, true), lte(tasks.dueAt, now), gte(tasks.dueAt, new Date(now.getTime() - 15 * 60000))));
+        .where(
+          and(
+            open,
+            or(
+              // Timed tasks: once, when the due time passes (2 h look-back survives short worker outages;
+              // the key makes it once).
+              and(eq(tasks.dueHasTime, true), lte(tasks.dueAt, now), gte(tasks.dueAt, new Date(now.getTime() - 2 * 3600_000))),
+              // Date-only tasks: once, the day after the due date.
+              and(eq(tasks.dueHasTime, false), gte(tasks.dueAt, startOfLocalDay(now, tz, -1)), lt(tasks.dueAt, startOfLocalDay(now, tz))),
+            ),
+          ),
+        );
       for (const t of late) {
+        const timed = t.dueHasTime;
         await notify({
           type: "overdue",
           key: `overdue:${t.id}:${t.dueAt!.toISOString()}`,
           title: t.title,
-          body: `Was due at ${fmtTime(t.dueAt!, tz)}`,
+          body: timed ? `Was due at ${fmtTime(t.dueAt!, tz)}` : "Was due yesterday",
           shortText: "A task is overdue",
           link: taskLink(t),
           taskId: t.id,
@@ -104,6 +119,42 @@ export async function runTaskNotifications(now = new Date()) {
         });
       }
     }
+  }
+
+  // Reminders set on a task or milestone in the detail panel / MCP (VITA-99). Channel = the
+  // "Reminders" default; quiet hours hold them (notify). 6 h look-back, the key makes it once.
+  if (prefs.matrix.reminder !== "off") {
+    const since = new Date(now.getTime() - 6 * 3600_000);
+    const taskRem = await db
+      .select({ id: tasks.id, title: tasks.title, reminder: tasks.reminder, dueAt: tasks.dueAt, projectId: tasks.projectId })
+      .from(tasks)
+      .where(and(open, isNotNull(tasks.reminder), lte(tasks.reminder, now), gte(tasks.reminder, since)));
+    for (const t of taskRem)
+      await notify({
+        type: "reminder",
+        key: `task_reminder:${t.id}:${t.reminder!.toISOString()}`,
+        title: t.title,
+        body: t.dueAt ? `Task reminder · due ${fmtDateInput(t.dueAt, tz)}` : "Task reminder",
+        shortText: "Task reminder",
+        link: taskLink(t),
+        taskId: t.id,
+        projectId: t.projectId ?? undefined,
+        actions: [{ kind: "task", id: t.id }],
+      });
+    const msRem = await db
+      .select({ id: milestones.id, name: milestones.name, reminder: milestones.reminder, projectId: milestones.projectId })
+      .from(milestones)
+      .where(and(sql`${milestones.completedAt} is null`, isNotNull(milestones.reminder), lte(milestones.reminder, now), gte(milestones.reminder, since)));
+    for (const m of msRem)
+      await notify({
+        type: "reminder",
+        key: `milestone_reminder:${m.id}:${m.reminder!.toISOString()}`,
+        title: m.name,
+        body: "Milestone reminder",
+        shortText: "Milestone reminder",
+        link: `/projects/${m.projectId}?ms=${m.id}`,
+        projectId: m.projectId,
+      });
   }
 
   // Project at risk: notify when a project switches to at_risk.

@@ -12,7 +12,10 @@ import {
   weekRange,
   type TaskStatus,
 } from "@/server/projects/rules";
-import { createMilestoneAction, createTaskAction, moveTaskAction, setActivityOpenAction } from "@/app/(app)/projects/actions";
+import { createMilestoneAction, createTaskAction, loadActivityAction, moveTaskAction, setActivityOpenAction } from "@/app/(app)/projects/actions";
+import { ScrollArea } from "@/components/ui/layout";
+
+type ActivityRow = { id: number; text: string; createdAt: string; actorLabel: string };
 import { Board } from "./Board";
 import { MilestonePanel, TaskPanel } from "./DetailPanel";
 import { fmtShort } from "./format";
@@ -171,6 +174,17 @@ export function ProjectView({
   const selectedMs = selectedMilestoneId ? data.milestones.find((m) => m.id === selectedMilestoneId) : null;
   const msOptions = data.milestones.map((m) => ({ id: m.id, name: m.name }));
   const lastAct = data.activity[0];
+  const [moreActivity, setMoreActivity] = useState<{ forKey: string; rows: ActivityRow[] } | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  // Extra pages reset whenever the server sends a fresh list (new activity).
+  const activityKey = `${data.project.id}:${data.activityCount}:${data.activity[0]?.id ?? 0}`;
+  const activityRows: ActivityRow[] = moreActivity?.forKey === activityKey ? moreActivity.rows : data.activity;
+  const loadMoreActivity = async () => {
+    setLoadingMore(true);
+    const res = await loadActivityAction(data.project.id, activityRows.length + 50);
+    setLoadingMore(false);
+    if (res.ok) setMoreActivity({ forKey: activityKey, rows: res.data as unknown as ActivityRow[] });
+  };
 
   return (
     <div className="flex h-full min-h-0">
@@ -337,19 +351,26 @@ export function ProjectView({
             <span className="text-muted font-mono text-[12px]">{activityOpen ? "Hide ▴" : "Show ▾"}</span>
           </button>
           {activityOpen && (
-            <div id="project-activity" tabIndex={0} className="max-h-[220px] min-h-0 overflow-y-auto overscroll-contain" aria-label="Activity entries">
-              {data.activity.map((a) => (
-                <div key={a.id} className="flex gap-4 border-t border-[#1E1E1C] py-2.5">
-                  <span className="text-muted w-[110px] shrink-0 font-mono text-[11px]">{relDay(a.createdAt, prefs, today)}</span>
-                  <span className="flex-1 text-[13px]">{a.text}</span>
-                  <span className="lbl shrink-0">{a.actorLabel}</span>
-                </div>
-              ))}
-              {data.activityCount > data.activity.length && (
-                <span className="text-faint block border-t border-[#1E1E1C] py-2.5 font-mono text-[11px]">
-                  Showing the latest {data.activity.length}. Claude can read all via get_activity.
-                </span>
-              )}
+            <div id="project-activity">
+              <ScrollArea maxHeight={220} label="Activity entries">
+                {activityRows.map((a) => (
+                  <div key={a.id} className="flex gap-4 border-t border-[#1E1E1C] py-2.5">
+                    <span className="text-muted w-[110px] shrink-0 font-mono text-[11px]">{relDay(a.createdAt, prefs, today)}</span>
+                    <span className="flex-1 text-[13px]">{a.text}</span>
+                    <span className="lbl shrink-0">{a.actorLabel}</span>
+                  </div>
+                ))}
+                {data.activityCount > activityRows.length && (
+                  <button
+                    type="button"
+                    onClick={loadMoreActivity}
+                    disabled={loadingMore}
+                    className="text-muted hover:text-text block w-full cursor-pointer border-t border-[#1E1E1C] py-2.5 text-left font-mono text-[11px]"
+                  >
+                    {loadingMore ? "Loading…" : `Load more · ${data.activityCount - activityRows.length} older`}
+                  </button>
+                )}
+              </ScrollArea>
             </div>
           )}
         </section>

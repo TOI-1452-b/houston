@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { decide, devBypass, isPublicPath, safeNext } from "./rules";
+import { decide, devBypass, isBootstrapBlockedAuthPath, isPublicPath, safeNext } from "./rules";
 
 describe("decide", () => {
   it("keeps /mcp, /api/health and /api/auth outside session auth", () => {
@@ -60,5 +60,17 @@ describe("devBypass", () => {
     expect(devBypass()).toBe(false);
     vi.stubEnv("NODE_ENV", "development");
     expect(devBypass()).toBe(true);
+  });
+});
+
+describe("bootstrap and Better Auth endpoints", () => {
+  it("blocks account changes but keeps sign-in and verification open", () => {
+    expect(isBootstrapBlockedAuthPath("/api/auth/change-password")).toBe(true);
+    expect(isBootstrapBlockedAuthPath("/api/auth/two-factor/enable")).toBe(true);
+    expect(isBootstrapBlockedAuthPath("/api/auth/revoke-sessions")).toBe(true);
+    expect(isBootstrapBlockedAuthPath("/api/auth/sign-in/username")).toBe(false);
+    expect(isBootstrapBlockedAuthPath("/api/auth/email-otp/verify-email")).toBe(false);
+    expect(isBootstrapBlockedAuthPath("/api/auth/get-session")).toBe(false);
+    expect(isBootstrapBlockedAuthPath("/api/search")).toBe(false);
   });
 });

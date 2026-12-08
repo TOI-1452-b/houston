@@ -2,7 +2,7 @@
 
 A calm, private dashboard: projects & tasks, an AI-ranked news feed, PDF reading with goals, calendar, mail, notes and reminders, all reachable from Claude Desktop through an MCP server. Self-hosted, one owner, zero manual env vars on Coolify.
 
-<!-- Screenshot: docs/screenshot.png (overview, desktop) -->
+![Overview with sample data](docs/screenshot.jpg)
 
 ## Deploy on Coolify
 
@@ -71,6 +71,8 @@ pnpm setup:env         # writes .env with random secrets
 pnpm db:migrate && pnpm db:seed --sample
 pnpm dev               # http://localhost:3000   (and `pnpm worker` in a second terminal)
 ```
+
+Or run the whole stack in Docker: `docker compose up` (web on http://localhost:3000, worker, Postgres, RustFS).
 
 `DEV_AUTH_BYPASS=true` (default in `.env.example`) skips the login in development; it is ignored when `NODE_ENV=production`. Set it to `false` to work on login and setup. For email, a local SMTP catcher like Mailpit (`localhost:1025`, Custom SMTP) is enough. Contribution guide: [CONTRIBUTING.md](CONTRIBUTING.md).
 

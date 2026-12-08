@@ -28,5 +28,9 @@ export type WidgetDef = {
   switchesOn?: string;
   /** Heights in row units (160 px) the widget supports. Default [1]. */
   heights?: (1 | 2)[];
+  /** Lowest role that may add the widget. Single-owner app: always "owner" for now. */
+  minRole?: "owner";
+  /** One-line empty state shown when the module needs setup (e.g. "Connect your first mailbox"). */
+  emptyState?: string;
   component: (props: WidgetProps) => Promise<React.ReactNode> | React.ReactNode;
 };

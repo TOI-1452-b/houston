@@ -2,13 +2,17 @@
 // Pages get redirects, APIs get 401/403. Pages re-check in server code (requireOwner) as well.
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
-import { decide, devBypass, isPublicPath } from "@/server/auth/rules";
+import { decide, devBypass, isBootstrapBlockedAuthPath, isPublicPath } from "@/server/auth/rules";
 import { getViewer } from "@/server/auth/session";
 import { isSetupComplete } from "@/server/auth/state";
 
 export async function proxy(req: NextRequest) {
   if (devBypass()) return NextResponse.next();
   const { pathname, search } = req.nextUrl;
+  if (isBootstrapBlockedAuthPath(pathname) && getSessionCookie(req)) {
+    const { viewer } = await getViewer(req.headers);
+    if (viewer === "bootstrap") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   if (isPublicPath(pathname) && pathname !== "/login") return NextResponse.next();
 
   // Optimistic fast path: without a session cookie there is nothing to look up.

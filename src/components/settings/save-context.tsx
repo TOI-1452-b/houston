@@ -43,10 +43,23 @@ export function SettingsSaveProvider({ children }: { children: React.ReactNode }
         e.stopPropagation();
       }
     };
+    // Browser back/forward: keep a copy of the current entry (same Next router state) on top,
+    // so "back" first lands on it and we can ask before really leaving.
+    history.pushState({ ...(history.state ?? {}) }, "", location.href);
+    const onPop = () => {
+      if (confirm("You have unsaved changes. Leave without saving?")) {
+        window.removeEventListener("popstate", onPop);
+        history.back();
+      } else {
+        history.pushState({ ...(history.state ?? {}) }, "", location.href);
+      }
+    };
     window.addEventListener("beforeunload", beforeUnload);
+    window.addEventListener("popstate", onPop);
     document.addEventListener("click", onClick, true);
     return () => {
       window.removeEventListener("beforeunload", beforeUnload);
+      window.removeEventListener("popstate", onPop);
       document.removeEventListener("click", onClick, true);
     };
   }, [dirty]);

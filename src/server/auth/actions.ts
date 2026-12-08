@@ -128,6 +128,7 @@ export async function revokeSession(id: string): Promise<ActionResult> {
     const [row] = await db.select().from(sessionTable).where(eq(sessionTable.id, id));
     if (!row || row.userId !== s.user.id) return { ok: false, error: "Session not found." };
     await db.delete(sessionTable).where(eq(sessionTable.id, id));
+    await logSettingsChange(["signed out a session"]);
     revalidatePath("/settings");
     return { ok: true };
   });

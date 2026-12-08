@@ -18,7 +18,7 @@ async function NewsTile({ size }: WidgetProps) {
     <Tile href="/news" aria-label={`News & urgent: ${stats.urgent} urgent, ${stats.newToday} new today`}>
       <div className="flex items-center justify-between">
         <span className="lbl">News &amp; urgent</span>
-        {stats.urgent > 0 ? <Chip tone="accent">{stats.urgent} urgent</Chip> : <Chip tone="muted">nothing urgent</Chip>}
+        {stats.urgent > 0 ? <Chip tone="accent">{stats.urgent} urgent</Chip> : <Chip tone="ok">All clear</Chip>}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-6">
         <div className="flex flex-col gap-1.5">

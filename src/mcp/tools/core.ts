@@ -14,7 +14,7 @@ export const coreTools: ToolDef[] = [
   tool({
     name: "get_overview",
     description:
-      "Whole dashboard overview in one call: greeting, what needs Lenny, key numbers per active section, last 7 days. Start here.",
+      "Whole dashboard overview in one call: greeting, what needs the owner, key numbers per active section, last 7 days. Start here.",
     input: {},
     readOnly: true,
     handler: async () => ({ data: await getOverview(), link: "/" }),

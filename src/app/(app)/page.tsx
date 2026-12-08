@@ -50,9 +50,12 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const layout: LayoutEntry[] = dash[device];
 
   const now = new Date();
-  const dateLine = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: tz })
-    .format(now)
-    .replace(",", " ·");
+  // "Tuesday · 8 December" (en-GB has no comma after the weekday, so build it from parts).
+  const dateLine = (() => {
+    const parts = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: tz }).formatToParts(now);
+    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+    return `${get("weekday")} · ${get("day")} ${get("month")}`;
+  })();
   const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }).format(now);
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(now));
 

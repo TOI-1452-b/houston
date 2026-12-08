@@ -13,7 +13,7 @@
   --color-text: #edebe6;
   --color-text-soft: #d6d3cc;
   --color-muted: #9b9890;
-  --color-faint: #6e6d68;
+  --color-faint: #8a8882; /* 4.5:1 on card, inner and chip backgrounds (VITA-91) */
   --color-accent: #f08a6e;
   --color-ok: #8db8a9;
   --color-blue: #7fa6d9;
@@ -85,4 +85,35 @@ body {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Rendered markdown in detail panels (task / milestone description) */
+.md-body p,
+.md-body ul,
+.md-body ol,
+.md-body pre,
+.md-body blockquote {
+  margin: 0 0 0.5em;
+}
+.md-body > div > :last-child {
+  margin-bottom: 0;
+}
+.md-body ul,
+.md-body ol {
+  padding-left: 1.2em;
+}
+.md-body a {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+.md-body code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+.md-body h1,
+.md-body h2,
+.md-body h3 {
+  margin: 0 0 0.4em;
+  font-size: 1em;
+  font-weight: 500;
 }

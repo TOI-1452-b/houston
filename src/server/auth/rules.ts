@@ -24,6 +24,18 @@ export function isPublicPath(p: string): boolean {
   );
 }
 
+/**
+ * Better Auth endpoints the bootstrap `admin` must not use (VITA-114: it may only run /setup).
+ * Sign-in/out, session lookup and email verification stay open for the wizard.
+ */
+export function isBootstrapBlockedAuthPath(p: string): boolean {
+  if (!p.startsWith("/api/auth/")) return false;
+  const rest = p.slice("/api/auth/".length);
+  return /^(change-password|change-email|update-user|delete-user|set-password|two-factor|passkey|revoke-|list-sessions|link-social|unlink-account|list-accounts)/.test(
+    rest,
+  );
+}
+
 const isApi = (p: string) => p.startsWith("/api/");
 const isSetup = (p: string) => p === "/setup" || p.startsWith("/setup/");
 

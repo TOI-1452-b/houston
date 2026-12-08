@@ -32,10 +32,11 @@ export function DueTodayList({ rows }: { rows: DueRow[] }) {
       setDone({ id: row.id, done: value });
       const res = await completeTaskAction(row.id, value);
       if (!res.ok) return toast({ text: res.error, tone: "error" });
+      const prev = res.data.prev ?? undefined;
       if (value)
         toast({
           text: `"${row.title}" done`,
-          action: { label: "Undo", onClick: () => start(async () => void (await completeTaskAction(row.id, false))) },
+          action: { label: "Undo", onClick: () => start(async () => void (await completeTaskAction(row.id, false, prev))) },
         });
     });
 

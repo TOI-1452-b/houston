@@ -239,13 +239,17 @@ export async function archiveProject(id: number, archived: boolean, ctx: Ctx) {
   });
 }
 
-/** Deletes a project with its milestones, tasks and activity. */
-export async function deleteProject(id: number) {
+/**
+ * Deletes a project with its milestones, tasks and activity. One global activity line
+ * (no project id, so it survives the cascade) records who deleted it.
+ */
+export async function deleteProject(id: number, ctx: Ctx = { actor: "user" }) {
   return db.transaction(async (tx) => {
     const [cur] = await tx.select().from(projects).where(eq(projects.id, id));
     if (!cur) throw new NotFoundError(`Project not found: ${id}`);
     await tx.delete(tasks).where(eq(tasks.projectId, id));
     await tx.delete(projects).where(eq(projects.id, id));
+    await log(tx, ctx, { projectId: null, entity: "project", text: `Project "${cur.name}" deleted` });
     return { id, name: cur.name };
   });
 }

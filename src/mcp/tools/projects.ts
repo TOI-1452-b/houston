@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import * as svc from "@/server/projects";
 import { db } from "@/db";
 import { milestones, taskChecklistItems, tasks } from "@/db/schema";
+import { notify, processQueue } from "@/server/notify";
 import type { ToolDef } from "../types";
 
 const ctx = { actor: "claude_mcp" as const };
@@ -204,7 +205,7 @@ export const projectsTools: ToolDef[] = [
         link: `/projects/${id}`,
       };
     },
-    handler: async (a) => ({ data: { deleted: await svc.deleteProject(await svc.resolveProjectId(a.project)) }, link: "/projects" }),
+    handler: async (a) => ({ data: { deleted: await svc.deleteProject(await svc.resolveProjectId(a.project), ctx) }, link: "/projects" }),
   }),
 
   /* ---- milestones ---- */
@@ -504,6 +505,32 @@ export const projectsTools: ToolDef[] = [
         })),
         link: projectId ? `/projects/${projectId}` : undefined,
       };
+    },
+  }),
+  t({
+    // VITA-117: "send me a message right now". Scheduled "remind me" requests use the Reminders tools.
+    name: "notify_me",
+    description:
+      "Send the owner a message right now (task notifications channel setup: mail, WhatsApp via CallMeBot or Telegram). " +
+      "Without `channel` it goes by mail. For something later (\"remind me at 9\"), create a reminder instead.",
+    input: {
+      text: z.string().min(1).max(1000).describe("Message text"),
+      channel: z.enum(["mail", "whatsapp", "telegram"]).optional().describe("Defaults to mail; falls back to mail if the channel is not set up"),
+      link: z.string().optional().describe('Optional deep link, e.g. "/projects/3"'),
+    },
+    handler: async ({ text, channel, link }) => {
+      const r = await notify({
+        type: "message",
+        title: text.length > 80 ? `${text.slice(0, 77)}…` : text,
+        body: text,
+        shortText: text,
+        link,
+        channel,
+        urgent: true,
+      });
+      if (!r.queued.length) return { error: r.skipped ?? "Nothing was sent." };
+      await processQueue(new Date());
+      return { data: { sent: true, channel: r.queued[0].channel }, link: "/settings#notifications" };
     },
   }),
 ];

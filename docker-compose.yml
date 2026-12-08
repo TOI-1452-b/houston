@@ -15,6 +15,7 @@ services:
       - S3_SECRET_KEY=${SERVICE_PASSWORD_RUSTFS:-houston-secret}
       - S3_BUCKET=houston
       - PROTON_BRIDGE_HOST=proton-bridge
+      - SCORING_DAILY_LIMIT=${SCORING_DAILY_LIMIT:-500}
     depends_on:
       postgres:
         condition: service_healthy
@@ -37,6 +38,7 @@ services:
       - S3_SECRET_KEY=${SERVICE_PASSWORD_RUSTFS:-houston-secret}
       - S3_BUCKET=houston
       - PROTON_BRIDGE_HOST=proton-bridge
+      - SCORING_DAILY_LIMIT=${SCORING_DAILY_LIMIT:-500}
     depends_on:
       postgres:
         condition: service_healthy
