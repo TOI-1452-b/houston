@@ -19,8 +19,9 @@ export function ClampText({
     <As
       title={text}
       className={cn(
-        "block min-w-0 break-words",
-        lines === 1 ? "truncate" : lines === 2 ? "line-clamp-2" : "line-clamp-3",
+        // No "block" next to line-clamp: it would override the -webkit-box display and stop the clamp.
+        "min-w-0 break-words",
+        lines === 1 ? "block truncate" : lines === 2 ? "line-clamp-2" : "line-clamp-3",
         className,
       )}
     >
