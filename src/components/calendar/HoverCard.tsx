@@ -53,14 +53,14 @@ export function HoverCard({ occ, anchor, calendars, tz, onEnter, onLeave }: { oc
       </span>
       <div className="flex flex-wrap gap-1.5">
         {sources.map((c) => (
-          <span key={c.id} className="bg-chip inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-mono text-[10px] text-[#C9C6BE]">
+          <span key={c.id} className="bg-chip inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] text-[#C9C6BE]">
             <span className="h-2 w-2 rounded-[2px]" style={{ background: c.color }} />
             {c.fullName}
             {!c.canWrite && <Lock />}
           </span>
         ))}
-        {occ.conflictWith.length > 0 && <span className="text-accent rounded-full bg-[rgba(240,138,110,.14)] px-2 py-0.5 font-mono text-[10px]">Conflict</span>}
-        {occ.busyBlockerOf != null && <span className="bg-chip text-muted rounded-full px-2 py-0.5 font-mono text-[10px]">Busy blocker</span>}
+        {occ.conflictWith.length > 0 && <span className="text-accent rounded-full bg-[rgba(240,138,110,.14)] px-2 py-0.5 text-[11px]">Conflict</span>}
+        {occ.busyBlockerOf != null && <span className="bg-chip text-muted rounded-full px-2 py-0.5 text-[11px]">Busy blocker</span>}
       </div>
       {occ.location && <span className="text-text-soft text-[13px]">{occ.location}</span>}
       {occ.attendeeNames.length > 0 && (

@@ -164,12 +164,12 @@ function EventView({
         <span className="text-text-soft font-mono text-[12px]">
           {occ.allDay ? formatRange(occ.start, occ.end, tz, true) : `${formatDayLong(occ.start, tz)} · ${formatRange(occ.start, occ.end, tz, false)}`}
         </span>
-        {detail?.recurring && <span className="text-muted font-mono text-[11px]">Repeats · {humanRule(detail.rrule)}</span>}
+        {detail?.recurring && <span className="text-muted text-[12px]">Repeats {humanRule(detail.rrule)}</span>}
       </div>
 
       <div className="flex flex-wrap gap-1.5">
         {sources.map((c) => (
-          <span key={c.id} className="bg-chip inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[11px] text-[#C9C6BE]">
+          <span key={c.id} className="bg-chip inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] text-[#C9C6BE]">
             <span className="h-2 w-2 rounded-[2px]" style={{ background: c.color }} />
             {c.fullName}
             {!c.canWrite && <Lock />}
@@ -220,9 +220,9 @@ function EventView({
               <li key={a.email} className="flex items-center justify-between gap-2 text-[13px]">
                 <span className="truncate">
                   {a.name || a.email}
-                  {a.organizer && <span className="text-faint font-mono text-[10px]"> · organizer</span>}
+                  {a.organizer && <span className="text-faint text-[11px]"> (organizer)</span>}
                 </span>
-                <span className="text-muted shrink-0 font-mono text-[10px]">{a.response === "needsAction" ? "no reply" : (a.response ?? "")}</span>
+                <span className="text-muted shrink-0 text-[11px]">{a.response === "needsAction" ? "No reply" : a.response ? `${a.response[0].toUpperCase()}${a.response.slice(1)}` : ""}</span>
               </li>
             ))}
           </ul>
