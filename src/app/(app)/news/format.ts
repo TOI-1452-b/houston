@@ -1,9 +1,14 @@
 // Serializable row shapes for the News client components.
 import "server-only";
-import { CATEGORY_LABEL, isReadingCandidate, todayStart, type NewsRow } from "@/server/news/queries";
+import { getDatePrefs } from "@/lib/date-prefs";
+import { formatDate, formatTime as formatClock, type DatePrefs } from "@/lib/format-date";
+import { CATEGORY_LABEL, isReadingCandidate, type NewsRow } from "@/server/news/queries";
 
 export type FeedRow = {
   id: number;
+  /** Day group the feed shows above the row: "Today", "Yesterday", "Mon 07.12." (Settings › Date format). */
+  day: string;
+  /** Clock time in the user's time zone ("14:12"). */
   time: string;
   title: string;
   url: string | null;
@@ -16,28 +21,41 @@ export type FeedRow = {
   reason: string | null;
   readingCandidate: boolean;
   saved: boolean;
+  sample: boolean;
 };
 
-let tzCache: { tz: string; at: number } | null = null;
+let prefsCache: { prefs: DatePrefs; at: number } | null = null;
 
-async function tz() {
-  if (!tzCache || Date.now() - tzCache.at > 60_000) tzCache = { tz: (await todayStart()).tz, at: Date.now() };
-  return tzCache.tz;
+async function prefs() {
+  if (!prefsCache || Date.now() - prefsCache.at > 60_000) prefsCache = { prefs: await getDatePrefs(), at: Date.now() };
+  return prefsCache.prefs;
 }
 
-/** "14:12" for today, "7 Dec" for older. */
+function dayKey(d: Date, p: DatePrefs) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: p.timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
+/** "Today", "Yesterday" or the date in the user's format with weekday ("Mon 07.12."). */
+export async function formatDay(d: Date) {
+  const p = await prefs();
+  const key = dayKey(d, p);
+  if (key === dayKey(new Date(), p)) return "Today";
+  if (key === dayKey(new Date(Date.now() - 86_400_000), p)) return "Yesterday";
+  return formatDate(d, p, { weekday: true });
+}
+
+/** Time for today ("14:12"), the date in the user's format for older items ("07.12."). */
 export async function formatTime(d: Date) {
-  const timeZone = await tz();
-  const day = (x: Date) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(x);
-  if (day(d) === day(new Date()))
-    return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" }).format(d);
-  return new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short" }).format(d);
+  const p = await prefs();
+  return dayKey(d, p) === dayKey(new Date(), p) ? formatClock(d, p) : formatDate(d, p);
 }
 
 export async function toFeedRow(r: NewsRow): Promise<FeedRow> {
+  const p = await prefs();
   return {
     id: r.id,
-    time: await formatTime(r.publishedAt),
+    day: await formatDay(r.publishedAt),
+    time: formatClock(r.publishedAt, p),
     title: r.title,
     url: r.url,
     summary: r.oneLineSummary || r.summary,
@@ -46,8 +64,9 @@ export async function toFeedRow(r: NewsRow): Promise<FeedRow> {
     score: r.reason === "not scored" ? null : r.score,
     tier: r.tier,
     matchedRule: r.matchedRule,
-    reason: r.reason,
+    reason: r.reason === "not scored" ? null : r.reason,
     readingCandidate: isReadingCandidate(r),
     saved: r.savedBookId != null,
+    sample: r.sample,
   };
 }

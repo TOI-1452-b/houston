@@ -1,97 +1,127 @@
-// Owned by milestone "3 · News & urgent" (VITA-94, VITA-95, VITA-96, VITA-108, VITA-109). Design: docs/design/project/News.dc.html.
+// Owned by milestone "3 · News & urgent" (VITA-94, VITA-95, VITA-96, VITA-108, VITA-109, VITA-144).
+// Design: docs/design/project/News.dc.html. UX rules: docs/design/ux-rules.md.
 import Link from "next/link";
 import { Shell } from "@/components/shell/Shell";
 import { CardRow, Page, PageTitle, ScrollArea } from "@/components/ui/layout";
-import { Card, CardHeader, EmptyState, KpiCard, KpiRow, ProgressBar } from "@/components/ui/primitives";
+import { Card, CardHeader, Chip, EmptyState, ProgressBar } from "@/components/ui/primitives";
+import { metaLine } from "@/components/ui/text";
 import { Feed } from "@/components/news/Feed";
 import { UrgentList } from "@/components/news/UrgentList";
 import { RefreshButton, RescoreButton } from "@/components/news/RefreshButton";
 import { requireModule } from "@/server/guards";
-import { getNewsItem, getNewsStats, getUrgent, listNews, listProjectsForPicker } from "@/server/news/queries";
+import { CATEGORY_LABEL, getNewsItem, getNewsStats, getUrgent, listNews, listProjectsForPicker } from "@/server/news/queries";
+import { getUrgencySettings, type Category } from "@/server/news/config";
+import { IMPORTANT_MIN } from "@/server/news/scoring-core";
 import { scoringStatus } from "@/server/news/scoring";
 import { formatTime, toFeedRow } from "./format";
 
-export default async function NewsPage({ searchParams }: { searchParams: Promise<{ item?: string }> }) {
+const CATEGORIES = Object.keys(CATEGORY_LABEL) as Category[];
+const link = "text-text-soft hover:text-text text-[13px] underline-offset-2 hover:underline";
+
+export default async function NewsPage({ searchParams }: { searchParams: Promise<{ item?: string; cat?: string }> }) {
   await requireModule("news");
-  const { item: itemParam } = await searchParams;
-  const [stats, urgent, feed, projects, scoring, linked] = await Promise.all([
+  const { item: itemParam, cat } = await searchParams;
+  const category: "all" | Category = CATEGORIES.includes(cat as Category) ? (cat as Category) : "all";
+  const [stats, urgent, feed, projects, scoring, linked, urgency] = await Promise.all([
     getNewsStats(),
     getUrgent(),
-    listNews({ limit: 30 }),
+    listNews({ limit: 30, category: category === "all" ? undefined : category }),
     listProjectsForPicker(),
     scoringStatus(),
     Number(itemParam) ? getNewsItem(Number(itemParam)) : Promise.resolve(null),
+    getUrgencySettings(),
   ]);
   const [urgentRows, feedRows] = await Promise.all([Promise.all(urgent.map(toFeedRow)), Promise.all(feed.items.map(toFeedRow))]);
-  const maxSource = Math.max(1, ...stats.bySource.map((s) => s.count));
+  const threshold = urgency.threshold;
+  const hasSample = urgentRows.some((r) => r.sample) || feedRows.some((r) => r.sample);
+
+  const active = stats.bySource.filter((s) => s.count > 0);
+  const quiet = stats.bySource.filter((s) => s.count === 0);
+  const maxSource = Math.max(1, ...active.map((s) => s.count));
 
   const updated = stats.lastFetchedAt ? await formatTime(stats.lastFetchedAt) : null;
   const nextMin = stats.nextFetchAt ? minutesUntil(stats.nextFetchAt) : null;
   const statusLine = [
     updated ? `Updated ${updated}` : "Not fetched yet",
-    nextMin != null ? (nextMin <= 0 ? "next fetch due now" : `next fetch in ${nextMin} min`) : null,
-    stats.failingSources ? `${stats.failingSources} source${stats.failingSources > 1 ? "s" : ""} failing` : null,
+    nextMin != null ? (nextMin <= 0 ? "next fetch is due now" : `next fetch in ${nextMin} min`) : null,
   ]
     .filter(Boolean)
-    .slice(0, 2) // at most one "·" per line (ux-rules 3.3)
-    .join(" · ");
+    .join(", ");
 
   return (
-    <Shell crumbs={[{ label: "News & urgent" }]}>
+    <Shell crumbs={[{ label: "News" }]}>
       <Page>
         <PageTitle
-          title="News & urgent"
+          title="News"
           summary={statusLine}
           actions={
             <>
+              {hasSample && (
+                <Chip tone="muted" className="mr-1">
+                  Sample data
+                </Chip>
+              )}
               <RescoreButton />
               <RefreshButton />
             </>
           }
         />
-        <KpiRow>
-          <KpiCard label="Urgent" value={stats.urgent} accent />
-          <KpiCard label="Important" value={stats.important} />
-          <KpiCard label="New today" value={stats.newToday} />
-          <KpiCard label="Sources" value={stats.sources} />
-        </KpiRow>
 
         {linked && (
           <Card aria-label="Linked item" className="gap-2">
-            <CardHeader title={`Item · ${linked.source} · ${linked.category}`} right={<Link href="/news" className="lbl hover:text-text">Close</Link>} />
+            <CardHeader
+              title="Linked item"
+              right={
+                <Link href="/news" className={link}>
+                  Close
+                </Link>
+              }
+            />
             {linked.url ? (
-              <a href={linked.url} target="_blank" rel="noreferrer" className="text-lg leading-[1.4]">
+              <a href={linked.url} target="_blank" rel="noreferrer" className="text-lg leading-[1.4] no-underline hover:underline">
                 {linked.title}
               </a>
             ) : (
-              <span className="text-lg">{linked.title}</span>
+              <span className="text-lg leading-[1.4]">{linked.title}</span>
             )}
-            {(linked.oneLineSummary || linked.summary) && <span className="text-muted text-[13px]">{linked.oneLineSummary || linked.summary}</span>}
-            <span className="text-muted font-mono text-[11px]">
-              {linked.score != null ? `Score ${linked.score} · ${linked.tier}` : "Not scored yet"}
-              {linked.matchedRule ? ` · rule “${linked.matchedRule}”` : ""}
-              {linked.reason ? ` · ${linked.reason}` : ""}
-              {linked.dismissedAt ? " · dismissed" : ""}
-              {linked.tasks.length ? ` · ${linked.tasks.length} task${linked.tasks.length > 1 ? "s" : ""}` : ""}
+            {(linked.oneLineSummary || linked.summary) && (
+              <span className="text-muted text-[13px]">{linked.oneLineSummary || linked.summary}</span>
+            )}
+            {linked.reason && linked.reason !== "not scored" && <span className="text-text-soft text-[13px]">{linked.reason}</span>}
+            <span className="text-muted text-xs">
+              {metaLine(linked.source, linked.score != null && linked.reason !== "not scored" ? `Score ${linked.score}, ${linked.tier}` : "Not scored yet")}
             </span>
+            {(linked.dismissedAt || linked.tasks.length > 0) && (
+              <span className="text-muted text-xs">
+                {metaLine(
+                  linked.dismissedAt ? "Dismissed" : null,
+                  linked.tasks.length ? `${linked.tasks.length} linked task${linked.tasks.length > 1 ? "s" : ""}` : null,
+                )}
+              </span>
+            )}
           </Card>
         )}
 
         <Card aria-label="Urgent">
           <CardHeader
-            className="pb-3.5"
-            title="Urgent · ranked by your rules"
+            className="pb-1"
+            title={urgentRows.length ? `Urgent · ${urgentRows.length}` : "Urgent"}
             titleClassName="text-accent"
             right={
-              <Link href="/assistant#urgency" className="lbl hover:text-text">
-                Edit rules →
+              <Link href="/assistant#urgency" className={link}>
+                Edit rules
               </Link>
             }
           />
+          <p className="text-muted m-0 pb-4 text-[13px] leading-snug">
+            Score {threshold} or more in the last 48 hours: needs you soon.
+            {threshold > IMPORTANT_MIN && ` Items scoring ${IMPORTANT_MIN}–${threshold - 1} are marked important in the feed.`}
+          </p>
           {urgentRows.length ? (
             <UrgentList items={urgentRows} projects={projects} />
           ) : (
             <EmptyState
+              className="border-line border-t"
               text={
                 scoring.enabled
                   ? scoring.queued
@@ -101,8 +131,8 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
               }
               action={
                 scoring.enabled ? undefined : (
-                  <Link href="/settings#email" className="lbl hover:text-text">
-                    Add API key →
+                  <Link href="/settings#email" className={link}>
+                    Add API key
                   </Link>
                 )
               }
@@ -112,31 +142,67 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
 
         <CardRow>
           <Card aria-label="Feed" className="min-w-0 flex-[3_1_560px]">
-            <Feed initial={feedRows} initialCursor={feed.nextCursor} />
+            <Feed key={category} category={category} initial={feedRows} initialCursor={feed.nextCursor} />
           </Card>
-          <Card as="aside" aria-label="By source" className="flex-[1_1_260px] gap-3.5">
-            <CardHeader title="Today by source" className="border-line border-b py-3" />
-            {stats.bySource.length ? (
-              <ScrollArea maxHeight={300} label="Items today by source" className="flex flex-col gap-3.5">
-                {stats.bySource.map((s) => (
-                  <div key={s.sourceId} className="flex flex-col gap-1.5">
-                    <div className="flex justify-between gap-3">
-                      <span className="truncate text-[13px]">{s.name}</span>
-                      <span className="font-mono text-xs">{s.count}</span>
-                    </div>
-                    <ProgressBar value={(s.count / maxSource) * 100} className="flex-none" />
-                  </div>
-                ))}
-              </ScrollArea>
-            ) : (
+          <Card as="aside" aria-label="Today by source" className="flex-[1_1_260px] gap-3.5">
+            <CardHeader
+              title="Today by source"
+              className="border-line border-b pb-3"
+              right={
+                stats.failingSources ? (
+                  <Link href="/assistant#sources" title="Open sources to see the errors">
+                    <Chip tone="accent">{stats.failingSources} failing</Chip>
+                  </Link>
+                ) : undefined
+              }
+            />
+            {stats.bySource.length === 0 ? (
               <EmptyState
                 text="No sources yet."
                 action={
-                  <Link href="/assistant#sources" className="lbl hover:text-text">
-                    + RSS →
+                  <Link href="/assistant#sources" className={link}>
+                    Add a source
                   </Link>
                 }
               />
+            ) : (
+              <ScrollArea maxHeight={300} label="Items today by source" className="flex flex-col gap-3.5">
+                {active.length ? (
+                  active.map((s) => (
+                    <div key={s.sourceId} className="flex flex-col gap-1.5">
+                      <div className="flex justify-between gap-3">
+                        <span className="truncate text-[13px]" title={s.name}>
+                          {s.name}
+                        </span>
+                        <span className="num font-mono text-xs">{s.count}</span>
+                      </div>
+                      <ProgressBar value={(s.count / maxSource) * 100} className="flex-none" />
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-muted m-0 text-[13px]">Nothing new today yet.</p>
+                )}
+                {quiet.length > 0 && (
+                  <details className="group text-[13px]">
+                    <summary className="text-muted hover:text-text flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+                      <span>Quiet sources</span>
+                      <span className="flex items-center gap-2">
+                        <span className="num font-mono text-xs">{quiet.length}</span>
+                        <span aria-hidden className="transition-transform group-open:rotate-90">
+                          ›
+                        </span>
+                      </span>
+                    </summary>
+                    <ul className="text-muted m-0 flex list-none flex-col gap-1.5 p-0 pt-2.5">
+                      {quiet.map((s) => (
+                        <li key={s.sourceId} className="truncate" title={s.name}>
+                          {s.name}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </ScrollArea>
             )}
           </Card>
         </CardRow>

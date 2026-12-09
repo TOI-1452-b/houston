@@ -1,44 +1,68 @@
 "use client";
-import { useState, useTransition } from "react";
+// Title-row actions of the News page (VITA-144): Re-score and Fetch now. Each shows its state at
+// once (spinner text) and its result for a few seconds, then goes back to its label.
+import { useEffect, useState, useTransition } from "react";
+import { RefreshCw, Sparkles } from "lucide-react";
+import { PillButton } from "@/components/ui/primitives";
 import { refreshFeedsAction, rescoreAction } from "@/app/(app)/news/actions";
 
-/** Header button: fetch all sources now (same as MCP refresh_feeds). */
+function useFlash(ms = 5000) {
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    if (!msg) return;
+    const t = setTimeout(() => setMsg(null), ms);
+    return () => clearTimeout(t);
+  }, [msg, ms]);
+  return [msg, setMsg] as const;
+}
+
+/** Fetch all sources now (same as MCP refresh_feeds). */
 export function RefreshButton() {
   const [pending, start] = useTransition();
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useFlash();
   return (
-    <button
-      className="text-muted hover:text-text cursor-pointer font-mono text-[11px] disabled:cursor-wait"
+    <PillButton
+      variant="primary"
+      size="sm"
       disabled={pending}
+      aria-live="polite"
+      className="disabled:cursor-wait"
       onClick={() =>
         start(async () => {
           const r = await refreshFeedsAction();
-          setMsg(`${r.added} new${r.failed ? ` · ${r.failed} failed` : ""}`);
+          setMsg(r.failed ? `${r.added} new, ${r.failed} failed` : r.added ? `${r.added} new` : "Nothing new");
         })
       }
     >
-      {pending ? "Fetching…" : msg ? `Fetch now · ${msg}` : "Fetch now"}
-    </button>
+      <RefreshCw size={14} aria-hidden className={pending ? "animate-spin" : undefined} />
+      {pending ? "Fetching…" : (msg ?? "Fetch now")}
+    </PillButton>
   );
 }
 
-/** Header button: re-score the last 24 h with the saved urgency settings (same as MCP rescore). */
+/** Re-score the last 24 h with the saved prompt, rules and threshold (same as MCP rescore). */
 export function RescoreButton() {
   const [pending, start] = useTransition();
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useFlash();
+  const [error, setError] = useState<string | null>(null);
   return (
-    <button
-      className="text-muted hover:text-text cursor-pointer font-mono text-[11px] disabled:cursor-wait"
+    <PillButton
+      variant="outline"
+      size="sm"
       disabled={pending}
-      title="Apply the current prompt, rules and threshold to the last 24 hours"
+      aria-live="polite"
+      className="disabled:cursor-wait"
+      title={error ?? "Apply the current prompt, rules and threshold to the last 24 hours"}
       onClick={() =>
         start(async () => {
           const r = await rescoreAction();
-          setMsg(r.ok ? `${r.rescored} re-scored` : r.error);
+          setError(r.ok ? null : r.error);
+          setMsg(r.ok ? `${r.rescored} re-scored` : "Re-score failed");
         })
       }
     >
-      {pending ? "Re-scoring…" : msg ? `Re-score 24 h · ${msg}` : "Re-score 24 h"}
-    </button>
+      <Sparkles size={14} aria-hidden />
+      {pending ? "Re-scoring…" : (msg ?? "Re-score")}
+    </PillButton>
   );
 }
