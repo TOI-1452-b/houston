@@ -4,6 +4,7 @@ import { mailAccounts, mailBoxes, mailBoxMemberships, mailContacts, mailMessages
 import { ensureDefaultBoxes } from "./context";
 import { parseMailQuery, type MailQuery } from "./query";
 import { getMailSettings, type MailSettings } from "./settings";
+import { syncProgress, type SyncProgress } from "./sync-progress";
 
 export type MailSort = "newest" | "oldest_unanswered" | "importance" | "sender";
 export type MailFilters = { unread?: boolean; toMe?: boolean; attachments?: boolean; vip?: boolean };
@@ -237,7 +238,7 @@ export type BoxCount = { id: number | null; key: string; name: string; icon: str
 
 export async function boxCounts(): Promise<{
   boxes: BoxCount[];
-  accounts: { id: number; label: string; address: string; color: string; unread: number; status: string; provider: string }[];
+  accounts: { id: number; label: string; address: string; color: string; unread: number; status: string; provider: string; progress: SyncProgress }[];
   drafts: number;
   personalFilter: boolean;
 }> {
@@ -262,10 +263,10 @@ export async function boxCounts(): Promise<{
 
   const [everything] = (await db.execute(sql`select count(*)::int as n from mail_messages m where m.folder = 'inbox' and not m.seen`)) as unknown as { n: number }[];
   const accRows = (await db.execute(sql`
-    select a.id, a.label, a.address, a.color, a.status, a.provider,
+    select a.id, a.label, a.address, a.color, a.status, a.provider, a.sync_state,
       (select count(*) from mail_messages m where m.account_id = a.id and m.folder = 'inbox' and not m.seen)::int as unread
     from mail_accounts a order by a.position, a.id
-  `)) as unknown as { id: number; label: string; address: string; color: string; unread: number; status: string; provider: string }[];
+  `)) as unknown as { id: number; label: string; address: string; color: string; unread: number; status: string; provider: string; sync_state: Record<string, unknown> | null }[];
   const [drafts] = (await db.execute(sql`select count(*)::int as n from mail_messages where folder = 'drafts'`)) as unknown as { n: number }[];
 
   const list: BoxCount[] = [];
@@ -283,7 +284,7 @@ export async function boxCounts(): Promise<{
   list.push({ id: null, key: "everything", name: "Everything", icon: "◌", kind: "system", count: everything?.n ?? 0 });
   return {
     boxes: list,
-    accounts: accRows.map((a) => ({ ...a, id: Number(a.id), unread: Number(a.unread) })),
+    accounts: accRows.map(({ sync_state, ...a }) => ({ ...a, id: Number(a.id), unread: Number(a.unread), progress: syncProgress(sync_state) })),
     drafts: drafts?.n ?? 0,
     personalFilter: settings.personalFilter.enabled,
   };

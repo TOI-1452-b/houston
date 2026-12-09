@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { mailAccounts, mailMessages } from "@/db/schema/mail";
 import { connectorFor } from "./accounts";
@@ -6,6 +6,7 @@ import { MailConnectError, type MailConnector, type PullResult } from "./connect
 import { loadContext, type EngineContext } from "./context";
 import { refreshThread, upsertMessage } from "./ingest";
 import { parseRaw } from "./parse";
+import { QUOTA_ERROR_PATTERN, isPaused, joinSyncState, pauseAfterRateLimit, splitSyncState } from "./sync-progress";
 
 const MAX_PER_PULL = 200;
 
@@ -70,42 +71,107 @@ export async function applyPull(accountId: number, res: PullResult, ctx: EngineC
   return { added: res.added.length, changed: res.changed.length, removed: gone.length };
 }
 
-/** One sync cycle for one account. Never throws: errors are stored on the account. */
-export async function syncAccount(accountId: number, opts: { connector?: MailConnector; rounds?: number } = {}) {
+export type SyncResult =
+  | { skipped: true; pausedUntil?: number }
+  | { added: number; changed: number; removed: number; more: boolean; pausedUntil?: number }
+  | { error: string };
+
+/** Time budget per sync call: long imports continue in the next worker tick, cursor saved per page. */
+const BUDGET_MS = 40_000;
+
+/**
+ * One sync cycle for one account. Never throws: errors are stored on the account.
+ * Rate limits are not errors: the account keeps its status (syncing while importing), the pause
+ * is stored in sync_state.engine and the next sync waits for it (`force` = "Sync now" ignores it).
+ */
+export async function syncAccount(
+  accountId: number,
+  opts: { connector?: MailConnector; rounds?: number; force?: boolean; budgetMs?: number } = {},
+): Promise<SyncResult> {
   const [acc] = await db.select().from(mailAccounts).where(eq(mailAccounts.id, accountId));
   if (!acc || acc.isSample || acc.status === "paused") return { skipped: true };
+  const split = splitSyncState(acc.syncState);
+  let cursor = split.cursor;
+  let engine = split.engine;
+  if (!opts.force && isPaused(engine)) return { skipped: true, pausedUntil: engine.pausedUntil };
   const connector = opts.connector ?? (await connectorFor(accountId));
   if (!connector) return { skipped: true };
   const ctx = await loadContext();
   const since = new Date(Date.now() - ctx.settings.sync.firstSyncDays * 86_400_000);
-  await db.update(mailAccounts).set({ status: "syncing" }).where(eq(mailAccounts.id, accountId));
-  let state = acc.syncState;
+  // Recovers accounts parked as needs_auth / error: a successful pull sets them back to ok below.
+  await db.update(mailAccounts).set({ status: "syncing" }).where(and(eq(mailAccounts.id, accountId), ne(mailAccounts.status, "paused")));
+  const notPaused = and(eq(mailAccounts.id, accountId), ne(mailAccounts.status, "paused"));
+  const save = () => db.update(mailAccounts).set({ syncState: joinSyncState(cursor, engine) }).where(eq(mailAccounts.id, accountId));
   const totals = { added: 0, changed: 0, removed: 0 };
+  const startedAt = Date.now();
+  let more = false;
+  // A first import has no incremental cursor yet; Gmail / Graph report `more` while it runs.
+  const freshImport = !Object.keys(cursor).length;
+  if (freshImport) engine = { ...engine, importing: true, imported: 0 };
+
+  const pause = async (retryAfterMs: number | null | undefined, reason: string) => {
+    engine = pauseAfterRateLimit(engine, retryAfterMs, reason);
+    await save();
+    // Not an error: keep "syncing" while importing, otherwise "ok"; the UI shows the pause.
+    await db.update(mailAccounts).set({ status: engine.importing ? "syncing" : "ok", lastError: null }).where(notPaused);
+    console.warn(`[mail] account ${accountId} rate limited, pausing until ${new Date(engine.pausedUntil!).toISOString()}: ${reason}`);
+  };
+
   try {
-    for (let round = 0; round < (opts.rounds ?? 5); round++) {
-      const res = await connector.pullChanges(state, { since, maxMessages: MAX_PER_PULL });
+    for (let round = 0; round < (opts.rounds ?? 50); round++) {
+      const res = await connector.pullChanges(cursor, { since, maxMessages: MAX_PER_PULL });
       const n = await applyPull(accountId, res, ctx);
       totals.added += n.added;
       totals.changed += n.changed;
       totals.removed += n.removed;
-      state = res.state;
-      await db.update(mailAccounts).set({ syncState: state }).where(eq(mailAccounts.id, accountId));
-      if (!res.more) break;
+      cursor = res.state;
+      more = !!res.more;
+      if (more && n.added && !engine.importing) engine = { ...engine, importing: true, imported: 0 };
+      if (engine.importing) engine = { ...engine, imported: (engine.imported ?? 0) + n.added };
+      if (res.throttled) {
+        await pause(res.throttled.retryAfterMs, res.throttled.message);
+        return { ...totals, more: true, pausedUntil: engine.pausedUntil };
+      }
+      engine = { ...engine, pauses: undefined, pausedUntil: undefined, pauseReason: undefined };
+      if (!more) engine = { ...engine, importing: undefined };
+      await save();
+      if (!more || Date.now() - startedAt > (opts.budgetMs ?? BUDGET_MS)) break;
     }
     // A disconnect (VITA-153) can pause the account while this sync runs: never flip it back.
-    await db.update(mailAccounts).set({ status: "ok", lastSyncAt: new Date(), lastError: null }).where(and(eq(mailAccounts.id, accountId), ne(mailAccounts.status, "paused")));
-    return totals;
+    await db
+      .update(mailAccounts)
+      .set({ status: engine.importing ? "syncing" : "ok", lastSyncAt: new Date(), lastError: null })
+      .where(notPaused);
+    return { ...totals, more };
   } catch (e) {
+    if (e instanceof MailConnectError && e.code === "quota") {
+      await pause(e.retryAfterMs, `${e.message} — ${e.hint}`);
+      return { ...totals, more: true, pausedUntil: engine.pausedUntil };
+    }
     const msg = e instanceof MailConnectError ? `${e.message} — ${e.hint}` : e instanceof Error ? e.message : String(e);
+    // Only a revoked sign-in / missing permission needs a reconnect; setup and transient errors retry.
     const authProblem = e instanceof MailConnectError && e.code === "auth";
     await db
       .update(mailAccounts)
       .set({ status: authProblem ? "needs_auth" : "error", lastError: msg.slice(0, 500) })
-      .where(and(eq(mailAccounts.id, accountId), ne(mailAccounts.status, "paused")));
+      .where(notPaused);
     return { error: msg };
   } finally {
     if (!opts.connector) await connector.close?.().catch(() => {});
   }
+}
+
+/**
+ * Accounts that older builds parked as needs_auth because a rate limit was read as an auth error:
+ * back to ok so the worker syncs them again, no reconnect needed. Returns the ids it released.
+ */
+export async function releaseQuotaParkedAccounts(): Promise<number[]> {
+  const rows = await db
+    .update(mailAccounts)
+    .set({ status: "ok", lastError: null })
+    .where(and(eq(mailAccounts.status, "needs_auth"), sql`${mailAccounts.lastError} ~* ${QUOTA_ERROR_PATTERN}`))
+    .returning({ id: mailAccounts.id });
+  return rows.map((r) => r.id);
 }
 
 export async function syncAll() {

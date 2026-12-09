@@ -43,7 +43,9 @@ export const DEFAULT_MAIL_SETTINGS: MailSettings = {
   defaultView: "list",
   chat: { mergeThreads: true, hideQuotes: true, summary: true, suggestReplies: true, markReadOnOpen: true },
   sending: { replyFromReceiving: true, undoSend: true, sendLater: true, confirmManyRecipients: true, warnExternalFromWork: false },
-  sync: { firstSyncDays: 90, maxAttachmentMb: 25 },
+  // 12 months: enough history for search and conversations; older on demand by raising it
+  // (Gmail then imports the missing range in the background, docs/mail/sync.md).
+  sync: { firstSyncDays: 365, maxAttachmentMb: 25 },
 };
 
 const KEY = "mail.settings";

@@ -60,6 +60,11 @@ export type PullResult = {
   state: Record<string, unknown>;
   /** More to fetch: the engine calls pullChanges again in the next cycle. */
   more?: boolean;
+  /**
+   * The provider rate-limited us part way through. `added`/`changed`/`state` hold what was done
+   * before that (the state resumes exactly there); the engine pauses the account and retries later.
+   */
+  throttled?: { retryAfterMs: number | null; message: string };
 };
 
 export type PullOptions = {
@@ -120,9 +125,16 @@ export class MailConnectError extends Error {
   constructor(
     message: string,
     public hint: string,
-    public code: "auth" | "network" | "bridge" | "quota" | "unknown" = "unknown",
+    /**
+     * auth: credentials revoked / missing permissions (user must reconnect).
+     * setup: provider-side configuration (e.g. Gmail API not enabled), reconnecting does not help.
+     * quota: rate limited / throttled, retry later on its own.
+     */
+    public code: "auth" | "setup" | "network" | "bridge" | "quota" | "unknown" = "unknown",
   ) {
     super(message);
     this.name = "MailConnectError";
   }
+  /** quota: how long the provider asked us to wait (Retry-After), if it said. */
+  retryAfterMs?: number | null;
 }

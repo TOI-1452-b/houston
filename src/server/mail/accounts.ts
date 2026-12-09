@@ -6,6 +6,7 @@ import { createConnector } from "./connectors";
 import type { MailConnector, MailCredentials, OAuthCredentials, PasswordCredentials } from "./connectors/types";
 import { normalizeAddress } from "./addresses";
 import { saveRotatedRefreshToken, sharedTokens } from "@/server/connections/tokens";
+import { syncProgress, type SyncProgress } from "./sync-progress";
 
 export const PROVIDER_COLORS: Record<MailProvider, string> = {
   gmail: "#7FA6D9",
@@ -96,6 +97,12 @@ export type MailAccountView = {
 
 export async function listAccounts(): Promise<MailAccountView[]> {
   return db.select(accountColumns).from(mailAccounts).orderBy(asc(mailAccounts.position), asc(mailAccounts.id));
+}
+
+/** Import progress / rate-limit pause per account (from sync_state; never the cursor itself). */
+export async function syncProgressByAccount(): Promise<Map<number, SyncProgress>> {
+  const rows = await db.select({ id: mailAccounts.id, s: mailAccounts.syncState }).from(mailAccounts);
+  return new Map(rows.map((r) => [r.id, syncProgress(r.s)]));
 }
 
 export async function getAccount(id: number): Promise<MailAccountView | undefined> {

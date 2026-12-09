@@ -10,6 +10,8 @@ import { focusMailSearch } from "./MailHeaderActions";
 import type { ComposeAccount } from "./ComposePanel";
 import { openCompose, toast } from "./events";
 import { shortTime } from "./format";
+import { syncLine } from "./sync-status";
+import type { SyncProgress } from "@/server/mail/sync-progress";
 import { ThreadView, type ThreadHandle } from "./ThreadView";
 import { toSearch, type InboxState } from "./inbox-params";
 
@@ -23,6 +25,7 @@ type Counts = {
     unread: number;
     status: string;
     provider: string;
+    progress?: SyncProgress;
   }[];
   drafts: number;
   personalFilter: boolean;
@@ -282,19 +285,28 @@ export function MailInbox({
           </button>
         )}
         <span className="lbl px-2.5 pt-4 pb-1.5">Accounts</span>
-        {counts.accounts.map((a) => (
-          <BoxLink
-            key={a.id}
-            href={`/mail?${toSearch({ account: a.id, box: "everything" })}`}
-            active={state.account === a.id && !state.folder}
-            icon={<Dot color={a.color} />}
-            label={a.address}
-            title={a.label === a.address ? a.address : `${a.label} (${a.address})`}
-            count={a.unread}
-            countTitle="Unread"
-            warn={a.status === "error" || a.status === "needs_auth"}
-          />
-        ))}
+        {counts.accounts.map((a) => {
+          const line = syncLine(a.progress, a.provider);
+          return (
+            <div key={a.id} className="flex flex-col">
+              <BoxLink
+                href={`/mail?${toSearch({ account: a.id, box: "everything" })}`}
+                active={state.account === a.id && !state.folder}
+                icon={<Dot color={a.color} />}
+                label={a.address}
+                title={a.label === a.address ? a.address : `${a.label} (${a.address})`}
+                count={a.unread}
+                countTitle="Unread"
+                warn={a.status === "error" || a.status === "needs_auth"}
+              />
+              {line && (
+                <span className="text-faint truncate pr-2.5 pb-1 pl-[38px] text-[12px]" role="status" title={line} suppressHydrationWarning>
+                  {line}
+                </span>
+              )}
+            </div>
+          );
+        })}
         <Link
           href="/mail/settings#mailboxes"
           className="text-muted hover:bg-card-hover hover:text-text flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm no-underline"

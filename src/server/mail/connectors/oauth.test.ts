@@ -10,9 +10,14 @@ vi.mock("@/lib/settings", () => ({
 
 import { MailConnectError } from "./types";
 import {
+  backoffDelay,
   fetchWithRetry,
   getOAuthClient,
+  isRateLimited,
+  parseRetryAfter,
+  readApiError,
   refreshToken,
+  retryEnv,
 } from "./oauth";
 
 type Call = { url: string; init: RequestInit };
@@ -92,7 +97,7 @@ describe("token endpoints", () => {
     const err = await refreshToken("google", "rt").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(MailConnectError);
     expect((err as MailConnectError).code).toBe("auth");
-    expect((err as MailConnectError).hint).toMatch(/Reconnect Gmail/);
+    expect((err as MailConnectError).hint).toMatch(/Reconnect Google/);
   });
 });
 
@@ -113,5 +118,73 @@ describe("fetchWithRetry", () => {
     const res = await fetchWithRetry("https://x", {});
     expect(res.status).toBe(429);
     expect(calls).toHaveLength(3);
+  });
+});
+
+describe("backoff and rate-limit detection", () => {
+  it("parses Retry-After as seconds or HTTP date", () => {
+    expect(parseRetryAfter("7")).toBe(7000);
+    expect(parseRetryAfter(new Date(1_000_000 + 5000).toUTCString(), 1_000_000)).toBeGreaterThanOrEqual(4000);
+    expect(parseRetryAfter(null)).toBeNull();
+    expect(parseRetryAfter("soon")).toBeNull();
+  });
+
+  it("exponential backoff, capped, jittered to 50–100 %", () => {
+    const o = { baseMs: 1000, capMs: 8000 };
+    expect([1, 2, 3, 4, 5].map((a) => backoffDelay(a, o, 1))).toEqual([1000, 2000, 4000, 8000, 8000]);
+    expect(backoffDelay(3, o, 0)).toBe(2000);
+    expect(backoffDelay(3, o, 0.5)).toBe(3000);
+  });
+
+  it("recognises Google's and Microsoft's slow-down answers only", async () => {
+    const info = (status: number, body: unknown) => readApiError(new Response(JSON.stringify(body), { status }));
+    expect(isRateLimited(await info(403, { error: { message: "x", errors: [{ reason: "rateLimitExceeded" }] } }))).toBe(true);
+    expect(isRateLimited(await info(403, { error: { message: "x", errors: [{ reason: "userRateLimitExceeded" }] } }))).toBe(true);
+    expect(isRateLimited(await info(403, { error: { message: "Quota exceeded for quota metric 'Total Query Cost'" } }))).toBe(true);
+    expect(isRateLimited(await info(403, { error: { message: "x", status: "RESOURCE_EXHAUSTED" } }))).toBe(true);
+    expect(isRateLimited(await info(403, { error: { message: "x", details: [{ reason: "RATE_LIMIT_EXCEEDED" }] } }))).toBe(true);
+    expect(isRateLimited(await info(429, {}))).toBe(true);
+    expect(isRateLimited(await info(403, { error: { message: "Insufficient Permission", errors: [{ reason: "insufficientPermissions" }] } }))).toBe(false);
+    expect(isRateLimited(await info(403, { error: { message: "x", errors: [{ reason: "dailyLimitExceeded" }] } }))).toBe(false);
+    expect(isRateLimited(await info(401, { error: { message: "rate limit" } }))).toBe(false);
+  });
+});
+
+describe("fetchWithRetry backoff", () => {
+  const real = { ...retryEnv };
+  let slept: number[];
+  beforeEach(() => {
+    slept = [];
+    retryEnv.sleep = async (ms) => void slept.push(ms);
+    retryEnv.random = () => 1;
+  });
+  afterEach(() => Object.assign(retryEnv, real));
+
+  it("retries a Google 403 rate limit with exponential backoff when no Retry-After is given", async () => {
+    const quota = () => Response.json({ error: { message: "x", errors: [{ reason: "rateLimitExceeded" }] } }, { status: 403 });
+    stubFetch(quota, quota, () => new Response("ok"));
+    expect((await fetchWithRetry("https://x", {})).status).toBe(200);
+    expect(slept).toEqual([2000, 4000]);
+  });
+
+  it("does not retry a 403 that is not a rate limit", async () => {
+    stubFetch(() => Response.json({ error: { message: "no", errors: [{ reason: "insufficientPermissions" }] } }, { status: 403 }));
+    expect((await fetchWithRetry("https://x", {})).status).toBe(403);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("hands a long Retry-After back instead of sleeping through it", async () => {
+    stubFetch(() => new Response("", { status: 429, headers: { "Retry-After": "300" } }));
+    const res = await fetchWithRetry("https://x", {});
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBe("300");
+    expect(calls).toHaveLength(1);
+    expect(slept).toEqual([]);
+  });
+
+  it("the returned response body is still readable after the rate-limit check", async () => {
+    stubFetch(() => Response.json({ error: { message: "Quota exceeded for quota metric", errors: [{ reason: "rateLimitExceeded" }] } }, { status: 403 }));
+    const res = await fetchWithRetry("https://x", {});
+    expect((await readApiError(res)).reasons).toEqual(["rateLimitExceeded"]);
   });
 });
