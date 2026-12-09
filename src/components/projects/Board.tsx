@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ClampText } from "@/components/ui/text";
 import { cn } from "@/lib/cn";
 import { STATUS_LABEL, TASK_STATUSES, dueInfo, type TaskStatus } from "@/server/projects/rules";
 import { useFormatDate, useFormatTime } from "@/components/ui/date";
@@ -470,7 +471,7 @@ function CardBody({
         className,
       )}
     >
-      <span className="text-text text-[13px] leading-[1.4] break-words">{t.title}</span>
+      <ClampText text={t.title} className="text-text text-[13px] leading-[1.4]" />
       <span className="flex flex-wrap items-center gap-1.5">
         <span
           className="h-[7px] w-[7px] rounded-full"
