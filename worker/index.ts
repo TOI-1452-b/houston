@@ -81,7 +81,24 @@ async function heartbeat() {
     .catch((e) => console.error("[worker] heartbeat failed", e));
 }
 
+// On a fresh install the web container runs the migrations; wait for them instead of failing every tick.
+async function waitForSchema() {
+  for (let i = 0; ; i++) {
+    try {
+      const rows = await db.execute<{ ok: boolean }>(
+        sql`select to_regclass('public.worker_heartbeats') is not null and to_regclass('public.dashboard_widgets') is not null as ok`,
+      );
+      if (rows[0]?.ok) return;
+    } catch {
+      // Database not reachable yet; retry.
+    }
+    if (i === 0) console.log("[worker] waiting for database migrations");
+    await new Promise((r) => setTimeout(r, 2_000));
+  }
+}
+
 console.log("[worker] started");
+await waitForSchema();
 void heartbeat();
 setInterval(heartbeat, 60_000);
 setInterval(tick, 5_000);
