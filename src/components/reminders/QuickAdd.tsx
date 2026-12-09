@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Plus } from "lucide-react";
 import { parseQuickAdd, quickAdd, type QuickParse } from "@/app/(app)/reminders/actions";
 
 /**
- * Header quick-add (VITA-136): natural language, parsed result shows as a chip
+ * Quick-add in the page title row (VITA-136, VITA-149): natural language, parsed result shows as a chip
  * ("Mon 09:00 · weekly") before saving. Local parser first, AI only if unclear.
  */
 export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
@@ -40,12 +41,12 @@ export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
     });
   };
 
-  const chip = text.trim() ? (parsed ? parsed.chip : "no time found") : null;
+  const chip = text.trim() ? (parsed ? parsed.chip : "No time found yet") : null;
 
   return (
-    <form onSubmit={submit} className="flex w-[min(520px,calc(100vw-210px))] min-w-0 flex-col gap-1 sm:w-[min(520px,calc(100vw-260px))]">
+    <form onSubmit={submit} className="flex w-[min(480px,calc(100vw-40px))] min-w-0 flex-col gap-1">
       <label className="bg-card border-line focus-within:border-border-strong flex items-center gap-2.5 rounded-full border py-1.5 pr-1.5 pl-4">
-        <span className="text-muted font-mono">+</span>
+        <Plus size={16} className="text-muted shrink-0" aria-hidden />
         <input
           aria-label="Quick add reminder"
           value={text}
@@ -55,13 +56,13 @@ export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
             setError(null);
             if (!e.target.value.trim()) setParsed(null);
           }}
-          placeholder="remind me every Monday at 9 to send the weekly report"
+          placeholder="Remind me every Monday at 9 to send the report"
           className="text-text placeholder:text-faint min-w-0 flex-1 bg-transparent text-sm outline-none"
         />
         {chip && (
           <span
-            className={`hidden shrink-0 rounded-full px-2.5 py-1 font-mono text-[11px] whitespace-nowrap sm:inline ${parsed ? "bg-chip text-text-soft" : "bg-inner text-muted"}`}
-            title={parsed ? `${parsed.title}${parsed.source === "ai" ? " · parsed by Claude" : ""}` : undefined}
+            className={`hidden shrink-0 rounded-full px-2.5 py-1 num text-xs whitespace-nowrap sm:inline ${parsed ? "bg-chip text-text-soft" : "bg-inner text-muted"}`}
+            title={parsed ? `${parsed.title}${parsed.source === "ai" ? " (understood by Claude)" : ""}` : undefined}
           >
             {chip}
           </span>
@@ -69,13 +70,13 @@ export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
         <button
           type="submit"
           disabled={pending || !text.trim()}
-          className="bg-text text-ground cursor-pointer rounded-full px-3.5 py-1.5 font-mono text-[11px] tracking-[0.1em] uppercase disabled:opacity-40"
+          className="bg-text text-ground hover:bg-white h-8 shrink-0 cursor-pointer rounded-full px-4 text-[13px] font-medium disabled:cursor-not-allowed disabled:opacity-40"
         >
           Add
         </button>
       </label>
       {chip && (
-        <span className="text-muted px-4 font-mono text-[11px] sm:hidden" aria-live="polite">
+        <span className="text-muted num px-4 text-xs sm:hidden" aria-live="polite">
           {chip}
         </span>
       )}

@@ -13,6 +13,7 @@ import {
   unlinkTelegramAction,
 } from "@/server/notify/actions";
 import { fieldClass } from "@/components/ui/primitives";
+import { Toggle } from "@/components/ui/controls";
 import { cn } from "@/lib/cn";
 import { useSectionSave } from "@/components/settings/save-context";
 import { InfoTip } from "./InfoTip";
@@ -37,23 +38,9 @@ const COLS: { id: ChannelChoice; label: string }[] = [
   { id: "telegram", label: "Telegram" },
   { id: "off", label: "Off" },
 ];
-const btn = "bg-chip hover:bg-[#2A2A28] text-text cursor-pointer rounded-full px-3.5 py-2 text-[13px] whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed";
-const LABEL: Record<Channel, string> = { mail: "Mail", whatsapp: "WhatsApp", telegram: "Telegram" };
-
-function Toggle({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      onClick={onClick}
-      className={cn("relative h-5 w-[34px] shrink-0 cursor-pointer rounded-[10px] transition-colors", on ? "bg-ok" : "bg-border-strong")}
-    >
-      <i className={cn("bg-ground absolute top-[3px] h-3.5 w-3.5 rounded-[7px] transition-[left]", on ? "left-[17px]" : "left-[3px]")} />
-    </button>
-  );
-}
+const btn =
+  "bg-chip hover:bg-[#2A2A28] text-text cursor-pointer rounded-full px-3.5 py-2 text-[13px] whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed";
+const LABEL: Record<Channel, string> = { mail: "Email", whatsapp: "WhatsApp", telegram: "Telegram" };
 
 export function NotificationsForm(p: Props) {
   const router = useRouter();
@@ -66,7 +53,11 @@ export function NotificationsForm(p: Props) {
   const [link, setLink] = useState<{ command: string; deepLink: string | null } | null>(null);
   const [prefs, setPrefs] = useState(p.prefs);
 
-  const act = (fn: () => Promise<{ ok: boolean; error?: string; data?: unknown }>, okText?: string, after?: (d: unknown) => void) =>
+  const act = (
+    fn: () => Promise<{ ok: boolean; error?: string; data?: unknown }>,
+    okText?: string,
+    after?: (d: unknown) => void,
+  ) =>
     start(async () => {
       const r = await fn();
       if (!r.ok) setMsg({ text: r.error ?? "Failed", error: true });
@@ -93,7 +84,12 @@ export function NotificationsForm(p: Props) {
 
   // Text fields (number, keys, token, recipient, times) are drafts saved by the page-level
   // "Save changes" pill (VITA-113). Switches, the matrix and the checkbox apply at once.
-  const [times, setTimes] = useState({ digestTime: p.prefs.digestTime, leadMinutes: p.prefs.leadMinutes, quietStart: p.prefs.quietStart, quietEnd: p.prefs.quietEnd });
+  const [times, setTimes] = useState({
+    digestTime: p.prefs.digestTime,
+    leadMinutes: p.prefs.leadMinutes,
+    quietStart: p.prefs.quietStart,
+    quietEnd: p.prefs.quietEnd,
+  });
   const timesDirty = (Object.keys(times) as (keyof typeof times)[]).some((k) => times[k] !== prefs[k]);
   const waDirty = phone !== p.phone || apiKey.trim() !== "";
   const dirty = waDirty || token.trim() !== "" || mailTo !== p.mailTo || timesDirty;
@@ -118,26 +114,52 @@ export function NotificationsForm(p: Props) {
   });
 
   const savePrefs = (patch: Partial<NotifyPrefs>) => {
-    setPrefs((s) => ({ ...s, ...patch, matrix: { ...s.matrix, ...(patch.matrix ?? {}) }, enabled: { ...s.enabled, ...(patch.enabled ?? {}) } }));
+    setPrefs((s) => ({
+      ...s,
+      ...patch,
+      matrix: { ...s.matrix, ...(patch.matrix ?? {}) },
+      enabled: { ...s.enabled, ...(patch.enabled ?? {}) },
+    }));
     act(() => savePrefsAction(patch), "Saved");
   };
 
   const testBtn = (c: Channel) => (
-    <button type="button" className={btn} disabled={pending || !p.status[c].ready} title={p.status[c].ready ? undefined : p.status[c].detail} onClick={() => act(() => sendTestAction(c), `Test sent via ${LABEL[c]}`)}>
+    <button
+      type="button"
+      className={btn}
+      disabled={pending || !p.status[c].ready}
+      title={p.status[c].ready ? undefined : p.status[c].detail}
+      onClick={() => act(() => sendTestAction(c), `Test sent via ${LABEL[c]}`)}
+    >
       Send test
     </button>
   );
 
-  const chip = (c: Channel) => (
-    <span className={cn("rounded-full px-2 py-0.5 font-mono text-[10px] uppercase", p.status[c].ready ? "text-ok bg-[rgba(141,184,169,.12)]" : "bg-inner text-muted")}>
-      {p.status[c].ready ? "ready" : p.status[c].enabled ? "not set up" : "off"}
-    </span>
-  );
+  // A channel switch can only be on when the channel is set up (ux-rules 4.5); the setup fields
+  // are right below it, so it says what is missing instead of linking away.
+  const channelToggle = (c: Channel, name: string, missing: string) => {
+    const s = p.status[c];
+    return (
+      <Toggle
+        label={name}
+        description={s.ready ? "Ready" : s.configured ? "Turned off: nothing is sent here" : missing}
+        checked={prefs.enabled[c] && s.configured}
+        disabled={!s.configured}
+        onChange={(v) => savePrefs({ enabled: { ...prefs.enabled, [c]: v } })}
+      />
+    );
+  };
 
   return (
     <div className="flex flex-col gap-6">
       {msg && (
-        <div role={msg.error ? "alert" : "status"} className={cn("rounded-xl px-3 py-2 text-sm", msg.error ? "text-accent bg-[rgba(240,138,110,.1)]" : "bg-inner text-text-soft")}>
+        <div
+          role={msg.error ? "alert" : "status"}
+          className={cn(
+            "rounded-xl px-3 py-2 text-sm",
+            msg.error ? "text-accent bg-[rgba(240,138,110,.1)]" : "bg-inner text-text-soft",
+          )}
+        >
           {msg.text}
         </div>
       )}
@@ -145,8 +167,14 @@ export function NotificationsForm(p: Props) {
         <div className="flex flex-col gap-1 rounded-xl bg-[rgba(240,138,110,.08)] px-3 py-2 text-[13px]">
           {p.errors.map((e) => (
             <span key={e.channel} className="text-accent">
-              {LABEL[e.channel]} failed {new Date(e.at).toLocaleString("en-GB", { timeZone: p.timeZone, dateStyle: "medium", timeStyle: "short" })}: {e.message}
-              {e.channel !== "mail" ? " · fell back to Mail" : ""}
+              {LABEL[e.channel]} failed{" "}
+              {new Date(e.at).toLocaleString("en-GB", {
+                timeZone: p.timeZone,
+                dateStyle: "medium",
+                timeStyle: "short",
+              })}
+              : {e.message}
+              {e.channel !== "mail" ? ", sent by email instead" : ""}
             </span>
           ))}
         </div>
@@ -154,16 +182,18 @@ export function NotificationsForm(p: Props) {
 
       {/* WhatsApp via CallMeBot */}
       <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-2">
-          <span className="text-sm">WhatsApp · CallMeBot</span>
-          {chip("whatsapp")}
-          <span className="ml-auto" />
-          <Toggle on={prefs.enabled.whatsapp} label="WhatsApp channel on" onClick={() => savePrefs({ enabled: { ...prefs.enabled, whatsapp: !prefs.enabled.whatsapp } })} />
-        </div>
+        {channelToggle("whatsapp", "WhatsApp", "Add your number and CallMeBot key below to turn it on")}
         <div className="flex flex-wrap items-end gap-4">
           <label className="flex flex-[1_1_200px] flex-col gap-1.5">
             <span className="lbl">WhatsApp number</span>
-            <input className={fieldClass} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+49 151 2345678" inputMode="tel" autoComplete="tel" />
+            <input
+              className={fieldClass}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+49 151 2345678"
+              inputMode="tel"
+              autoComplete="tel"
+            />
           </label>
           <div className="flex flex-[2_1_320px] flex-col gap-1.5">
             <label htmlFor="cmb" className="lbl">
@@ -183,8 +213,13 @@ export function NotificationsForm(p: Props) {
                 <span>1. Add the CallMeBot WhatsApp number to your contacts (current number is in the guide).</span>
                 <span>2. Send it: &ldquo;I allow callmebot to send me messages&rdquo;.</span>
                 <span>3. Paste the API key from its reply here.</span>
-                <a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/" target="_blank" rel="noopener noreferrer" className="text-text mt-1">
-                  Setup guide &amp; docs ↗
+                <a
+                  href="https://www.callmebot.com/blog/free-api-whatsapp-messages/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-text mt-1"
+                >
+                  Setup guide
                 </a>
               </InfoTip>
               {testBtn("whatsapp")}
@@ -196,12 +231,13 @@ export function NotificationsForm(p: Props) {
 
       {/* Telegram */}
       <div className="border-border flex flex-col gap-3 border-t pt-5">
-        <div className="flex items-center gap-2">
-          <span className="text-sm">Telegram</span>
-          {chip("telegram")}
-          <span className="ml-auto" />
-          <Toggle on={prefs.enabled.telegram} label="Telegram channel on" onClick={() => savePrefs({ enabled: { ...prefs.enabled, telegram: !prefs.enabled.telegram } })} />
-        </div>
+        {channelToggle(
+          "telegram",
+          "Telegram",
+          p.hasBotToken
+            ? "Link your chat below to turn it on"
+            : "Add a bot token and link your chat below to turn it on",
+        )}
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex flex-[2_1_320px] flex-col gap-1.5">
             <label htmlFor="tgb" className="lbl">
@@ -214,15 +250,22 @@ export function NotificationsForm(p: Props) {
                 className={cn(fieldClass, "flex-1")}
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
-                placeholder={p.hasBotToken ? `•••••• (saved${p.botUsername ? ` · @${p.botUsername}` : ""})` : "123456:ABC…"}
+                placeholder={
+                  p.hasBotToken ? `•••••• (saved${p.botUsername ? ` · @${p.botUsername}` : ""})` : "123456:ABC…"
+                }
                 autoComplete="off"
               />
               <InfoTip label="How to create a Telegram bot" title="Create your own Telegram bot">
                 <span>1. In Telegram, message @BotFather and send /newbot.</span>
                 <span>2. Pick a name, then paste the token here.</span>
                 <span>3. Press &ldquo;Link chat&rdquo; and send /start with the code to your bot.</span>
-                <a href="https://core.telegram.org/bots/tutorial" target="_blank" rel="noopener noreferrer" className="text-text mt-1">
-                  Bot tutorial ↗
+                <a
+                  href="https://core.telegram.org/bots/tutorial"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-text mt-1"
+                >
+                  Bot tutorial
                 </a>
               </InfoTip>
               {testBtn("telegram")}
@@ -232,9 +275,16 @@ export function NotificationsForm(p: Props) {
           <div className="flex flex-[1_1_220px] flex-col gap-1.5">
             <span className="lbl">Telegram chat</span>
             <span className="flex items-center gap-2">
-              <span className={cn(fieldClass, "flex-1 truncate", !p.chatLabel && "text-muted")}>{p.chatLabel ? `${p.chatLabel} · linked` : "not linked"}</span>
+              <span className={cn(fieldClass, "flex-1 truncate", !p.chatLabel && "text-muted")}>
+                {p.chatLabel ? `${p.chatLabel} (linked)` : "Not linked"}
+              </span>
               {p.chatLabel ? (
-                <button type="button" className={btn} disabled={pending} onClick={() => act(() => unlinkTelegramAction(), "Chat unlinked")}>
+                <button
+                  type="button"
+                  className={btn}
+                  disabled={pending}
+                  onClick={() => act(() => unlinkTelegramAction(), "Chat unlinked")}
+                >
                   Unlink
                 </button>
               ) : (
@@ -243,7 +293,13 @@ export function NotificationsForm(p: Props) {
                   className={btn}
                   disabled={pending || !p.hasBotToken}
                   title={p.hasBotToken ? undefined : "Save a bot token first"}
-                  onClick={() => act(() => linkTelegramAction(), undefined, (d) => setLink(d as { command: string; deepLink: string | null }))}
+                  onClick={() =>
+                    act(
+                      () => linkTelegramAction(),
+                      undefined,
+                      (d) => setLink(d as { command: string; deepLink: string | null }),
+                    )
+                  }
                 >
                   Link chat
                 </button>
@@ -257,7 +313,7 @@ export function NotificationsForm(p: Props) {
             <code className="bg-ground rounded-lg px-2 py-1 font-mono text-sm">{link.command}</code>
             {link.deepLink && (
               <a href={link.deepLink} target="_blank" rel="noopener noreferrer" className="text-text">
-                Open in Telegram ↗
+                Open in Telegram
               </a>
             )}
             <span className="text-muted ml-auto text-xs">waiting for /start…</span>
@@ -267,20 +323,24 @@ export function NotificationsForm(p: Props) {
 
       {/* Mail */}
       <div className="border-border flex flex-col gap-3 border-t pt-5">
-        <div className="flex items-center gap-2">
-          <span className="text-sm">Email</span>
-          {chip("mail")}
-          <span className="ml-auto" />
-          <Toggle on={prefs.enabled.mail} label="Mail channel on" onClick={() => savePrefs({ enabled: { ...prefs.enabled, mail: !prefs.enabled.mail } })} />
-        </div>
+        {channelToggle("mail", "Email", "Set up sending in Settings › Email & API keys and add a recipient below")}
         <div className="flex flex-wrap items-end gap-4">
           <label className="flex flex-[2_1_320px] flex-col gap-1.5">
             <span className="lbl">Send to</span>
             <span className="flex items-center gap-2">
-              <input className={cn(fieldClass, "flex-1")} type="email" value={mailTo} onChange={(e) => setMailTo(e.target.value)} placeholder="you@example.com" />
+              <input
+                className={cn(fieldClass, "flex-1")}
+                type="email"
+                value={mailTo}
+                onChange={(e) => setMailTo(e.target.value)}
+                placeholder="you@example.com"
+              />
               {testBtn("mail")}
             </span>
-            <span className="text-muted text-xs">Uses the SMTP setup from Settings › Email &amp; API keys. {p.status.mail.detail}</span>
+            <span className="text-muted text-xs">
+              Uses the SMTP setup from Settings › Email &amp; API keys.
+              {p.status.mail.ready ? ` Sending to ${p.status.mail.detail}.` : ""}
+            </span>
           </label>
         </div>
       </div>
@@ -305,6 +365,8 @@ export function NotificationsForm(p: Props) {
                 {COLS.map((c) => {
                   const on = prefs.matrix[t.id as keyof NotifyPrefs["matrix"]] === c.id;
                   const unavailable = c.id !== "off" && !p.status[c.id as Channel].ready;
+                  // Not-ready channels can't be picked; one that is already picked stays visible so the
+                  // row says the truth, with a tooltip on what happens instead.
                   return (
                     <td key={c.id} className="text-center">
                       <button
@@ -312,12 +374,25 @@ export function NotificationsForm(p: Props) {
                         role="radio"
                         aria-checked={on}
                         aria-label={`${t.label}: ${c.label}`}
-                        title={unavailable ? `${c.label} is not set up` : undefined}
+                        title={
+                          unavailable
+                            ? on
+                              ? `${c.label} isn't ready, so this goes by email if possible`
+                              : `Set up ${c.label} first`
+                            : undefined
+                        }
+                        disabled={unavailable && !on}
                         onClick={() => savePrefs({ matrix: { ...prefs.matrix, [t.id]: c.id } })}
-                        className="grid h-8 w-full cursor-pointer place-items-center"
+                        className="grid h-8 w-full cursor-pointer place-items-center disabled:cursor-not-allowed"
                       >
-                        <span className={cn("grid h-4 w-4 place-items-center rounded-full border", on ? "border-text" : "border-border-strong", unavailable && !on && "opacity-40")}>
-                          {on && <span className="bg-text h-2 w-2 rounded-full" />}
+                        <span
+                          className={cn(
+                            "grid h-4 w-4 place-items-center rounded-full border",
+                            on ? "border-text" : "border-border-strong",
+                            unavailable && !on && "opacity-40",
+                          )}
+                        >
+                          {on && <span className={cn("h-2 w-2 rounded-full", unavailable ? "bg-accent" : "bg-text")} />}
                         </span>
                       </button>
                     </td>
@@ -330,7 +405,13 @@ export function NotificationsForm(p: Props) {
       </div>
 
       {/* Timing */}
-      <PrefsTiming v={times} setV={setTimes} shortContent={prefs.shortContent} onSave={savePrefs} timeZone={p.timeZone} />
+      <PrefsTiming
+        v={times}
+        setV={setTimes}
+        shortContent={prefs.shortContent}
+        onSave={savePrefs}
+        timeZone={p.timeZone}
+      />
     </div>
   );
 }
@@ -355,28 +436,55 @@ function PrefsTiming({
       <div className="flex flex-wrap items-end gap-4">
         <label className="flex flex-[1_1_120px] flex-col gap-1.5">
           <span className="lbl">Morning digest</span>
-          <input type="time" className={fieldClass} value={v.digestTime} onChange={(e) => setV({ ...v, digestTime: e.target.value })} />
+          <input
+            type="time"
+            className={fieldClass}
+            value={v.digestTime}
+            onChange={(e) => setV({ ...v, digestTime: e.target.value })}
+          />
         </label>
         <label className="flex flex-[1_1_120px] flex-col gap-1.5">
-          <span className="lbl">Due soon · min before</span>
-          <input type="number" min={1} max={1440} className={fieldClass} value={v.leadMinutes} onChange={(e) => setV({ ...v, leadMinutes: Number(e.target.value) || 60 })} />
+          <span className="lbl">Due soon, minutes before</span>
+          <input
+            type="number"
+            min={1}
+            max={1440}
+            className={fieldClass}
+            value={v.leadMinutes}
+            onChange={(e) => setV({ ...v, leadMinutes: Number(e.target.value) || 60 })}
+          />
         </label>
         <div className="flex flex-[1_1_220px] flex-col gap-1.5">
           <span className="lbl">Quiet hours</span>
           <span className="flex items-center gap-2">
-            <input aria-label="Quiet hours start" type="time" className={fieldClass} value={v.quietStart} onChange={(e) => setV({ ...v, quietStart: e.target.value })} />
+            <input
+              aria-label="Quiet hours start"
+              type="time"
+              className={fieldClass}
+              value={v.quietStart}
+              onChange={(e) => setV({ ...v, quietStart: e.target.value })}
+            />
             <span className="text-muted">–</span>
-            <input aria-label="Quiet hours end" type="time" className={fieldClass} value={v.quietEnd} onChange={(e) => setV({ ...v, quietEnd: e.target.value })} />
+            <input
+              aria-label="Quiet hours end"
+              type="time"
+              className={fieldClass}
+              value={v.quietEnd}
+              onChange={(e) => setV({ ...v, quietEnd: e.target.value })}
+            />
           </span>
         </div>
       </div>
       <span className="text-muted text-xs">
-        Times are in your time zone ({timeZone}). During quiet hours nothing is sent; reminders are held until they end, task alerts move to the next digest.
+        Times are in your time zone ({timeZone}). During quiet hours nothing is sent; reminders are held until they end,
+        task alerts move to the next digest.
       </span>
-      <label className="flex items-center gap-2.5 text-sm">
-        <input type="checkbox" checked={shortContent} onChange={(e) => onSave({ shortContent: e.target.checked })} className="h-4 w-4 accent-[#EDEBE6]" />
-        Short content on WhatsApp and Telegram (no titles, just e.g. &ldquo;3 tasks due today&rdquo; and a link)
-      </label>
+      <Toggle
+        label="Short messages on WhatsApp and Telegram"
+        description={<>No titles, just e.g. &ldquo;3 tasks due today&rdquo; and a link.</>}
+        checked={shortContent}
+        onChange={(v) => onSave({ shortContent: v })}
+      />
     </div>
   );
 }

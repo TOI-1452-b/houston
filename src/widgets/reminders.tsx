@@ -5,13 +5,11 @@ import type { WidgetDef, WidgetProps } from "./types";
 import { Chip } from "@/components/ui/primitives";
 import { ScrollArea } from "@/components/ui/layout";
 import { WidgetQuickAdd } from "@/components/reminders/WidgetQuickAdd";
+import { ChannelIcons } from "@/components/reminders/ChannelIcon";
 import { listReminders, reminderKpis, todayTimeline, type ReminderView } from "@/server/reminders/service";
 import { getTimeZone } from "@/server/notify/prefs";
 import { zonedParts } from "@/server/reminders/lib/time";
 import { cn } from "@/lib/cn";
-
-const CH: Record<string, string> = { whatsapp: "WA", telegram: "TG", mail: "Mail" };
-const chs = (c: string[]) => c.map((x) => CH[x] ?? x).join(" · ");
 
 function Row({ r }: { r: ReminderView }) {
   return (
@@ -20,7 +18,7 @@ function Row({ r }: { r: ReminderView }) {
         {r.group === "today" || r.group === "overdue" ? r.time : r.whenText}
       </span>
       <span className="min-w-0 truncate">{r.title}</span>
-      <span className="text-faint ml-auto shrink-0 font-mono text-[10px]">{chs(r.channels)}</span>
+      <ChannelIcons channels={r.channels} size={12} className="text-faint ml-auto self-center" />
     </Link>
   );
 }
@@ -38,7 +36,11 @@ function List({ children, maxHeight, label }: { children: React.ReactNode; maxHe
 
 async function RemindersTile({ size }: WidgetProps) {
   const now = new Date();
-  const [k, list, tz] = await Promise.all([reminderKpis(now), listReminders({ status: "active", limit: 50 }, now), getTimeZone()]);
+  const [k, list, tz] = await Promise.all([
+    reminderKpis(now),
+    listReminders({ status: "active", limit: 50 }, now),
+    getTimeZone(),
+  ]);
   const upcoming = list.filter((r) => !r.paused);
   const shown = upcoming.slice(0, size === "S" ? 2 : 10);
   const timeline = size === "L" ? await todayTimeline(now) : [];
@@ -70,12 +72,17 @@ async function RemindersTile({ size }: WidgetProps) {
                 <span
                   key={i}
                   title={`${t.time} ${t.title}`}
-                  className={cn("absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full", t.past ? "bg-faint" : "bg-text")}
+                  className={cn(
+                    "absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full",
+                    t.past ? "bg-faint" : "bg-text",
+                  )}
                   style={{ left: `${pct}%` }}
                 />
               );
             })}
-            {nowPct >= 0 && nowPct <= 100 && <span className="bg-accent absolute -top-1 h-3.5 w-0.5" style={{ left: `${nowPct}%` }} />}
+            {nowPct >= 0 && nowPct <= 100 && (
+              <span className="bg-accent absolute -top-1 h-3.5 w-0.5" style={{ left: `${nowPct}%` }} />
+            )}
           </div>
           <div className="text-faint flex justify-between font-mono text-[10px]">
             <span>06</span>
@@ -90,10 +97,17 @@ async function RemindersTile({ size }: WidgetProps) {
         <List maxHeight={132} label="Today's reminders">
           {timeline.length === 0 && <span className="text-muted text-[13px]">Nothing else today.</span>}
           {timelineList.map((t, i) => (
-            <Link key={i} href={`/reminders/${t.id}`} className={cn("hover:text-text flex items-baseline gap-2 text-[13px] no-underline", t.past && "text-muted")}>
+            <Link
+              key={i}
+              href={`/reminders/${t.id}`}
+              className={cn(
+                "hover:text-text flex items-baseline gap-2 text-[13px] no-underline",
+                t.past && "text-muted",
+              )}
+            >
               <span className="text-muted shrink-0 font-mono text-[11px]">{t.time}</span>
               <span className="min-w-0 truncate">{t.title}</span>
-              <span className="text-faint ml-auto shrink-0 font-mono text-[10px]">{chs(t.channels)}</span>
+              <ChannelIcons channels={t.channels} size={12} className="text-faint ml-auto self-center" />
             </Link>
           ))}
         </List>
