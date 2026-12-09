@@ -11,7 +11,8 @@ vi.mock("@/lib/settings", () => ({
   }),
 }));
 
-import { GRAPH, GraphConnector, createGraphSubscription } from "./graph";
+import { GRAPH, GRAPH_THROTTLE_HINT, GraphConnector, classifyGraphError, createGraphSubscription } from "./graph";
+import { readApiError } from "./oauth";
 import { MailConnectError, type MailCredentials, type OAuthCredentials } from "./types";
 
 type Call = { method: string; url: string; body: unknown; headers: Headers };
@@ -304,5 +305,23 @@ describe("createGraphSubscription", () => {
     const days = (Date.parse(body.expirationDateTime) - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(1.9);
     expect(days).toBeLessThan(2.1);
+  });
+});
+
+describe("throttling", () => {
+  const info = (status: number, body: unknown, headers: Record<string, string> = {}) =>
+    readApiError(new Response(JSON.stringify(body), { status, headers }));
+
+  it("429 with Retry-After is a pause (quota) that keeps the wait, not an auth error", async () => {
+    const e = classifyGraphError(await info(429, { error: { code: "TooManyRequests", message: "Too many requests" } }, { "Retry-After": "90" }));
+    expect(e.code).toBe("quota");
+    expect(e.hint).toBe(GRAPH_THROTTLE_HINT);
+    expect(e.retryAfterMs).toBe(90_000);
+  });
+
+  it("503 with Retry-After is throttling too; 403 ErrorAccessDenied stays a reconnect", async () => {
+    expect(classifyGraphError(await info(503, { error: { code: "ServiceUnavailable", message: "x" } }, { "Retry-After": "10" })).code).toBe("quota");
+    expect(classifyGraphError(await info(503, { error: { message: "x" } })).code).toBe("network");
+    expect(classifyGraphError(await info(403, { error: { code: "ErrorAccessDenied", message: "Access is denied" } })).code).toBe("auth");
   });
 });

@@ -153,8 +153,9 @@ export async function removeAccountAction(id: number) {
   return run(() => removeAccount(id));
 }
 
+/** "Sync now": also runs while a rate-limit pause is pending, and takes an account out of needs_auth if the pull works. */
 export async function syncNow(id: number) {
-  return run(() => syncAccount(id));
+  return run(() => syncAccount(id, { force: true, budgetMs: 15_000 }));
 }
 
 export async function connectImapAccount(input: {

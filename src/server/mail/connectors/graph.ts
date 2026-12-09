@@ -10,6 +10,9 @@ import {
   chunk,
   errorMessage,
   fetchWithRetry,
+  isRateLimited,
+  readApiError,
+  type ApiErrorInfo,
   mapLimit,
   refreshToken,
 } from "./oauth";
@@ -27,6 +30,28 @@ import {
 } from "./types";
 
 export const GRAPH = "https://graph.microsoft.com/v1.0";
+
+export const GRAPH_THROTTLE_HINT = "Paused by Outlook for a minute (throttling); sync continues on its own";
+
+/**
+ * Maps a Graph error. Throttling is 429 (or 503 with Retry-After) and carries Retry-After
+ * (learn.microsoft.com/graph/throttling): the engine waits that long before the next sync.
+ */
+export function classifyGraphError(info: ApiErrorInfo): ProviderHttpError {
+  const message = `Microsoft Graph ${info.status}: ${info.message}`;
+  if (isRateLimited(info) || (info.status === 503 && info.retryAfterMs !== null)) {
+    const e = new ProviderHttpError(message, GRAPH_THROTTLE_HINT, "quota", info.status);
+    e.retryAfterMs = info.retryAfterMs;
+    return e;
+  }
+  if (info.status === 401 || info.status === 403) {
+    return new ProviderHttpError(message, RECONNECT_HINT.microsoft, "auth", info.status);
+  }
+  if (info.status >= 500) {
+    return new ProviderHttpError(message, "Outlook is temporarily unavailable; sync retries on its own", "network", info.status);
+  }
+  return new ProviderHttpError(message, "Microsoft Graph rejected the request", "unknown", info.status);
+}
 const PREFER_ID = 'IdType="ImmutableId"';
 const SKEW_MS = 60_000;
 const CONCURRENCY = 6;
@@ -158,18 +183,7 @@ export class GraphConnector implements MailConnector {
   }
 
   private async httpError(res: Response): Promise<ProviderHttpError> {
-    const msg = await errorMessage(res);
-    const message = `Microsoft Graph ${res.status}: ${msg}`;
-    if (res.status === 429) {
-      return new ProviderHttpError(message, "Outlook is throttling this account; sync resumes shortly", "quota", res.status);
-    }
-    if (res.status === 401 || res.status === 403) {
-      return new ProviderHttpError(message, RECONNECT_HINT.microsoft, "auth", res.status);
-    }
-    if (res.status >= 500) {
-      return new ProviderHttpError(message, "Outlook is temporarily unavailable; try again later", "network", res.status);
-    }
-    return new ProviderHttpError(message, "Microsoft Graph rejected the request", "unknown", res.status);
+    return classifyGraphError(await readApiError(res));
   }
 
   private static is404(e: unknown): boolean {

@@ -9,6 +9,8 @@ import {
 import { cn } from "@/lib/cn";
 import { SoftButton } from "../bits";
 import { since } from "../format";
+import { pauseText, syncLine } from "../sync-status";
+import type { SyncProgress } from "@/server/mail/sync-progress";
 import { Check, fld, InfoTip, Inner, Modal, SettingsCard } from "./controls";
 import { ContinueButton } from "@/components/connections/ContinueButton";
 import { IcloudModal, ProtonModal } from "@/components/connections/GuidedModals";
@@ -29,6 +31,7 @@ export type AccountRow = {
   status: string;
   lastSyncAt: string | null;
   lastError: string | null;
+  progress: SyncProgress | null;
 };
 
 export type OAuthStatus = {
@@ -91,7 +94,13 @@ function AccountItem({ a }: { a: AccountRow }) {
   const [aliases, setAliases] = useState(a.aliases.join(", "));
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const st = STATUS[a.status] ?? STATUS.ok;
+  const line = syncLine(a.progress, a.provider);
+  const paused = !!a.progress?.pausedUntil;
+  const st = paused
+    ? { text: "Paused", cls: STATUS.syncing.cls }
+    : a.progress?.importing && a.status !== "error" && a.status !== "needs_auth"
+      ? { text: "Importing", cls: STATUS.syncing.cls }
+      : (STATUS[a.status] ?? STATUS.ok);
 
   const save = async (patch: Parameters<typeof updateAccountAction>[1]) => {
     setBusy(true);
@@ -140,6 +149,12 @@ function AccountItem({ a }: { a: AccountRow }) {
       </div>
       {a.lastError && (a.status === "error" || a.status === "needs_auth") && (
         <p className="text-accent m-0 text-[13px]">{a.lastError}</p>
+      )}
+      {line && !(a.lastError && (a.status === "error" || a.status === "needs_auth")) && (
+        <p className="text-muted m-0 text-[13px]" role="status" suppressHydrationWarning>
+          {line}
+          {paused ? ". The import continues on its own." : a.progress?.importing ? ". Newest mail first; it continues in the background." : ""}
+        </p>
       )}
       {open === "signature" && (
         <div className="flex flex-col gap-2">
@@ -202,7 +217,12 @@ function AccountItem({ a }: { a: AccountRow }) {
                   setBusy(true);
                   const r = await syncNow(a.id);
                   setBusy(false);
-                  setMsg(r.ok ? "Sync finished" : r.error);
+                  if (!r.ok) return setMsg(r.error);
+                  const d = r.data;
+                  if (d && "error" in d) setMsg(d.error);
+                  else if (d && "pausedUntil" in d && d.pausedUntil) setMsg(`${pauseText(a.provider, new Date(d.pausedUntil))}. The import continues on its own.`);
+                  else if (d && "more" in d && d.more) setMsg("Imported a batch; the rest continues in the background.");
+                  else setMsg("Sync finished");
                 }}
               >
                 Sync now

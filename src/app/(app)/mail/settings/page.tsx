@@ -7,7 +7,7 @@ import { PromptBoxesSection, SmartBoxesSection, type BoxRow } from "@/components
 import { MailboxesSection, type AccountRow } from "@/components/mail/settings/Mailboxes";
 import { PersonalSection, SendingSection, ViewSection } from "@/components/mail/settings/Options";
 import { requireModule } from "@/server/guards";
-import { METHOD_LABELS, PROVIDER_NAMES } from "@/server/mail/accounts";
+import { METHOD_LABELS, PROVIDER_NAMES, syncProgressByAccount } from "@/server/mail/accounts";
 import { listBoxes } from "@/server/mail/boxes";
 import { oauthStatus } from "@/server/mail/oauth-status";
 import { mailPageBase } from "@/server/mail/page-data";
@@ -24,7 +24,7 @@ const NAV = [
 export default async function MailSettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireModule("mail");
   const sp = await searchParams;
-  const [base, boxes, oauth] = await Promise.all([mailPageBase(), listBoxes(), oauthStatus()]);
+  const [base, boxes, oauth, progress] = await Promise.all([mailPageBase(), listBoxes(), oauthStatus(), syncProgressByAccount()]);
   const accounts: AccountRow[] = base.accounts.map((a) => ({
     id: a.id,
     provider: a.provider,
@@ -41,6 +41,7 @@ export default async function MailSettingsPage({ searchParams }: { searchParams:
     status: a.status,
     lastSyncAt: a.lastSyncAt?.toISOString() ?? null,
     lastError: a.lastError,
+    progress: progress.get(a.id) ?? null,
   }));
   const boxRows: BoxRow[] = boxes.map((b) => ({
     id: b.id,

@@ -7,7 +7,8 @@ vi.mock("@/lib/settings", () => ({
   setSetting: vi.fn(),
 }));
 
-import { GmailConnector, folderFromLabels } from "./gmail";
+import { GmailConnector, GMAIL_HINTS, UnitBucket, folderFromLabels } from "./gmail";
+import { retryEnv } from "./oauth";
 import { MailConnectError, type MailCredentials, type OAuthCredentials } from "./types";
 
 type Call = { method: string; url: URL; body: unknown; auth: string | null };
@@ -61,7 +62,24 @@ beforeEach(() => {
     }),
   );
 });
-afterEach(() => vi.unstubAllGlobals());
+// Fake clock: the quota bucket and retry sleeps advance it instead of waiting.
+let clock = 0;
+let slept: number[] = [];
+const realEnv = { ...retryEnv };
+beforeEach(() => {
+  clock = 1_000_000;
+  slept = [];
+  retryEnv.now = () => clock;
+  retryEnv.sleep = async (ms: number) => {
+    slept.push(ms);
+    clock += ms;
+  };
+  retryEnv.random = () => 0.5;
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  Object.assign(retryEnv, realEnv);
+});
 
 const fresh = (): OAuthCredentials => ({
   kind: "oauth",
@@ -73,6 +91,7 @@ const fresh = (): OAuthCredentials => ({
 function connector(creds = fresh()) {
   const saved: MailCredentials[] = [];
   const c = new GmailConnector(creds, {
+    bucket: new UnitBucket(),
     accountId: 1,
     address: "me@gmail.com",
     onCredentials: async (x) => {
@@ -115,7 +134,8 @@ describe("first sync", () => {
     const list = calls.find((x) => x.url.pathname.endsWith("/messages"))!;
     expect(list.url.searchParams.get("q")).toBe(`after:${Math.floor(opts.since.getTime() / 1000)}`);
     expect(r1.more).toBe(true);
-    expect(r1.state).toEqual({ pendingHistoryId: "500", pageToken: "p2" });
+    const after = Math.floor(opts.since.getTime() / 1000);
+    expect(r1.state).toEqual({ pendingHistoryId: "500", backfill: { after, next: "p2", ids: [] } });
     expect(r1.added.map((m) => m.remoteId)).toEqual(["m1", "m2"]);
     expect(r1.added[0]).toMatchObject({
       folder: "inbox",
@@ -131,7 +151,7 @@ describe("first sync", () => {
     expect(calls.some((x) => x.url.pathname.endsWith("/profile"))).toBe(false); // kept the start id
     expect(r2.added.map((m) => [m.remoteId, m.folder])).toEqual([["m3", "archive"]]);
     expect(r2.more).toBe(false);
-    expect(r2.state).toEqual({ historyId: "500" });
+    expect(r2.state).toEqual({ historyId: "500", coveredAfter: after });
   });
 });
 
@@ -174,7 +194,7 @@ describe("incremental sync", () => {
     expect(r.changed).toEqual([
       { remoteId: "old1", seen: true, flagged: false, folder: "inbox", labels: ["INBOX"] },
     ]);
-    expect(r.state).toEqual({ historyId: "620" });
+    expect(r.state).toEqual({ historyId: "620", coveredAfter: Math.floor(opts.since.getTime() / 1000) });
     expect(r.more).toBe(false);
     const minimal = calls.find((x) => x.url.pathname.endsWith("/messages/old1"));
     expect(minimal?.url.searchParams.get("format")).toBe("minimal");
@@ -206,7 +226,7 @@ describe("incremental sync", () => {
     const r = await c.pullChanges({ historyId: "8" }, { ...opts, maxMessages: 1 });
     expect(r.added.map((m) => m.remoteId)).toEqual(["x1"]);
     expect(r.more).toBe(true);
-    expect(r.state).toEqual({ historyId: "9", pendingAdds: ["x2"] });
+    expect(r.state).toEqual({ historyId: "9", coveredAfter: Math.floor(opts.since.getTime() / 1000), pendingAdds: ["x2"] });
   });
 
   it("404 (history too old) resets to a full resync", async () => {
@@ -248,7 +268,7 @@ describe("tokens", () => {
     expect(saved[0]).toMatchObject({ accessToken: "at2", refreshToken: "rt2" });
   });
 
-  it("verify gives the Gmail hint on 403", async () => {
+  it("verify: Gmail API not enabled is a setup error, not a reconnect", async () => {
     routes.push(
       route("GET", "/profile", () =>
         Response.json({ error: { message: "Gmail API has not been used in project" } }, { status: 403 }),
@@ -256,8 +276,9 @@ describe("tokens", () => {
     );
     const err = await connector().c.verify().catch((e: unknown) => e);
     expect(err).toBeInstanceOf(MailConnectError);
-    expect((err as MailConnectError).code).toBe("auth");
-    expect((err as MailConnectError).hint).toMatch(/Gmail API is not enabled/);
+    expect((err as MailConnectError).code).toBe("setup");
+    expect((err as MailConnectError).hint).toMatch(/Enable the Gmail API/);
+    expect((err as MailConnectError).hint).toMatch(/no reconnect needed/);
   });
 });
 
@@ -292,7 +313,7 @@ describe("actions", () => {
       { ids: ["a"], addLabelIds: ["SPAM"], removeLabelIds: ["INBOX"] },
       { ids: ["a"], addLabelIds: ["INBOX"], removeLabelIds: ["SPAM", "TRASH"] },
     ]);
-    expect(calls.slice(3).map((x) => x.url.pathname.split("/").slice(-2).join("/"))).toEqual(["a/trash", "b/trash"]);
+    expect(calls.slice(3).map((x) => x.url.pathname.split("/").slice(-2).join("/")).sort()).toEqual(["a/trash", "b/trash"]);
   });
 
   it("saveDraft creates, updates with PUT, falls back to create on 404; deleteDraft", async () => {
@@ -335,5 +356,220 @@ describe("actions", () => {
   it("fetchRaw decodes base64url", async () => {
     routes.push(rawMessage("m1", ["INBOX"]));
     expect((await connector().c.fetchRaw("m1")).toString()).toBe(raw("m1"));
+  });
+});
+
+// ------------------------------------------------------------ rate limits (quota)
+
+/** The exact 403 the user's first import got. */
+const QUOTA_403 = () =>
+  Response.json(
+    {
+      error: {
+        code: 403,
+        message:
+          "Quota exceeded for quota metric 'Total Query Cost' and limit 'Units per minute per user' of service 'gmail.googleapis.com' for consumer 'project_number:1'.",
+        errors: [{ message: "Quota exceeded", domain: "usageLimits", reason: "rateLimitExceeded" }],
+        status: "PERMISSION_DENIED",
+      },
+    },
+    { status: 403 },
+  );
+
+const gErr = (status: number, reason: string, message = reason) =>
+  Response.json({ error: { code: status, message, errors: [{ reason, message }] } }, { status });
+
+async function profileError(make: () => Response) {
+  routes.push(route("GET", "/profile", make));
+  return (await connector().c.verify().catch((e: unknown) => e)) as MailConnectError & { retryAfterMs?: number | null };
+}
+
+describe("error classification", () => {
+  it("403 'Quota exceeded … Units per minute per user' is a rate limit, not an auth error", async () => {
+    const err = await profileError(QUOTA_403);
+    expect(err.code).toBe("quota");
+    expect(err.hint).toBe(GMAIL_HINTS.quota);
+    expect(err.hint).not.toMatch(/Reconnect/);
+    expect(calls).toHaveLength(3); // retried inside the request first
+  });
+
+  it("403 userRateLimitExceeded and 429 are rate limits; Retry-After is kept", async () => {
+    expect((await profileError(() => gErr(403, "userRateLimitExceeded"))).code).toBe("quota");
+    calls = [];
+    routes = [];
+    const err = await profileError(
+      () => new Response(JSON.stringify({ error: { code: 429, message: "Too many" } }), { status: 429, headers: { "Retry-After": "120" } }),
+    );
+    expect(err.code).toBe("quota");
+    expect(err.retryAfterMs).toBe(120_000);
+    expect(calls).toHaveLength(1); // Retry-After longer than 30 s: handed to the engine, no inline wait
+  });
+
+  it("only 401 / insufficient scopes are reconnects; API disabled and admin policy are setup errors", async () => {
+    let n = 0;
+    routes.push(route("POST", "https://oauth2.googleapis.com/token", () => Response.json({ access_token: "at2", expires_in: 3600 })));
+    const e401 = await profileError(() => (n++, Response.json({ error: { message: "Invalid Credentials" } }, { status: 401 })));
+    expect(e401.code).toBe("auth");
+    expect(e401.hint).toBe(GMAIL_HINTS.revoked);
+    expect(n).toBe(2); // refreshed once in between
+
+    const cases: [Response, string, string][] = [
+      [gErr(403, "insufficientPermissions", "Request had insufficient authentication scopes."), "auth", GMAIL_HINTS.scopes],
+      [gErr(403, "accessNotConfigured", "Gmail API has not been used in project 1 before or it is disabled."), "setup", GMAIL_HINTS.apiDisabled],
+      [gErr(403, "domainPolicy"), "setup", GMAIL_HINTS.policy],
+      [gErr(403, "forbidden", "Delegation denied"), "unknown", "The Gmail API rejected the request"],
+      [gErr(500, "backendError"), "network", "Gmail is temporarily unavailable; sync retries on its own"],
+    ];
+    for (const [res, code, hint] of cases) {
+      calls = [];
+      routes = [];
+      const e = await profileError(() => res.clone());
+      expect([e.code, e.hint]).toEqual([code, hint]);
+    }
+  });
+
+  it("dailyLimitExceeded waits an hour", async () => {
+    const e = await profileError(() => gErr(403, "dailyLimitExceeded"));
+    expect(e.code).toBe("quota");
+    expect(e.retryAfterMs).toBe(3600_000);
+  });
+});
+
+describe("retries inside one request", () => {
+  it("backs off exponentially with jitter on a 403 rate limit, then succeeds", async () => {
+    let n = 0;
+    routes.push(route("GET", "/profile", () => (++n < 3 ? QUOTA_403() : Response.json({ emailAddress: "a@b.c" }))));
+    expect((await connector().c.verify()).address).toBe("a@b.c");
+    expect(n).toBe(3);
+    // random 0.5 → 75 % of 2 s, then of 4 s
+    expect(slept).toEqual([1500, 3000]);
+  });
+});
+
+describe("gentle, resumable first import", () => {
+  const ids = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `m${from + i}`);
+  const after = Math.floor(opts.since.getTime() / 1000);
+
+  it("a rate limit mid-page keeps what was fetched and resumes at the exact message", async () => {
+    let throttle = true;
+    let lists = 0;
+    routes.push(
+      route("GET", "/profile", () => Response.json({ historyId: "900" })),
+      route("GET", "/messages", (c) => {
+        lists++;
+        expect(c.url.searchParams.get("q")).toBe(`after:${after}`); // pinned for the whole walk
+        return c.url.searchParams.get("pageToken") === "p2"
+          ? Response.json({ messages: [{ id: "m26" }] })
+          : Response.json({ messages: ids(1, 25).map((id) => ({ id })), nextPageToken: "p2" });
+      }),
+      route("GET", /^\/messages\/m\d+$/, (c) => {
+        const id = c.url.pathname.split("/").pop()!;
+        if (id === "m15" && throttle) return QUOTA_403();
+        return Response.json({ id, labelIds: ["INBOX"], raw: b64(raw(id)) });
+      }),
+    );
+    const { c } = connector();
+
+    const r1 = await c.pullChanges({}, opts);
+    // Batches of 10: m1–m10 done; the batch with m15 is retried later.
+    expect(r1.added.map((m) => m.remoteId)).toEqual(ids(1, 10));
+    expect(r1.throttled?.message).toMatch(/Quota exceeded/);
+    expect(r1.more).toBe(true);
+    expect(r1.state).toEqual({ pendingHistoryId: "900", backfill: { after, next: "p2", ids: ids(11, 25) } });
+
+    // Next tick, an hour later (since moved on): same query, no re-list, starts at m11.
+    throttle = false;
+    calls = [];
+    const r2 = await c.pullChanges(r1.state, { ...opts, since: new Date(opts.since.getTime() + 3600_000) });
+    expect(lists).toBe(1);
+    expect(calls.some((x) => x.url.pathname.endsWith("/profile"))).toBe(false);
+    expect(r2.added.map((m) => m.remoteId)).toEqual(ids(11, 25));
+    expect(r2.throttled).toBeUndefined();
+    expect(r2.state).toEqual({ pendingHistoryId: "900", backfill: { after, next: "p2", ids: [] } });
+
+    const r3 = await c.pullChanges(r2.state, opts);
+    expect(r3.added.map((m) => m.remoteId)).toEqual(["m26"]);
+    expect(r3.more).toBe(false);
+    expect(r3.state).toEqual({ historyId: "900", coveredAfter: after }); // incremental from now on
+  });
+
+  it("one list page per call, at most 100 ids, newest first as Gmail returns them", async () => {
+    routes.push(
+      route("GET", "/profile", () => Response.json({ historyId: "1" })),
+      route("GET", "/messages", () => Response.json({ messages: ids(1, 100).map((id) => ({ id })), nextPageToken: "n" })),
+      route("GET", /^\/messages\/m\d+$/, (c) => {
+        const id = c.url.pathname.split("/").pop()!;
+        return Response.json({ id, labelIds: ["INBOX"], raw: b64(raw(id)) });
+      }),
+    );
+    const r = await connector().c.pullChanges({}, { ...opts, maxMessages: 200 });
+    const list = calls.filter((x) => x.url.pathname.endsWith("/messages"));
+    expect(list).toHaveLength(1);
+    expect(list[0].url.searchParams.get("maxResults")).toBe("100");
+    expect(r.added[0].remoteId).toBe("m1");
+    expect(r.state).toMatchObject({ backfill: { next: "n", ids: [] } });
+  });
+
+  it("stays under Gmail's per-user quota: ≤100 units/s after a 200-unit burst", async () => {
+    routes.push(
+      route("GET", "/profile", () => Response.json({ historyId: "1" })),
+      route("GET", "/messages", () => Response.json({ messages: ids(1, 100).map((id) => ({ id })) })),
+      route("GET", /^\/messages\/m\d+$/, (c) => {
+        const id = c.url.pathname.split("/").pop()!;
+        return Response.json({ id, labelIds: ["INBOX"], raw: b64(raw(id)) });
+      }),
+    );
+    const start = clock;
+    await connector().c.pullChanges({}, opts);
+    // profile 1 + list 5 + 100 × get 5 = 506 units: 200 burst, 306 at 100/s ≈ 3.06 s.
+    expect(clock - start).toBeGreaterThanOrEqual(3000);
+    expect(clock - start).toBeLessThan(4000);
+  });
+});
+
+describe("incremental under rate limits", () => {
+  it("keeps unfetched adds and label changes for the next call", async () => {
+    routes.push(
+      route("GET", "/history", () =>
+        Response.json({
+          historyId: "50",
+          history: [
+            { id: "1", messagesAdded: [{ message: { id: "a1" } }, { message: { id: "a2" } }] },
+            { id: "2", labelsAdded: [{ message: { id: "c1" } }] },
+          ],
+        }),
+      ),
+      route("GET", /^\/messages\/(a1|a2|c1)$/, () => QUOTA_403()),
+    );
+    const r = await connector().c.pullChanges({ historyId: "40", coveredAfter: 1 }, opts);
+    expect(r.added).toEqual([]);
+    expect(r.throttled).toBeDefined();
+    expect(r.more).toBe(true);
+    expect(r.state).toEqual({ historyId: "50", coveredAfter: 1, pendingAdds: ["a1", "a2"], pendingChanges: ["c1"] });
+  });
+});
+
+describe("older mail on demand", () => {
+  it("raising the window imports the missing range after the incremental pass", async () => {
+    const covered = Math.floor(opts.since.getTime() / 1000);
+    const older = new Date(opts.since.getTime() - 180 * 86_400_000);
+    routes.push(
+      route("GET", "/history", () => Response.json({ historyId: "60" })),
+      route("GET", "/messages", (c) => {
+        expect(c.url.searchParams.get("q")).toBe(`after:${Math.floor(older.getTime() / 1000)} before:${covered}`);
+        return Response.json({ messages: [{ id: "old1" }] });
+      }),
+      rawMessage("old1", ["INBOX"]),
+    );
+    const r = await connector().c.pullChanges({ historyId: "59", coveredAfter: covered }, { ...opts, since: older });
+    expect(r.added.map((m) => m.remoteId)).toEqual(["old1"]);
+    expect(r.state).toEqual({ historyId: "60", coveredAfter: Math.floor(older.getTime() / 1000) });
+    expect(r.more).toBe(false);
+  });
+
+  it("an unchanged window does not list anything", async () => {
+    routes.push(route("GET", "/history", () => Response.json({ historyId: "60" })));
+    await connector().c.pullChanges({ historyId: "59", coveredAfter: Math.floor(opts.since.getTime() / 1000) }, opts);
+    expect(calls.map((x) => x.url.pathname.split("/").pop())).toEqual(["history"]);
   });
 });

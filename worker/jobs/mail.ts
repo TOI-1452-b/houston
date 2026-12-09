@@ -12,11 +12,12 @@ import { appUrl } from "../../src/server/mail/connectors/oauth";
 import type { MailConnector } from "../../src/server/mail/connectors/types";
 import { processOutbox } from "../../src/server/mail/outbox";
 import { getMailSettings } from "../../src/server/mail/settings";
-import { syncAccount } from "../../src/server/mail/sync";
+import { releaseQuotaParkedAccounts, syncAccount } from "../../src/server/mail/sync";
 import type { Job } from "../types";
 
 const FULL_SYNC_SECONDS = 120;
-const lastSync = new Map<number, number>();
+/** Earliest next sync per account (epoch ms). Imports continue next tick; rate-limit pauses wait. */
+const nextSyncAt = new Map<number, number>();
 const pushed = new Set<number>(); // accounts with new-mail pushes (IDLE / Graph) waiting
 const syncing = new Set<number>();
 
@@ -25,15 +26,24 @@ async function syncOne(id: number) {
   syncing.add(id);
   try {
     const r = await syncAccount(id);
-    lastSync.set(id, Date.now());
-    if (r && "added" in r && r.added) console.log(`[mail] account ${id}: +${r.added} ~${r.changed} -${r.removed}`);
+    const now = Date.now();
+    if ("pausedUntil" in r && r.pausedUntil) nextSyncAt.set(id, r.pausedUntil);
+    else if ("more" in r && r.more) nextSyncAt.set(id, now); // import running: next tick (15 s)
+    else nextSyncAt.set(id, now + FULL_SYNC_SECONDS * 1000);
+    if ("added" in r && r.added) console.log(`[mail] account ${id}: +${r.added} ~${r.changed} -${r.removed}${r.more ? " (continuing)" : ""}`);
   } finally {
     syncing.delete(id);
   }
 }
 
-/** Sync: accounts with a push right away, everything else every 2 minutes. */
+/** Sync: accounts with a push right away, imports every tick, everything else every 2 minutes. */
 async function syncDue() {
+  // Accounts an older build parked as "Reconnect" because of a Gmail rate limit sync again.
+  const released = await releaseQuotaParkedAccounts();
+  for (const id of released) {
+    nextSyncAt.delete(id);
+    console.log(`[mail] account ${id}: was parked as needs_auth by a rate limit, syncing again`);
+  }
   const requested = await getSetting<number | null>("mail.sync.requested", null);
   if (requested) await setSetting("mail.sync.requested", null);
   const accounts = await db
@@ -41,8 +51,9 @@ async function syncDue() {
     .from(mailAccounts)
     .where(and(eq(mailAccounts.isSample, false), ne(mailAccounts.status, "paused"), ne(mailAccounts.status, "needs_auth")));
   for (const a of accounts) {
-    const due = Date.now() - (lastSync.get(a.id) ?? 0) > FULL_SYNC_SECONDS * 1000;
+    const due = Date.now() >= (nextSyncAt.get(a.id) ?? 0);
     const push = pushed.delete(a.id) || (!!requested && a.method === "graph");
+    // syncAccount itself skips while a rate-limit pause (stored in sync_state) is pending.
     if (due || push) await syncOne(a.id);
   }
 }

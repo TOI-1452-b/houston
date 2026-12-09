@@ -120,9 +120,9 @@ export function SendingSection({ settings }: { settings: MailSettings }) {
         <label className="flex flex-[1_1_200px] flex-col gap-1.5">
           <span className="lbl">First sync</span>
           <select className={fld} value={s.sync.firstSyncDays} onChange={(e) => void save({ sync: { firstSyncDays: Number(e.target.value) } }, { ...s, sync: { ...s.sync, firstSyncDays: Number(e.target.value) } })}>
-            {[30, 90, 180, 365].map((d) => (
+            {[30, 90, 180, 365, 730, 1825].map((d) => (
               <option key={d} value={d}>
-                Last {d} days
+                {d === 365 ? "Last 12 months" : d === 730 ? "Last 2 years" : d === 1825 ? "Last 5 years" : `Last ${d} days`}
               </option>
             ))}
           </select>
@@ -138,6 +138,9 @@ export function SendingSection({ settings }: { settings: MailSettings }) {
           </select>
         </label>
       </div>
+      <p className="text-faint m-0 text-[12px]">
+        How far back a new mailbox imports, newest mail first. Raising it later imports the older Gmail mail in the background.
+      </p>
     </SettingsCard>
   );
 }

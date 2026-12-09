@@ -27,8 +27,7 @@ const GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
 const msBase = (tenant: string) => `https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0`;
 
 export const RECONNECT_HINT: Record<OAuthProvider, string> = {
-  google:
-    "Reconnect Gmail: the token was revoked or the Gmail API is not enabled in your Google Cloud project",
+  google: "Reconnect Google in Settings › Connections: the sign-in was revoked or has expired",
   microsoft: "Reconnect Outlook: sign in again; the Entra app needs Mail.ReadWrite and Mail.Send (delegated)",
 };
 
@@ -155,23 +154,117 @@ export class ProviderHttpError extends MailConnectError {
   }
 }
 
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** Sleep + clock + randomness, swappable in tests. */
+export const retryEnv = {
+  sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
+  now: () => Date.now(),
+  random: () => Math.random(),
+  /** Longest wait inside one request; a longer Retry-After is handed to the engine instead. */
+  maxInlineWaitMs: 30_000,
+};
 
-function retryDelay(res: Response | null, attempt: number): number {
-  const h = res?.headers.get("retry-after");
-  let ms = 1000 * 2 ** (attempt - 1);
-  if (h) {
-    const n = Number(h);
-    if (Number.isFinite(n)) ms = n * 1000;
-    else {
-      const d = Date.parse(h);
-      if (!Number.isNaN(d)) ms = d - Date.now();
-    }
-  }
-  return Math.min(Math.max(ms, 0), 30_000);
+/** Retry-After header (seconds or HTTP date) in ms, or null. */
+export function parseRetryAfter(h: string | null | undefined, now = retryEnv.now()): number | null {
+  if (!h) return null;
+  const n = Number(h);
+  if (Number.isFinite(n)) return Math.max(0, n * 1000);
+  const d = Date.parse(h);
+  return Number.isNaN(d) ? null : Math.max(0, d - now);
 }
 
-/** fetch with up to `tries` attempts on 429/503 (honouring Retry-After) and network errors. */
+/**
+ * Exponential backoff with jitter: base·2^(attempt-1), capped, then scaled to 50–100 %
+ * so many clients (or many accounts) don't retry in lockstep.
+ */
+export function backoffDelay(attempt: number, opts: { baseMs: number; capMs: number }, random = retryEnv.random()): number {
+  const exp = Math.min(opts.capMs, opts.baseMs * 2 ** Math.max(0, attempt - 1));
+  return Math.round(exp * (0.5 + random * 0.5));
+}
+
+/** Parsed `{ error: … }` body of a Google / Microsoft API error. */
+export type ApiErrorInfo = {
+  status: number;
+  message: string;
+  /** Google `errors[].reason` + `details[].reason`, Microsoft `error.code`. */
+  reasons: string[];
+  /** Google `error.status` (RESOURCE_EXHAUSTED, PERMISSION_DENIED, …). */
+  apiStatus: string | null;
+  retryAfterMs: number | null;
+};
+
+function parseErrorBody(status: number, text: string, statusText: string): Omit<ApiErrorInfo, "retryAfterMs"> {
+  const reasons: string[] = [];
+  let message = "";
+  let apiStatus: string | null = null;
+  try {
+    const json: unknown = JSON.parse(text);
+    const err = json && typeof json === "object" && "error" in json ? (json as { error: unknown }).error : null;
+    if (typeof err === "string") message = err;
+    else if (err && typeof err === "object") {
+      const e = err as { message?: unknown; status?: unknown; code?: unknown; errors?: unknown; details?: unknown };
+      if (typeof e.message === "string") message = e.message;
+      if (typeof e.status === "string") apiStatus = e.status;
+      if (typeof e.code === "string") reasons.push(e.code); // Graph: "ErrorAccessDenied", "TooManyRequests"
+      for (const list of [e.errors, e.details]) {
+        if (!Array.isArray(list)) continue;
+        for (const x of list) {
+          const r = x && typeof x === "object" ? (x as { reason?: unknown }).reason : null;
+          if (typeof r === "string") reasons.push(r);
+        }
+      }
+    }
+  } catch {
+    // not JSON
+  }
+  return { status, message: message || text.slice(0, 200) || statusText, reasons, apiStatus };
+}
+
+/** Reads the error body once. Pass a clone if the caller still needs the body. */
+export async function readApiError(res: Response): Promise<ApiErrorInfo> {
+  let text = "";
+  try {
+    text = await res.text();
+  } catch {
+    // body unavailable
+  }
+  return { ...parseErrorBody(res.status, text, res.statusText), retryAfterMs: parseRetryAfter(res.headers.get("retry-after")) };
+}
+
+const RATE_REASONS = new Set([
+  "rateLimitExceeded",
+  "userRateLimitExceeded",
+  "quotaExceeded",
+  "RATE_LIMIT_EXCEEDED",
+  "TooManyRequests",
+  "ApplicationThrottled",
+  "MailboxConcurrency",
+]);
+
+/**
+ * True for "slow down" answers: 429, Google's 403 rateLimitExceeded / userRateLimitExceeded /
+ * "Quota exceeded for quota metric …", RESOURCE_EXHAUSTED. Daily project limits
+ * (dailyLimitExceeded) are deliberately not included: waiting a minute does not help there.
+ */
+export function isRateLimited(info: Pick<ApiErrorInfo, "status" | "message" | "reasons" | "apiStatus">): boolean {
+  if (info.status === 429) return true;
+  if (info.status !== 403) return false;
+  if (info.reasons.some((r) => RATE_REASONS.has(r))) return true;
+  if (info.apiStatus === "RESOURCE_EXHAUSTED") return true;
+  return /quota exceeded for quota metric|rate ?limit exceeded|too many (concurrent )?requests/i.test(info.message);
+}
+
+async function shouldRetry(res: Response): Promise<boolean> {
+  if (res.status === 429 || res.status === 503) return true;
+  if (res.status !== 403) return false;
+  return isRateLimited(await readApiError(res.clone()));
+}
+
+/**
+ * fetch with up to `tries` attempts on network errors, 429 / 503 and Google's 403 rate-limit
+ * answers. Waits Retry-After when given, otherwise exponential backoff with jitter. A Retry-After
+ * longer than `retryEnv.maxInlineWaitMs` is not slept through: the response goes back to the
+ * connector, which turns it into a "quota" error the engine schedules around.
+ */
 export async function fetchWithRetry(url: string, init: RequestInit, tries = 3): Promise<Response> {
   for (let attempt = 1; ; attempt++) {
     let res: Response;
@@ -185,11 +278,13 @@ export async function fetchWithRetry(url: string, init: RequestInit, tries = 3):
           "network",
         );
       }
-      await sleep(retryDelay(null, attempt));
+      await retryEnv.sleep(backoffDelay(attempt, { baseMs: 1000, capMs: 8000 }));
       continue;
     }
-    if ((res.status === 429 || res.status === 503) && attempt < tries) {
-      await sleep(retryDelay(res, attempt));
+    if (attempt < tries && (await shouldRetry(res))) {
+      const after = parseRetryAfter(res.headers.get("retry-after"));
+      if (after !== null && after > retryEnv.maxInlineWaitMs) return res;
+      await retryEnv.sleep(after ?? backoffDelay(attempt, { baseMs: 2000, capMs: retryEnv.maxInlineWaitMs }));
       continue;
     }
     return res;
@@ -198,22 +293,7 @@ export async function fetchWithRetry(url: string, init: RequestInit, tries = 3):
 
 /** Reads `{ error: { message } }` (Gmail and Graph both use it). */
 export async function errorMessage(res: Response): Promise<string> {
-  try {
-    const text = await res.text();
-    try {
-      const json: unknown = JSON.parse(text);
-      if (json && typeof json === "object" && "error" in json) {
-        const err = (json as { error: unknown }).error;
-        if (typeof err === "string") return err;
-        if (err && typeof err === "object" && "message" in err && typeof err.message === "string") return err.message;
-      }
-    } catch {
-      // not JSON
-    }
-    return text.slice(0, 200) || res.statusText;
-  } catch {
-    return res.statusText;
-  }
+  return (await readApiError(res)).message;
 }
 
 /** Runs `fn` over `items` with at most `limit` in flight; keeps order. */
