@@ -1,9 +1,12 @@
 "use client";
 // MCP card (VITA-104 Assistant page, VITA-113 Settings › Claude & MCP).
 import { useState, useTransition } from "react";
+import { useFormatDate } from "@/components/ui/date";
 import { Card, Chip, PillButton, Segmented, fieldClass } from "@/components/ui/primitives";
+import { TileTitle } from "@/components/ui/tile";
 import { cn } from "@/lib/cn";
 import { rotateTokenAction } from "@/server/assistant/actions";
+import { McpToolList } from "./McpToolList";
 
 export type McpCardProps = {
   endpoint: string;
@@ -25,8 +28,10 @@ export function McpCard(p: McpCardProps) {
   const [target, setTarget] = useState<"desktop" | "code">("desktop");
   const [copied, setCopied] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const fmtDate = useFormatDate();
 
-  const config = target === "desktop" ? (fresh?.desktop ?? p.desktopTemplate) : (fresh?.claudeCode ?? p.claudeCodeTemplate);
+  const config =
+    target === "desktop" ? (fresh?.desktop ?? p.desktopTemplate) : (fresh?.claudeCode ?? p.claudeCodeTemplate);
 
   const copy = async (what: string, text: string) => {
     try {
@@ -48,7 +53,7 @@ export function McpCard(p: McpCardProps) {
   return (
     <Card id={p.id} aria-label="MCP server" className={cn("scroll-mt-6 gap-4", p.className)}>
       <div className="flex items-center justify-between gap-3">
-        <span className="lbl text-text">{p.title ?? "MCP server"}</span>
+        <TileTitle>{p.title ?? "MCP server"}</TileTitle>
         {p.connected ? (
           <Chip tone="ok" dot>
             Connected · {p.clientLabel ?? "Claude"}
@@ -63,7 +68,12 @@ export function McpCard(p: McpCardProps) {
       <label className="flex flex-col gap-1">
         <span className="lbl">Endpoint</span>
         <span className="flex items-center gap-2">
-          <input readOnly value={p.endpoint} className={cn(fieldClass, "min-w-0 flex-1")} onFocus={(e) => e.currentTarget.select()} />
+          <input
+            readOnly
+            value={p.endpoint}
+            className={cn(fieldClass, "min-w-0 flex-1")}
+            onFocus={(e) => e.currentTarget.select()}
+          />
           <PillButton size="sm" type="button" onClick={() => copy("Endpoint", p.endpoint)}>
             Copy
           </PillButton>
@@ -89,7 +99,7 @@ export function McpCard(p: McpCardProps) {
           ) : confirming ? (
             <>
               <PillButton size="sm" variant="danger" type="button" onClick={rotate} disabled={pending}>
-                {pending ? "…" : "Confirm"}
+                {pending ? "Rotating…" : "Confirm"}
               </PillButton>
               <PillButton size="sm" variant="ghost" type="button" onClick={() => setConfirming(false)}>
                 Cancel
@@ -107,26 +117,16 @@ export function McpCard(p: McpCardProps) {
             : confirming
               ? "The old token stops working at once. Claude Desktop needs the new config."
               : p.tokenCreatedAt
-                ? `Created ${new Date(p.tokenCreatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}. Stored as a hash; rotate to see a new one.`
+                ? `Created ${fmtDate(p.tokenCreatedAt)}, stored as a hash. Rotate to see a new one.`
                 : "Create a token to connect Claude Desktop."}
         </span>
       </div>
 
-      {p.tools && (
-        <>
-          <span className="lbl mt-2">Tools Claude can use · {p.tools.length}</span>
-          <div className="flex flex-wrap gap-2">
-            {p.tools.map((t) => (
-              <span key={t.name} title={t.description} className="bg-chip rounded-full px-2.5 py-1 font-mono text-xs">
-                {t.name}
-              </span>
-            ))}
-          </div>
-        </>
-      )}
+      {p.tools && p.tools.length > 0 && <McpToolList tools={p.tools} />}
 
       <div className="flex flex-col gap-2">
         <Segmented
+          label="Client"
           value={target}
           onChange={setTarget}
           options={[
@@ -134,7 +134,9 @@ export function McpCard(p: McpCardProps) {
             { value: "code", label: "Claude Code" },
           ]}
         />
-        <pre className="bg-ground text-muted m-0 overflow-x-auto rounded-[14px] p-4 font-mono text-xs leading-relaxed whitespace-pre">{config}</pre>
+        <pre className="bg-ground text-muted m-0 overflow-x-auto rounded-[14px] p-4 font-mono text-xs leading-relaxed whitespace-pre">
+          {config}
+        </pre>
         <span className="text-faint text-xs">
           {target === "desktop"
             ? "Paste into claude_desktop_config.json (Settings › Developer › Edit config), then restart Claude Desktop. Needs Node.js for npx."

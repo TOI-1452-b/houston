@@ -4,18 +4,27 @@ import { Pause, Play, Trash2 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/layout";
 import { useLoadMore } from "@/components/ui/LoadMoreList";
 import { Card, EmptyState, PillButton, fieldClass } from "@/components/ui/primitives";
+import { TileTitle } from "@/components/ui/tile";
 import { cn } from "@/lib/cn";
 import { addSourceAction, deleteSourceAction, setSourceActiveAction } from "@/server/assistant/actions";
 
-type Source = { id: number; name: string; url: string; category: string; intervalLabel: string; active: boolean; lastError: string | null };
+type Source = {
+  id: number;
+  name: string;
+  url: string;
+  category: string;
+  intervalLabel: string;
+  active: boolean;
+  lastError: string | null;
+};
 
-const CAT_LABEL: Record<string, string> = { tech: "Tech", yc: "YC", world: "World", research: "Research" };
+const CAT_LABEL: Record<string, string> = { tech: "Tech", yc: "Y Combinator", world: "World", research: "Research" };
 const INTERVALS = [
   { v: 15, l: "15 min" },
   { v: 30, l: "30 min" },
   { v: 60, l: "1 h" },
   { v: 180, l: "3 h" },
-  { v: 1440, l: "daily" },
+  { v: 1440, l: "Daily" },
 ];
 
 export function SourcesCard({ sources, className }: { sources: Source[]; className?: string }) {
@@ -38,9 +47,9 @@ export function SourcesCard({ sources, className }: { sources: Source[]; classNa
   return (
     <Card id="sources" aria-label="Sources" className={cn("min-h-0 flex-1 scroll-mt-6", className)}>
       <div className="flex shrink-0 items-center justify-between pb-2.5">
-        <span className="lbl text-text">Sources</span>
+        <TileTitle>Sources</TileTitle>
         <PillButton size="sm" type="button" onClick={() => setAdding((a) => !a)} aria-expanded={adding}>
-          {adding ? "Cancel" : "+ RSS"}
+          {adding ? "Cancel" : "+ Add feed"}
         </PillButton>
       </div>
 
@@ -63,7 +72,12 @@ export function SourcesCard({ sources, className }: { sources: Source[]; classNa
             className={fieldClass}
           />
           <div className="flex gap-2">
-            <select aria-label="Category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className={fieldClass}>
+            <select
+              aria-label="Category"
+              value={form.category}
+              onChange={(e) => setForm({ ...form, category: e.target.value })}
+              className={fieldClass}
+            >
               {Object.entries(CAT_LABEL).map(([v, l]) => (
                 <option key={v} value={v}>
                   {l}
@@ -92,20 +106,34 @@ export function SourcesCard({ sources, className }: { sources: Source[]; classNa
       )}
 
       {sources.length === 0 ? (
-        <EmptyState text="No sources yet." action={<PillButton size="sm" onClick={() => setAdding(true)}>+ RSS</PillButton>} />
+        <EmptyState
+          text="No sources yet. Add an RSS feed to fill News."
+          action={
+            <PillButton size="sm" onClick={() => setAdding(true)}>
+              + Add feed
+            </PillButton>
+          }
+        />
       ) : (
         <ScrollArea maxHeight={300} label="Sources" className="min-h-[120px] flex-[1_1_auto] pb-5">
           {page.visible.map((s) => (
             <div key={s.id} className="border-line group flex items-center justify-between gap-3 border-t py-2.5">
-              <span className={cn("min-w-0 truncate", !s.active && "text-faint")} title={s.lastError ? `Last error: ${s.lastError}` : s.url}>
+              <span
+                className={cn("min-w-0 truncate", !s.active && "text-faint")}
+                title={s.lastError ? `Last error: ${s.lastError}` : s.url}
+              >
                 {s.name}
-                {!s.active && <span className="text-faint ml-2 font-mono text-[11px]">paused</span>}
-                {s.lastError && s.active && <span className="text-accent ml-2 font-mono text-[11px]">error</span>}
+                {!s.active && <span className="text-faint ml-2 text-xs">Paused</span>}
+                {s.lastError && s.active && <span className="text-accent ml-2 text-xs">Fetch failed</span>}
               </span>
               <span className="flex shrink-0 items-center gap-1">
                 {confirmDelete === s.id ? (
                   <>
-                    <PillButton size="sm" variant="danger" onClick={() => start(async () => void (await deleteSourceAction(s.id)))}>
+                    <PillButton
+                      size="sm"
+                      variant="danger"
+                      onClick={() => start(async () => void (await deleteSourceAction(s.id)))}
+                    >
                       Delete
                     </PillButton>
                     <PillButton size="sm" variant="ghost" onClick={() => setConfirmDelete(null)}>
@@ -114,7 +142,7 @@ export function SourcesCard({ sources, className }: { sources: Source[]; classNa
                   </>
                 ) : (
                   <>
-                    <span className="text-muted font-mono text-[11px]">
+                    <span className="text-muted text-xs whitespace-nowrap">
                       {CAT_LABEL[s.category] ?? s.category} · {s.intervalLabel}
                     </span>
                     <button
