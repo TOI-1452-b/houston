@@ -8,6 +8,6 @@ import type { SeedFn } from "./index";
 export const seedAuth: SeedFn = async () => {
   const end = await ensureBootstrap(hashPassword);
   if (!end) return;
-  const hhmm = end.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const hhmm = end.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
   console.log(`Setup open until ${hhmm}. Open ${appUrl()}/setup and sign in with admin / admin.`);
 };

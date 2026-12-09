@@ -72,12 +72,26 @@ export function Wizard({ status }: { status: SetupStatus }) {
       {status.windowEnd && status.viewer === "bootstrap" && (
         <p className="text-muted text-[13px]">
           The setup login closes at{" "}
-          {new Date(status.windowEnd).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}. Restarting the
+          <LocalTime iso={status.windowEnd} />. Restarting the
           container opens a new 30-minute window.
         </p>
       )}
     </div>
   );
+}
+
+const noSubscribe = () => () => {};
+const hhmm = (iso: string, timeZone?: string) =>
+  new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone });
+
+/** The server runs in UTC (container), the viewer usually not: show the browser's time once hydrated. */
+function LocalTime({ iso }: { iso: string }) {
+  const text = useSyncExternalStore(
+    noSubscribe,
+    () => hhmm(iso),
+    () => `${hhmm(iso, "UTC")} UTC`,
+  );
+  return <time dateTime={iso}>{text}</time>;
 }
 
 function StepTitle({ n, title, text }: { n: number; title: string; text: string }) {
