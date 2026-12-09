@@ -1,6 +1,11 @@
+import { CircleAlert, CircleCheck, Info } from "lucide-react";
 import { cn } from "@/lib/cn";
 
-/** Centered card for login, password reset and setup. Same header height and mark as the app shell. */
+/**
+ * Frame for sign-in, password reset and setup (VITA-152). Same one-row header and page edge as the
+ * app shell (ux-rules 1.1): content starts at the edge and stops early on the right.
+ * `aside` (setup) adds a narrow side column from `lg` that drops below the main column on phones.
+ */
 export function AuthFrame({
   children,
   wide,
@@ -12,41 +17,90 @@ export function AuthFrame({
 }) {
   return (
     <div className="bg-ground text-text flex h-dvh flex-col overflow-hidden">
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#1C1C1B] px-[clamp(20px,5vw,64px)] py-5">
-        <div className="flex items-center gap-3">
-          <span className="bg-text text-ground grid h-8 w-8 place-items-center rounded-[10px] font-mono text-[11px] font-medium">
-            CC
-          </span>
-          <span className="text-[15px] font-medium">Command Center</span>
-        </div>
-        {aside}
+      <a
+        href="#content"
+        className="bg-text text-ground sr-only z-30 rounded-full px-4 py-2 text-[13px] no-underline focus:not-sr-only focus:absolute focus:top-4 focus:left-4"
+      >
+        Skip to content
+      </a>
+      <header className="px-edge flex h-[72px] shrink-0 items-center gap-3 border-b border-[#1C1C1B]">
+        <span
+          className="bg-text text-ground grid h-8 w-8 place-items-center rounded-[10px] font-mono text-[11px] font-medium"
+          aria-hidden
+        >
+          CC
+        </span>
+        <span className="text-[15px] font-medium" translate="no">
+          Command Center
+        </span>
       </header>
-      <div id="content" className="min-h-0 flex-1 overflow-y-auto">
+      <div id="content" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none">
         <main
           className={cn(
-            "mx-auto flex w-full flex-col gap-6 px-[clamp(20px,5vw,64px)] pt-[clamp(32px,8vh,96px)] pb-20",
-            wide ? "max-w-[640px]" : "max-w-[440px]",
+            "px-edge grid w-full gap-10 pt-10 pb-16",
+            aside ? "lg:grid-cols-[minmax(0,640px)_minmax(0,280px)]" : "",
           )}
         >
-          {children}
+          <div className={cn("flex min-w-0 flex-col gap-6", wide ? "max-w-[640px]" : "max-w-[400px]")}>{children}</div>
+          {/* lg: top lines up with the step card (title + summary + step bar above it). */}
+          {aside && <aside className="flex min-w-0 flex-col gap-4 lg:pt-[129px]">{aside}</aside>}
         </main>
       </div>
     </div>
   );
 }
 
-export function Notice({ tone = "neutral", children }: { tone?: "neutral" | "accent" | "ok"; children: React.ReactNode }) {
+/** The one `<h1>` of an auth screen, same type as `PageTitle` in the app (ux-rules 1.3). */
+export function AuthTitle({ title, summary }: { title: string; summary?: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h1 className="font-display m-0 text-[28px] leading-[1.15] font-light tracking-[-0.02em] text-balance md:text-[32px]">
+        {title}
+      </h1>
+      {summary && <p className="text-muted m-0 text-[14px] leading-snug text-pretty">{summary}</p>}
+    </div>
+  );
+}
+
+type NoticeTone = "neutral" | "ok" | "error";
+
+/**
+ * One-line or short message box. `error` is announced right away (role=alert) and is the only red
+ * one; normal states (first start, setup login) are neutral (VITA-152).
+ */
+export function Notice({
+  tone = "neutral",
+  title,
+  children,
+  className,
+}: {
+  tone?: NoticeTone | "accent";
+  title?: React.ReactNode;
+  children?: React.ReactNode;
+  className?: string;
+}) {
+  const t: NoticeTone = tone === "accent" ? "error" : tone;
+  const Icon = t === "error" ? CircleAlert : t === "ok" ? CircleCheck : Info;
   return (
     <div
-      role={tone === "accent" ? "alert" : "status"}
+      role={t === "error" ? "alert" : "status"}
       className={cn(
-        "rounded-[14px] border px-4 py-3 text-[13px] leading-relaxed",
-        tone === "accent" && "text-accent border-[rgba(240,138,110,.28)] bg-[rgba(240,138,110,.08)]",
-        tone === "ok" && "text-ok border-[rgba(141,184,169,.28)] bg-[rgba(141,184,169,.08)]",
-        tone === "neutral" && "bg-inner border-border text-text-soft",
+        "flex gap-3 rounded-[14px] border px-4 py-3 text-[13px] leading-relaxed",
+        t === "error" && "border-[rgba(240,138,110,.28)] bg-[rgba(240,138,110,.08)]",
+        t === "ok" && "border-[rgba(141,184,169,.28)] bg-[rgba(141,184,169,.08)]",
+        t === "neutral" && "bg-inner border-border",
+        className,
       )}
     >
-      {children}
+      <Icon
+        size={16}
+        aria-hidden
+        className={cn("mt-[3px] shrink-0", t === "error" ? "text-accent" : t === "ok" ? "text-ok" : "text-muted")}
+      />
+      <div className="text-text-soft flex min-w-0 flex-col gap-1 break-words">
+        {title && <p className="text-text m-0 font-medium">{title}</p>}
+        {children && <div className="m-0 whitespace-pre-line">{children}</div>}
+      </div>
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { rotateMcpToken } from "@/mcp/server";
 import { auth } from "@/server/auth/auth";
 import { saveAnthropicKey, testAndSaveSmtp, type ActionResult, type SmtpInput } from "@/server/auth/keys";
 import { getViewer } from "@/server/auth/session";
-import { deleteBootstrap, getOwner, isSetupComplete, revokeAllSessions } from "@/server/auth/state";
+import { BOOTSTRAP_EMAIL, deleteBootstrap, getOwner, isSetupComplete, revokeAllSessions } from "@/server/auth/state";
 import { appUrl } from "@/server/auth/url";
 import { db } from "@/db";
 import { user } from "@/db/schema";
@@ -37,13 +37,22 @@ export async function createOwner(input: { name: string; email: string; password
     const name = input.name.trim();
     const email = input.email.trim().toLowerCase();
     if (!name) return { ok: false, error: "Enter your name." };
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "Enter a valid email." };
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      return { ok: false, error: "Enter a valid email, like you@example.com." };
+    if (email === BOOTSTRAP_EMAIL) return { ok: false, error: "This email can't be used. Enter your own address." };
     if (input.password.length < 12 || input.password.length > 128)
-      return { ok: false, error: "The password needs 12 to 128 characters." };
+      return { ok: false, error: "Use a password with 12 to 128 characters." };
     const existing = await getOwner();
     if (existing?.emailVerified) return { ok: false, error: "Your account is already verified." };
     if (existing) await db.delete(user).where(eq(user.id, existing.id));
-    await auth.api.signUpEmail({ body: { name, email, password: input.password, callbackURL: "/setup" } });
+    try {
+      await auth.api.signUpEmail({ body: { name, email, password: input.password, callbackURL: "/setup" } });
+    } catch (e) {
+      const code = (e as { body?: { code?: string } }).body?.code;
+      if (code === "USER_ALREADY_EXISTS" || code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL")
+        return { ok: false, error: "This email is already in use. Enter another address." };
+      throw e;
+    }
     await setSetting("profile.name", name);
     await setSetting("setup.verificationSentAt", null);
     return { ok: true };
@@ -76,7 +85,8 @@ export async function resendVerification(): Promise<ActionResult> {
     if (!owner) return { ok: false, error: "Create your account first." };
     if (owner.emailVerified) return { ok: true };
     const last = await getSetting<string | null>("setup.verificationSentAt", null);
-    if (last && Date.now() - new Date(last).getTime() < 60_000) return { ok: false, error: "Wait a minute before sending again." };
+    if (last && Date.now() - new Date(last).getTime() < 60_000)
+      return { ok: false, error: "An email was sent less than a minute ago. Wait a moment, then send again." };
     await sendVerificationNow(owner.email);
     return { ok: true };
   });
@@ -92,7 +102,7 @@ export async function pollVerified(): Promise<boolean> {
 }
 
 async function ownerOnly() {
-  if ((await actor()) !== "owner") throw new Error("Sign in with your own account to continue.");
+  if ((await actor()) !== "owner") throw new Error("Sign in with your own account to continue. Reload the page.");
 }
 
 /** Step 4. */

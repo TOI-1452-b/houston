@@ -9,7 +9,14 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { account, passkey, session, twoFactor as twoFactorTable, user, verification } from "@/db/schema";
 import { layoutMail, sendMail } from "./mail";
-import { BOOTSTRAP_EMAIL, BOOTSTRAP_USERNAME, getOwner, getSetupWindow, isSetupComplete, isSetupWindowOpen } from "./state";
+import {
+  BOOTSTRAP_EMAIL,
+  BOOTSTRAP_USERNAME,
+  getOwner,
+  getSetupWindow,
+  isSetupComplete,
+  isSetupWindowOpen,
+} from "./state";
 import { appUrl } from "./url";
 
 const prod = process.env.NODE_ENV === "production";
@@ -18,7 +25,10 @@ const base = appUrl();
 /** email-otp routes we use; the plugin's other routes (OTP sign-in, OTP password reset) stay closed. */
 const ALLOWED_EMAIL_OTP_PATHS = new Set(["/email-otp/verify-email"]);
 
-const forbidden = (message: string) => new APIError("FORBIDDEN", { message });
+const forbidden = (message: string, code?: string) => new APIError("FORBIDDEN", { message, code });
+/** Same status, code and text as Better Auth's own wrong-password answer: nothing reveals which part was wrong. */
+const wrongLogin = () =>
+  new APIError("UNAUTHORIZED", { message: "Invalid email or password", code: "INVALID_EMAIL_OR_PASSWORD" });
 
 export const auth = betterAuth({
   appName: "Command Center",
@@ -40,10 +50,16 @@ export const auth = betterAuth({
       if (u.email === BOOTSTRAP_EMAIL) return;
       const m = layoutMail(
         "Reset your password",
-        ["Someone asked to reset the password of your Command Center.", "The link works once and expires in 1 hour. If this wasn't you, ignore this email."],
+        [
+          "Someone asked to reset the password of your Command Center.",
+          "The link works once and expires in 1 hour. If this wasn't you, ignore this email.",
+        ],
         { label: "Choose a new password", url },
       );
-      await sendMail({ to: u.email, subject: "Reset your Command Center password", ...m });
+      // Never fail the request: the answer must look the same whether or not the email exists.
+      await sendMail({ to: u.email, subject: "Reset your Command Center password", ...m }).catch((e) =>
+        console.error("[auth] password reset email failed:", e instanceof Error ? e.message : e),
+      );
     },
   },
   emailVerification: {
@@ -64,11 +80,18 @@ export const auth = betterAuth({
         isChange ? "Confirm your new email" : "Verify your email",
         isChange
           ? ["Confirm this address for your Command Center. Until then the old address stays active."]
-          : ["Confirm this address to finish setting up your Command Center.", "The link is valid for 24 hours, the code for 1 hour."],
+          : [
+              "Confirm this address to finish setting up your Command Center.",
+              "The link is valid for 24 hours, the code for 1 hour.",
+            ],
         { label: "Verify email", url },
         code,
       );
-      await sendMail({ to: u.email, subject: isChange ? "Confirm your new email" : "Verify your Command Center email", ...m });
+      await sendMail({
+        to: u.email,
+        subject: isChange ? "Confirm your new email" : "Verify your Command Center email",
+        ...m,
+      });
     },
   },
   user: { changeEmail: { enabled: true } },
@@ -108,12 +131,15 @@ export const auth = betterAuth({
       if (path.startsWith("/sign-up") && ctx.request) throw forbidden("Sign-up is closed.");
       if (path === "/sign-in/username") {
         const name = String(ctx.body?.username ?? "").toLowerCase();
-        if (name !== BOOTSTRAP_USERNAME || (await isSetupComplete())) throw forbidden("Invalid email or password.");
+        if (name !== BOOTSTRAP_USERNAME || (await isSetupComplete())) throw wrongLogin();
         if (!(await isSetupWindowOpen()))
-          throw forbidden("The setup login is closed. Restart the container to open a new 30-minute window.");
+          throw forbidden(
+            "The setup login is closed. Restart the container to open a new 30-minute window.",
+            "SETUP_WINDOW_CLOSED",
+          );
       }
       if (path === "/sign-in/email" && String(ctx.body?.email ?? "").toLowerCase() === BOOTSTRAP_EMAIL)
-        throw forbidden("Invalid email or password.");
+        throw wrongLogin();
       if (path === "/update-user" && ctx.body && "username" in ctx.body) throw forbidden("Username can't be changed.");
       if ((path.startsWith("/email-otp/") || path.endsWith("/email-otp")) && !ALLOWED_EMAIL_OTP_PATHS.has(path))
         throw forbidden("Not available.");
