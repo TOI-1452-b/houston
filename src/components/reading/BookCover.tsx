@@ -44,6 +44,8 @@ export function BookCover({ book, width = 60, className }: { book: CoverBook; wi
         return <span style={{ ...base, width: s, height: s, borderRadius: s, border: `${1.5 * k}px solid ${spec.accent}` }} />;
     }
   })();
+  // Thumbnails are too small for legible text: show only the shape (the title sits next to them).
+  const tiny = width < 48;
   return (
     <div
       role="img"
@@ -51,13 +53,17 @@ export function BookCover({ book, width = 60, className }: { book: CoverBook; wi
       className={`flex shrink-0 flex-col justify-between overflow-hidden rounded-md ${className ?? ""}`}
       style={{ ...style, background: spec.bg, padding: `${8 * k}px ${7 * k}px` }}
     >
-      <span className="line-clamp-4 font-[family-name:var(--font-display)] text-text" style={{ fontSize: 9 * k, lineHeight: 1.15 }}>
-        {book.title}
-      </span>
+      {!tiny && (
+        <span className="line-clamp-4 font-[family-name:var(--font-display)] text-text" style={{ fontSize: 9 * k, lineHeight: 1.15 }}>
+          {book.title}
+        </span>
+      )}
       {shape}
-      <span className="truncate font-mono tracking-[0.1em] text-[#C9C6BE] uppercase" style={{ fontSize: 6 * k }}>
-        {book.author ?? ""}
-      </span>
+      {!tiny && (
+        <span className="truncate text-[#C9C6BE]" style={{ fontSize: 6.5 * k }}>
+          {book.author ?? ""}
+        </span>
+      )}
     </div>
   );
 }

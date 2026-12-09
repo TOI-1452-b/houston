@@ -16,13 +16,13 @@ export function HighlightList({ bookId, items }: { bookId: number; items: { id: 
           <li key={h.id} className="border-line group flex flex-col gap-1 border-t py-3">
             <span className="line-clamp-4 text-[13px] leading-snug">{h.text}</span>
             <span className="flex items-center justify-between">
-              <Link href={`/reading?book=${bookId}&page=${h.page}`} className="text-muted hover:text-text font-mono text-[11px] no-underline">
-                p. {h.page}
+              <Link href={`/reading?book=${bookId}&page=${h.page}`} className="text-muted hover:text-text text-xs no-underline hover:underline">
+                Page <span className="num">{h.page}</span>
               </Link>
               <button
                 aria-label="Delete highlight"
                 onClick={() => start(async () => void (await deleteHighlightAction(h.id)))}
-                className="text-muted hover:text-accent font-mono text-[11px] opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
+                className="text-muted hover:text-accent text-xs opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
               >
                 Delete
               </button>

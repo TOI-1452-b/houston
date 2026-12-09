@@ -10,17 +10,17 @@ import dynamic from "next/dynamic";
 // pdf.js only runs in the browser; keep it out of the server bundle.
 const Reader = dynamic(() => import("./Reader").then((m) => m.Reader), {
   ssr: false,
-  loading: () => (
-    <section className="bg-card border-border flex min-h-[560px] min-w-0 flex-[3_1_540px] animate-pulse flex-col gap-4 rounded-[24px] border px-7 py-6" />
-  ),
+  loading: () => <ReaderSkeleton />,
 });
 import { Modal } from "./Modal";
+import { ReaderSkeleton } from "./ReaderSkeleton";
 import { BookCover, coverLine, type CoverBook } from "./BookCover";
 
 export type SectionBook = CoverBook & {
   id: number;
   pages: number | null;
   pinned: boolean;
+  finished?: boolean;
   textStatus: string;
   hasFile: boolean;
   sizeBytes: number | null;
@@ -74,7 +74,7 @@ export function ReaderSection({ book, initialPage, savedAt }: { book: SectionBoo
             <span className="lbl">{book.author ?? "Unknown author"} · page {initialPage}{book.pages ? ` / ${book.pages}` : ""}</span>
           </span>
           <div className="bg-ground text-muted flex flex-1 flex-col items-start justify-center gap-3 rounded-[18px] p-8 text-sm">
-            <span>No PDF is stored for this book. Progress can still be logged via Claude (log_reading_session).</span>
+            <span>No PDF is stored for this book. Reading on paper? Ask Claude to log the pages you read.</span>
             <PillButton size="sm" onClick={() => setOpen(true)}>
               Book settings
             </PillButton>
@@ -82,7 +82,7 @@ export function ReaderSection({ book, initialPage, savedAt }: { book: SectionBoo
         </section>
       )}
       {notice && (
-        <div role="status" className="bg-inner text-text fixed bottom-6 left-1/2 z-30 -translate-x-1/2 rounded-full px-4 py-2 font-mono text-xs">
+        <div role="status" className="bg-inner text-text fixed bottom-6 left-1/2 z-30 -translate-x-1/2 rounded-full px-4 py-2 text-xs">
           {notice}
         </div>
       )}
@@ -141,10 +141,13 @@ function BookDialog({ book, open, onClose }: { book: SectionBook; open: boolean;
           <input className={fieldClass} value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Unknown" />
         </label>
         <div className="flex items-center justify-between gap-3">
-          <span className="text-muted font-mono text-[11px]">
-            {STATUS[book.textStatus] ?? book.textStatus}
-            {book.pages ? ` · ${book.pages} pages` : ""}
-            {book.sizeBytes ? ` · ${(book.sizeBytes / 1024 / 1024).toFixed(1)} MB` : ""}
+          <span className="text-muted flex min-w-0 flex-col text-xs leading-snug">
+            <span>{STATUS[book.textStatus] ?? book.textStatus}</span>
+            {(book.pages || book.sizeBytes) && (
+              <span className="num">
+                {[book.pages ? `${book.pages} pages` : null, book.sizeBytes ? `${(book.sizeBytes / 1024 / 1024).toFixed(1)} MB` : null].filter(Boolean).join(", ")}
+              </span>
+            )}
           </span>
           <PillButton size="sm" variant="primary" type="submit" disabled={pending || !touched}>
             Save

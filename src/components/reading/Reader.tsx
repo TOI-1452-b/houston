@@ -8,6 +8,8 @@ import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { cn } from "@/lib/cn";
 import { addHighlightAction, recordPageRead, savePosition, togglePin } from "@/app/(app)/reading/actions";
 import styles from "./reader.module.css";
+import { PageSkeleton } from "./ReaderSkeleton";
+import { PillButton } from "@/components/ui/primitives";
 
 type ReaderBook = {
   id: number;
@@ -15,6 +17,7 @@ type ReaderBook = {
   author: string | null;
   pages: number | null;
   pinned: boolean;
+  finished?: boolean;
   textStatus: string;
   sizeBytes: number | null;
 };
@@ -52,6 +55,10 @@ export function Reader({
   const [zoomIdx, setZoomIdx] = useState(3);
   const [saved, setSaved] = useState(savedAt);
   const [error, setError] = useState<string | null>(null);
+  // Bumped by "Try again": reloads the document from scratch.
+  const [attempt, setAttempt] = useState(0);
+  // The page currently on the canvas (null until the first render finished): shows the skeleton meanwhile.
+  const [shown, setShown] = useState<number | null>(null);
   const [sel, setSel] = useState<{ text: string; x: number; y: number } | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [pinned, setPinned] = useState(book.pinned);
@@ -95,13 +102,20 @@ export function Reader({
         setNumPages(d.numPages);
         setPage((p) => Math.min(Math.max(1, p), d.numPages));
       })
-      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : "Could not open the PDF."));
+      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : "Unknown error"));
     return () => {
       cancelled = true;
       ctrl.abort();
       void loaded?.loadingTask.destroy();
     };
-  }, [book.id, book.sizeBytes]);
+  }, [book.id, book.sizeBytes, attempt]);
+
+  const retry = () => {
+    setError(null);
+    setDoc(null);
+    setShown(null);
+    setAttempt((a) => a + 1);
+  };
 
   // Track the available width for "fit width" rendering.
   useEffect(() => {
@@ -148,6 +162,7 @@ export function Reader({
       tl.replaceChildren();
       const layer = new pdfjs.TextLayer({ textContentSource: p.streamTextContent(), container: tl, viewport: vp });
       await layer.render();
+      if (!cancelled) setShown(page);
     })().catch((e) => {
       if (!cancelled && (e as { name?: string })?.name !== "RenderingCancelledException") setError(String(e?.message ?? e));
     });
@@ -166,10 +181,12 @@ export function Reader({
       if (r.ok && r.data) {
         lastSaved.current = r.data.page;
         setSaved(r.data.savedAt);
+        // The page summary and goal panel use the saved position: keep them in step with the reader.
+        router.refresh();
       }
     }, SAVE_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [page, book.id]);
+  }, [page, book.id, router]);
 
   // Count a page as read after it stayed open 20 s (only while the tab is visible).
   useEffect(() => {
@@ -248,42 +265,62 @@ export function Reader({
     } else router.refresh();
   };
 
+  const loading = !error && shown === null;
   return (
-    <section aria-label="PDF viewer" className="bg-card border-border flex min-w-0 flex-[3_1_540px] flex-col gap-4 rounded-[24px] border px-7 py-6">
+    <section
+      aria-label="PDF viewer"
+      aria-busy={loading}
+      className="bg-card border-border flex min-w-0 flex-[3_1_540px] flex-col gap-4 rounded-[24px] border px-4 py-5 sm:px-7 sm:py-6"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate text-[17px]">{book.title}</span>
-          <span className="lbl flex min-w-0 gap-1.5 whitespace-nowrap">
-            <span className="truncate">{book.author ?? "Unknown author"}</span>
-            {saved && <span className="shrink-0">· position saved {saved}</span>}
-            {book.textStatus === "pending" && <span className="shrink-0">· processing</span>}
+        {/* The title keeps at least ~12rem; below that the toolbar moves to its own row (ux-rules 3.5). */}
+        <span className="flex min-w-[min(100%,12rem)] flex-1 basis-48 flex-col">
+          <span className="flex min-w-0 items-baseline gap-2">
+            <span className="line-clamp-2 min-w-0 text-[17px] leading-snug" title={book.title}>
+              {book.title}
+            </span>
+            {book.finished && <span className="bg-chip text-muted shrink-0 rounded-full px-2 py-0.5 text-[11px]">Finished</span>}
           </span>
+          {book.author && (
+            <span className="lbl truncate" title={book.author}>
+              {book.author}
+            </span>
+          )}
         </span>
-        <span className="flex items-center gap-1">
-          <RoundBtn label="Previous page" onClick={() => go(-1)} disabled={page <= 1}>
-            ‹
+        <span role="toolbar" aria-label="Reader" className="flex shrink-0 flex-nowrap items-center gap-1">
+          <RoundBtn label="Previous page" shortcut="ArrowLeft" onClick={() => go(-1)} disabled={page <= 1}>
+            <Icon d="M15 6l-6 6 6 6" />
           </RoundBtn>
-          <span className="px-1.5 font-mono text-[13px] tabular-nums" aria-live="polite">
+          <span className="num px-1 text-[13px]" aria-live="polite">
             <PageInput key={page} page={page} max={numPages} onGo={setPage} /> / {numPages || "…"}
           </span>
-          <RoundBtn label="Next page" onClick={() => go(1)} disabled={!!numPages && page >= numPages}>
-            ›
+          <RoundBtn label="Next page" shortcut="ArrowRight" onClick={() => go(1)} disabled={!!numPages && page >= numPages}>
+            <Icon d="M9 6l6 6-6 6" />
           </RoundBtn>
-          <RoundBtn label="Zoom out" onClick={() => setZoomIdx((z) => Math.max(0, z - 1))} disabled={zoomIdx === 0}>
-            −
+          <RoundBtn label="Zoom out" hideOnPhone onClick={() => setZoomIdx((z) => Math.max(0, z - 1))} disabled={zoomIdx === 0}>
+            <Icon d="M6 12h12" />
           </RoundBtn>
-          <RoundBtn label="Zoom in" onClick={() => setZoomIdx((z) => Math.min(ZOOMS.length - 1, z + 1))} disabled={zoomIdx === ZOOMS.length - 1}>
-            +
+          <RoundBtn
+            label="Zoom in"
+            hideOnPhone
+            onClick={() => setZoomIdx((z) => Math.min(ZOOMS.length - 1, z + 1))}
+            disabled={zoomIdx === ZOOMS.length - 1}
+          >
+            <Icon d="M6 12h12M12 6v12" />
           </RoundBtn>
-          <RoundBtn label={pinned ? "Unpin" : "Pin"} title={pinned ? "Pinned" : "Pin this book"} onClick={pin} pressed={pinned}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill={pinned ? "#EDEBE6" : "none"} stroke="#EDEBE6" strokeWidth="1.5" aria-hidden="true">
+          <RoundBtn label={pinned ? "Unpin this book" : "Pin this book"} onClick={pin} pressed={pinned}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill={pinned ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
               <path d="M8 3h8l-1 6 3 4H6l3-4z" />
               <path d="M12 13v8" />
             </svg>
           </RoundBtn>
           {onOpenSettings && (
             <RoundBtn label="Book settings" onClick={onOpenSettings}>
-              <span aria-hidden="true">⋯</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="5" cy="12" r="1.6" />
+                <circle cx="12" cy="12" r="1.6" />
+                <circle cx="19" cy="12" r="1.6" />
+              </svg>
             </RoundBtn>
           )}
         </span>
@@ -291,57 +328,89 @@ export function Reader({
 
       <div ref={wrap} className="bg-ground relative overflow-auto rounded-[18px] px-3 py-6 sm:px-6 sm:py-8">
         {error ? (
-          <div className="text-muted py-16 text-center text-sm">{error}</div>
-        ) : (
-          <div ref={pageBox} className={cn(styles.page, !doc && "min-h-[420px] opacity-60")}>
-            <canvas ref={canvasRef} aria-label={`Page ${page}`} />
-            <div ref={textRef} className="textLayer" />
+          <div role="alert" className="flex flex-col items-center gap-3 px-4 py-16 text-center">
+            <span className="text-sm">Couldn&apos;t open this PDF.</span>
+            <span className="text-muted max-w-[46ch] text-xs break-words">
+              Check your connection and try again. If it keeps failing, upload the file again. ({error})
+            </span>
+            <PillButton size="sm" onClick={retry}>
+              Try again
+            </PillButton>
           </div>
+        ) : (
+          <>
+            {loading && <PageSkeleton text={`Loading page ${page}…`} />}
+            <div ref={pageBox} className={cn(styles.page, loading && "hidden")}>
+              <canvas ref={canvasRef} aria-label={`Page ${shown ?? page}`} />
+              <div ref={textRef} className="textLayer" />
+            </div>
+          </>
         )}
-        {!doc && !error && <div className="text-muted absolute inset-0 grid place-items-center font-mono text-xs">Loading…</div>}
         {sel && (
           <button
             onMouseDown={(e) => e.preventDefault()}
             onClick={saveHighlight}
-            className="bg-text text-ground absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+8px)] cursor-pointer rounded-full px-3 py-1.5 font-mono text-[11px] tracking-[0.08em] uppercase shadow-lg"
+            className="bg-text text-ground absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+8px)] cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium shadow-lg"
             style={{ left: sel.x, top: sel.y }}
           >
             Save highlight
           </button>
         )}
         {note && (
-          <div role="status" className="bg-inner text-text absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1.5 font-mono text-[11px]">
+          <div role="status" className="bg-inner text-text absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1.5 text-xs">
             {note}
           </div>
         )}
       </div>
+      {(saved || book.textStatus === "pending") && (
+        <p className="text-muted m-0 -mt-1 text-xs" aria-live="polite">
+          {book.textStatus === "pending" ? "Extracting text for search and summaries…" : `Position saved at ${saved}`}
+        </p>
+      )}
     </section>
   );
 }
 
+function Icon({ d }: { d: string }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+
+/** Icon-only toolbar button: `aria-label` for screen readers, the same text as tooltip (ux-rules 4.6). */
 function RoundBtn({
   label,
-  title,
+  shortcut,
   onClick,
   disabled,
   pressed,
+  hideOnPhone,
   children,
 }: {
   label: string;
-  title?: string;
+  shortcut?: "ArrowLeft" | "ArrowRight";
   onClick: () => void;
   disabled?: boolean;
   pressed?: boolean;
+  /** Phones zoom with pinch; these buttons would make the toolbar wrap (ux-rules 4.6). */
+  hideOnPhone?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <button
+      type="button"
       aria-label={label}
-      title={title ?? label}
+      aria-keyshortcuts={shortcut}
+      title={shortcut ? `${label} (${shortcut === "ArrowLeft" ? "left" : "right"} arrow key)` : label}
       aria-pressed={pressed}
       onClick={onClick}
       disabled={disabled}
-      className="text-text hover:bg-chip grid h-8 w-8 cursor-pointer place-items-center rounded-full font-mono text-sm transition-colors duration-150 disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
+      className={cn(
+        hideOnPhone ? "hidden sm:grid" : "grid",
+        "text-text hover:bg-chip h-8 w-8 cursor-pointer place-items-center rounded-full transition-colors duration-150 disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent",
+      )}
     >
       {children}
     </button>

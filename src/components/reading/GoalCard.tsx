@@ -1,16 +1,80 @@
 "use client";
 // Goal: "Finish by" date or pages per week / month (VITA-101), with pages per day needed and ahead/behind.
+// A finished book has no goal to chase: the panel says so and offers to pin the next book (VITA-148).
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { fieldClass, PillButton } from "@/components/ui/primitives";
-import { clearGoalAction, saveGoal } from "@/app/(app)/reading/actions";
+import { Segmented } from "@/components/ui/controls";
+import { useFormatDate } from "@/components/ui/date";
+import { clearGoalAction, saveGoal, togglePin } from "@/app/(app)/reading/actions";
+import type { GoalStatus } from "@/server/reading/books";
 
-type Goal = { mode: "date" | "week" | "month"; finishBy: string | null; pagesPerPeriod: number | null; neededPerDay: number; delta: number; label: string } | null;
+type Mode = "date" | "week" | "month";
 
-export function GoalCard({ bookId, goal, defaultDate }: { bookId: number; goal: Goal; defaultDate: string }) {
-  const [mode, setMode] = useState<"date" | "week" | "month">(goal?.mode ?? "date");
+export function GoalCard({
+  bookId,
+  goal,
+  defaultDate,
+  finished,
+  pinned,
+  next,
+}: {
+  bookId: number;
+  goal: GoalStatus | null;
+  defaultDate: string;
+  finished: boolean;
+  pinned: boolean;
+  next: { id: number; title: string } | null;
+}) {
+  if (finished) return <Finished pinned={pinned} next={next} />;
+  return <GoalForm bookId={bookId} goal={goal} defaultDate={defaultDate} />;
+}
+
+function Finished({ pinned, next }: { pinned: boolean; next: { id: number; title: string } | null }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <section aria-labelledby="goal-h" className="flex flex-col gap-3">
+      <h2 id="goal-h" className="lbl text-text m-0">
+        Reading goal
+      </h2>
+      <p className="m-0 text-sm">You finished this book. No goal needed.</p>
+      {next ? (
+        <div className="flex flex-col items-start gap-2">
+          <span className="text-muted text-[13px]">{pinned ? "Pin the next book to track it on the overview." : "Up next in your library:"}</span>
+          <PillButton
+            size="sm"
+            variant="primary"
+            disabled={pending}
+            title={next.title}
+            className="max-w-full"
+            onClick={() =>
+              start(async () => {
+                const r = await togglePin(next.id, true);
+                if (!r.ok) return setError(r.error);
+                router.push(`/reading?book=${next.id}`);
+              })
+            }
+          >
+            <span className="truncate">{pending ? "Pinning…" : `Pin ${next.title}`}</span>
+          </PillButton>
+          {error && <span className="text-accent text-xs">{error}</span>}
+        </div>
+      ) : (
+        <span className="text-muted text-[13px]">Upload a PDF to start your next book.</span>
+      )}
+    </section>
+  );
+}
+
+function GoalForm({ bookId, goal, defaultDate }: { bookId: number; goal: GoalStatus | null; defaultDate: string }) {
+  const fmtDate = useFormatDate();
+  const [mode, setMode] = useState<Mode>(goal?.mode ?? "date");
   const [date, setDate] = useState(goal?.finishBy ?? defaultDate);
   const [num, setNum] = useState(String(goal?.pagesPerPeriod ?? 70));
   const [error, setError] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [pending, start] = useTransition();
   const dirty = !goal || goal.mode !== mode || (mode === "date" ? goal.finishBy !== date : String(goal.pagesPerPeriod) !== num);
 
@@ -20,24 +84,36 @@ export function GoalCard({ bookId, goal, defaultDate }: { bookId: number; goal: 
       setError(r.ok ? null : r.error);
     });
 
-  const tone = !goal ? "" : goal.delta < 0 ? "text-accent" : "text-ok";
+  const status = goal ? STATUS[goal.status] : null;
+  const pace = !goal
+    ? null
+    : goal.mode === "date"
+      ? `Compared with an even pace until ${fmtDate(goal.finishBy)}`
+      : `Compared with ${goal.pagesPerPeriod} pages a ${goal.mode}`;
+
   return (
     <form
+      aria-labelledby="goal-h"
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         save();
       }}
     >
-      <span className="lbl text-text">Reading goal</span>
-      <label className="flex flex-col gap-1">
-        <span className="lbl">Period</span>
-        <select className={fieldClass} value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
-          <option value="date">Until date</option>
-          <option value="week">Pages per week</option>
-          <option value="month">Pages per month</option>
-        </select>
-      </label>
+      <h2 id="goal-h" className="lbl text-text m-0">
+        Reading goal
+      </h2>
+      <Segmented<Mode>
+        size="sm"
+        label="Goal type"
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: "date", label: "Finish by" },
+          { value: "week", label: "Per week" },
+          { value: "month", label: "Per month" },
+        ]}
+      />
       {mode === "date" ? (
         <label className="flex flex-col gap-1">
           <span className="lbl">Finish by</span>
@@ -46,7 +122,7 @@ export function GoalCard({ bookId, goal, defaultDate }: { bookId: number; goal: 
       ) : (
         <label className="flex flex-col gap-1">
           <span className="lbl">Pages per {mode}</span>
-          <input className={fieldClass} type="number" min={1} max={5000} value={num} onChange={(e) => setNum(e.target.value)} required />
+          <input className={fieldClass} type="number" inputMode="numeric" min={1} max={5000} value={num} onChange={(e) => setNum(e.target.value)} required />
         </label>
       )}
       {(dirty || error) && (
@@ -54,28 +130,66 @@ export function GoalCard({ bookId, goal, defaultDate }: { bookId: number; goal: 
           <PillButton size="sm" type="submit" disabled={pending}>
             {pending ? "Saving…" : goal ? "Update goal" : "Set goal"}
           </PillButton>
-          {error && <span className="text-accent text-xs">{error}</span>}
+          {error && (
+            <span role="alert" className="text-accent text-xs">
+              {error}
+            </span>
+          )}
         </div>
       )}
-      {goal && (
-        <>
-          <div className="flex items-baseline justify-between">
+      {goal && status && (
+        <div className="bg-inner flex flex-col gap-2 rounded-2xl p-4">
+          <div className="flex items-baseline justify-between gap-3">
             <span className="lbl">Needed per day</span>
-            <span className="font-mono text-xs">{goal.neededPerDay} pages</span>
+            <span className="num text-sm">
+              {fmtPages(goal.neededPerDay)} {goal.neededPerDay === 1 ? "page" : "pages"}
+            </span>
           </div>
-          <div className="flex items-baseline justify-between">
-            <span className="lbl">{goal.delta < 0 ? "Behind" : "On track"}</span>
-            <span className={`font-mono text-xs ${tone}`}>{goal.label}</span>
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="lbl">Status</span>
+            <span className={`text-sm ${status.tone}`}>{status.text(goal)}</span>
           </div>
-          <button
-            type="button"
-            onClick={() => start(async () => void (await clearGoalAction(bookId)))}
-            className="text-muted hover:text-text self-start font-mono text-[11px] tracking-[0.08em] uppercase"
-          >
-            Clear goal
-          </button>
-        </>
+          <p className="text-muted m-0 text-xs leading-snug">{pace}</p>
+        </div>
       )}
+      {goal &&
+        (confirmClear ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[13px]">Clear this goal?</span>
+            <PillButton
+              size="sm"
+              variant="danger"
+              disabled={pending}
+              onClick={() =>
+                start(async () => {
+                  const r = await clearGoalAction(bookId);
+                  if (!r.ok) setError(r.error);
+                  setConfirmClear(false);
+                })
+              }
+            >
+              {pending ? "Clearing…" : "Clear goal"}
+            </PillButton>
+            <PillButton size="sm" variant="ghost" onClick={() => setConfirmClear(false)}>
+              Keep
+            </PillButton>
+          </div>
+        ) : (
+          <PillButton size="sm" variant="ghost" className="-ml-3 self-start" onClick={() => setConfirmClear(true)}>
+            Clear goal
+          </PillButton>
+        ))}
     </form>
   );
+}
+
+const STATUS: Record<GoalStatus["status"], { tone: string; text: (g: GoalStatus) => string }> = {
+  ahead: { tone: "text-ok", text: (g) => `${g.delta} ${g.delta === 1 ? "page" : "pages"} ahead` },
+  "on track": { tone: "text-ok", text: () => "On track" },
+  behind: { tone: "text-accent", text: (g) => `${-g.delta} ${g.delta === -1 ? "page" : "pages"} behind` },
+  finished: { tone: "text-muted", text: () => "Finished" },
+};
+
+function fmtPages(n: number) {
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }

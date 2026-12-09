@@ -49,6 +49,14 @@ describe("computeGoal", () => {
     const g = { ...base, finishBy: "2026-12-31", startedOn: "2026-12-01", startPage: 1 };
     expect(computeGoal(g, 380, 380, "2026-12-08").label).toBe("finished");
   });
+  it("a book marked finished is finished even when reopened at page 1", () => {
+    const g = { ...base, finishBy: "2026-12-31", startedOn: "2026-12-01", startPage: 1 };
+    const s = computeGoal(g, 1, 2, "2026-12-08", true);
+    expect(s).toMatchObject({ status: "finished", label: "finished", neededPerDay: 0, delta: 0 });
+    expect(computeGoal(g, 1, 2, "2026-12-08").status).not.toBe("finished");
+    // One page left over three weeks is still more than "0 pages a day".
+    expect(computeGoal(g, 1, 2, "2026-12-08").neededPerDay).toBe(0.1);
+  });
 });
 
 describe("percentOf", () => {
