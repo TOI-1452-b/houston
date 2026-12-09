@@ -22,18 +22,24 @@ export function ToastHost() {
 
   if (!t) return null;
   return (
-    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
+    <div
+      role="status"
+      aria-live="polite"
+      className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4"
+    >
       <div
         className={cn(
           "pointer-events-auto flex items-center gap-4 rounded-full border px-5 py-3 text-sm shadow-[0_8px_32px_rgba(0,0,0,.5)]",
-          t.error ? "text-accent border-[rgba(240,138,110,.3)] bg-[#241815]" : "bg-inner border-border-strong text-text",
+          t.error
+            ? "text-accent border-[rgba(240,138,110,.3)] bg-[#241815]"
+            : "bg-inner border-border-strong text-text",
         )}
       >
         <span>{t.text}</span>
         {t.action && (
           <button
             type="button"
-            className="text-text cursor-pointer font-mono text-[11px] tracking-[0.1em] uppercase underline-offset-4 hover:underline"
+            className="text-text cursor-pointer text-[13px] font-medium underline-offset-4 hover:underline"
             onClick={() => {
               t.action!.run();
               setT(null);
@@ -42,7 +48,12 @@ export function ToastHost() {
             {t.action.label}
           </button>
         )}
-        <button type="button" aria-label="Dismiss" className="text-muted hover:text-text cursor-pointer" onClick={() => setT(null)}>
+        <button
+          type="button"
+          aria-label="Dismiss"
+          className="text-muted hover:text-text cursor-pointer"
+          onClick={() => setT(null)}
+        >
           ×
         </button>
       </div>

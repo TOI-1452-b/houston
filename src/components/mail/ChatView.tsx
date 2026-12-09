@@ -62,7 +62,9 @@ export function ChatView({
   };
 
   const [threadId, setThreadId] = useState<number>(latestThread);
-  const [from, setFrom] = useState<number>(replyFromReceiving && latestThread !== NEW_TOPIC ? accountOf(latestThread) : (accounts[0]?.id ?? 0));
+  const [from, setFrom] = useState<number>(
+    replyFromReceiving && latestThread !== NEW_TOPIC ? accountOf(latestThread) : (accounts[0]?.id ?? 0),
+  );
   const [subject, setSubject] = useState("");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -80,7 +82,8 @@ export function ChatView({
 
   // Mark read on open (setting).
   useEffect(() => {
-    if (chat.markReadOnOpen && messages.some((m) => !m.seen && m.folder === "inbox")) void markConversationRead(conv.id);
+    if (chat.markReadOnOpen && messages.some((m) => !m.seen && m.folder === "inbox"))
+      void markConversationRead(conv.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conv.id]);
 
@@ -115,14 +118,23 @@ export function ChatView({
 
   const recipients = (): { to: MailAddress[]; cc: MailAddress[]; replyTo: number | null; subject: string } | null => {
     if (threadId === NEW_TOPIC) {
-      const to = contacts.map((c) => ({ address: c.primaryAddress, ...(c.name ? { name: c.name } : {}) })).filter((a) => !mineSet.has(a.address.toLowerCase()));
+      const to = contacts
+        .map((c) => ({ address: c.primaryAddress, ...(c.name ? { name: c.name } : {}) }))
+        .filter((a) => !mineSet.has(a.address.toLowerCase()));
       return to.length ? { to, cc: [], replyTo: null, subject: subject.trim() || "(no subject)" } : null;
     }
     const inThread = messages.filter((m) => m.threadId === threadId);
     const target = [...inThread].reverse().find((m) => !m.fromMe) ?? inThread[inThread.length - 1];
     if (!target) return null;
     const r = replyRecipients(
-      { ...target, fromName: target.fromName ?? null, text: target.text ?? "", to: target.to ?? [], cc: target.cc ?? [], replyTo: [] },
+      {
+        ...target,
+        fromName: target.fromName ?? null,
+        text: target.text ?? "",
+        to: target.to ?? [],
+        cc: target.cc ?? [],
+        replyTo: [],
+      },
       mineSet,
       conv.kind !== "person",
     );
@@ -148,7 +160,11 @@ export function ChatView({
 
   const draft = async () => {
     setBusy("draft");
-    const r = await aiDraft({ conversationId: conv.id, ...(threadId !== NEW_TOPIC ? { threadId } : {}), current: text || undefined });
+    const r = await aiDraft({
+      conversationId: conv.id,
+      ...(threadId !== NEW_TOPIC ? { threadId } : {}),
+      current: text || undefined,
+    });
     setBusy(null);
     if (r.ok && r.data) setText(r.data);
     else if (!r.ok) toast({ text: r.error, error: true });
@@ -160,28 +176,55 @@ export function ChatView({
   const latestThreadForMail = threads[0]?.id;
 
   return (
-    <section aria-label={`Chat with ${conv.title}`} className="bg-card border-border flex min-h-0 min-w-0 flex-[1_1_560px] flex-col rounded-3xl border">
+    <section
+      aria-label={`Chat with ${conv.title}`}
+      className="bg-card border-border flex min-h-0 min-w-0 flex-[1_1_560px] flex-col rounded-3xl border"
+    >
       <div className="border-border relative flex items-center gap-3 border-b px-5 py-3.5">
-        <Link href={backHref} className="text-muted hover:text-text font-mono text-[11px] no-underline md:hidden" aria-label="Back to chats">
-          ←
+        <Link
+          href={backHref}
+          className="text-muted hover:text-text -ml-1 grid h-8 w-8 shrink-0 place-items-center no-underline md:hidden"
+          aria-label="Back to chats"
+          title="Back to chats"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M15 6l-6 6 6 6" />
+          </svg>
         </Link>
         <Avatar name={conv.title} color={person?.avatarColor ?? contacts[0]?.avatarColor ?? "#3A3A37"} size={40} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-medium">
             {conv.title}
-            {person?.vip && <span className="text-accent ml-2 font-mono text-[10px]">VIP</span>}
+            {person?.vip && <span className="text-accent ml-2 text-[11px]">VIP</span>}
           </span>
-          <span className="text-muted truncate font-mono text-[11px]">
-            {conv.kind === "person" ? addresses.join(", ") : `${contacts.length} people`} · {threads.length} {threads.length === 1 ? "thread" : "threads"} · {accLabels.join(" + ")}
+          <span
+            className="text-muted truncate text-[12px]"
+            title={`${conv.kind === "person" ? addresses.join(", ") : `${contacts.length} people`}, via ${accLabels.join(" and ")}`}
+          >
+            {conv.kind === "person" ? addresses.join(", ") : `${contacts.length} people`} · {threads.length}{" "}
+            {threads.length === 1 ? "thread" : "threads"}
           </span>
         </span>
         {data.waitingSince && (
-          <span className="text-accent hidden shrink-0 rounded-full bg-[rgba(240,138,110,.14)] px-2.5 py-[3px] font-mono text-[10px] sm:inline">
-            Waiting on you · {since(data.waitingSince)}
+          <span className="text-accent hidden shrink-0 rounded-full bg-[rgba(240,138,110,.14)] px-2.5 py-[3px] text-[11px] sm:inline">
+            Waiting on you for {since(data.waitingSince)}
           </span>
         )}
         {latestThreadForMail && (
-          <Link href={`/mail?thread=${latestThreadForMail}`} className="bg-chip text-text shrink-0 rounded-full px-3 py-[7px] text-[13px] no-underline hover:bg-[#2A2A28]">
+          <Link
+            href={`/mail?thread=${latestThreadForMail}`}
+            className="bg-chip text-text shrink-0 rounded-full px-3 py-[7px] text-[13px] no-underline hover:bg-[#2A2A28]"
+          >
             Open as mail
           </Link>
         )}
@@ -205,7 +248,12 @@ export function ChatView({
         )}
       </div>
 
-      <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain px-5 py-4" tabIndex={0} aria-label="Messages">
+      <div
+        ref={scroller}
+        className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain px-5 py-4"
+        tabIndex={0}
+        aria-label="Messages"
+      >
         {ai && chat.summary && messages.length >= 5 && !standFailed && (
           <div className="bg-inner mb-1 flex flex-col gap-1 rounded-2xl px-4 py-3">
             <span className="lbl text-text">✦ Where you stand</span>
@@ -221,12 +269,18 @@ export function ChatView({
             <div key={m.id} className="contents">
               {newThread && threads.length > 1 ? (
                 <Divider>
-                  Thread · {subjectOf.replace(/^\s*(re|aw|fwd?|wg)\s*:\s*/i, "") || "(no subject)"} · {shortTime(m.date, tz)}
+                  {subjectOf.replace(/^\s*(re|aw|fwd?|wg)\s*:\s*/i, "") || "(no subject)"} · {shortTime(m.date, tz)}
                 </Divider>
               ) : newDay ? (
                 <Divider>{shortTime(m.date, tz).includes(":") ? "Today" : shortTime(m.date, tz)}</Divider>
               ) : null}
-              <Bubble m={m} tz={tz} hideQuotes={chat.hideQuotes} accounts={data.accounts} showName={conv.kind !== "person"} />
+              <Bubble
+                m={m}
+                tz={tz}
+                hideQuotes={chat.hideQuotes}
+                accounts={data.accounts}
+                showName={conv.kind !== "person"}
+              />
             </div>
           );
         })}
@@ -234,8 +288,13 @@ export function ChatView({
 
       <div className="border-border flex flex-col gap-2 border-t px-4 pt-3 pb-4">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-muted font-mono text-[11px]">Reply in</span>
-          <select aria-label="Thread" className={cn(selectClass, "max-w-[260px]")} value={threadId} onChange={(e) => pickThread(Number(e.target.value))}>
+          <span className="text-muted text-[12px]">Reply in</span>
+          <select
+            aria-label="Thread"
+            className={cn(selectClass, "max-w-[260px]")}
+            value={threadId}
+            onChange={(e) => pickThread(Number(e.target.value))}
+          >
             {threads.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.subject || "(no subject)"}
@@ -243,8 +302,13 @@ export function ChatView({
             ))}
             <option value={NEW_TOPIC}>New topic…</option>
           </select>
-          <span className="text-muted font-mono text-[11px]">from</span>
-          <select aria-label="From account" className={selectClass} value={from} onChange={(e) => setFrom(Number(e.target.value))}>
+          <span className="text-muted text-[12px]">from</span>
+          <select
+            aria-label="From account"
+            className={selectClass}
+            value={from}
+            onChange={(e) => setFrom(Number(e.target.value))}
+          >
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.address}
@@ -286,7 +350,13 @@ export function ChatView({
             }}
             className="bg-ground text-text placeholder:text-faint focus:border-border-strong field-sizing-content max-h-60 min-h-[46px] flex-1 resize-none rounded-[20px] border border-[#2E2E2B] px-4 py-[11px] text-sm outline-none"
           />
-          <SoftButton primary onClick={() => void send()} disabled={busy === "send" || !text.trim()} className="px-[18px] py-[11px]" aria-keyshortcuts="Meta+Enter">
+          <SoftButton
+            primary
+            onClick={() => void send()}
+            disabled={busy === "send" || !text.trim()}
+            className="px-[18px] py-[11px]"
+            aria-keyshortcuts="Meta+Enter"
+          >
             Send
           </SoftButton>
         </div>
@@ -298,41 +368,62 @@ export function ChatView({
 function Divider({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-2 self-center py-1.5">
-      <span className="text-muted rounded-full bg-[#1C1C1B] px-2.5 py-[3px] font-mono text-[10px]">{children}</span>
+      <span className="text-muted rounded-full bg-[#1C1C1B] px-2.5 py-[3px] text-[11px]">{children}</span>
     </div>
   );
 }
 
-function Bubble({ m, tz, hideQuotes, accounts, showName }: { m: Msg; tz: string; hideQuotes: boolean; accounts: ConversationView["accounts"]; showName: boolean }) {
+function Bubble({
+  m,
+  tz,
+  hideQuotes,
+  accounts,
+  showName,
+}: {
+  m: Msg;
+  tz: string;
+  hideQuotes: boolean;
+  accounts: ConversationView["accounts"];
+  showName: boolean;
+}) {
   const [full, setFull] = useState(false);
   const shown = hideQuotes && !full ? m.body : (m.text ?? "");
   const lines = shown.split("\n");
   const cut = !full && lines.length > MAX_LINES;
   const body = cut ? lines.slice(0, MAX_LINES).join("\n") : shown;
   const acc = accounts.find((a) => a.id === m.accountId);
-  const time = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit" }).format(new Date(m.date));
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit" }).format(
+    new Date(m.date),
+  );
   const meta = [
-    time,
-    acc ? (m.fromMe ? `sent from ${acc.label.split(" · ")[0]}` : acc.label.split(" · ")[0]) : null,
-    hideQuotes && !full && m.hasQuote ? "quoted text hidden" : null,
-    hideQuotes && !full && !m.hasQuote && m.hasSignature ? "signature hidden" : null,
-    m.sentBy === "claude_mcp" ? "sent by Claude · MCP" : null,
-    m.pending ? "sending" : null,
+    acc ? (m.fromMe ? `Sent from ${acc.label.split(" · ")[0]}` : acc.label.split(" · ")[0]) : null,
+    m.pending ? "Sending…" : m.sentBy === "claude_mcp" ? "Sent by Claude" : null,
   ].filter(Boolean);
+  // One "·" per line (ux-rules 3.3): time + the single most useful fact; hidden quote/signature show as the expand button.
+  const metaLine = [time, meta[meta.length - 1]].filter(Boolean).join(" · ");
   const attachments = (m.attachments ?? []).filter((a) => !a.inline);
   const canExpand = hideQuotes && (m.hasQuote || m.hasSignature);
   return (
     <div className={cn("flex flex-col gap-[3px]", m.fromMe ? "items-end" : "items-start")}>
-      {showName && !m.fromMe && <span className="text-muted px-1 font-mono text-[10px]">{m.fromName || m.fromAddress}</span>}
+      {showName && !m.fromMe && <span className="text-muted px-1 text-[11px]">{m.fromName || m.fromAddress}</span>}
       <div
         className={cn(
           "max-w-[min(72%,640px)] px-3.5 py-2.5 text-sm leading-normal break-words whitespace-pre-wrap",
-          m.fromMe ? "bg-text text-ground rounded-[18px_18px_6px_18px]" : "bg-chip text-text rounded-[18px_18px_18px_6px]",
+          m.fromMe
+            ? "bg-text text-ground rounded-[18px_18px_6px_18px]"
+            : "bg-chip text-text rounded-[18px_18px_18px_6px]",
         )}
       >
         {body.trim() || <span className="opacity-60">(no new text)</span>}
         {(cut || (canExpand && !full)) && (
-          <button type="button" onClick={() => setFull(true)} className={cn("mt-1 block cursor-pointer font-mono text-[11px] underline-offset-2 hover:underline", m.fromMe ? "text-[#4A4A45]" : "text-muted")}>
+          <button
+            type="button"
+            onClick={() => setFull(true)}
+            className={cn(
+              "mt-1 block cursor-pointer text-[12px] underline-offset-2 hover:underline",
+              m.fromMe ? "text-[#4A4A45]" : "text-muted",
+            )}
+          >
             {cut ? "Show full mail" : m.hasQuote ? "Show quoted text" : "Show signature"}
           </button>
         )}
@@ -343,12 +434,13 @@ function Bubble({ m, tz, hideQuotes, accounts, showName }: { m: Msg; tz: string;
           href={`/api/mail/attachments/${m.id}/${a.idx}`}
           target="_blank"
           rel="noopener"
-          className="bg-inner rounded-[10px] px-2.5 py-[5px] font-mono text-[11px] text-[#C9C6BE] no-underline hover:bg-[#262624]"
+          className="bg-inner inline-flex max-w-full items-center gap-2 rounded-[10px] px-2.5 py-[5px] text-[12px] text-[#C9C6BE] no-underline hover:bg-[#262624]"
         >
-          {a.filename} · {fileSize(a.size)}
+          <span className="min-w-0 truncate">{a.filename}</span>
+          <span className="text-muted num shrink-0">{fileSize(a.size)}</span>
         </a>
       ))}
-      <span className="text-faint font-mono text-[10px]">{meta.join(" · ")}</span>
+      <span className="text-faint text-[11px]">{metaLine}</span>
     </div>
   );
 }
@@ -386,12 +478,28 @@ function ChatMenu({
 
   const item = "text-text hover:bg-chip w-full cursor-pointer rounded-xl px-3 py-2 text-left text-[13px]";
   return (
-    <div ref={ref} role="menu" className="bg-inner border-border-strong absolute top-full right-4 z-30 mt-1 flex w-[300px] flex-col gap-0.5 rounded-2xl border p-1.5 shadow-[0_12px_40px_rgba(0,0,0,.5)]">
-      <button role="menuitem" type="button" className={item} onClick={() => void act(pinConversation(convId, !pinned), pinned ? "Unpinned" : "Pinned")}>
+    <div
+      ref={ref}
+      role="menu"
+      className="bg-inner border-border-strong absolute top-full right-4 z-30 mt-1 flex w-[300px] flex-col gap-0.5 rounded-2xl border p-1.5 shadow-[0_12px_40px_rgba(0,0,0,.5)]"
+    >
+      <button
+        role="menuitem"
+        type="button"
+        className={item}
+        onClick={() => void act(pinConversation(convId, !pinned), pinned ? "Unpinned" : "Pinned")}
+      >
         {pinned ? "Unpin chat" : "Pin chat"}
       </button>
       {person && (
-        <button role="menuitem" type="button" className={item} onClick={() => void act(setContactVip(person.id, !person.vip), person.vip ? "Removed from VIPs" : "Marked as VIP")}>
+        <button
+          role="menuitem"
+          type="button"
+          className={item}
+          onClick={() =>
+            void act(setContactVip(person.id, !person.vip), person.vip ? "Removed from VIPs" : "Marked as VIP")
+          }
+        >
           {person.vip ? "Remove VIP" : "Mark as VIP"}
         </button>
       )}
@@ -404,10 +512,12 @@ function ChatMenu({
               type="button"
               key={c.id}
               className={item}
-              onClick={() => void act(mergeContactsAction(person.id, c.id), `Merged ${c.name ?? c.address} into this chat`)}
+              onClick={() =>
+                void act(mergeContactsAction(person.id, c.id), `Merged ${c.name ?? c.address} into this chat`)
+              }
             >
               {c.name ?? c.address}
-              <span className="text-muted block truncate font-mono text-[10px]">{c.address}</span>
+              <span className="text-muted block truncate text-[11px]">{c.address}</span>
             </button>
           ))}
         </>
@@ -416,7 +526,13 @@ function ChatMenu({
         <>
           <span className="lbl px-3 pt-2 pb-1">Split off address</span>
           {person.addresses.map((a) => (
-            <button role="menuitem" type="button" key={a} className={item} onClick={() => void act(splitAddressAction(a), `${a} is its own chat again`)}>
+            <button
+              role="menuitem"
+              type="button"
+              key={a}
+              className={item}
+              onClick={() => void act(splitAddressAction(a), `${a} is its own chat again`)}
+            >
               {a}
             </button>
           ))}

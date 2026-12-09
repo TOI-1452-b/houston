@@ -12,18 +12,39 @@ import { forwardPrefill, replyPrefill, replyRecipients, replySubject, type Reply
 import { sendWithUndo } from "./send-client";
 import type { ComposeAccount } from "./ComposePanel";
 
-export type ThreadHandle = { reply: (all: boolean) => void; forward: () => void; focusReply: () => void; archive: () => void };
+export type ThreadHandle = {
+  reply: (all: boolean) => void;
+  forward: () => void;
+  focusReply: () => void;
+  archive: () => void;
+};
 
 type Msg = ThreadData["messages"][number];
 
 function source(m: Msg): ReplySource {
-  return { ...m, fromName: m.fromName ?? null, text: m.text ?? "", cc: m.cc ?? [], replyTo: m.replyTo ?? [], to: m.to ?? [] };
+  return {
+    ...m,
+    fromName: m.fromName ?? null,
+    text: m.text ?? "",
+    cc: m.cc ?? [],
+    replyTo: m.replyTo ?? [],
+    to: m.to ?? [],
+  };
 }
 
 /** Right column of the inbox (VITA-128): header, summary, collapsed history, quick reply. */
 export const ThreadView = forwardRef<
   ThreadHandle,
-  { data: ThreadData; accounts: ComposeAccount[]; mine: string[]; tz: string; undoSeconds: number; replyFromReceiving: boolean; onArchived: () => void; ai: boolean }
+  {
+    data: ThreadData;
+    accounts: ComposeAccount[];
+    mine: string[];
+    tz: string;
+    undoSeconds: number;
+    replyFromReceiving: boolean;
+    onArchived: () => void;
+    ai: boolean;
+  }
 >(function ThreadView({ data, accounts, mine, tz, undoSeconds, replyFromReceiving, onArchived, ai }, ref) {
   const { thread, messages, boxes, account } = data;
   const mineSet = useMemo(() => new Set(mine.map((m) => m.toLowerCase())), [mine]);
@@ -31,7 +52,9 @@ export const ThreadView = forwardRef<
   const lastIncoming = [...messages].reverse().find((m) => !m.fromMe) ?? last;
   const defaultFrom = replyFromReceiving ? thread.accountId : (accounts[0]?.id ?? thread.accountId);
 
-  const [expanded, setExpanded] = useState<Set<number>>(() => new Set(messages.filter((m, i) => i === messages.length - 1 || !m.seen).map((m) => m.id)));
+  const [expanded, setExpanded] = useState<Set<number>>(
+    () => new Set(messages.filter((m, i) => i === messages.length - 1 || !m.seen).map((m) => m.id)),
+  );
   const [loadImages, setLoadImages] = useState(false);
   const [summary, setSummary] = useState<string | null>(thread.summary ?? null);
   const [summaryFailed, setSummaryFailed] = useState(false);
@@ -75,7 +98,14 @@ export const ThreadView = forwardRef<
     setBusy("send");
     const text = reply;
     const ok = await sendWithUndo(
-      { accountId: from, to: r.to, cc: r.cc, subject: replySubject(lastIncoming.subject), text, replyToMessageId: lastIncoming.id },
+      {
+        accountId: from,
+        to: r.to,
+        cc: r.cc,
+        subject: replySubject(lastIncoming.subject),
+        text,
+        replyToMessageId: lastIncoming.id,
+      },
       { undoSeconds, onUndo: () => setReply(text) },
     );
     setBusy(null);
@@ -109,13 +139,21 @@ export const ThreadView = forwardRef<
   const accChip = account ? `${account.label}` : "";
 
   return (
-    <article aria-label="Conversation" className="bg-card border-border flex min-h-0 min-w-0 flex-[2_1_480px] flex-col rounded-3xl border">
-      <div className="border-border flex flex-col gap-2 border-b px-6 pt-5 pb-3.5">
-        <div className="flex items-start justify-between gap-3">
-          <h2 className="font-display m-0 text-[24px] leading-tight font-light">{thread.subject || "(no subject)"}</h2>
-          <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+    <article
+      aria-label="Conversation"
+      className="bg-card border-border @container flex min-h-0 min-w-0 flex-[2_1_480px] flex-col rounded-3xl border"
+    >
+      <div className="border-border flex flex-col gap-2 border-b px-5 pt-5 pb-3.5 @lg:px-6">
+        <div className="flex flex-col gap-3 @xl:flex-row @xl:items-start @xl:justify-between">
+          <h2 className="font-display m-0 min-w-0 text-[22px] leading-tight font-light break-words @lg:text-[24px]">
+            {thread.subject || "(no subject)"}
+          </h2>
+          <div className="flex shrink-0 flex-nowrap gap-1.5">
             {thread.conversationId && (
-              <Link href={`/mail/chat/${thread.conversationId}`} className="bg-chip text-text rounded-full px-3 py-[7px] text-[13px] no-underline hover:bg-[#2A2A28]">
+              <Link
+                href={`/mail/chat/${thread.conversationId}`}
+                className="bg-chip text-text rounded-full px-3 py-[7px] text-[13px] no-underline hover:bg-[#2A2A28]"
+              >
                 Open as chat
               </Link>
             )}
@@ -127,13 +165,20 @@ export const ThreadView = forwardRef<
         </div>
         <div className="flex flex-wrap gap-1.5">
           {account && (
-            <span className="rounded-full px-2 py-0.5 font-mono text-[10px]" style={{ background: `${account.color}2E`, color: account.color }}>
+            <span
+              className="rounded-full px-2 py-0.5 text-[11px]"
+              style={{ background: `${account.color}2E`, color: account.color }}
+            >
               {accChip}
             </span>
           )}
           {boxes.map((b) => (
-            <span key={b.id} className="bg-line inline-flex items-center gap-1 rounded-full py-0.5 pr-1 pl-2 font-mono text-[10px] text-[#C9C6BE]" title={b.reason ?? undefined}>
-              {b.kind === "prompt" ? `✦ ${b.name}` : b.name}
+            <span
+              key={b.id}
+              className="bg-line inline-flex items-center gap-1 rounded-full py-0.5 pr-1 pl-2 text-[11px] text-[#C9C6BE]"
+              title={b.reason ?? undefined}
+            >
+              {b.name}
               <button
                 type="button"
                 aria-label={`Not ${b.name}`}
@@ -141,25 +186,37 @@ export const ThreadView = forwardRef<
                 className="text-muted hover:text-text cursor-pointer px-1"
                 onClick={async () => {
                   const r = await notThisBox(last.id, b.id);
-                  toast(r.ok ? { text: `Removed from ${b.name}. Similar mail will be sorted out too.` } : { text: r.error, error: true });
+                  toast(
+                    r.ok
+                      ? { text: `Removed from ${b.name}. Similar mail will be sorted out too.` }
+                      : { text: r.error, error: true },
+                  );
                 }}
               >
                 ×
               </button>
             </span>
           ))}
-          <span className="bg-line rounded-full px-2 py-0.5 font-mono text-[10px] text-[#C9C6BE]">
+          <span className="bg-line num rounded-full px-2 py-0.5 text-[11px] text-[#C9C6BE]">
             {messages.length} {messages.length === 1 ? "message" : "messages"}
           </span>
           {anyRemote && !loadImages && (
-            <button type="button" onClick={() => setLoadImages(true)} className="text-accent cursor-pointer rounded-full bg-[rgba(240,138,110,.14)] px-2 py-0.5 font-mono text-[10px]">
+            <button
+              type="button"
+              onClick={() => setLoadImages(true)}
+              className="text-accent cursor-pointer rounded-full bg-[rgba(240,138,110,.14)] px-2 py-0.5 text-[11px]"
+            >
               Load images
             </button>
           )}
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-6 py-4" tabIndex={0} aria-label="Messages">
+      <div
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-5 py-4 @lg:px-6"
+        tabIndex={0}
+        aria-label="Messages"
+      >
         {(ai || summary) && messages.length >= 3 && !summaryFailed && (
           <div className="bg-inner flex flex-col gap-1 rounded-2xl px-4 py-3.5">
             <span className="lbl text-text">✦ Summary</span>
@@ -187,8 +244,13 @@ export const ThreadView = forwardRef<
 
       <div className="border-border flex flex-col gap-2 border-t px-4 pt-3 pb-4">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-muted font-mono text-[11px]">Reply as</span>
-          <select aria-label="Reply from account" className={selectClass} value={from} onChange={(e) => setFrom(Number(e.target.value))}>
+          <span className="text-muted text-[12px]">Reply as</span>
+          <select
+            aria-label="Reply from account"
+            className={selectClass}
+            value={from}
+            onChange={(e) => setFrom(Number(e.target.value))}
+          >
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.address}
@@ -221,7 +283,12 @@ export const ThreadView = forwardRef<
             }}
             className="bg-ground text-text placeholder:text-faint focus:border-border-strong max-h-60 min-h-[52px] flex-1 resize-y rounded-2xl border border-[#2E2E2B] px-3.5 py-3 text-sm outline-none field-sizing-content"
           />
-          <SoftButton primary onClick={() => void send()} disabled={busy === "send" || !reply.trim()} className="px-[18px] py-3">
+          <SoftButton
+            primary
+            onClick={() => void send()}
+            disabled={busy === "send" || !reply.trim()}
+            className="px-[18px] py-3"
+          >
             Send
           </SoftButton>
         </div>
@@ -251,11 +318,17 @@ function MessageFull({ m, tz, loadImages, mine }: { m: Msg; tz: string; loadImag
           <span className="flex min-w-0 flex-col">
             <span className="truncate font-medium" title={m.fromAddress}>
               {name}
-              {m.sentBy === "claude_mcp" && <Tag ai className="ml-2">sent by Claude · MCP</Tag>}
-              {m.pending && <Tag className="ml-2">sending</Tag>}
-              {m.folder === "drafts" && <Tag className="ml-2">draft</Tag>}
+              {m.sentBy === "claude_mcp" && (
+                <Tag ai className="ml-2">
+                  Sent by Claude
+                </Tag>
+              )}
+              {m.pending && <Tag className="ml-2">Sending…</Tag>}
+              {m.folder === "drafts" && <Tag className="ml-2">Draft</Tag>}
             </span>
-            <span className="text-muted truncate font-mono text-[11px]">{toLine}</span>
+            <span className="text-muted truncate text-[12px]" title={toLine}>
+              {toLine}
+            </span>
           </span>
         </span>
         <span className="text-muted shrink-0 font-mono text-[11px]">{stampTime(m.date, tz)}</span>
@@ -266,15 +339,26 @@ function MessageFull({ m, tz, loadImages, mine }: { m: Msg; tz: string; loadImag
         <p className="text-text-soft m-0 max-w-[68ch] text-sm whitespace-pre-wrap">{body}</p>
       )}
       {!m.html && cut != null && (
-        <button type="button" onClick={() => setShowQuote((v) => !v)} className="text-muted hover:text-text w-fit cursor-pointer font-mono text-[11px]">
-          {showQuote ? "Hide quoted text" : "··· Show quoted text"}
+        <button
+          type="button"
+          onClick={() => setShowQuote((v) => !v)}
+          className="text-muted hover:text-text w-fit cursor-pointer text-[12px] hover:underline"
+        >
+          {showQuote ? "Hide quoted text" : "Show quoted text"}
         </button>
       )}
       {m.folder === "drafts" && (
         <SoftButton
           className="w-fit"
           onClick={() =>
-            openCompose({ accountId: m.accountId, to: m.to ?? [], cc: m.cc ?? [], subject: m.subject, text: m.text ?? "", draftId: m.draftId })
+            openCompose({
+              accountId: m.accountId,
+              to: m.to ?? [],
+              cc: m.cc ?? [],
+              subject: m.subject,
+              text: m.text ?? "",
+              draftId: m.draftId,
+            })
           }
         >
           Continue editing
@@ -288,10 +372,14 @@ function MessageFull({ m, tz, loadImages, mine }: { m: Msg; tz: string; loadImag
               href={`/api/mail/attachments/${m.id}/${a.idx}`}
               target="_blank"
               rel="noopener"
-              className={cn("bg-inner rounded-[10px] px-2.5 py-1.5 font-mono text-[11px] text-[#C9C6BE] no-underline hover:bg-[#262624]", !a.key && "opacity-60")}
+              className={cn(
+                "bg-inner inline-flex max-w-full items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-[12px] text-[#C9C6BE] no-underline hover:bg-[#262624]",
+                !a.key && "opacity-60",
+              )}
               title={a.key ? "Open" : "Not stored yet (too large or still syncing)"}
             >
-              {a.filename} · {fileSize(a.size)}
+              <span className="min-w-0 truncate">{a.filename}</span>
+              <span className="text-muted num shrink-0">{fileSize(a.size)}</span>
             </a>
           ))}
         </div>
@@ -301,10 +389,11 @@ function MessageFull({ m, tz, loadImages, mine }: { m: Msg; tz: string; loadImag
 }
 
 function describeTo(m: Msg, mine: Set<string>): string {
-  const label = (a: { address: string; name?: string }) => (mine.has(a.address.toLowerCase()) ? "you" : a.name || a.address);
+  const label = (a: { address: string; name?: string }) =>
+    mine.has(a.address.toLowerCase()) ? "you" : a.name || a.address;
   const to = (m.to ?? []).map(label);
   const cc = (m.cc ?? []).map(label);
   const parts = [`to ${to.slice(0, 3).join(", ")}${to.length > 3 ? ` +${to.length - 3}` : ""}`];
-  if (cc.length) parts.push(`cc: ${cc.slice(0, 2).join(", ")}${cc.length > 2 ? ` +${cc.length - 2}` : ""}`);
-  return parts.join(" · ");
+  if (cc.length) parts.push(`cc ${cc.slice(0, 2).join(", ")}${cc.length > 2 ? ` +${cc.length - 2}` : ""}`);
+  return parts.join(", ");
 }
