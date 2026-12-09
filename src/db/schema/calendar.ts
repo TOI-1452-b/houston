@@ -25,7 +25,7 @@ export const calendarAccounts = pgTable("calendar_accounts", {
   accountName: text("account_name"),
   /** encrypt(JSON) of tokens / app password / ICS link / OAuth client. Never returned by MCP. */
   credentials: text("credentials"),
-  /** pending (OAuth not finished) | ok | error | reconnect */
+  /** pending (OAuth not finished) | ok | error | reconnect | disconnected (VITA-153: data kept, no sync) */
   status: text("status").notNull().default("pending"),
   lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
   lastError: text("last_error"),
@@ -35,6 +35,8 @@ export const calendarAccounts = pgTable("calendar_accounts", {
   subscriptions: jsonb("subscriptions").$type<{ calendarId: number; id: string; expiresAt: string }[]>(),
   /** Seeded sample account: no provider behind it, outbox writes complete locally. */
   sample: boolean("sample").notNull().default(false),
+  /** Google / Microsoft sign-in this account borrows its tokens from (VITA-153). Null = own credentials. */
+  connectionId: integer("connection_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

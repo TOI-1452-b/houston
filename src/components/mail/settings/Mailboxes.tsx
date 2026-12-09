@@ -3,7 +3,6 @@ import { useState } from "react";
 import {
   connectImapAccount,
   removeAccountAction,
-  saveOAuthClient,
   syncNow,
   updateAccountAction,
 } from "@/app/(app)/mail/actions";
@@ -11,6 +10,8 @@ import { cn } from "@/lib/cn";
 import { SoftButton } from "../bits";
 import { since } from "../format";
 import { Check, fld, InfoTip, Inner, Modal, SettingsCard } from "./controls";
+import { ContinueButton } from "@/components/connections/ContinueButton";
+import { IcloudModal, ProtonModal } from "@/components/connections/GuidedModals";
 
 export type AccountRow = {
   id: number;
@@ -251,33 +252,41 @@ const OPTIONS: { kind: Kind; title: string; sub: string; color: string }[] = [
 function ConnectDialog({ oauth, onClose }: { oauth: OAuthStatus; onClose: () => void }) {
   const [kind, setKind] = useState<Kind | null>(null);
   const opt = OPTIONS.find((o) => o.kind === kind);
+  // VITA-153: iCloud and Proton use the guided setup shared with Settings › Connections.
+  if (kind === "icloud") return <IcloudModal active={["mail"]} onClose={onClose} onDone={onClose} />;
+  if (kind === "proton") return <ProtonModal initial="mail" onClose={onClose} onDone={onClose} />;
   return (
     <Modal title={opt ? `Connect ${opt.title}` : "Connect a mailbox"} onClose={onClose} wide={!!kind}>
       {!kind ? (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {OPTIONS.map((o) => (
-            <button
-              key={o.kind}
-              type="button"
-              onClick={() => setKind(o.kind)}
-              className="bg-inner hover:bg-chip flex cursor-pointer items-center gap-3 rounded-2xl px-4 py-3.5 text-left"
-            >
-              <span
-                className="text-ground grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-medium"
-                style={{ background: o.color }}
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <ContinueButton provider="google" ready={oauth.google.configured} returnTo="/mail/settings#mailboxes" className="w-full" />
+            <ContinueButton provider="microsoft" ready={oauth.microsoft.configured} returnTo="/mail/settings#mailboxes" className="w-full" />
+            <p className="text-faint m-0 text-[12px]">One sign-in covers mail and, when the Calendar widget is on, that account&apos;s calendars.</p>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {OPTIONS.filter((o) => o.kind !== "google" && o.kind !== "microsoft").map((o) => (
+              <button
+                key={o.kind}
+                type="button"
+                onClick={() => setKind(o.kind)}
+                className="bg-inner hover:bg-chip flex cursor-pointer items-center gap-3 rounded-2xl px-4 py-3.5 text-left"
               >
-                {o.title[0]}
-              </span>
-              <span className="flex flex-col">
-                <span>{o.title}</span>
-                <span className="text-muted text-[12px]">{o.sub}</span>
-              </span>
-            </button>
-          ))}
+                <span
+                  className="text-ground grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-medium"
+                  style={{ background: o.color }}
+                >
+                  {o.title[0]}
+                </span>
+                <span className="flex flex-col">
+                  <span>{o.title}</span>
+                  <span className="text-muted text-[12px]">{o.sub}</span>
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
-      ) : kind === "google" || kind === "microsoft" ? (
-        <OAuthForm provider={kind} status={oauth[kind]} onBack={() => setKind(null)} />
-      ) : (
+      ) : kind === "google" || kind === "microsoft" ? null : (
         <PasswordForm kind={kind} onBack={() => setKind(null)} onDone={onClose} />
       )}
     </Modal>
@@ -295,142 +304,6 @@ function Steps({ items }: { items: React.ReactNode[] }) {
 }
 
 const code = "bg-ground rounded px-1 font-mono text-[12px]";
-
-function OAuthForm({
-  provider,
-  status,
-  onBack,
-}: {
-  provider: "google" | "microsoft";
-  status: OAuthStatus["google"] | OAuthStatus["microsoft"];
-  onBack: () => void;
-}) {
-  const [edit, setEdit] = useState(!status.configured);
-  const [clientId, setClientId] = useState(status.clientId ?? "");
-  const [secret, setSecret] = useState("");
-  const [tenant, setTenant] = useState("tenant" in status ? status.tenant : "common");
-  const [work, setWork] = useState(provider === "microsoft");
-  const [err, setErr] = useState<string | null>(null);
-  const [saved, setSaved] = useState(status.configured);
-  const google = provider === "google";
-
-  const guide = google ? (
-    <Steps
-      items={[
-        <>
-          Google Cloud Console → your project (the calendar one works) → APIs &amp; Services → enable <b>Gmail API</b>.
-        </>,
-        <>
-          OAuth consent screen: add scopes <span className={code}>gmail.modify</span> and{" "}
-          <span className={code}>gmail.send</span>, set publishing status to <b>In production</b> (tokens otherwise
-          expire after 7 days). Google shows an &quot;unverified app&quot; warning once; that&apos;s expected for your
-          own client.
-        </>,
-        <>Credentials → OAuth client (Web application) → add the redirect URI below.</>,
-        <>Paste client id and secret here, then Connect.</>,
-      ]}
-    />
-  ) : (
-    <Steps
-      items={[
-        <>
-          Entra admin center → App registrations (the calendar app works) → API permissions: delegated{" "}
-          <span className={code}>Mail.ReadWrite</span>, <span className={code}>Mail.Send</span>,{" "}
-          <span className={code}>offline_access</span>, <span className={code}>User.Read</span>.
-        </>,
-        <>Authentication → add a Web platform with the redirect URI below.</>,
-        <>Certificates &amp; secrets → new client secret (optional for public clients).</>,
-        <>
-          Tenant: <span className={code}>common</span> for Outlook.com and 365, or your tenant id for 365 only.
-        </>,
-      ]}
-    />
-  );
-
-  return (
-    <div className="flex flex-col gap-4 text-sm">
-      <div className="flex items-center gap-2">
-        <span className="text-muted">
-          {google ? "Uses your own Google Cloud OAuth client." : "Uses your own Entra app (Microsoft Graph)."}
-        </span>
-        <InfoTip label="Setup guide">{guide}</InfoTip>
-      </div>
-      <label className="flex flex-col gap-1">
-        <span className="lbl">Redirect URI</span>
-        <input
-          readOnly
-          value={status.redirectUri}
-          className={cn(fld, "font-mono text-[12px]")}
-          onFocus={(e) => e.currentTarget.select()}
-        />
-      </label>
-      {edit ? (
-        <div className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1">
-            <span className="lbl">Client id</span>
-            <input value={clientId} onChange={(e) => setClientId(e.target.value)} className={fld} autoComplete="off" />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="lbl">
-              Client secret{status.configured ? " (leave empty to keep)" : google ? "" : " (optional)"}
-            </span>
-            <input
-              type="password"
-              value={secret}
-              onChange={(e) => setSecret(e.target.value)}
-              className={fld}
-              autoComplete="off"
-            />
-          </label>
-          {!google && (
-            <label className="flex flex-col gap-1">
-              <span className="lbl">Tenant</span>
-              <input value={tenant} onChange={(e) => setTenant(e.target.value)} className={fld} />
-            </label>
-          )}
-          <SoftButton
-            className="self-start"
-            onClick={async () => {
-              const r = await saveOAuthClient(provider, { clientId, clientSecret: secret, tenant });
-              if (!r.ok) return setErr(r.error);
-              setErr(null);
-              setSaved(true);
-              setEdit(false);
-            }}
-          >
-            Save client
-          </SoftButton>
-        </div>
-      ) : (
-        <p className="text-muted m-0">
-          Client <span className={code}>{clientId}</span> is set.{" "}
-          <button type="button" className="text-text cursor-pointer underline" onClick={() => setEdit(true)}>
-            Change
-          </button>
-        </p>
-      )}
-      <Check checked={work} onChange={setWork}>
-        This is my work account
-      </Check>
-      {err && <p className="text-accent m-0 text-[13px]">{err}</p>}
-      <div className="flex gap-2">
-        <SoftButton onClick={onBack}>Back</SoftButton>
-        {saved ? (
-          <a
-            href={`/api/mail/oauth/${provider}${work ? "?work=1" : ""}`}
-            className="bg-text text-ground rounded-full px-4 py-[7px] text-[13px] font-medium no-underline hover:bg-white"
-          >
-            Connect with {google ? "Google" : "Microsoft"}
-          </a>
-        ) : (
-          <SoftButton primary disabled>
-            Connect
-          </SoftButton>
-        )}
-      </div>
-    </div>
-  );
-}
 
 function PasswordForm({
   kind,

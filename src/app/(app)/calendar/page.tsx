@@ -13,7 +13,8 @@ import {
 } from "@/server/calendar/events";
 import { listBlockerRules } from "@/server/calendar/blockers";
 import { getPrefs } from "@/server/calendar/config";
-import { redirectUri } from "@/server/calendar/accounts";
+import { setupStatus } from "@/server/connections";
+import { getActiveModules } from "@/server/dashboard";
 import { CALENDAR_COLORS } from "@/server/calendar/accounts";
 import { addDays, parseYmd, startOfDay, startOfMonth, startOfWeek, ymd } from "@/server/calendar/time";
 import { CalendarApp } from "@/components/calendar/CalendarApp";
@@ -53,13 +54,15 @@ export default async function CalendarPage({
   }
 
   const cals = await listCalendarViews();
-  const [range, taskBars, openTasks, summary, targetRules, blockerRules] = await Promise.all([
+  const [range, taskBars, openTasks, summary, targetRules, blockerRules, setup, active] = await Promise.all([
     getRange({ from, to }, cals),
     getTaskBars(from, to),
     getOpenTasks(),
     getSummary(),
     getTargetRules(),
     listBlockerRules(),
+    setupStatus(),
+    getActiveModules(),
   ]);
 
   const days: string[] = [];
@@ -99,7 +102,8 @@ export default async function CalendarPage({
     openConnect: str("connect") === "1",
     openNew: str("new") === "1",
     flash: { connected: str("connected") ?? null, error: str("connectError") ?? null },
-    redirectUris: { google: redirectUri("google"), microsoft: redirectUri("microsoft") },
+    connectReady: { google: setup.google.configured, microsoft: setup.microsoft.configured },
+    activeModules: (["calendar", "mail"] as const).filter((m) => active.has(m)),
   };
 
   return (

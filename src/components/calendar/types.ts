@@ -36,7 +36,9 @@ export type CalendarPageData = {
   openConnect: boolean;
   openNew: boolean;
   flash: { connected: string | null; error: string | null };
-  redirectUris: { google: string; microsoft: string };
+  /** Google / Microsoft sign-in is set up (Settings › Connections, VITA-153). */
+  connectReady: { google: boolean; microsoft: boolean };
+  activeModules: ("calendar" | "mail")[];
 };
 
 export type { CalendarView, Occurrence, TaskBar, Conflict };

@@ -144,7 +144,9 @@ function AccountBlock({ account, cals, ...p }: { account: CalendarView; cals: Ca
         ? "Sync error"
         : status === "pending"
           ? "Connecting…"
-          : null;
+          : status === "disconnected"
+            ? "Disconnected"
+            : null;
   return (
     <div className="flex flex-col gap-0.5">
       <div className="flex min-w-0 items-center gap-2 pr-0.5 pl-1">

@@ -62,6 +62,7 @@
 - [VITA-123](VITA-123.md) — Calendar page (L2) + overview tile: all calendars in one place, clear and focused (Backlog)
 - [VITA-124](VITA-124.md) — Calendar v2: busy blockers, move between calendars, find free time, time-blocking for tasks (Backlog)
 - [VITA-125](VITA-125.md) — MCP tools: Calendar – create events from Claude that sync to the connected calendars (Backlog)
+- [VITA-153](VITA-153.md) — Connect accounts with one click: "Continue with Google / Microsoft" sign-in instead of keys; guided setup for iCloud and Proton (Backlog)
 
 ## 9 · Mail
 

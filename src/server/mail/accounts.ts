@@ -1,10 +1,11 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { mailAccounts, type MailMethod, type MailProvider } from "@/db/schema/mail";
 import { decrypt, encrypt } from "@/lib/crypto";
 import { createConnector } from "./connectors";
-import type { MailConnector, MailCredentials, PasswordCredentials } from "./connectors/types";
+import type { MailConnector, MailCredentials, OAuthCredentials, PasswordCredentials } from "./connectors/types";
 import { normalizeAddress } from "./addresses";
+import { saveRotatedRefreshToken, sharedTokens } from "@/server/connections/tokens";
 
 export const PROVIDER_COLORS: Record<MailProvider, string> = {
   gmail: "#7FA6D9",
@@ -163,7 +164,22 @@ export async function saveCredentials(accountId: number, creds: MailCredentials)
 /** Connector for an account, or null for sample accounts / missing credentials. */
 export async function connectorFor(accountId: number): Promise<MailConnector | null> {
   const [acc] = await db.select().from(mailAccounts).where(eq(mailAccounts.id, accountId));
-  if (!acc || acc.isSample || !acc.credentials) return null;
+  if (!acc || acc.isSample) return null;
+  if (acc.connectionId) {
+    // Signed in through Settings › Connections (VITA-153): refresh token lives on the connection,
+    // only the access token is cached here.
+    const connectionId = acc.connectionId;
+    const shared = await sharedTokens(connectionId);
+    if (!shared) return null;
+    const cache = acc.credentials ? (JSON.parse(decrypt(acc.credentials)) as Partial<OAuthCredentials>) : {};
+    const creds: OAuthCredentials = { kind: "oauth", accessToken: cache.accessToken ?? "", expiresAt: cache.expiresAt ?? 0, refreshToken: shared.refreshToken };
+    return createConnector(acc, creds, async (c) => {
+      if (c.kind !== "oauth") return;
+      await saveCredentials(acc.id, { ...c, refreshToken: "" });
+      if (c.refreshToken !== shared.refreshToken) await saveRotatedRefreshToken(connectionId, c.refreshToken);
+    });
+  }
+  if (!acc.credentials) return null;
   const creds = JSON.parse(decrypt(acc.credentials)) as MailCredentials;
   return createConnector(acc, creds, (c) => saveCredentials(acc.id, c));
 }
@@ -179,4 +195,48 @@ export async function updateAccount(
 
 export async function removeAccount(id: number) {
   await db.delete(mailAccounts).where(eq(mailAccounts.id, id));
+}
+
+/* ---------- Connections (VITA-153) ---------- */
+
+/**
+ * Link the mail side of a Google / Microsoft connection. Re-uses an account with the same address
+ * (history and sync state are kept). The first sync starts in the background.
+ */
+export async function linkConnection(conn: { id: number; provider: "google" | "microsoft"; email: string; name?: string | null }, access: { accessToken: string; expiresAt: number }) {
+  const [linked] = await db.select({ id: mailAccounts.id }).from(mailAccounts).where(eq(mailAccounts.connectionId, conn.id));
+  const credentials: OAuthCredentials = { kind: "oauth", accessToken: access.accessToken, refreshToken: "", expiresAt: access.expiresAt };
+  const provider = conn.provider === "google" ? "gmail" : "microsoft";
+  const method = conn.provider === "google" ? "gmail_api" : "graph";
+  if (linked) {
+    await db.update(mailAccounts).set({ credentials: encrypt(JSON.stringify(credentials)), status: "ok", lastError: null }).where(eq(mailAccounts.id, linked.id));
+    return linked.id;
+  }
+  const id = await createAccount({ provider, method, address: conn.email, displayName: conn.name ?? null, credentials });
+  await db.update(mailAccounts).set({ connectionId: conn.id }).where(eq(mailAccounts.id, id));
+  return id;
+}
+
+export async function accountsForConnection(connectionId: number) {
+  return db.select(accountColumns).from(mailAccounts).where(eq(mailAccounts.connectionId, connectionId));
+}
+
+/** Disconnect: `keep` leaves the mail as last synced (paused, no credentials), otherwise deletes it. */
+export async function detachAccounts(ids: number[], keep: boolean) {
+  if (!ids.length) return;
+  if (!keep) return void (await db.delete(mailAccounts).where(inArray(mailAccounts.id, ids)));
+  await db
+    .update(mailAccounts)
+    .set({ connectionId: null, credentials: null, status: "paused", lastError: "Disconnected. Mail is kept as last synced." })
+    .where(inArray(mailAccounts.id, ids));
+}
+
+export async function markConnectionReconnect(connectionId: number, message: string) {
+  await db.update(mailAccounts).set({ status: "needs_auth", lastError: message }).where(eq(mailAccounts.connectionId, connectionId));
+}
+
+export async function clearConnectionReconnect(connectionId: number) {
+  const rows = await db.select({ id: mailAccounts.id, status: mailAccounts.status }).from(mailAccounts).where(eq(mailAccounts.connectionId, connectionId));
+  const ids = rows.filter((r) => r.status === "needs_auth" || r.status === "error").map((r) => r.id);
+  if (ids.length) await db.update(mailAccounts).set({ status: "ok", lastError: null }).where(inArray(mailAccounts.id, ids));
 }

@@ -95,7 +95,7 @@ async function processItem(it: typeof calendarOutbox.$inferSelect) {
       if (ev && !ev.remoteId) await db.update(calendarEvents).set({ remoteId: `sample-${ev.id}` }).where(eq(calendarEvents.id, ev.id));
       return done();
     }
-    const conn = connectorFor(acc);
+    const conn = await connectorFor(acc);
     const p = (it.payload ?? {}) as Record<string, unknown>;
     switch (it.op) {
       case "create": {

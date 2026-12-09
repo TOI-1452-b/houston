@@ -1,13 +1,15 @@
 // Calendar accounts: encrypted credentials, connector factory, connect flows.
 // Credentials never leave this file in plain text and are never returned by MCP (VITA-107).
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { calendarAccounts, calendars } from "@/db/schema";
 import { decrypt, encrypt, randomToken } from "@/lib/crypto";
 import { CONNECTORS, PROVIDER_LABEL } from "./connectors";
-import type { CalendarConnector, OAuthCredentials, Provider } from "./connectors/types";
+import { ReconnectError, type CalendarConnector, type OAuthCredentials, type Provider } from "./connectors/types";
 import { normalizeIcsUrl } from "./connectors/proton";
 import { authUrl, exchangeCode, fetchAccountName, oauthErrorMessage } from "./connectors/oauth";
+import { getAppClient } from "@/server/connections/client";
+import { saveRotatedRefreshToken, sharedTokens } from "@/server/connections/tokens";
 
 export type AccountRow = typeof calendarAccounts.$inferSelect;
 
@@ -31,13 +33,87 @@ export async function writeCredentials(accountId: number, creds: unknown) {
   await db.update(calendarAccounts).set({ credentials: encrypt(JSON.stringify(creds)) }).where(eq(calendarAccounts.id, accountId));
 }
 
-export function connectorFor(acc: AccountRow): CalendarConnector {
+export async function connectorFor(acc: AccountRow): Promise<CalendarConnector> {
+  if (acc.connectionId && (acc.provider === "google" || acc.provider === "microsoft")) return connectionConnector(acc, acc.connectionId, acc.provider);
   const creds = readCredentials<unknown>(acc);
   if (!creds) throw new Error("Account has no credentials. Reconnect it.");
   return CONNECTORS[acc.provider](creds, {
     appUrl: appUrl(),
     saveCredentials: (c: OAuthCredentials) => writeCredentials(acc.id, c),
   });
+}
+
+/**
+ * Account signed in through Settings › Connections (VITA-153): the refresh token and app client come
+ * from the connection, only the access token is cached on this account.
+ */
+async function connectionConnector(acc: AccountRow, connectionId: number, provider: "google" | "microsoft"): Promise<CalendarConnector> {
+  const [shared, client] = await Promise.all([sharedTokens(connectionId), getAppClient(provider)]);
+  if (!shared) throw new ReconnectError("This account was disconnected. Connect it again in Settings › Connections.");
+  if (!client) throw new Error(`${PROVIDER_LABEL[provider]} sign-in is not set up. Finish the setup in Settings › Connections.`);
+  const cache = readCredentials<{ accessToken?: string; expiresAt?: number }>(acc) ?? {};
+  const creds: OAuthCredentials = { clientId: client.clientId, clientSecret: client.clientSecret, refreshToken: shared.refreshToken, accessToken: cache.accessToken, expiresAt: cache.expiresAt ?? 0 };
+  return CONNECTORS[provider](creds, {
+    appUrl: appUrl(),
+    saveCredentials: async (c: OAuthCredentials) => {
+      await writeCredentials(acc.id, { accessToken: c.accessToken, expiresAt: c.expiresAt });
+      if (c.refreshToken && c.refreshToken !== shared.refreshToken) await saveRotatedRefreshToken(connectionId, c.refreshToken);
+    },
+  });
+}
+
+/**
+ * Link (or re-link) the calendar side of a Google / Microsoft connection. Adopts an older account
+ * of the same login so its calendars and events are kept. Returns the calendars found.
+ */
+export async function linkConnection(conn: { id: number; provider: "google" | "microsoft"; email: string }, access: { accessToken: string; expiresAt: number }) {
+  const linked = await db.select().from(calendarAccounts).where(eq(calendarAccounts.connectionId, conn.id));
+  let acc: AccountRow | undefined = linked[0];
+  if (!acc) {
+    const legacy = await db.select().from(calendarAccounts).where(and(eq(calendarAccounts.provider, conn.provider), eq(calendarAccounts.sample, false), isNull(calendarAccounts.connectionId)));
+    acc = legacy.find((a) => (a.accountName ?? "").toLowerCase() === conn.email);
+  }
+  const values = { connectionId: conn.id, credentials: encrypt(JSON.stringify(access)), status: "ok", lastError: null, accountName: conn.email, syncRequestedAt: new Date() };
+  if (acc) {
+    await db.update(calendarAccounts).set(values).where(eq(calendarAccounts.id, acc.id));
+  } else {
+    [acc] = await db.insert(calendarAccounts).values({ provider: conn.provider, label: PROVIDER_LABEL[conn.provider], ...values }).returning();
+  }
+  const fresh = (await getAccount(acc.id))!;
+  await refreshCalendarList(fresh);
+  const cals = await db.select({ name: calendars.name, enabled: calendars.enabled }).from(calendars).where(eq(calendars.accountId, acc.id)).orderBy(asc(calendars.id));
+  return { accountId: acc.id, calendars: cals.filter((c) => c.enabled).map((c) => c.name) };
+}
+
+/** Accounts linked to a connection (Settings › Connections cards). */
+export async function accountsForConnection(connectionId: number) {
+  return db.select().from(calendarAccounts).where(eq(calendarAccounts.connectionId, connectionId));
+}
+
+/**
+ * Disconnect (VITA-153): `keep` leaves calendars and events as last synced (read-only, no sync),
+ * otherwise the accounts are deleted with their calendars and events.
+ */
+export async function detachAccounts(ids: number[], keep: boolean) {
+  if (!ids.length) return;
+  if (!keep) return void (await db.delete(calendarAccounts).where(inArray(calendarAccounts.id, ids)));
+  await db
+    .update(calendarAccounts)
+    .set({ connectionId: null, credentials: null, status: "disconnected", lastError: "Disconnected. Events are kept as last synced.", syncRequestedAt: null, subscriptions: null })
+    .where(inArray(calendarAccounts.id, ids));
+}
+
+/** Mark the accounts of a connection as needing a new sign-in (worker found a dead refresh token). */
+export async function markConnectionReconnect(connectionId: number, message: string) {
+  await db.update(calendarAccounts).set({ status: "reconnect", lastError: message }).where(eq(calendarAccounts.connectionId, connectionId));
+}
+
+/** The connection works again: let the worker sync accounts that were waiting for a reconnect. */
+export async function clearConnectionReconnect(connectionId: number) {
+  await db
+    .update(calendarAccounts)
+    .set({ status: "ok", lastError: null, syncRequestedAt: new Date() })
+    .where(and(eq(calendarAccounts.connectionId, connectionId), eq(calendarAccounts.status, "reconnect")));
 }
 
 export async function getAccount(id: number) {
@@ -47,7 +123,7 @@ export async function getAccount(id: number) {
 
 /** Adds / refreshes calendars of an account after connect. New calendars get provider colors. */
 export async function refreshCalendarList(acc: AccountRow) {
-  const remote = await connectorFor(acc).listCalendars();
+  const remote = await (await connectorFor(acc)).listCalendars();
   const existing = await db.select().from(calendars).where(eq(calendars.accountId, acc.id));
   const anyDefault = (await db.select({ id: calendars.id }).from(calendars).where(eq(calendars.isDefaultTarget, true))).length > 0;
   let madeDefault = anyDefault;
@@ -160,6 +236,15 @@ export async function connectIcloud(input: { label?: string; username: string; p
   const creds = { username, password };
   const probe = CONNECTORS.icloud(creds, {});
   await probe.listCalendars(); // throws "Use an app-specific password" on 401
+  // Same Apple ID again (reconnect after a new app-specific password): keep calendars and events.
+  const existing = (await db.select().from(calendarAccounts).where(and(eq(calendarAccounts.provider, "icloud"), eq(calendarAccounts.sample, false)))).find(
+    (a) => (a.accountName ?? "").toLowerCase() === username.toLowerCase(),
+  );
+  if (existing) {
+    await db.update(calendarAccounts).set({ credentials: encrypt(JSON.stringify(creds)), status: "ok", lastError: null, syncRequestedAt: new Date() }).where(eq(calendarAccounts.id, existing.id));
+    await refreshCalendarList((await getAccount(existing.id))!);
+    return existing.id;
+  }
   const [acc] = await db
     .insert(calendarAccounts)
     .values({ provider: "icloud", label: input.label?.trim() || "iCloud", accountName: username, status: "ok", credentials: encrypt(JSON.stringify(creds)), syncRequestedAt: new Date() })

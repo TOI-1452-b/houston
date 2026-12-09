@@ -69,7 +69,7 @@ export default async function MailSettingsPage({ searchParams }: { searchParams:
         <div className="flex flex-col gap-6 md:flex-row">
           <SideNav items={NAV} />
           <div className="flex min-w-0 flex-1 flex-col gap-4">
-            <MailboxesSection accounts={accounts} oauth={oauth} notice={{ error: one("error"), connected: !!one("connected") }} />
+            <MailboxesSection accounts={accounts} oauth={oauth} notice={{ error: one("error") ?? one("connectError"), connected: !!one("connected") }} />
             <PersonalSection settings={base.settings} />
             <SmartBoxesSection boxes={boxRows} accounts={accLite} />
             <PromptBoxesSection boxes={boxRows} accounts={accLite} enabled={base.settings.promptBoxesEnabled} ai={base.ai} />
