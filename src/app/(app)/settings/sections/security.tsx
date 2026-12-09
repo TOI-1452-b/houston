@@ -1,6 +1,6 @@
 // Owned by "Auth & Setup". Settings › Security: password, two-factor, passkeys, active sessions.
 import { desc, eq } from "drizzle-orm";
-import { Card, CardHeader, EmptyState } from "@/components/ui/primitives";
+import { Card, CardHeader, EmptyState, PillLink } from "@/components/ui/primitives";
 import { SecurityPanel } from "@/components/settings/SecurityPanel";
 import { db } from "@/db";
 import { passkey, session as sessionTable } from "@/db/schema";
@@ -13,12 +13,23 @@ export async function SecuritySection() {
     return (
       <Card>
         <CardHeader title="Security" titleClassName="text-text" />
-        <EmptyState text="Sign-in is disabled (DEV_AUTH_BYPASS)." />
+        <EmptyState
+          text="Sign in to change your password, set up two-factor and passkeys, and see where you are signed in."
+          action={
+            <PillLink href="/login?next=%2Fsettings%23security" size="sm">
+              Sign in
+            </PillLink>
+          }
+        />
       </Card>
     );
   }
   const [sessions, keys] = await Promise.all([
-    db.select().from(sessionTable).where(eq(sessionTable.userId, current.user.id)).orderBy(desc(sessionTable.updatedAt)),
+    db
+      .select()
+      .from(sessionTable)
+      .where(eq(sessionTable.userId, current.user.id))
+      .orderBy(desc(sessionTable.updatedAt)),
     db
       .select({ id: passkey.id, name: passkey.name, createdAt: passkey.createdAt, deviceType: passkey.deviceType })
       .from(passkey)
@@ -29,7 +40,11 @@ export async function SecuritySection() {
       <CardHeader title="Security" titleClassName="text-text" className="pb-0" />
       <SecurityPanel
         twoFactorEnabled={!!(current.user as { twoFactorEnabled?: boolean | null }).twoFactorEnabled}
-        passkeys={keys.map((k) => ({ id: k.id, name: k.name ?? "Passkey", createdAt: k.createdAt?.toISOString() ?? null }))}
+        passkeys={keys.map((k) => ({
+          id: k.id,
+          name: k.name ?? "Passkey",
+          createdAt: k.createdAt?.toISOString() ?? null,
+        }))}
         sessions={sessions
           .filter((s) => s.expiresAt > new Date())
           .map((s) => ({

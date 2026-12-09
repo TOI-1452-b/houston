@@ -21,7 +21,9 @@ export async function StorageSection() {
   }
   const used = objects.reduce((n, o) => n + o.size, 0);
   // Usage bar: book PDFs, paper PDFs, and everything else (covers, page text, summaries).
-  const pdfSize = new Map(objects.filter((o) => o.key.endsWith("/original.pdf")).map((o) => [Number(o.key.split("/")[1]), o.size]));
+  const pdfSize = new Map(
+    objects.filter((o) => o.key.endsWith("/original.pdf")).map((o) => [Number(o.key.split("/")[1]), o.size]),
+  );
   const all = await listBooks().catch(() => []);
   const papers = all.filter(isPaper);
   const bookCount = all.length - papers.length;
@@ -49,7 +51,8 @@ export async function StorageSection() {
       />
       <div className="flex flex-col gap-5">
         <p className="text-muted m-0 text-sm">
-          PDFs, covers, page text and summaries live in RustFS (S3-compatible), not in Postgres. It is only reachable inside the Docker network.
+          PDFs, covers, page text and summaries live in RustFS (S3-compatible), not in Postgres. It is only reachable
+          inside the Docker network.
         </p>
         {error ? (
           <p className="text-accent m-0 text-sm">{error}</p>
@@ -57,8 +60,9 @@ export async function StorageSection() {
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="font-display text-[32px] leading-none font-light">{mb(used)}</span>
-              <span className="text-muted font-mono text-xs">
-                {bookCount} book{bookCount === 1 ? "" : "s"} · {papers.length} paper{papers.length === 1 ? "" : "s"} · {objects.length} files · RustFS
+              <span className="text-muted text-xs">
+                {bookCount} book{bookCount === 1 ? "" : "s"} and {papers.length} paper{papers.length === 1 ? "" : "s"} ·{" "}
+                <span className="num font-mono">{objects.length}</span> file{objects.length === 1 ? "" : "s"}
               </span>
             </div>
             <div
@@ -67,30 +71,35 @@ export async function StorageSection() {
               aria-label={segments.map((g) => `${g.label} ${mb(g.bytes)}`).join(", ")}
             >
               {segments.map((g) => (
-                <span key={g.label} className="block h-full" style={{ width: `${pct(g.bytes)}%`, background: g.color }} />
+                <span
+                  key={g.label}
+                  className="block h-full"
+                  style={{ width: `${pct(g.bytes)}%`, background: g.color }}
+                />
               ))}
             </div>
-            <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 font-mono text-[11px]">
+            <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-xs">
               {segments.map((g) => (
                 <li key={g.label} className="text-muted flex items-center gap-1.5">
                   <span className="inline-block size-2 rounded-full" style={{ background: g.color }} />
-                  {g.label} <span className="text-text-soft">{mb(g.bytes)}</span>
+                  {g.label} <span className="text-text-soft num font-mono text-[11px]">{mb(g.bytes)}</span>
                 </li>
               ))}
             </ul>
           </div>
         )}
-        <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 font-mono text-xs">
+        <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-xs">
           <dt className="text-muted">Endpoint</dt>
-          <dd className="m-0 break-all">{endpoint}</dd>
+          <dd className="m-0 font-mono break-all">{endpoint}</dd>
           <dt className="text-muted">Bucket</dt>
-          <dd className="m-0">{cfg.bucket}</dd>
+          <dd className="m-0 font-mono">{cfg.bucket}</dd>
           <dt className="text-muted">Credentials</dt>
-          <dd className="m-0">{cfg.accessKeyId && cfg.secretAccessKey ? "set" : "not set"}</dd>
+          <dd className="m-0">{cfg.accessKeyId && cfg.secretAccessKey ? "Set" : "Not set"}</dd>
         </dl>
         <StorageMaxUpload initialMb={Math.round(max / 1024 / 1024)} />
         <p className="text-muted m-0 text-xs">
-          Other S3 stores (AWS S3, Cloudflare R2, MinIO) work too: set S3_ENDPOINT, S3_ACCESS_KEY, S3_SECRET_KEY and S3_BUCKET.
+          Other S3-compatible stores (AWS S3, Cloudflare R2, MinIO) work too: set their endpoint, keys and bucket in the
+          server configuration.
         </p>
       </div>
     </Card>

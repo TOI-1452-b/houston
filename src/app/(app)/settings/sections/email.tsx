@@ -15,7 +15,7 @@ export async function EmailSection() {
         title="Email & API keys"
         titleClassName="text-text"
         className="pb-0"
-        right={<span className="text-muted font-mono text-[11px]">stored encrypted</span>}
+        right={<span className="text-muted text-xs">Keys are stored encrypted</span>}
       />
       <EmailKeysForm smtp={smtp} anthropic={anthropic} testTo={session?.user.email ?? smtp?.from ?? ""} />
     </Card>

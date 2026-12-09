@@ -18,7 +18,7 @@ export default async function SettingsPage() {
               {SETTINGS_SECTIONS.map((s) => {
                 const Section = SECTION_COMPONENTS[s.id];
                 return (
-                  <section key={s.id} id={s.id} className="scroll-mt-6">
+                  <section key={s.id} id={s.id} className="scroll-mt-16 md:scroll-mt-6">
                     <Section />
                   </section>
                 );
