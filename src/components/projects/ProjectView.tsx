@@ -1,24 +1,24 @@
 "use client";
-import { useCallback, useEffect, useMemo, useOptimistic, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useOptimistic, useState, useSyncExternalStore, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
 import {
+  MILESTONE_STATE_LABEL,
   PROJECT_STATUS_LABEL,
   STATUS_LABEL,
   dayInTz,
-  fmtDay,
-  fmtInstant,
   statusTimestamps,
   weekRange,
   type TaskStatus,
 } from "@/server/projects/rules";
 import { createMilestoneAction, createTaskAction, loadActivityAction, moveTaskAction, setActivityOpenAction } from "@/app/(app)/projects/actions";
-import { ScrollArea } from "@/components/ui/layout";
+import { PageTitle, ScrollArea } from "@/components/ui/layout";
+import { useFormatDate, useFormatTime } from "@/components/ui/date";
 
 type ActivityRow = { id: number; text: string; createdAt: string; actorLabel: string };
 import { Board } from "./Board";
 import { MilestonePanel, TaskPanel } from "./DetailPanel";
-import { fmtShort } from "./format";
+import { isRoutine, viewNeedsYear } from "./format";
 import { useToast } from "./Toast";
 import type { BoardTask, Option, Prefs, ProjectDetail, TaskDetail } from "./types";
 
@@ -81,6 +81,23 @@ export function ProjectView({
   const [filters, setFilters] = useState<Filters>({ milestone: "", priority: "", due: "", claude: false });
   const [activityOpen, setActivityOpen] = useState(activityOpenInitial);
   const [newMs, setNewMs] = useState<string | null>(null);
+  const fmtBase = useFormatDate();
+  const fmtTime = useFormatTime();
+  // One year style for the whole board view (ux-rules 3.8).
+  const yearAlways = viewNeedsYear(
+    [
+      data.kpis.due,
+      ...data.milestones.flatMap((m) => [m.startDate, m.targetDate, m.completedAt]),
+      ...data.tasks.flatMap((t) => [t.status === "done" ? t.completedAt : t.dueAt]),
+    ],
+    now,
+    prefs.tz,
+  );
+  const fmt: typeof fmtBase = useCallback(
+    (d, opts) => fmtBase(d, { ...opts, year: yearAlways ? "always" : opts?.year }),
+    [fmtBase, yearAlways],
+  );
+  const showHint = useFirstVisit("projects.boardHintSeen");
 
   const select = useCallback(
     (q: string | null) => router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false }),
@@ -174,6 +191,7 @@ export function ProjectView({
   };
 
   const atRisk = project.status === "at_risk";
+  const openCount = tasks.filter((t) => t.status !== "done").length;
   const selectedMs = selectedMilestoneId ? data.milestones.find((m) => m.id === selectedMilestoneId) : null;
   const msOptions = data.milestones.map((m) => ({ id: m.id, name: m.name }));
   const lastAct = data.activity[0];
@@ -192,35 +210,42 @@ export function ProjectView({
   return (
     <div className="flex h-full min-h-0">
       <div data-scroll-root className="flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto pb-16">
-        {/* Title block + KPIs */}
-        <div data-page-title className="flex flex-wrap items-end justify-between gap-4">
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <span className={cn("lbl", atRisk ? "text-accent" : "")}>
-              {PROJECT_STATUS_LABEL[project.status]}
-              {summary.behindDays > 0 && ` · ${summary.behindDays} ${summary.behindDays === 1 ? "day" : "days"} behind`}
-              {project.archivedAt && " · Archived"}
-            </span>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-              <h1 className="font-display m-0 min-w-0 text-[28px] leading-[1.15] font-light tracking-[-0.02em] break-words md:text-[32px]">{project.name}</h1>
-              {titleActions && <div className="flex shrink-0 items-center gap-2">{titleActions}</div>}
-            </div>
-            {project.description && <span className="text-muted">{project.description}</span>}
-          </div>
-          <div className="grid w-full grid-cols-2 gap-2.5 sm:w-auto sm:grid-cols-[repeat(4,minmax(110px,1fr))]">
-            <Kpi label="Progress" value={kpis.progress == null ? "—" : `${kpis.progress}%`} />
-            <Kpi label="Open" value={String(tasks.filter((t) => t.status !== "done").length)} />
-            <Kpi label="Behind" value={kpis.behindDays ? `${kpis.behindDays} d` : "0 d"} accent={kpis.behindDays > 0} />
-            <Kpi label="Due" value={kpis.due ? fmtDay(kpis.due, prefs.dateFormat) : "—"} small />
-          </div>
-        </div>
+        <PageTitle
+          title={project.name}
+          actions={titleActions}
+          summary={
+            <>
+              <span className={cn(atRisk && "text-accent")}>
+                {PROJECT_STATUS_LABEL[project.status]}
+                {summary.behindDays > 0 && `, ${summary.behindDays} ${summary.behindDays === 1 ? "day" : "days"} behind`}
+                {project.archivedAt && ", archived"}
+              </span>
+              {" · "}
+              {[
+                !isRoutine(project.status) && kpis.progress != null ? `${kpis.progress}% done` : null,
+                `${openCount} open ${openCount === 1 ? "task" : "tasks"}`,
+                kpis.due ? `due ${fmt(kpis.due)}` : null,
+              ]
+                .filter(Boolean)
+                .join(", ")}
+              {project.description && (
+                <>
+                  <br />
+                  {project.description}
+                </>
+              )}
+            </>
+          }
+        />
 
         {/* Milestones */}
         <section aria-label="Milestones" className="bg-card border-border flex flex-col gap-3 rounded-[24px] border px-6 py-[22px]">
           <div className="flex items-center justify-between">
-            <span className="lbl text-text">Milestones</span>
+            <h2 className="tile-title m-0">Milestones</h2>
             {newMs == null ? (
-              <button onClick={() => setNewMs("")} className="bg-chip text-text cursor-pointer rounded-full px-3 py-1.5 text-[13px] hover:bg-[#2A2A28]">
-                + Milestone
+              <button onClick={() => setNewMs("")} className="text-muted hover:text-text hover:bg-chip flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[12px] transition-colors">
+                <span aria-hidden className="text-[15px] leading-none">+</span>
+                Add milestone
               </button>
             ) : (
               <input
@@ -244,26 +269,37 @@ export function ProjectView({
           {data.milestones.length === 0 ? (
             <span className="text-muted border-line border-t pt-3.5 text-sm">No milestones yet. Add the first one to track progress.</span>
           ) : (
-            <div className="border-line grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-1.5 border-t pt-3.5">
+            <div className="border-line -mx-2 flex snap-x gap-1.5 overflow-x-auto overscroll-x-contain border-t px-2 pt-3.5 sm:mx-0 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(176px,1fr))] sm:px-0">
               {data.milestones.map((m) => {
                 const sel = selectedMilestoneId === m.id;
                 const late = m.state === "late";
                 const isDone = m.state === "done";
                 const planned = m.state === "planned";
+                // One short state line; "planned" needs none (the hollow dot says it).
                 const stateText = isDone
-                  ? `done ${m.completedAt ? fmtShort(dayInTz(new Date(m.completedAt), prefs.tz), prefs.dateFormat) : ""}`
+                  ? m.completedAt
+                    ? `Done ${fmt(m.completedAt)}`
+                    : "Done"
                   : late
-                    ? `late · ${m.lateDays} d`
+                    ? `${m.lateDays} ${m.lateDays === 1 ? "day" : "days"} late`
                     : m.state === "in_progress"
-                      ? `in progress · ${m.tasksDone}/${m.tasksTotal}`
-                      : "planned";
+                      ? `${m.tasksDone} of ${m.tasksTotal} tasks done`
+                      : "";
+                const range =
+                  m.startDate && m.targetDate
+                    ? `${fmt(m.startDate)} – ${fmt(m.targetDate)}`
+                    : m.targetDate
+                      ? `Due ${fmt(m.targetDate)}`
+                      : m.startDate
+                        ? `From ${fmt(m.startDate)}`
+                        : "No dates";
                 return (
                   <button
                     key={m.id}
                     onClick={() => select(`ms=${m.id}`)}
-                    aria-label={`Edit milestone ${m.name}`}
+                    aria-label={`Edit milestone ${m.name}${stateText ? `, ${stateText}` : `, ${MILESTONE_STATE_LABEL[m.state].toLowerCase()}`}`}
                     aria-current={sel || undefined}
-                    className={cn("flex cursor-pointer flex-col gap-1 rounded-xl px-2 py-1.5 text-left hover:bg-[#1C1C1B]", sel && "bg-chip")}
+                    className={cn("flex w-[176px] shrink-0 cursor-pointer snap-start flex-col gap-1 rounded-xl px-2 py-1.5 text-left hover:bg-[#1C1C1B] sm:w-auto", sel && "bg-chip")}
                   >
                     <span
                       className="box-border h-3 w-3 rounded-full border-[1.5px]"
@@ -272,13 +308,11 @@ export function ProjectView({
                         borderColor: planned ? "#6E6D68" : late ? "#F08A6E" : m.state === "in_progress" ? "#9B9890" : "#EDEBE6",
                       }}
                     />
-                    <span className={cn("text-[13px]", planned ? "text-muted" : late ? "text-accent" : "text-text")}>{m.name}</span>
-                    <span className="text-muted font-mono text-[10px]">
-                      {m.startDate || m.targetDate
-                        ? `${fmtShort(m.startDate, prefs.dateFormat) || "…"} → ${fmtShort(m.targetDate, prefs.dateFormat) || "…"}`
-                        : "no dates"}
+                    <span title={m.name} className={cn("line-clamp-2 text-[13px]", planned ? "text-muted" : late ? "text-accent" : "text-text")}>
+                      {m.name}
                     </span>
-                    <span className={cn("font-mono text-[10px]", late ? "text-accent" : "text-faint")}>{stateText}</span>
+                    <span className="text-muted num text-[12px] whitespace-nowrap">{range}</span>
+                    {stateText && <span className={cn("text-[12px]", late ? "text-accent" : "text-faint")}>{stateText}</span>}
                   </button>
                 );
               })}
@@ -289,8 +323,12 @@ export function ProjectView({
         {/* Board */}
         <section aria-label="Board" className="bg-card border-border flex flex-col gap-3 rounded-[24px] border px-6 pt-[22px] pb-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="lbl text-text">Board</span>
-            <span className="text-muted hidden font-mono text-[11px] lg:inline">Drag cards between columns · click to open</span>
+            <h2 className="tile-title m-0">Board</h2>
+            {(showHint || tasks.length === 0) && (
+              <span className="text-muted text-[12px]">
+                {tasks.length === 0 ? "No tasks yet. Use Add task in a column to start." : "Drag cards between columns, click one to open it."}
+              </span>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <FilterSelect
@@ -324,19 +362,19 @@ export function ProjectView({
               aria-pressed={filters.claude}
               onClick={() => setFilters({ ...filters, claude: !filters.claude })}
               className={cn(
-                "cursor-pointer rounded-full border px-3 py-1.5 font-mono text-[11px] transition-colors",
+                "h-8 cursor-pointer rounded-full border px-3 text-[12px] transition-colors",
                 filters.claude ? "bg-text text-ground border-text" : "border-line text-muted hover:text-text",
               )}
             >
               ✦ Created by Claude
             </button>
             {(filters.milestone || filters.priority || filters.due || filters.claude) && (
-              <button onClick={() => setFilters({ milestone: "", priority: "", due: "", claude: false })} className="text-muted hover:text-text cursor-pointer text-[12px] underline">
-                Clear
+              <button onClick={() => setFilters({ milestone: "", priority: "", due: "", claude: false })} className="text-muted hover:text-text h-8 cursor-pointer px-1 text-[12px] underline">
+                Clear filters
               </button>
             )}
           </div>
-          <Board tasks={tasks} visible={visible} selectedId={selectedId} tz={prefs.tz} now={now} onOpen={(id) => select(`task=${id}`)} onMove={move} onAdd={add} />
+          <Board yearAlways={yearAlways} tasks={tasks} visible={visible} selectedId={selectedId} tz={prefs.tz} now={now} onOpen={(id) => select(`task=${id}`)} onMove={move} onAdd={add} />
         </section>
 
         {/* Activity */}
@@ -348,22 +386,22 @@ export function ProjectView({
             className="flex cursor-pointer items-center justify-between py-1.5 text-left"
           >
             <span className="flex flex-wrap items-center gap-2.5">
-              <span className="lbl text-text">Activity</span>
-              <span className="text-muted font-mono text-[11px]">
+              <h2 className="tile-title m-0">Activity</h2>
+              <span className="text-muted text-[12px]">
                 {data.activityCount} {data.activityCount === 1 ? "entry" : "entries"}
-                {lastAct && ` · last: ${relDay(lastAct.createdAt, prefs, today)}`}
+                {lastAct && `, last ${relDay(lastAct.createdAt, today, fmt, fmtTime, prefs.tz)}`}
               </span>
             </span>
-            <span className="text-muted font-mono text-[12px]">{activityOpen ? "Hide ▴" : "Show ▾"}</span>
+            <span className="text-muted text-[12px]">{activityOpen ? "Hide" : "Show"}</span>
           </button>
           {activityOpen && (
             <div id="project-activity">
               <ScrollArea maxHeight={220} label="Activity entries">
                 {activityRows.map((a) => (
                   <div key={a.id} className="flex gap-4 border-t border-[#1E1E1C] py-2.5">
-                    <span className="text-muted w-[110px] shrink-0 font-mono text-[11px]">{relDay(a.createdAt, prefs, today)}</span>
+                    <span className="text-muted num w-[110px] shrink-0 font-mono text-[11px]">{cap(relDay(a.createdAt, today, fmt, fmtTime, prefs.tz))}</span>
                     <span className="flex-1 text-[13px]">{a.text}</span>
-                    <span className="lbl shrink-0">{a.actorLabel}</span>
+                    <span className="text-muted shrink-0 text-[12px]">{a.actorLabel}</span>
                   </div>
                 ))}
                 {data.activityCount > activityRows.length && (
@@ -371,9 +409,9 @@ export function ProjectView({
                     type="button"
                     onClick={loadMoreActivity}
                     disabled={loadingMore}
-                    className="text-muted hover:text-text block w-full cursor-pointer border-t border-[#1E1E1C] py-2.5 text-left font-mono text-[11px]"
+                    className="text-muted hover:text-text block w-full cursor-pointer border-t border-[#1E1E1C] py-2.5 text-left text-[12px]"
                   >
-                    {loadingMore ? "Loading…" : `Load more · ${data.activityCount - activityRows.length} older`}
+                    {loadingMore ? "Loading…" : `Load ${data.activityCount - activityRows.length} older entries`}
                   </button>
                 )}
               </ScrollArea>
@@ -400,26 +438,36 @@ export function ProjectView({
   );
 }
 
-function relDay(iso: string, prefs: Prefs, today: string) {
-  const at = new Date(iso);
-  const d = dayInTz(at, prefs.tz);
-  const time = fmtInstant(at, prefs.tz, prefs.dateFormat).split(" ")[1];
-  if (d === today) return `today ${time}`;
-  return `${fmtShort(d, prefs.dateFormat)} ${time}`;
+type Fmt = ReturnType<typeof useFormatDate>;
+
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+
+function relDay(iso: string, today: string, fmt: Fmt, fmtTime: (d: string) => string, tz: string) {
+  const d = dayInTz(new Date(iso), tz);
+  if (d === today) return `today ${fmtTime(iso)}`;
+  return fmt(iso, { time: true });
 }
 
-function Kpi({ label, value, accent, small }: { label: string; value: string; accent?: boolean; small?: boolean }) {
-  return (
-    <div
-      className={cn(
-        "flex flex-col gap-1.5 rounded-[18px] border px-4 py-3.5",
-        accent ? "border-[rgba(229,96,63,.28)] bg-[rgba(229,96,63,.08)]" : "bg-card border-border",
-      )}
-    >
-      <span className="lbl">{label}</span>
-      <span className={cn("big", small ? "text-[22px] leading-9" : "text-[36px]", accent && "text-accent")}>{value}</span>
-    </div>
-  );
+/* First-visit flags, decided once per page load so the hint stays until the next load. */
+const firstVisits = new Map<string, boolean>();
+const noSubscribe = () => () => {};
+function readFirstVisit(key: string): boolean {
+  if (!firstVisits.has(key)) {
+    let first = false;
+    try {
+      first = !localStorage.getItem(key);
+      if (first) localStorage.setItem(key, "1");
+    } catch {
+      /* storage blocked: keep the hint hidden */
+    }
+    firstVisits.set(key, first);
+  }
+  return firstVisits.get(key)!;
+}
+
+/** True only on the first visit of this browser (hint text that should not stay forever). */
+function useFirstVisit(key: string) {
+  return useSyncExternalStore(noSubscribe, () => readFirstVisit(key), () => false);
 }
 
 function FilterSelect({
@@ -439,7 +487,7 @@ function FilterSelect({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       className={cn(
-        "bg-ground border-line cursor-pointer rounded-full border px-3 py-1.5 font-mono text-[11px] outline-none",
+        "bg-ground border-line h-8 cursor-pointer rounded-full border px-3 text-[12px]",
         value ? "text-text border-[#5E5D59]" : "text-muted",
       )}
     >
