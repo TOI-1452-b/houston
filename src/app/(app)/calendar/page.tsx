@@ -1,9 +1,16 @@
 // Owned by milestone "8 · Calendar" (VITA-119..125). Design: docs/design/project/Calendar.dc.html.
 import { Shell } from "@/components/shell/Shell";
 import { Page, PageTitle } from "@/components/ui/layout";
-import { KpiCard, KpiRow } from "@/components/ui/primitives";
+import { headers } from "next/headers";
 import { requireModule } from "@/server/guards";
-import { getRange, getOpenTasks, getSummary, getTargetRules, getTaskBars, listCalendarViews } from "@/server/calendar/events";
+import {
+  getRange,
+  getOpenTasks,
+  getSummary,
+  getTargetRules,
+  getTaskBars,
+  listCalendarViews,
+} from "@/server/calendar/events";
 import { listBlockerRules } from "@/server/calendar/blockers";
 import { getPrefs } from "@/server/calendar/config";
 import { redirectUri } from "@/server/calendar/accounts";
@@ -16,13 +23,20 @@ import type { CalendarPageData, ViewMode } from "@/components/calendar/types";
 
 export const metadata = { title: "Calendar" };
 
-export default async function CalendarPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function CalendarPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await requireModule("calendar");
   const sp = await searchParams;
   const str = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
   const prefs = await getPrefs();
   const { tz } = prefs;
-  const view: ViewMode = str("view") === "day" || str("view") === "month" ? (str("view") as ViewMode) : "week";
+  // Phones open on Day view (VITA-146); a narrow desktop window is switched by the toolbar.
+  const phone = /\b(iPhone|iPod|Android.+Mobile|Mobile Safari)\b/i.test((await headers()).get("user-agent") ?? "");
+  const asked = str("view");
+  const view: ViewMode = asked === "day" || asked === "week" || asked === "month" ? asked : phone ? "day" : "week";
   const anchor = parseYmd(str("date") ?? "", tz) ?? startOfDay(new Date(), tz);
 
   let from: Date;
@@ -65,8 +79,20 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     conflicts: range.conflicts,
     taskBars,
     openTasks,
-    targetRules: targetRules.map((r) => ({ days: r.days, startMinute: r.startMinute, endMinute: r.endMinute, calendarId: r.calendarId })),
-    blockerRules: blockerRules.map((r) => ({ id: r.id, sourceCalendarId: r.sourceCalendarId, targetCalendarId: r.targetCalendarId, enabled: r.enabled, workHoursOnly: r.workHoursOnly, skipAllDay: r.skipAllDay })),
+    targetRules: targetRules.map((r) => ({
+      days: r.days,
+      startMinute: r.startMinute,
+      endMinute: r.endMinute,
+      calendarId: r.calendarId,
+    })),
+    blockerRules: blockerRules.map((r) => ({
+      id: r.id,
+      sourceCalendarId: r.sourceCalendarId,
+      targetCalendarId: r.targetCalendarId,
+      enabled: r.enabled,
+      workHoursOnly: r.workHoursOnly,
+      skipAllDay: r.skipAllDay,
+    })),
     palette: CALENDAR_COLORS,
     openEventId: Number(str("event")) || null,
     findDuration: Number(str("find")) || null,
@@ -79,18 +105,25 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   return (
     <Shell crumbs={[{ label: "Calendar" }]}>
       <Page>
-        <PageTitle title="Calendar" actions={<CalendarToolbar view={view} date={data.date} today={data.today} hasViewParam={!!str("view")} />} />
-        <KpiRow>
-          <KpiCard label="Events today" value={summary.eventsToday} />
-          <KpiCard label="Free today" value={formatDuration(summary.freeTodayMin)} />
-          <KpiCard label="This week" value={summary.thisWeek} />
-          <KpiCard
-            label="Next free hour"
-            value={<span className="text-[28px] leading-[44px]">{formatNextFree(summary.nextFree?.start ?? null, tz)}</span>}
-          />
-        </KpiRow>
+        <PageTitle
+          title="Calendar"
+          summary={summaryLine(
+            summary.eventsToday,
+            summary.freeTodayMin,
+            formatNextFree(summary.nextFree?.start ?? null, tz),
+          )}
+          actions={<CalendarToolbar view={view} date={data.date} today={data.today} hasViewParam={!!str("view")} />}
+        />
         <CalendarApp data={data} />
       </Page>
     </Shell>
   );
+}
+
+/** One line instead of a row of stat cards: what today looks like and when the next free hour is. */
+function summaryLine(eventsToday: number, freeMin: number, nextFree: string) {
+  const events =
+    eventsToday === 0 ? "No events today" : eventsToday === 1 ? "1 event today" : `${eventsToday} events today`;
+  const free = freeMin > 0 ? `, ${formatDuration(freeMin)} free` : ", no free time left";
+  return `${events}${free} · Next free hour: ${nextFree === "None this week" ? "none this week" : nextFree.replace(/^Today|^Tomorrow/, (m) => m.toLowerCase())}`;
 }

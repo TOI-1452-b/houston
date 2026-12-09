@@ -76,7 +76,7 @@ export function MonthGrid({
               />
             ))}
             {c.list.length > 3 && (
-              <button onClick={() => onOpenDay(c.d)} className="text-muted hover:text-text cursor-pointer px-1.5 text-left font-mono text-[10px]">
+              <button onClick={() => onOpenDay(c.d)} className="text-muted hover:text-text cursor-pointer px-1.5 text-left text-[11px]">
                 +{c.list.length - 3} more
               </button>
             )}

@@ -1,11 +1,14 @@
 "use client";
-// Left "Calendars" card: per account and calendar a row with color, alias, account, mode chip,
-// sync freshness and show/hide. Alt-click / long-press = solo. Hover dims other calendars' events.
+// Left "Calendars" card: per account a header line (provider, account, ⋯), per calendar one line
+// (color, name, visibility toggle, ⋯ with color, rename, solo, default). Alt-click / long-press =
+// solo. Hover dims other calendars' events.
 // Drop an event on a row to move it there. Collapses into a pill row at phone width.
 import { useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { ScrollArea } from "@/components/ui/layout";
 import { fieldClass } from "@/components/ui/primitives";
+import { Toggle } from "@/components/ui/controls";
+import { Menu, menuItem } from "./Menu";
 import type { CalendarView } from "./types";
 import { syncFreshness } from "./format";
 import { Lock } from "./TimeGrid";
@@ -17,7 +20,10 @@ export type CalendarsCardProps = {
   onHover: (id: number | null) => void;
   onToggle: (c: CalendarView) => void;
   onSolo: (id: number) => void;
-  onPatch: (id: number, patch: { alias?: string | null; color?: string; enabled?: boolean; isDefaultTarget?: boolean }) => void;
+  onPatch: (
+    id: number,
+    patch: { alias?: string | null; color?: string; enabled?: boolean; isDefaultTarget?: boolean },
+  ) => void;
   onSyncNow: (accountId: number) => void;
   onReconnect: (c: CalendarView) => void;
   onDisconnect: (c: CalendarView) => void;
@@ -45,14 +51,21 @@ export function CalendarsCard(p: CalendarsCardProps) {
             key={c.id}
             onClick={() => p.onToggle(c)}
             aria-pressed={c.visible && (p.solo == null || p.solo === c.id)}
-            className={cn("bg-card border-border flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px]", !(c.visible && (p.solo == null || p.solo === c.id)) && "opacity-45")}
+            className={cn(
+              "bg-card border-border flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px]",
+              !(c.visible && (p.solo == null || p.solo === c.id)) && "opacity-45",
+            )}
           >
             <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: c.color }} />
             {c.displayName}
             {!c.canWrite && <Lock />}
           </button>
         ))}
-        <button onClick={() => setMobileOpen((o) => !o)} className="bg-chip shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-[12px]" aria-expanded={mobileOpen}>
+        <button
+          onClick={() => setMobileOpen((o) => !o)}
+          className="bg-chip shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-[12px]"
+          aria-expanded={mobileOpen}
+        >
           {mobileOpen ? "Close" : "Manage"}
         </button>
       </div>
@@ -65,19 +78,35 @@ export function CalendarsCard(p: CalendarsCardProps) {
         )}
       >
         <div className="flex items-center justify-between">
-          <span className="lbl text-text">Calendars</span>
-          <span className="text-muted font-mono text-[11px]">
-            {accounts.length} {accounts.length === 1 ? "source" : "sources"}
-          </span>
+          <h2 className="lbl text-text m-0 font-normal">Calendars</h2>
+          {p.calendars.some((c) => c.sample) ? (
+            <span
+              className="text-faint text-[12px]"
+              title="Sample accounts from the seed. Connect your own to replace them."
+            >
+              Sample data
+            </span>
+          ) : (
+            <span className="text-muted text-[12px]">
+              <span className="num">{accounts.length}</span> {accounts.length === 1 ? "account" : "accounts"}
+            </span>
+          )}
         </div>
-        <ScrollArea maxHeight={520} label="Calendar list" className="-mr-1 flex flex-col gap-2.5">
+        <ScrollArea maxHeight={520} label="Calendar list" className="-mr-1 flex flex-col gap-3">
           {accounts.map(({ account, cals }) => (
             <AccountBlock key={account.accountId} account={account} cals={cals} {...p} />
           ))}
-          {!accounts.length && <p className="text-muted m-0 text-[13px]">Connect Google, Microsoft, iCloud or Proton to see everything in one place.</p>}
+          {!accounts.length && (
+            <p className="text-muted m-0 text-[13px]">
+              Connect Google, Microsoft, iCloud or Proton to see everything in one place.
+            </p>
+          )}
         </ScrollArea>
-        <button onClick={p.onConnect} className="border-border-strong hover:bg-inner cursor-pointer rounded-full border border-dashed px-3.5 py-3 text-[13px] transition-colors">
-          + Connect calendar
+        <button
+          onClick={p.onConnect}
+          className="border-border-strong hover:bg-inner cursor-pointer rounded-full border border-dashed px-3.5 py-3 text-[13px] transition-colors"
+        >
+          Connect calendar
         </button>
         <label className="mt-auto flex flex-col gap-1.5 pt-1.5">
           <span className="lbl">New events go to</span>
@@ -108,59 +137,64 @@ function AccountBlock({ account, cals, ...p }: { account: CalendarView; cals: Ca
   const status = account.accountStatus;
   const on = cals.filter((c) => c.enabled);
   const off = cals.filter((c) => !c.enabled);
-  const fresh = account.sample
-    ? "sample data"
-    : status === "reconnect"
-      ? "needs reconnect"
+  const problem =
+    status === "reconnect"
+      ? "Needs reconnect"
       : status === "error"
-        ? "sync error"
+        ? "Sync error"
         : status === "pending"
-          ? "connecting…"
-          : account.live
-            ? "live"
-            : syncFreshness(account.lastSyncAt);
+          ? "Connecting…"
+          : null;
   return (
-    <div className="bg-inner flex flex-col gap-2 rounded-2xl p-3">
-      <div className="flex items-center gap-2.5">
-        <span className="text-ground grid h-[26px] w-[26px] shrink-0 place-items-center rounded-lg text-[12px] font-medium" style={{ background: on[0]?.color ?? "#9B9890" }}>
-          {LETTER[account.provider]}
+    <div className="flex flex-col gap-0.5">
+      <div className="flex min-w-0 items-center gap-2 pr-0.5 pl-1">
+        <ProviderMark provider={account.provider} />
+        <span
+          className="text-muted min-w-0 flex-1 truncate text-[12px]"
+          title={account.accountName ?? account.providerLabel}
+        >
+          {account.accountLabel}
         </span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-[14px]">{account.accountLabel}</span>
-          <span className="text-muted truncate font-mono text-[10px]">{account.accountName ?? account.providerLabel}</span>
-        </span>
+        {problem && (
+          <span className="text-accent shrink-0 text-[12px]" title={account.lastError ?? undefined}>
+            {problem}
+          </span>
+        )}
         <AccountMenu account={account} {...p} />
       </div>
-      <div className="flex flex-wrap gap-1.5">
-        <span className={cn("rounded-full px-2 py-0.5 font-mono text-[10px]", on.some((c) => c.canWrite) ? "text-ok bg-[rgba(141,184,169,.14)]" : "bg-line text-[#C9C6BE]")}>
-          {on.some((c) => c.canWrite) ? "Two-way" : "Read-only"}
-        </span>
-        <span className={cn("rounded-full px-2 py-0.5 font-mono text-[10px]", status === "reconnect" || status === "error" ? "text-accent bg-[rgba(240,138,110,.14)]" : "bg-line text-muted")} title={account.lastError ?? undefined}>
-          {p.syncing === account.accountId ? "syncing…" : fresh}
-        </span>
-      </div>
-      {(status === "reconnect" || status === "error") && account.lastError && <p className="text-muted m-0 text-[12px]">{account.lastError}</p>}
       {status === "reconnect" && account.provider !== "proton" && (
-        <button onClick={() => p.onReconnect(account)} className="bg-text text-ground w-fit cursor-pointer rounded-full px-3 py-1 text-[12px] font-medium">
+        <button
+          onClick={() => p.onReconnect(account)}
+          className="bg-text text-ground mx-1 my-1 w-fit cursor-pointer rounded-full px-3 py-1 text-[12px] font-medium"
+        >
           Reconnect
         </button>
       )}
-      <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+      <ul className="m-0 flex list-none flex-col p-0">
         {on.map((c) => (
           <CalendarRow key={c.id} c={c} {...p} />
         ))}
       </ul>
       {off.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <button onClick={() => setShowHidden((s) => !s)} className="text-faint hover:text-text w-fit cursor-pointer text-[11px]">
-            {showHidden ? "Hide" : `${off.length} more not synced`}
+        <div className="flex flex-col gap-0.5 pl-1">
+          <button
+            onClick={() => setShowHidden((s) => !s)}
+            aria-expanded={showHidden}
+            className="text-faint hover:text-text w-fit cursor-pointer py-1 text-[12px]"
+          >
+            {showHidden ? "Hide calendars not synced" : `${off.length} more not synced`}
           </button>
           {showHidden &&
             off.map((c) => (
-              <label key={c.id} className="text-muted flex items-center gap-2 px-1 text-[12px]">
-                <input type="checkbox" checked={false} onChange={() => p.onPatch(c.id, { enabled: true })} className="accent-text h-3.5 w-3.5" />
-                {c.name}
-              </label>
+              <span key={c.id} className="text-muted flex min-w-0 items-center gap-2 py-1 text-[13px]">
+                <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                <button
+                  onClick={() => p.onPatch(c.id, { enabled: true })}
+                  className="text-text shrink-0 cursor-pointer text-[12px] underline-offset-2 hover:underline"
+                >
+                  Sync
+                </button>
+              </span>
             ))}
         </div>
       )}
@@ -168,15 +202,19 @@ function AccountBlock({ account, cals, ...p }: { account: CalendarView; cals: Ca
   );
 }
 
+/** One line per calendar: color, name, visibility toggle, ⋯ for details (VITA-146). */
 function CalendarRow({ c, ...p }: { c: CalendarView } & CalendarsCardProps) {
   const [renaming, setRenaming] = useState(false);
-  const [palette, setPalette] = useState(false);
   const [dropOver, setDropOver] = useState(false);
   const press = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shown = c.visible && (p.solo == null || p.solo === c.id);
   return (
     <li
-      className={cn("hover:bg-card/60 relative flex items-center gap-2 rounded-lg px-1 py-1 transition-colors", dropOver && "ring-text bg-card ring-1", p.solo === c.id && "bg-card")}
+      className={cn(
+        "hover:bg-inner/70 relative flex min-h-10 items-center gap-2.5 rounded-xl px-1 transition-colors",
+        dropOver && "ring-text bg-inner ring-1",
+        p.solo === c.id && "bg-inner",
+      )}
       onMouseEnter={() => p.onHover(c.id)}
       onMouseLeave={() => p.onHover(null)}
       onClick={(e) => {
@@ -202,39 +240,18 @@ function CalendarRow({ c, ...p }: { c: CalendarView } & CalendarsCardProps) {
         const id = Number(e.dataTransfer.getData("text/x-event-id"));
         if (id) p.onDropEvent(id, c.id);
       }}
-      title="Alt-click (or long-press) to show only this calendar"
     >
-      <button
-        aria-label={`Color of ${c.displayName}`}
-        aria-expanded={palette}
-        onClick={(e) => {
-          if (e.altKey) return;
-          setPalette((o) => !o);
-        }}
-        className="h-3.5 w-3.5 shrink-0 cursor-pointer rounded-[4px]"
+      <span
+        aria-hidden
+        className={cn("h-3 w-3 shrink-0 rounded-[4px] transition-opacity", !shown && "opacity-40")}
         style={{ background: c.color }}
       />
-      {palette && (
-        <div role="listbox" aria-label="Calendar color" className="bg-card border-border-strong absolute top-8 left-0 z-30 grid grid-cols-4 gap-1.5 rounded-xl border p-2 shadow-[0_8px_24px_rgba(0,0,0,.45)]" onMouseLeave={() => setPalette(false)}>
-          {p.palette.map((col) => (
-            <button
-              key={col}
-              role="option"
-              aria-selected={col === c.color}
-              aria-label={col}
-              onClick={() => (p.onPatch(c.id, { color: col }), setPalette(false))}
-              className={cn("h-6 w-6 cursor-pointer rounded-md", col === c.color && "ring-text ring-2 ring-offset-2 ring-offset-[#161615]")}
-              style={{ background: col }}
-            />
-          ))}
-        </div>
-      )}
       {renaming ? (
         <input
           autoFocus
           defaultValue={c.alias ?? c.name}
-          aria-label="Alias"
-          className="bg-ground border-line min-w-0 flex-1 rounded-md border px-1.5 py-0.5 text-[13px] outline-none"
+          aria-label={`Rename ${c.displayName}`}
+          className="bg-ground border-line min-w-0 flex-1 rounded-md border px-1.5 py-0.5 text-[14px] outline-none"
           onKeyDown={(e) => {
             if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur();
             if (e.key === "Escape") setRenaming(false);
@@ -242,51 +259,140 @@ function CalendarRow({ c, ...p }: { c: CalendarView } & CalendarsCardProps) {
           onBlur={(e) => {
             setRenaming(false);
             const v = e.currentTarget.value.trim();
-            if (v !== (c.alias ?? c.name)) p.onPatch(c.id, { alias: v === c.name ? null : v });
+            if (v && v !== (c.alias ?? c.name)) p.onPatch(c.id, { alias: v === c.name ? null : v });
           }}
         />
       ) : (
-        <button onDoubleClick={() => setRenaming(true)} className="flex min-w-0 flex-1 cursor-default flex-col text-left" title={c.alias ? `${c.name} (renamed)` : "Double-click to rename"}>
-          <span className={cn("flex items-center gap-1 truncate text-[13px]", !shown && "text-muted")}>
-            {c.displayName}
-            {!c.canWrite && <Lock className="text-muted" />}
-            {c.isDefaultTarget && <span className="text-faint font-mono text-[9px]">default</span>}
-          </span>
-        </button>
+        <span
+          onDoubleClick={() => setRenaming(true)}
+          className={cn("flex min-w-0 flex-1 items-center gap-1.5 text-[14px]", !shown && "text-muted")}
+          title={c.alias ? `${c.displayName} (${c.name})` : c.displayName}
+        >
+          <span className="truncate">{c.displayName}</span>
+          {!c.canWrite && <Lock className="text-muted" />}
+        </span>
       )}
-      {!renaming && (
-        <button onClick={() => setRenaming(true)} aria-label={`Rename ${c.displayName}`} className="text-faint hover:text-text cursor-pointer px-1 text-[11px]">
-          ✎
-        </button>
-      )}
-      <input type="checkbox" checked={c.visible} onChange={() => p.onToggle(c)} aria-label={`Show ${c.displayName}`} className="accent-text h-4 w-4 shrink-0 cursor-pointer" />
+      <CalendarMenu c={c} onRename={() => setRenaming(true)} {...p} />
+      <Toggle
+        checked={c.visible}
+        onChange={() => p.onToggle(c)}
+        label={`Show ${c.displayName}`}
+        hideLabel
+        className="shrink-0 gap-0"
+      />
     </li>
   );
 }
 
-function AccountMenu({ account, ...p }: { account: CalendarView } & CalendarsCardProps) {
-  const [open, setOpen] = useState(false);
+function CalendarMenu({ c, onRename, ...p }: { c: CalendarView; onRename: () => void } & CalendarsCardProps) {
   return (
-    <span className="relative">
-      <button aria-label={`${account.accountLabel} options`} aria-expanded={open} onClick={() => setOpen((o) => !o)} className="text-muted hover:text-text cursor-pointer rounded-full px-1.5 text-[15px] leading-none">
-        ⋯
-      </button>
-      {open && (
-        <div className="bg-card border-border-strong absolute top-6 right-0 z-30 flex w-44 flex-col rounded-xl border p-1 text-[13px] shadow-[0_8px_24px_rgba(0,0,0,.45)]" onMouseLeave={() => setOpen(false)}>
-          <button className="hover:bg-inner cursor-pointer rounded-lg px-3 py-2 text-left" onClick={() => (setOpen(false), p.onSyncNow(account.accountId))}>
+    <Menu
+      label={`${c.displayName} options`}
+      trigger={<Dots />}
+      triggerClassName="text-muted hover:text-text grid h-8 w-8 place-items-center rounded-full"
+      width={232}
+      align="right"
+    >
+      {(close) => (
+        <>
+          <span className="text-muted flex flex-col px-3 pt-2 pb-1.5 text-[12px] leading-snug">
+            <span className="text-text truncate text-[13px]">{c.fullName}</span>
+            {c.canWrite ? (c.isDefaultTarget ? "Two-way sync, new events go here" : "Two-way sync") : "Read-only"}
+          </span>
+          <div role="radiogroup" aria-label="Color" className="grid grid-cols-8 gap-1 px-3 pt-1 pb-2">
+            {p.palette.map((col) => (
+              <button
+                key={col}
+                type="button"
+                role="radio"
+                aria-checked={col === c.color}
+                aria-label={`Color ${col}`}
+                onClick={() => p.onPatch(c.id, { color: col })}
+                className={cn(
+                  "h-5 w-5 cursor-pointer rounded-md",
+                  col === c.color && "ring-text ring-2 ring-offset-2 ring-offset-[#161615]",
+                )}
+                style={{ background: col }}
+              />
+            ))}
+          </div>
+          <button className={menuItem} onClick={() => (close(), onRename())}>
+            Rename
+          </button>
+          <button className={menuItem} onClick={() => (close(), p.onSolo(c.id))}>
+            {p.solo === c.id ? "Show all calendars" : "Show only this calendar"}
+          </button>
+          {c.canWrite && !c.isDefaultTarget && (
+            <button className={menuItem} onClick={() => (close(), p.onPatch(c.id, { isDefaultTarget: true }))}>
+              Use for new events
+            </button>
+          )}
+          <button className={menuItem} onClick={() => (close(), p.onPatch(c.id, { enabled: false }))}>
+            Stop syncing
+          </button>
+        </>
+      )}
+    </Menu>
+  );
+}
+
+function AccountMenu({ account, ...p }: { account: CalendarView } & CalendarsCardProps) {
+  const status = account.sample ? "Sample data" : account.live ? "Live" : syncFreshness(account.lastSyncAt);
+  return (
+    <Menu
+      label={`${account.accountLabel} options`}
+      trigger={<Dots />}
+      triggerClassName="text-muted hover:text-text grid h-8 w-8 place-items-center rounded-full"
+      align="right"
+      width={232}
+    >
+      {(close) => (
+        <>
+          <span className="text-muted flex flex-col px-3 pt-2 pb-1.5 text-[12px] leading-snug">
+            <span className="text-text truncate text-[13px]">{account.accountName ?? account.providerLabel}</span>
+            {p.syncing === account.accountId ? "Syncing…" : `${status[0].toUpperCase()}${status.slice(1)}`}
+          </span>
+          {account.lastError && (
+            <span className="text-accent px-3 pb-1.5 text-[12px] leading-snug">{account.lastError}</span>
+          )}
+          <button className={menuItem} onClick={() => (close(), p.onSyncNow(account.accountId))}>
             Sync now
           </button>
           {(account.provider === "google" || account.provider === "microsoft") && (
-            <button className="hover:bg-inner cursor-pointer rounded-lg px-3 py-2 text-left" onClick={() => (setOpen(false), p.onReconnect(account))}>
+            <button className={menuItem} onClick={() => (close(), p.onReconnect(account))}>
               Reconnect
             </button>
           )}
-          <button className="hover:bg-inner text-accent cursor-pointer rounded-lg px-3 py-2 text-left" onClick={() => (setOpen(false), p.onDisconnect(account))}>
+          <button className={cn(menuItem, "text-accent")} onClick={() => (close(), p.onDisconnect(account))}>
             Disconnect
           </button>
-        </div>
+        </>
       )}
+    </Menu>
+  );
+}
+
+function ProviderMark({ provider }: { provider: CalendarView["provider"] }) {
+  const name = { google: "Google", microsoft: "Microsoft", icloud: "iCloud", proton: "Proton" }[provider] ?? provider;
+  return (
+    <span
+      role="img"
+      aria-label={name}
+      title={name}
+      className="bg-chip text-muted grid h-5 w-5 shrink-0 place-items-center rounded-md text-[11px] font-medium"
+    >
+      {LETTER[provider]}
     </span>
+  );
+}
+
+function Dots() {
+  return (
+    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+      <circle cx="3.5" cy="8" r="1.3" fill="currentColor" />
+      <circle cx="8" cy="8" r="1.3" fill="currentColor" />
+      <circle cx="12.5" cy="8" r="1.3" fill="currentColor" />
+    </svg>
   );
 }
 

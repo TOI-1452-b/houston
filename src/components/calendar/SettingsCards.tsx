@@ -95,7 +95,7 @@ function TargetRulesCard({ calendars, rules, notify, onSaved }: { calendars: Cal
               <input type="time" value={toTime(r.startMinute)} onChange={(e) => update(i, { startMinute: fromTime(e.target.value) })} className={cn(fieldClass, "w-[104px] px-2 py-1.5")} aria-label="From" />
               <span className="text-muted">–</span>
               <input type="time" value={toTime(r.endMinute)} onChange={(e) => update(i, { endMinute: fromTime(e.target.value) })} className={cn(fieldClass, "w-[104px] px-2 py-1.5")} aria-label="To" />
-              <span className="text-muted">→</span>
+              <span className="text-muted">go to</span>
               <select value={r.calendarId} onChange={(e) => update(i, { calendarId: Number(e.target.value) })} className={cn(fieldClass, "w-auto min-w-0 flex-1 px-2 py-1.5")} aria-label="Calendar">
                 {!writable.some((c) => c.id === r.calendarId) && <option value={r.calendarId}>{name(r.calendarId)}</option>}
                 {writable.map((c) => (
@@ -197,7 +197,7 @@ function BlockersCard({ calendars, rules, notify, onSaved }: { calendars: Calend
           <div key={r.id} className="bg-inner flex flex-col gap-2 rounded-xl p-3">
             <div className="flex items-center gap-2 text-[13px]">
               <span className="min-w-0 flex-1 truncate">
-                {name(r.sourceCalendarId)} <span className="text-muted">→</span> {name(r.targetCalendarId)}
+                {name(r.sourceCalendarId)} <span className="text-muted">blocks</span> {name(r.targetCalendarId)}
               </span>
               <input
                 type="checkbox"
@@ -222,7 +222,7 @@ function BlockersCard({ calendars, rules, notify, onSaved }: { calendars: Calend
             </div>
           </div>
         ))}
-        {!rules.length && !adding && <p className="text-muted m-0 text-[13px]">No rules. Example: Microsoft · Work → Google · Personal, so your personal calendar shows when you&apos;re busy at work.</p>}
+        {!rules.length && !adding && <p className="text-muted m-0 text-[13px]">No rules. Example: Microsoft · Work blocks Google · Personal, so your personal calendar shows when you&apos;re busy at work.</p>}
       </ScrollArea>
     </Card>
   );
@@ -241,7 +241,7 @@ function PrefsCard({ prefs, notify, onSaved }: { prefs: CalendarPrefs; notify: N
     });
   return (
     <Card id="calendar-prefs">
-      <CardHeader title="View" titleClassName="text-text" right={<span className="text-muted font-mono text-[11px]">{prefs.tz}</span>} />
+      <CardHeader title="View" titleClassName="text-text" right={<span className="text-muted text-[12px]">{prefs.tz}</span>} />
       <div className="flex flex-col gap-3.5">
         <div className="flex flex-col gap-1.5">
           <span className="lbl">Work hours</span>
@@ -289,7 +289,7 @@ function PrefsCard({ prefs, notify, onSaved }: { prefs: CalendarPrefs; notify: N
           <input type="checkbox" checked={prefs.weekNumbers} onChange={(e) => save({ weekNumbers: e.target.checked })} className="accent-text h-4 w-4" />
           Show week numbers
         </label>
-        <p className="text-faint m-0 text-[12px]">Times show in your time zone ({prefs.tz}); change it in Settings → Profile.</p>
+        <p className="text-faint m-0 text-[12px]">Times show in your time zone ({prefs.tz}); change it in Settings, Profile.</p>
       </div>
     </Card>
   );

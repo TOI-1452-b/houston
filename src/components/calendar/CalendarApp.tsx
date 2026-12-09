@@ -5,10 +5,21 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
 import { CardRow, ScrollArea } from "@/components/ui/layout";
-import { Chip, PillButton, Segmented } from "@/components/ui/primitives";
+import { PillButton, Segmented } from "@/components/ui/primitives";
+import { Toggle } from "@/components/ui/controls";
+import { DateText } from "@/components/ui/date";
+import { Menu } from "./Menu";
 import { isoWeek, parseYmd, ymd, zonedParts } from "@/server/calendar/time";
 import type { FreeSlot } from "@/server/calendar/pure";
-import { blockTaskAction, disconnectAction, findTimeAction, moveEventAction, syncNowAction, updateCalendarAction, updateEventAction } from "@/app/(app)/calendar/actions";
+import {
+  blockTaskAction,
+  disconnectAction,
+  findTimeAction,
+  moveEventAction,
+  syncNowAction,
+  updateCalendarAction,
+  updateEventAction,
+} from "@/app/(app)/calendar/actions";
 import type { CalendarPageData, CalendarView, Occurrence } from "./types";
 import { TimeGrid, type GridHandlers } from "./TimeGrid";
 import { MonthGrid } from "./MonthGrid";
@@ -35,7 +46,10 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
     data.flash.error
       ? { msg: data.flash.error, tone: "error" }
       : data.flash.connected
-        ? { msg: `${data.flash.connected[0].toUpperCase()}${data.flash.connected.slice(1)} connected. Syncing…`, tone: "ok" }
+        ? {
+            msg: `${data.flash.connected[0].toUpperCase()}${data.flash.connected.slice(1)} connected. Syncing…`,
+            tone: "ok",
+          }
         : null,
   );
   const notify = useCallback((msg: string, tone: "ok" | "error" = "ok") => setToast({ msg, tone }), []);
@@ -73,9 +87,17 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
     const s = Math.ceil(Date.now() / 1800000) * 1800000;
     return { mode: "new", start: new Date(s).toISOString(), end: new Date(s + 3600000).toISOString() };
   });
-  const [connect, setConnect] = useState<{ reconnect?: { accountId: number; provider: CalendarView["provider"]; label: string } } | null>(data.openConnect ? {} : null);
+  const [connect, setConnect] = useState<{
+    reconnect?: { accountId: number; provider: CalendarView["provider"]; label: string };
+  } | null>(data.openConnect ? {} : null);
   const [syncing, setSyncing] = useState<number | null>(null);
-  const [find, setFind] = useState<{ open: boolean; duration: number; range: "today" | "week"; workOnly: boolean; slots: FreeSlot[] }>({
+  const [find, setFind] = useState<{
+    open: boolean;
+    duration: number;
+    range: "today" | "week";
+    workOnly: boolean;
+    slots: FreeSlot[];
+  }>({
     open: !!data.findDuration,
     duration: data.findDuration ?? 60,
     range: "week",
@@ -84,7 +106,10 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
   });
   const [drawer, setDrawer] = useState(false);
 
-  const visibleIds = useMemo(() => new Set(calendars.filter((c) => c.enabled && c.visible && (solo == null || c.id === solo)).map((c) => c.id)), [calendars, solo]);
+  const visibleIds = useMemo(
+    () => new Set(calendars.filter((c) => c.enabled && c.visible && (solo == null || c.id === solo)).map((c) => c.id)),
+    [calendars, solo],
+  );
 
   const occurrences = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -119,7 +144,9 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
   // Keep the open panel in sync with refreshed data ("saving…" → synced).
   useEffect(() => {
     if (panel?.mode !== "view") return;
-    const fresh = data.occurrences.find((o) => o.key === panel.occ.key) ?? data.occurrences.find((o) => o.eventId === panel.occ.eventId);
+    const fresh =
+      data.occurrences.find((o) => o.key === panel.occ.key) ??
+      data.occurrences.find((o) => o.eventId === panel.occ.eventId);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sync panel with server data
     if (fresh && fresh !== panel.occ) setPanel({ mode: "view", occ: fresh });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -132,7 +159,10 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
     return () => clearInterval(t);
   }, [anyPending, refresh]);
 
-  const go = useCallback((view: CalendarPageData["view"], date: string) => router.push(calendarHref(view, date), { scroll: false }), [router]);
+  const go = useCallback(
+    (view: CalendarPageData["view"], date: string) => router.push(calendarHref(view, date), { scroll: false }),
+    [router],
+  );
 
   const openNew = useCallback(
     (start?: string, end?: string, title?: string) => {
@@ -142,7 +172,12 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
         const d = parseYmd(data.date, tz)!;
         base.setTime(d.getTime() + 9 * 3600000);
       }
-      setPanel({ mode: "new", start: base.toISOString(), end: end ?? new Date(base.getTime() + 3600000).toISOString(), title });
+      setPanel({
+        mode: "new",
+        start: base.toISOString(),
+        end: end ?? new Date(base.getTime() + 3600000).toISOString(),
+        title,
+      });
     },
     [data.date, data.today, tz],
   );
@@ -157,7 +192,14 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target instanceof Element ? e.target : null;
-      if (e.metaKey || e.ctrlKey || e.altKey || t?.closest("input,textarea,select,[contenteditable=true]") || document.querySelector("[aria-modal=true]")) return;
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        t?.closest("input,textarea,select,[contenteditable=true]") ||
+        document.querySelector("[aria-modal=true]")
+      )
+        return;
       const k = e.key;
       if (k === "t" || k === "T") go(data.view, data.today);
       else if (k === "d" || k === "D") go("day", data.date);
@@ -202,7 +244,11 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
     onMoveTime: (o, start, end) => {
       if (!o.canWrite) return notify("This calendar is read-only.", "error");
       startT(async () => {
-        const r = await updateEventAction(o.eventId, { start, end, occurrenceStart: o.recurring ? o.start : undefined });
+        const r = await updateEventAction(o.eventId, {
+          start,
+          end,
+          occurrenceStart: o.recurring ? o.start : undefined,
+        });
         if (!r.ok) return notify(r.error, "error");
         notify(o.recurring ? "Series moved" : "Moved");
         refresh();
@@ -241,10 +287,21 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
 
   const runFind = (dur = find.duration, range = find.range, workOnly = find.workOnly) => {
     const now = new Date();
-    const from = range === "today" ? now : new Date(Math.max(now.getTime(), Date.parse(data.view === "week" ? data.from : weekStartIso(data.date, tz))));
-    const to = range === "today" ? new Date(parseYmd(ymd(now, tz), tz)!.getTime() + 86400000 + 3600000) : new Date(Date.parse(data.view === "week" ? data.to : weekStartIso(data.date, tz)) + 7 * 86400000);
+    const from =
+      range === "today"
+        ? now
+        : new Date(Math.max(now.getTime(), Date.parse(data.view === "week" ? data.from : weekStartIso(data.date, tz))));
+    const to =
+      range === "today"
+        ? new Date(parseYmd(ymd(now, tz), tz)!.getTime() + 86400000 + 3600000)
+        : new Date(Date.parse(data.view === "week" ? data.to : weekStartIso(data.date, tz)) + 7 * 86400000);
     startT(async () => {
-      const r = await findTimeAction({ durationMin: dur, from: from.toISOString(), to: to.toISOString(), workHoursOnly: workOnly });
+      const r = await findTimeAction({
+        durationMin: dur,
+        from: from.toISOString(),
+        to: to.toISOString(),
+        workHoursOnly: workOnly,
+      });
       if (!r.ok) return notify(r.error, "error");
       setFind({ open: true, duration: dur, range, workOnly, slots: r.data ?? [] });
       if (!r.data?.length) notify("No free slot in that range.");
@@ -262,13 +319,23 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
   const d0 = parseYmd(data.days[0], tz)!;
   const title =
     data.view === "month"
-      ? new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: tz }).format(parseYmd(data.date, tz)!)
+      ? new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: tz }).format(
+          parseYmd(data.date, tz)!,
+        )
       : data.view === "day"
-        ? new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: tz }).format(d0)
+        ? new Intl.DateTimeFormat("en-GB", {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+            timeZone: tz,
+          }).format(d0)
         : weekTitle(data.days, tz);
   const legend = calendars.filter((c) => c.enabled && visibleIds.has(c.id));
   const gridDays = data.view === "month" ? data.days : data.days;
-  const conflictCount = new Set(data.conflicts.flatMap((c) => [c.a, c.b]).filter((k) => occurrences.some((o) => o.key === k))).size;
+  const conflictCount = new Set(
+    data.conflicts.flatMap((c) => [c.a, c.b]).filter((k) => occurrences.some((o) => o.key === k)),
+  ).size;
 
   return (
     <>
@@ -295,9 +362,16 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
               refresh();
             });
           }}
-          onReconnect={(c) => setConnect({ reconnect: { accountId: c.accountId, provider: c.provider, label: c.accountLabel } })}
+          onReconnect={(c) =>
+            setConnect({ reconnect: { accountId: c.accountId, provider: c.provider, label: c.accountLabel } })
+          }
           onDisconnect={(c) => {
-            if (!confirm(`Disconnect ${c.accountLabel}? Its calendars and events are removed from the dashboard (nothing is deleted at ${c.providerLabel}).`)) return;
+            if (
+              !confirm(
+                `Disconnect ${c.accountLabel}? Its calendars and events are removed from the dashboard (nothing is deleted at ${c.providerLabel}).`,
+              )
+            )
+              return;
             startT(async () => {
               const r = await disconnectAction(c.accountId);
               if (!r.ok) return notify(r.error, "error");
@@ -309,61 +383,108 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
           onDropEvent={dropEventOnCalendar}
         />
 
-        <section aria-label={title} className="bg-card border-border flex min-w-0 flex-[999_1_560px] flex-col gap-3 rounded-[24px] border px-3 pt-5 pb-3 sm:px-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 px-2">
-            <span className="text-[17px]">{title}</span>
-            <span className="text-muted font-mono text-[11px]">
-              {data.view !== "month" && data.prefs.weekNumbers && `Week ${isoWeek(d0, tz)} · `}
-              {tz}
+        <section
+          aria-label={title}
+          className="bg-card border-border flex min-w-0 flex-[999_1_560px] flex-col gap-3 rounded-[24px] border px-3 pt-5 pb-3 sm:px-5"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-2">
+            <h2 className="m-0 text-[17px] font-normal">{title}</h2>
+            <span className="text-muted flex flex-wrap items-baseline gap-x-3 text-[13px]">
+              {conflictCount > 0 && (
+                <span role="status" className="text-accent inline-flex items-center gap-1.5">
+                  <span aria-hidden className="bg-accent h-1.5 w-1.5 rounded-full" />
+                  {conflictCount} {conflictCount === 1 ? "event overlaps" : "events overlap"}
+                </span>
+              )}
               {solo != null && (
-                <button onClick={() => setSolo(null)} className="text-accent ml-2 cursor-pointer">
-                  showing only {calendars.find((c) => c.id === solo)?.displayName} · show all
+                <button
+                  onClick={() => setSolo(null)}
+                  className="text-text cursor-pointer underline-offset-2 hover:underline"
+                >
+                  Only {calendars.find((c) => c.id === solo)?.displayName}, show all
                 </button>
+              )}
+              {data.view !== "month" && data.prefs.weekNumbers && (
+                <span title={`Time zone: ${tz}`}>Week {isoWeek(d0, tz)}</span>
               )}
             </span>
           </div>
 
-          {/* Filters + search stay at the top of the card */}
-          <div className="flex flex-wrap items-center gap-1.5 px-2">
-            {FILTERS.map((f) => (
-              <button
-                key={f.id}
-                aria-pressed={filters.has(f.id)}
-                onClick={() => setFilters((s) => toggle(s, f.id))}
-                className={cn("cursor-pointer rounded-full px-3 py-1.5 text-[12px] transition-colors", filters.has(f.id) ? "bg-text text-ground" : "bg-inner text-muted hover:text-text")}
+          {/* Filters (one kind: event types) left, display options and tools right. */}
+          <div className="flex flex-col gap-2 px-2 md:flex-row md:items-center md:justify-between">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <div
+                role="group"
+                aria-label="Show only"
+                className="flex min-w-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]"
               >
-                {f.label}
-              </button>
-            ))}
-            <button aria-pressed={hideDeclined} onClick={() => setHideDeclined((v) => !v)} className={cn("cursor-pointer rounded-full px-3 py-1.5 text-[12px] transition-colors", hideDeclined ? "bg-text text-ground" : "bg-inner text-muted hover:text-text")}>
-              Hide declined
-            </button>
-            <button aria-pressed={hideBlockers} onClick={() => setHideBlockers((v) => !v)} className={cn("cursor-pointer rounded-full px-3 py-1.5 text-[12px] transition-colors", hideBlockers ? "bg-text text-ground" : "bg-inner text-muted hover:text-text")}>
-              Hide busy blockers
-            </button>
-            {conflictCount > 0 && <Chip tone="accent">{conflictCount} in conflict</Chip>}
-            <span className="ml-auto flex items-center gap-1.5">
-              <input
-                ref={searchRef}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => e.key === "Escape" && (setQuery(""), e.currentTarget.blur())}
-                placeholder="Search  /"
-                aria-label="Search events"
-                className="bg-inner border-line w-[150px] rounded-full border px-3 py-1.5 text-[12px] outline-none focus:w-[200px] focus:border-[#34342F]"
+                {FILTERS.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    aria-pressed={filters.has(f.id)}
+                    onClick={() => setFilters((s) => toggle(s, f.id))}
+                    className={cn(
+                      "h-8 shrink-0 cursor-pointer rounded-full px-3 text-[13px] whitespace-nowrap transition-colors",
+                      filters.has(f.id) ? "bg-text text-ground" : "bg-inner text-muted hover:text-text",
+                    )}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+              <DisplayMenu
+                hideDeclined={hideDeclined}
+                hideBlockers={hideBlockers}
+                onDeclined={setHideDeclined}
+                onBlockers={setHideBlockers}
               />
-              <PillButton size="sm" variant={find.open ? "primary" : "soft"} onClick={() => (find.open ? setFind((f) => ({ ...f, open: false, slots: [] })) : setFind((f) => ({ ...f, open: true })))}>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <label className="relative min-w-0 flex-1 md:flex-none">
+                <span className="sr-only">Search events</span>
+                <input
+                  ref={searchRef}
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === "Escape" && (setQuery(""), e.currentTarget.blur())}
+                  placeholder="Search events"
+                  className="bg-inner border-line h-8 w-full rounded-full border pr-8 pl-3 text-[13px] outline-none focus:border-[#34342F] md:w-[180px]"
+                />
+                <kbd
+                  aria-hidden
+                  className="text-faint border-line pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded border px-1 font-mono text-[11px] leading-[16px]"
+                >
+                  /
+                </kbd>
+              </label>
+              <PillButton
+                size="sm"
+                variant={find.open ? "primary" : "soft"}
+                aria-pressed={find.open}
+                onClick={() =>
+                  find.open
+                    ? setFind((f) => ({ ...f, open: false, slots: [] }))
+                    : setFind((f) => ({ ...f, open: true }))
+                }
+              >
                 Find time
               </PillButton>
-              <PillButton size="sm" variant={drawer ? "primary" : "soft"} onClick={() => setDrawer((d) => !d)}>
+              <PillButton
+                size="sm"
+                variant={drawer ? "primary" : "soft"}
+                aria-pressed={drawer}
+                onClick={() => setDrawer((d) => !d)}
+              >
                 Tasks
               </PillButton>
-            </span>
+            </div>
           </div>
 
           {find.open && (
             <div className="bg-inner mx-2 flex flex-wrap items-center gap-2 rounded-2xl px-3 py-2.5 text-[12px]">
-              <span className="lbl">Find</span>
+              <span className="lbl">Find a free slot</span>
               <Segmented
                 options={[
                   { value: "30", label: "30 min" },
@@ -381,14 +502,20 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
                 value={find.range}
                 onChange={(v) => runFind(undefined, v as "today" | "week")}
               />
-              <label className="text-muted flex items-center gap-1.5">
-                <input type="checkbox" checked={find.workOnly} onChange={(e) => runFind(undefined, undefined, e.target.checked)} className="accent-text h-3.5 w-3.5" />
-                Only work hours
-              </label>
+              <Toggle
+                checked={find.workOnly}
+                onChange={(v) => runFind(undefined, undefined, v)}
+                label={<span className="text-[13px]">Only work hours</span>}
+                className="items-center gap-2"
+              />
               <PillButton size="sm" variant="primary" onClick={() => runFind()}>
                 Search
               </PillButton>
-              {find.slots.length > 0 && <span className="text-ok font-mono text-[11px]">{find.slots.length} free slots across all calendars · click one to book</span>}
+              {find.slots.length > 0 && (
+                <span className="text-ok text-[12px]">
+                  {find.slots.length} free slots across all calendars. Click one to book it.
+                </span>
+              )}
             </div>
           )}
 
@@ -427,7 +554,7 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
             </div>
             {drawer && (
               <aside aria-label="Tasks" className="bg-inner flex w-[220px] shrink-0 flex-col gap-2 rounded-2xl p-3">
-                <span className="lbl">Tasks · drag into the grid</span>
+                <span className="lbl">Drag a task into the grid</span>
                 <ScrollArea maxHeight={280} label="Open tasks" className="flex flex-col gap-1.5">
                   {data.openTasks.map((t) => (
                     <div
@@ -441,10 +568,16 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
                       title="Drag into the grid to block time"
                     >
                       <span className="line-clamp-2">{t.title}</span>
-                      <span className="text-muted flex items-center justify-between font-mono text-[10px]">
-                        {t.dueAt ? `due ${t.dueAt.slice(5, 10)}` : "no due date"}
+                      <span className="text-muted flex items-center justify-between text-[11px]">
+                        {t.dueAt ? (
+                          <span>
+                            Due <DateText value={t.dueAt} />
+                          </span>
+                        ) : (
+                          "No due date"
+                        )}
                         {t.linkedEventId ? (
-                          <span className="text-ok">blocked</span>
+                          <span className="text-ok">Blocked</span>
                         ) : (
                           <button
                             onClick={() =>
@@ -457,7 +590,7 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
                             }
                             className="hover:text-text cursor-pointer"
                           >
-                            auto-block
+                            Auto-block
                           </button>
                         )}
                       </span>
@@ -472,23 +605,30 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
           {/* Legend: names, not just colors */}
           <div className="flex flex-wrap gap-4 px-2 pt-1">
             {legend.map((c) => (
-              <span key={c.id} className="text-muted flex items-center gap-1.5 font-mono text-[11px]">
+              <span key={c.id} className="text-muted flex items-center gap-1.5 text-[12px]">
                 <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: c.color }} />
                 {c.fullName}
                 {!c.canWrite && " (read-only)"}
               </span>
             ))}
             {data.taskBars.length > 0 && (
-              <span className="text-muted flex items-center gap-1.5 font-mono text-[11px]">
-                <span className="h-[3px] w-3 rounded-full bg-[#C9C6BE]" />
-                task due
+              <span className="text-muted flex items-center gap-1.5 text-[12px]">
+                <span className="h-[2px] w-3 rounded-full bg-[#C9C6BE]" />
+                Task due
               </span>
             )}
           </div>
         </section>
       </CardRow>
 
-      <SettingsCards calendars={calendars} targetRules={data.targetRules} blockerRules={data.blockerRules} prefs={data.prefs} notify={notify} onSaved={refresh} />
+      <SettingsCards
+        calendars={calendars}
+        targetRules={data.targetRules}
+        blockerRules={data.blockerRules}
+        prefs={data.prefs}
+        notify={notify}
+        onSaved={refresh}
+      />
 
       {hover && !panel && (
         <HoverCard
@@ -516,9 +656,20 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
           notify={notify}
         />
       )}
-      <ConnectDialog open={!!connect} onClose={() => setConnect(null)} redirectUris={data.redirectUris} reconnect={connect?.reconnect} />
+      <ConnectDialog
+        open={!!connect}
+        onClose={() => setConnect(null)}
+        redirectUris={data.redirectUris}
+        reconnect={connect?.reconnect}
+      />
       {toast && (
-        <div role="status" className={cn("fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full px-4 py-2 text-[13px] shadow-[0_8px_24px_rgba(0,0,0,.45)]", toast.tone === "error" ? "bg-[#3A201A] text-accent" : "bg-text text-ground")}>
+        <div
+          role="status"
+          className={cn(
+            "fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full px-4 py-2 text-[13px] shadow-[0_8px_24px_rgba(0,0,0,.45)]",
+            toast.tone === "error" ? "bg-[#3A201A] text-accent" : "bg-text text-ground",
+          )}
+        >
           {toast.msg}
         </div>
       )}
@@ -547,4 +698,46 @@ function weekStartIso(date: string, tz: string) {
   const d = parseYmd(date, tz)!;
   const p = zonedParts(d, tz);
   return new Date(d.getTime() - (p.weekday - 1) * 86400000).toISOString();
+}
+
+/** Display options are on/off settings, not filters: they live behind one button, apart from the chips. */
+function DisplayMenu({
+  hideDeclined,
+  hideBlockers,
+  onDeclined,
+  onBlockers,
+}: {
+  hideDeclined: boolean;
+  hideBlockers: boolean;
+  onDeclined: (v: boolean) => void;
+  onBlockers: (v: boolean) => void;
+}) {
+  const hidden = Number(hideDeclined) + Number(hideBlockers);
+  return (
+    <Menu
+      label="Display options"
+      trigger={
+        <span className="inline-flex items-center gap-1.5">
+          Display
+          {hidden > 0 && (
+            <span className="bg-text text-ground num grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px]">
+              {hidden}
+            </span>
+          )}
+        </span>
+      }
+      triggerClassName="bg-inner text-muted hover:text-text h-8 shrink-0 rounded-full px-3 text-[13px]"
+      width={260}
+    >
+      <div className="flex flex-col gap-3 p-2">
+        <Toggle checked={!hideDeclined} onChange={(v) => onDeclined(!v)} label="Declined events" />
+        <Toggle
+          checked={!hideBlockers}
+          onChange={(v) => onBlockers(!v)}
+          label="Busy blockers"
+          description="Copies that keep your other calendars busy"
+        />
+      </div>
+    </Menu>
+  );
 }

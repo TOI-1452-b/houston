@@ -1,18 +1,39 @@
 "use client";
 // Day / week grid: hours scroll inside the card, now-line, today highlighted, work hours shaded,
 // optional second time zone, click-drag to create, drop tasks to time-block, drag events to move.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { hhmm, parseYmd, zonedParts } from "@/server/calendar/time";
 import type { FreeSlot } from "@/server/calendar/pure";
 import type { CalendarView, Occurrence, TaskBar } from "./types";
 import { dayMinuteToIso, formatRange, tint } from "./format";
+import { MorePopover } from "./MorePopover";
 
 export const HOUR_H = 48;
 const SNAP = 15;
 const DAY_NAMES = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-type Seg = { occ: Occurrence; top: number; height: number; col: number; cols: number; startsBefore: boolean };
+/**
+ * Width of one side-by-side slot that still shows ~12 characters of a title:
+ * 12 characters of 12 px Inter (~77 px) + "…" + padding, border and the gap to the next event.
+ */
+export const MIN_EVENT_W = 104;
+/** Width of the "+n more" strip; the compact one ("+n") when the column is too narrow for the full one. */
+const MORE_W = 40;
+const MORE_W_COMPACT = 26;
+
+type Seg = {
+  occ: Occurrence;
+  top: number;
+  height: number;
+  col: number;
+  cols: number;
+  startsBefore: boolean;
+  cluster: number;
+};
+/** Placed event: `x`/`w` are fractions of the usable width (column minus the "+n more" strip). */
+type Placed = Seg & { slot: number; slots: number; reserve: number };
+type More = { cluster: number; top: number; height: number; width: number; hidden: Occurrence[] };
 
 export type GridHandlers = {
   onOpen: (o: Occurrence) => void;
@@ -96,12 +117,34 @@ export function TimeGrid({
             const e = Math.min(Date.parse(o.end), d.end.getTime());
             const top = ((s - d.start.getTime()) / 3600000) * HOUR_H;
             const height = Math.max(((e - s) / 3600000) * HOUR_H, 20);
-            return { occ: o, top, height, col: 0, cols: 1, startsBefore: Date.parse(o.start) < d.start.getTime() } as Seg;
+            return {
+              occ: o,
+              top,
+              height,
+              col: 0,
+              cols: 1,
+              cluster: 0,
+              startsBefore: Date.parse(o.start) < d.start.getTime(),
+            } as Seg;
           });
         return layout(list);
       }),
     [dayInfo, timed],
   );
+
+  // Width of one day column decides how many overlapping events fit side by side.
+  const [colW, setColW] = useState<number | null>(null);
+  const firstCol = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = firstCol.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setColW(el.clientWidth));
+    ro.observe(el);
+    setColW(el.clientWidth);
+    return () => ro.disconnect();
+  }, [days.length]);
+  const placedByDay = useMemo(() => segsByDay.map((segs) => fit(segs, colW)), [segsByDay, colW]);
+  const [more, setMore] = useState<{ day: number; m: More; rect: DOMRect } | null>(null);
 
   const hours = Array.from({ length: 24 }, (_, h) => h);
   const nowMin = now ? zonedParts(now, tz).h * 60 + zonedParts(now, tz).mi : null;
@@ -159,7 +202,11 @@ export function TimeGrid({
       const offset = Number(e.dataTransfer.getData("text/x-grab-offset") || 0);
       const start = Date.parse(iso) - offset * 60000;
       const snapped = Math.round(start / (SNAP * 60000)) * SNAP * 60000;
-      handlers.onMoveTime(occ, new Date(snapped).toISOString(), new Date(snapped + Date.parse(occ.end) - Date.parse(occ.start)).toISOString());
+      handlers.onMoveTime(
+        occ,
+        new Date(snapped).toISOString(),
+        new Date(snapped + Date.parse(occ.end) - Date.parse(occ.start)).toISOString(),
+      );
     }
   };
 
@@ -170,11 +217,20 @@ export function TimeGrid({
     <div className="flex min-h-0 flex-col gap-1">
       {/* Day header */}
       <div className="grid gap-1" style={{ gridTemplateColumns: cols }}>
-        <span className="text-faint self-end pb-1 font-mono text-[10px]">{secondTz ? `${short(tz)} · ${short(secondTz)}` : ""}</span>
+        <span
+          className="text-faint self-end pb-1 text-[10px] leading-tight"
+          title={secondTz ? `${tz} and ${secondTz}` : undefined}
+        >
+          {secondTz ? `${short(tz)} / ${short(secondTz)}` : ""}
+        </span>
         {dayInfo.map((d) => {
           const isToday = d.ymd === today;
           return (
-            <div key={d.ymd} className={cn("rounded-xl py-1.5 text-center", isToday && "bg-text")} aria-current={isToday ? "date" : undefined}>
+            <div
+              key={d.ymd}
+              className={cn("rounded-xl py-1.5 text-center", isToday && "bg-text")}
+              aria-current={isToday ? "date" : undefined}
+            >
               <span className={cn("lbl", isToday && "text-ground")}>{DAY_NAMES[d.weekday]}</span>{" "}
               <span className={cn("text-[15px]", isToday ? "text-ground" : "text-[#C9C6BE]")}>{d.num}</span>
             </div>
@@ -185,13 +241,23 @@ export function TimeGrid({
       {/* All-day row */}
       {allDay.length > 0 && (
         <div className="grid gap-1" style={{ gridTemplateColumns: cols }}>
-          <span className="text-faint pt-1 font-mono text-[10px]">all-day</span>
+          <span className="text-faint pt-1 text-[11px]">All day</span>
           {dayInfo.map((d) => (
             <div key={d.ymd} className="flex min-w-0 flex-col gap-1">
               {allDay
                 .filter((o) => coversDay(o, d))
                 .map((o) => (
-                  <EventChip key={o.key} o={o} cal={calMap.get(o.calendarId)} calMap={calMap} dim={highlightCal != null && !o.sources.some((s) => s.calendarId === highlightCal)} selected={selectedKey === o.key} handlers={handlers} tz={tz} compact />
+                  <EventChip
+                    key={o.key}
+                    o={o}
+                    cal={calMap.get(o.calendarId)}
+                    calMap={calMap}
+                    dim={highlightCal != null && !o.sources.some((s) => s.calendarId === highlightCal)}
+                    selected={selectedKey === o.key}
+                    handlers={handlers}
+                    tz={tz}
+                    compact
+                  />
                 ))}
             </div>
           ))}
@@ -199,13 +265,24 @@ export function TimeGrid({
       )}
 
       {/* Hours */}
-      <div ref={scroller} className="max-h-[560px] min-h-0 overflow-y-auto overscroll-contain pr-1" tabIndex={0} aria-label="Hours">
+      <div
+        ref={scroller}
+        className="max-h-[560px] min-h-0 overflow-y-auto overscroll-contain pr-1"
+        tabIndex={0}
+        aria-label="Hours"
+      >
         <div className="grid gap-1" style={{ gridTemplateColumns: cols }}>
           <div className="relative" style={{ height: 24 * HOUR_H }}>
             {hours.map((h) => (
-              <span key={h} className="text-faint absolute left-0 font-mono text-[10px]" style={{ top: h * HOUR_H - 6 }}>
+              <span
+                key={h}
+                className="text-faint absolute left-0 font-mono text-[10px]"
+                style={{ top: h * HOUR_H - 6 }}
+              >
                 {h > 0 && String(h).padStart(2, "0")}
-                {h > 0 && secondTz && <span className="text-[#4F4E4A]"> · {secondHour(dayInfo[0].start, h, tz, secondTz)}</span>}
+                {h > 0 && secondTz && (
+                  <span className="text-[#4F4E4A]"> · {secondHour(dayInfo[0].start, h, tz, secondTz)}</span>
+                )}
               </span>
             ))}
           </div>
@@ -214,6 +291,7 @@ export function TimeGrid({
             return (
               <div
                 key={d.ymd}
+                ref={di === 0 ? firstCol : undefined}
                 className={cn("relative cursor-crosshair touch-none rounded-xl select-none", isToday && "bg-[#1A1A19]")}
                 style={{
                   height: 24 * HOUR_H,
@@ -234,8 +312,14 @@ export function TimeGrid({
                 {/* Work hours shaded: outside work hours darker */}
                 {wh(d.weekday) ? (
                   <>
-                    <div className="pointer-events-none absolute inset-x-0 top-0 rounded-t-xl bg-black/25" style={{ height: (workHours.start / 60) * HOUR_H }} />
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 rounded-b-xl bg-black/25" style={{ top: (workHours.end / 60) * HOUR_H }} />
+                    <div
+                      className="pointer-events-none absolute inset-x-0 top-0 rounded-t-xl bg-black/25"
+                      style={{ height: (workHours.start / 60) * HOUR_H }}
+                    />
+                    <div
+                      className="pointer-events-none absolute inset-x-0 bottom-0 rounded-b-xl bg-black/25"
+                      style={{ top: (workHours.end / 60) * HOUR_H }}
+                    />
                   </>
                 ) : (
                   <div className="pointer-events-none absolute inset-0 rounded-xl bg-black/25" />
@@ -253,10 +337,15 @@ export function TimeGrid({
                         data-slot
                         onClick={() => onSlotClick(s)}
                         className="border-ok/60 bg-ok/10 hover:bg-ok/20 absolute inset-x-1 z-[1] cursor-pointer rounded-[10px] border border-dashed text-left transition-colors"
-                        style={{ top: ((a - d.start.getTime()) / 3600000) * HOUR_H, height: ((b - a) / 3600000) * HOUR_H }}
+                        style={{
+                          top: ((a - d.start.getTime()) / 3600000) * HOUR_H,
+                          height: ((b - a) / 3600000) * HOUR_H,
+                        }}
                         title={`Free ${hhmm(new Date(a), tz)}–${hhmm(new Date(b), tz)} · click to book ${hhmm(new Date(s.start), tz)}`}
                       >
-                        <span className="text-ok px-2 font-mono text-[10px]">free · {hhmm(new Date(s.start), tz)}</span>
+                        <span className="text-ok px-2 text-[11px]">
+                          Free <span className="num font-mono">{hhmm(new Date(s.start), tz)}</span>
+                        </span>
                       </button>
                     );
                   })}
@@ -267,16 +356,34 @@ export function TimeGrid({
                   .map((t) => (
                     <div
                       key={t.id}
-                      className="pointer-events-none absolute inset-x-1 z-[3] flex items-center gap-1"
-                      style={{ top: ((Date.parse(t.dueAt) - d.start.getTime()) / 3600000) * HOUR_H - 1 }}
+                      className="pointer-events-none absolute inset-x-1 z-[3] flex -translate-y-1/2 items-center gap-1"
+                      style={{ top: ((Date.parse(t.dueAt) - d.start.getTime()) / 3600000) * HOUR_H }}
                       title={`Task due ${hhmm(new Date(t.dueAt), tz)}: ${t.title}`}
                     >
-                      <span className="h-[3px] flex-1 rounded-full bg-[#C9C6BE]" />
-                      <span className="bg-ground text-text-soft max-w-[70%] truncate rounded px-1 font-mono text-[9px]">task · {t.title}</span>
+                      <span
+                        data-slot
+                        className="bg-ground border-border-strong text-text-soft pointer-events-auto flex min-w-0 items-center gap-1 rounded-md border px-1.5 py-px text-[11px] leading-[1.3]"
+                      >
+                        <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden className="text-muted shrink-0">
+                          <rect
+                            x="1.5"
+                            y="1.5"
+                            width="9"
+                            height="9"
+                            rx="2.5"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.2"
+                          />
+                        </svg>
+                        <span className="sr-only">Task due: </span>
+                        <span className="truncate">{t.title}</span>
+                      </span>
+                      <span className="h-[2px] min-w-2 flex-1 rounded-full bg-[#C9C6BE]/70" />
                     </div>
                   ))}
 
-                {segsByDay[di].map((s) => (
+                {placedByDay[di].placed.map((s) => (
                   <EventBlock
                     key={s.occ.key}
                     seg={s}
@@ -288,21 +395,53 @@ export function TimeGrid({
                     tz={tz}
                   />
                 ))}
+                {placedByDay[di].more.map((m) => (
+                  <button
+                    key={m.cluster}
+                    data-slot
+                    type="button"
+                    aria-haspopup="dialog"
+                    aria-expanded={more?.day === di && more.m.cluster === m.cluster}
+                    aria-label={`${m.hidden.length} more ${m.hidden.length === 1 ? "event" : "events"}: ${m.hidden.map((o) => o.title).join(", ")}`}
+                    title={m.hidden.map((o) => `${formatRange(o.start, o.end, tz, false)} ${o.title}`).join("\n")}
+                    onClick={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setMore((cur) => (cur?.day === di && cur.m.cluster === m.cluster ? null : { day: di, m, rect }));
+                    }}
+                    className="bg-chip hover:bg-card-hover text-text-soft absolute right-[2px] z-[2] flex cursor-pointer flex-col items-center justify-start rounded-[10px] pt-1 text-[11px] leading-[1.25] font-medium transition-colors"
+                    style={{ top: m.top + 1, height: Math.max(m.height - 3, 34), width: m.width - 4 }}
+                  >
+                    <span className="num">+{m.hidden.length}</span>
+                    {m.width >= MORE_W && <span className="text-muted text-[10px] font-normal">more</span>}
+                  </button>
+                ))}
 
                 {draft && draft.day === di && (
-                  <div className="border-text/70 bg-text/10 pointer-events-none absolute inset-x-1 z-[4] rounded-[10px] border px-2 py-1" style={{ top: (draft.a / 60) * HOUR_H, height: ((draft.b - draft.a) / 60) * HOUR_H }}>
+                  <div
+                    className="border-text/70 bg-text/10 pointer-events-none absolute inset-x-1 z-[4] rounded-[10px] border px-2 py-1"
+                    style={{ top: (draft.a / 60) * HOUR_H, height: ((draft.b - draft.a) / 60) * HOUR_H }}
+                  >
                     <span className="font-mono text-[10px]">
                       {fmtMin(draft.a)}–{fmtMin(draft.b)}
                     </span>
                   </div>
                 )}
                 {dropAt && dropAt.day === di && (
-                  <div className="bg-accent pointer-events-none absolute inset-x-0 z-[4] h-0.5" style={{ top: (dropAt.m / 60) * HOUR_H }}>
-                    <span className="bg-accent text-ground absolute -top-2.5 left-1 rounded px-1 font-mono text-[9px]">{fmtMin(dropAt.m)}</span>
+                  <div
+                    className="bg-accent pointer-events-none absolute inset-x-0 z-[4] h-0.5"
+                    style={{ top: (dropAt.m / 60) * HOUR_H }}
+                  >
+                    <span className="bg-accent text-ground absolute -top-2.5 left-1 rounded px-1 font-mono text-[9px]">
+                      {fmtMin(dropAt.m)}
+                    </span>
                   </div>
                 )}
                 {isToday && nowMin != null && (
-                  <div className="bg-accent pointer-events-none absolute inset-x-0 z-[5] h-0.5" style={{ top: (nowMin / 60) * HOUR_H }} aria-label="Now">
+                  <div
+                    className="bg-accent pointer-events-none absolute inset-x-0 z-[5] h-0.5"
+                    style={{ top: (nowMin / 60) * HOUR_H }}
+                    aria-label="Now"
+                  >
                     <span className="bg-accent absolute -top-[3px] -left-1 h-2 w-2 rounded-full" />
                   </div>
                 )}
@@ -311,6 +450,17 @@ export function TimeGrid({
           })}
         </div>
       </div>
+      {more && (
+        <MorePopover
+          anchor={more.rect}
+          title={`${DAY_NAMES[dayInfo[more.day]?.weekday ?? 0]} ${dayInfo[more.day]?.num ?? ""}`}
+          events={more.m.hidden}
+          calendars={calendars}
+          tz={tz}
+          onOpen={(o) => (setMore(null), handlers.onOpen(o))}
+          onClose={() => setMore(null)}
+        />
+      )}
     </div>
   );
 }
@@ -324,7 +474,7 @@ function EventBlock({
   handlers,
   tz,
 }: {
-  seg: Seg;
+  seg: Placed;
   cal?: CalendarView;
   calMap: Map<number, CalendarView>;
   dim: boolean;
@@ -337,7 +487,9 @@ function EventBlock({
   const conflict = o.conflictWith.length > 0;
   const blocker = o.busyBlockerOf != null;
   const declined = o.myResponse === "declined";
-  const widthPct = 100 / seg.cols;
+  // Usable width is the column minus the "+n more" strip when this cluster overflows.
+  const usable = seg.reserve ? `(100% - ${seg.reserve}px)` : "100%";
+  const twoLines = seg.height >= 64;
   return (
     <div
       data-event
@@ -356,11 +508,12 @@ function EventBlock({
       onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), handlers.onOpen(o))}
       onMouseEnter={(e) => handlers.onHover(o, e.currentTarget)}
       onMouseLeave={handlers.onLeave}
+      title={o.title}
       onFocus={(e) => handlers.onHover(o, e.currentTarget)}
       onBlur={handlers.onLeave}
       aria-label={`${o.title}, ${formatRange(o.start, o.end, tz, false)}, ${cal?.fullName ?? ""}${conflict ? ", conflict" : ""}${!o.canWrite ? ", read-only" : ""}`}
       className={cn(
-        "absolute z-[2] box-border flex cursor-pointer flex-col gap-px overflow-hidden rounded-[10px] px-2 py-1 transition-opacity duration-200",
+        "absolute z-[2] box-border flex cursor-pointer flex-col gap-px overflow-hidden rounded-[10px] py-1 pr-1.5 pl-2 transition-opacity duration-200",
         dim && "opacity-35",
         selected && "ring-text ring-2",
         conflict && !selected && "outline-accent outline outline-[1.5px] -outline-offset-1",
@@ -370,8 +523,8 @@ function EventBlock({
       style={{
         top: seg.top + 1,
         height: seg.height - 3,
-        left: `calc(${seg.col * widthPct}% + 3px)`,
-        width: `calc(${widthPct}% - 6px)`,
+        left: `calc(${usable} * ${seg.slot / seg.slots} + 2px)`,
+        width: `calc(${usable} * ${1 / seg.slots} - 4px)`,
         background: blocker ? "transparent" : tint(color, declined ? 0.1 : 0.22),
         borderColor: blocker ? color : undefined,
         borderLeft: blocker ? undefined : `3px solid ${color}`,
@@ -379,19 +532,32 @@ function EventBlock({
     >
       <span className="flex min-w-0 items-center gap-1 text-[12px] leading-[1.3] font-medium">
         {!o.canWrite && <Lock />}
-        <span className="truncate">{o.title}</span>
+        <span className={cn("min-w-0 break-words", twoLines ? "line-clamp-2" : "truncate")}>{o.title}</span>
       </span>
       {seg.height > 34 && (
-        <span className="truncate font-mono text-[10px] text-[#C9C6BE]">
-          {formatRange(o.start, o.end, tz, false)} · {o.sources.length > 1 ? o.sources.map((s) => calMap.get(s.calendarId)?.providerLabel).join(" + ") : (cal?.displayName ?? "")}
-          {o.syncState === "pending" ? " · saving…" : o.syncState === "error" ? " · not saved" : ""}
+        <span className="truncate text-[10px] text-[#C9C6BE]">
+          <span className="num font-mono">{formatRange(o.start, o.end, tz, false)}</span>{" "}
+          {o.syncState === "pending"
+            ? "saving…"
+            : o.syncState === "error"
+              ? "not saved"
+              : o.sources.length > 1
+                ? o.sources.map((s) => calMap.get(s.calendarId)?.providerLabel).join(" + ")
+                : (cal?.displayName ?? "")}
         </span>
       )}
       {seg.height > 52 && (o.sources.length > 1 || conflict) && (
         <span className="flex flex-wrap items-center gap-1">
           {o.sources.length > 1 &&
-            o.sources.map((s) => <span key={s.calendarId} title={calMap.get(s.calendarId)?.fullName} className="h-2 w-2 rounded-[2px]" style={{ background: calMap.get(s.calendarId)?.color }} />)}
-          {conflict && <span className="text-accent font-mono text-[9px] tracking-wider uppercase">Conflict</span>}
+            o.sources.map((s) => (
+              <span
+                key={s.calendarId}
+                title={calMap.get(s.calendarId)?.fullName}
+                className="h-2 w-2 rounded-[2px]"
+                style={{ background: calMap.get(s.calendarId)?.color }}
+              />
+            ))}
+          {conflict && <span className="text-accent text-[10px]">Conflict</span>}
         </span>
       )}
     </div>
@@ -441,17 +607,38 @@ export function EventChip({
     >
       {!o.allDay && <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} />}
       {!o.canWrite && <Lock />}
-      {!compact && !o.allDay && <span className="text-muted shrink-0 font-mono text-[10px]">{hhmm(new Date(o.start), tz)}</span>}
-      <span className="truncate">{o.title}</span>
-      {o.sources.length > 1 && <span className="text-muted shrink-0 font-mono text-[9px]">×{o.sources.map((s) => calMap.get(s.calendarId)?.providerLabel[0]).join("")}</span>}
+      {!compact && !o.allDay && (
+        <span className="text-muted shrink-0 font-mono text-[10px]">{hhmm(new Date(o.start), tz)}</span>
+      )}
+      <span className="min-w-0 truncate" title={o.title}>
+        {o.title}
+      </span>
+      {o.sources.length > 1 && (
+        <span
+          className="text-muted shrink-0 text-[10px]"
+          title={`In ${o.sources.map((s) => calMap.get(s.calendarId)?.fullName).join(" and ")}`}
+        >
+          ×{o.sources.length}
+        </span>
+      )}
     </button>
   );
 }
 
 export function Lock({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 16 16" width="10" height="10" aria-label="Read-only" role="img" className={cn("shrink-0", className)}>
-      <path fill="currentColor" d="M4 7V5a4 4 0 1 1 8 0v2h.5A1.5 1.5 0 0 1 14 8.5v5A1.5 1.5 0 0 1 12.5 15h-9A1.5 1.5 0 0 1 2 13.5v-5A1.5 1.5 0 0 1 3.5 7H4Zm2 0h4V5a2 2 0 1 0-4 0v2Z" />
+    <svg
+      viewBox="0 0 16 16"
+      width="10"
+      height="10"
+      aria-label="Read-only"
+      role="img"
+      className={cn("shrink-0", className)}
+    >
+      <path
+        fill="currentColor"
+        d="M4 7V5a4 4 0 1 1 8 0v2h.5A1.5 1.5 0 0 1 14 8.5v5A1.5 1.5 0 0 1 12.5 15h-9A1.5 1.5 0 0 1 2 13.5v-5A1.5 1.5 0 0 1 3.5 7H4Zm2 0h4V5a2 2 0 1 0-4 0v2Z"
+      />
     </svg>
   );
 }
@@ -461,7 +648,9 @@ function layout(segs: Seg[]): Seg[] {
   segs.sort((a, b) => a.top - b.top || b.height - a.height);
   let cluster: Seg[] = [];
   let clusterEnd = -1;
+  let id = 0;
   const flush = () => {
+    id++;
     const colsEnd: number[] = [];
     for (const s of cluster) {
       let c = colsEnd.findIndex((end) => end <= s.top + 0.5);
@@ -469,7 +658,10 @@ function layout(segs: Seg[]): Seg[] {
       colsEnd[c] = s.top + s.height;
       s.col = c;
     }
-    for (const s of cluster) s.cols = colsEnd.length;
+    for (const s of cluster) {
+      s.cols = colsEnd.length;
+      s.cluster = id;
+    }
     cluster = [];
   };
   for (const s of segs) {
@@ -479,6 +671,40 @@ function layout(segs: Seg[]): Seg[] {
   }
   if (cluster.length) flush();
   return segs;
+}
+
+/**
+ * Fit overlapping events into the measured column width: as many side-by-side slots as keep
+ * MIN_EVENT_W each; events in columns beyond that go into a "+n more" strip (ux-rules 5.5).
+ */
+function fit(segs: Seg[], colW: number | null): { placed: Placed[]; more: More[] } {
+  const placed: Placed[] = [];
+  const more: More[] = [];
+  const clusters = new Map<number, Seg[]>();
+  for (const s of segs) clusters.set(s.cluster, [...(clusters.get(s.cluster) ?? []), s]);
+  for (const [id, list] of clusters) {
+    const cols = list[0].cols;
+    const fits = colW == null ? cols : Math.max(1, Math.floor(colW / MIN_EVENT_W));
+    if (cols <= fits) {
+      for (const s of list) placed.push({ ...s, slot: s.col, slots: cols, reserve: 0 });
+      continue;
+    }
+    const w = colW ?? 0;
+    const reserve = w - MORE_W >= MIN_EVENT_W ? MORE_W : MORE_W_COMPACT;
+    const slots = Math.max(1, Math.floor((w - reserve) / MIN_EVENT_W));
+    const hidden = list.filter((s) => s.col >= slots);
+    for (const s of list) if (s.col < slots) placed.push({ ...s, slot: s.col, slots, reserve });
+    const top = Math.min(...hidden.map((s) => s.top));
+    const bottom = Math.max(...hidden.map((s) => s.top + s.height));
+    more.push({
+      cluster: id,
+      top,
+      height: bottom - top,
+      width: reserve,
+      hidden: hidden.sort((a, b) => a.top - b.top).map((s) => s.occ),
+    });
+  }
+  return { placed, more };
 }
 
 function coversDay(o: Occurrence, d: { ymd: string; start: Date; end: Date }) {
