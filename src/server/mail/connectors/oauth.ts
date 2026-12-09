@@ -45,16 +45,19 @@ async function firstSetting(keys: string[]): Promise<string | null> {
   return null;
 }
 
-/** Client id/secret from settings (`mail.<provider>.*`, falling back to the shared calendar client). */
+/**
+ * Client id/secret from settings: the shared app registration of Settings › Connections
+ * (`<provider>.*`, VITA-153) first, the older mail-only keys (`mail.<provider>.*`) as fallback.
+ */
 export async function getOAuthClient(provider: OAuthProvider): Promise<OAuthClient | null> {
-  const clientId = await firstSetting([`mail.${provider}.clientId`, `${provider}.clientId`]);
+  const clientId = await firstSetting([`${provider}.clientId`, `mail.${provider}.clientId`]);
   if (!clientId) return null;
-  const clientSecret = await firstSetting([`mail.${provider}.clientSecret`, `${provider}.clientSecret`]);
+  const clientSecret = await firstSetting([`${provider}.clientSecret`, `mail.${provider}.clientSecret`]);
   if (provider === "google") {
     if (!clientSecret) return null;
     return { clientId, clientSecret, tenant: "" };
   }
-  const tenant = (await firstSetting(["mail.microsoft.tenant", "microsoft.tenant"])) ?? "common";
+  const tenant = (await firstSetting(["microsoft.tenant", "mail.microsoft.tenant"])) ?? "common";
   return { clientId, clientSecret, tenant };
 }
 

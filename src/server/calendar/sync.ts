@@ -1,5 +1,5 @@
 // Pull side of the engine: incremental sync per provider cursor, full resync when a cursor expires.
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { calendarAccounts, calendarEvents, calendarSyncState, calendars } from "@/db/schema";
 import { sha256 } from "@/lib/crypto";
@@ -150,7 +150,7 @@ export async function syncAccount(accountId: number, opts: { refreshList?: boole
   running.add(accountId);
   try {
     const acc = await getAccount(accountId);
-    if (!acc || acc.status === "pending") return { skipped: true };
+    if (!acc || acc.status === "pending" || acc.status === "disconnected") return { skipped: true };
     if (acc.sample) {
       await db.update(calendarAccounts).set({ lastSyncAt: new Date(), syncRequestedAt: null }).where(eq(calendarAccounts.id, acc.id));
       return { skipped: true };
@@ -158,12 +158,13 @@ export async function syncAccount(accountId: number, opts: { refreshList?: boole
     await db.update(calendarAccounts).set({ syncRequestedAt: null }).where(eq(calendarAccounts.id, acc.id));
     try {
       if (opts.refreshList) await refreshCalendarList(acc);
-      const conn = connectorFor(acc);
+      const conn = await connectorFor(acc);
       const cals = await db.select().from(calendars).where(and(eq(calendars.accountId, acc.id), eq(calendars.enabled, true)));
       let changed = 0;
       for (const cal of cals) changed += (await pullCalendar(conn, cal)).changed;
       if (acc.provider === "microsoft") await ensureSubscriptions(acc, conn, cals).catch(() => undefined);
-      await db.update(calendarAccounts).set({ status: "ok", lastError: null, lastSyncAt: new Date() }).where(eq(calendarAccounts.id, acc.id));
+      // A disconnect (VITA-153) can land while this sync runs: never flip it back.
+      await db.update(calendarAccounts).set({ status: "ok", lastError: null, lastSyncAt: new Date() }).where(and(eq(calendarAccounts.id, acc.id), ne(calendarAccounts.status, "disconnected")));
       if (changed) await reconcileBlockers().catch((e) => console.error("[calendar] blockers", e));
       return { changed };
     } catch (e) {
@@ -171,7 +172,7 @@ export async function syncAccount(accountId: number, opts: { refreshList?: boole
       await db
         .update(calendarAccounts)
         .set({ status: e instanceof ReconnectError ? "reconnect" : "error", lastError: msg })
-        .where(eq(calendarAccounts.id, acc.id));
+        .where(and(eq(calendarAccounts.id, acc.id), ne(calendarAccounts.status, "disconnected")));
       return { error: msg };
     }
   } finally {
@@ -183,7 +184,7 @@ export async function syncAccount(accountId: number, opts: { refreshList?: boole
 export async function runDueSyncs(now = new Date()) {
   const accs = await db.select().from(calendarAccounts);
   for (const a of accs) {
-    if (a.status === "pending" || a.sample) continue;
+    if (a.status === "pending" || a.status === "disconnected" || a.sample) continue;
     if (a.status === "reconnect" && !a.syncRequestedAt) continue;
     let every = PROVIDER_POLL_SECONDS[a.provider];
     // Microsoft with live webhooks: polling only as a slow safety net.

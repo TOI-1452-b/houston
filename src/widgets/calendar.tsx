@@ -1,11 +1,14 @@
 // Owned by milestone "8 · Calendar" (VITA-123; presentation VITA-141). Overview tile; the whole tile links to /calendar.
 // S: count + next · M: + free time and next card · L: design tile with the 08–20 day bar · XL: L + today's agenda.
 import { Chip, Tile } from "@/components/ui/primitives";
-import { TileTitle } from "@/components/ui/tile";
+import { Tile as PlainTile, TileTitle } from "@/components/ui/tile";
 import { ClampText } from "@/components/ui/text";
 import { calendarSummaryCached } from "@/server/overview";
 import { cn } from "@/lib/cn";
 import type { WidgetDef, WidgetProps } from "./types";
+import Link from "next/link";
+import { ContinueButton } from "@/components/connections/ContinueButton";
+import { setupStatus } from "@/server/connections";
 import type { DaySummary } from "@/server/calendar/events";
 import { formatDuration, formatRange, relativeIn } from "@/components/calendar/format";
 import { hhmm, minuteOfDay } from "@/server/calendar/time";
@@ -211,18 +214,30 @@ function DayBar({ s }: { s: DaySummary }) {
   );
 }
 
-function Empty({ text, cta }: { text: string; cta?: boolean }) {
+async function Empty({ text, cta }: { text: string; cta?: boolean }) {
+  if (!cta)
+    return (
+      <Tile href="/calendar" className="h-full">
+        <TileTitle>Calendar</TileTitle>
+        <div className="flex flex-1 flex-col items-start justify-center gap-3">
+          <span className="text-muted text-sm">{text}</span>
+        </div>
+      </Tile>
+    );
+  // VITA-153: one click per account; not a link tile, so the buttons are the only targets.
+  const setup = await setupStatus();
   return (
-    <Tile href={cta ? "/calendar?connect=1" : "/calendar"} className="h-full">
-      <TileTitle>Calendar</TileTitle>
+    <PlainTile className="h-full" title="Calendar">
       <div className="flex flex-1 flex-col items-start justify-center gap-3">
         <span className="text-muted text-sm">{text}</span>
-        {cta && (
-          <span className="bg-text text-ground rounded-full px-4 py-2 text-[13px] font-medium">
-            Connect your first calendar
-          </span>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <ContinueButton provider="google" ready={setup.google.configured} returnTo="/calendar" size="sm" />
+          <ContinueButton provider="microsoft" ready={setup.microsoft.configured} returnTo="/calendar" size="sm" />
+        </div>
+        <Link href="/calendar?connect=1" className="text-muted hover:text-text text-[12px] underline-offset-2 hover:underline">
+          iCloud or Proton
+        </Link>
       </div>
-    </Tile>
+    </PlainTile>
   );
 }

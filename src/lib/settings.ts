@@ -19,6 +19,9 @@ export const SECRET_SETTING_KEYS = new Set([
   "mail.google.clientSecret",
   "mail.microsoft.clientSecret",
   "mail.graph.clientState",
+  // Connections (VITA-153): the install's own Google / Microsoft app registration.
+  "google.clientSecret",
+  "microsoft.clientSecret",
 ]);
 
 export async function getSetting<T = unknown>(k: string, fallback?: T): Promise<T> {

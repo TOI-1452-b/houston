@@ -88,7 +88,7 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
     return { mode: "new", start: new Date(s).toISOString(), end: new Date(s + 3600000).toISOString() };
   });
   const [connect, setConnect] = useState<{
-    reconnect?: { accountId: number; provider: CalendarView["provider"]; label: string };
+    reconnect?: { accountId: number; provider: CalendarView["provider"]; label: string; accountName?: string | null };
   } | null>(data.openConnect ? {} : null);
   const [syncing, setSyncing] = useState<number | null>(null);
   const [find, setFind] = useState<{
@@ -363,7 +363,7 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
             });
           }}
           onReconnect={(c) =>
-            setConnect({ reconnect: { accountId: c.accountId, provider: c.provider, label: c.accountLabel } })
+            setConnect({ reconnect: { accountId: c.accountId, provider: c.provider, label: c.accountLabel, accountName: c.accountName } })
           }
           onDisconnect={(c) => {
             if (
@@ -659,7 +659,8 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
       <ConnectDialog
         open={!!connect}
         onClose={() => setConnect(null)}
-        redirectUris={data.redirectUris}
+        ready={data.connectReady}
+        active={data.activeModules}
         reconnect={connect?.reconnect}
       />
       {toast && (

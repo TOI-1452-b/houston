@@ -18,8 +18,10 @@ import { assistantJobs } from "./jobs/assistant";
 import { notesJobs } from "./jobs/notes";
 import { remindersJobs } from "./jobs/reminders";
 import { analyticsJobs } from "./jobs/analytics";
+import { connectionsJobs } from "./jobs/connections";
 
-const GROUPS: { module: ModuleId; jobs: Job[] }[] = [
+// `module` may list several: the group runs while any of them is active.
+const GROUPS: { module: ModuleId | ModuleId[]; jobs: Job[] }[] = [
   { module: "news", jobs: newsJobs },
   { module: "projects", jobs: projectsJobs },
   { module: "calendar", jobs: calendarJobs },
@@ -29,6 +31,7 @@ const GROUPS: { module: ModuleId; jobs: Job[] }[] = [
   { module: "notes", jobs: notesJobs },
   { module: "reminders", jobs: remindersJobs },
   { module: "analytics", jobs: analyticsJobs },
+  { module: ["calendar", "mail"], jobs: connectionsJobs },
 ];
 
 const HEALTH_FILE = join(tmpdir(), "houston-worker-heartbeat");
@@ -55,7 +58,7 @@ async function tick() {
   }
   const now = Date.now();
   for (const g of GROUPS) {
-    if (!active.has(g.module)) continue;
+    if (![g.module].flat().some((m) => active.has(m))) continue;
     for (const job of g.jobs) {
       if (running.has(job.name)) continue;
       if (now - (lastRun.get(job.name) ?? 0) < job.everySeconds * 1000) continue;

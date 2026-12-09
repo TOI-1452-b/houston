@@ -6,18 +6,29 @@ import { Avatar } from "@/components/mail/bits";
 import { since } from "@/components/mail/format";
 import { mailAccountsCached, mailStatsCached } from "@/server/overview";
 import type { WidgetDef, WidgetProps } from "./types";
+import Link from "next/link";
+import { ContinueButton } from "@/components/connections/ContinueButton";
+import { setupStatus } from "@/server/connections";
 
 async function MailTile({ size }: WidgetProps) {
   const accounts = await mailAccountsCached();
   if (!accounts.length) {
+    // VITA-153: one click per account; not a link tile, so the buttons are the only targets.
+    const setup = await setupStatus();
     return (
-      <Tile href="/mail/settings#mailboxes" className="h-full" title="Mail">
+      <Tile className="h-full" title="Mail">
         <EmptyState
           text="Connect your first mailbox."
           action={
-            <span className="bg-text text-ground w-fit rounded-full px-3.5 py-1.5 text-[13px] font-medium">
-              Connect mailbox
-            </span>
+            <div className="flex flex-col items-start gap-3">
+              <div className="flex flex-wrap gap-2">
+                <ContinueButton provider="google" ready={setup.google.configured} returnTo="/mail" size="sm" />
+                <ContinueButton provider="microsoft" ready={setup.microsoft.configured} returnTo="/mail" size="sm" />
+              </div>
+              <Link href="/mail/settings#mailboxes" className="text-muted hover:text-text text-[12px] underline-offset-2 hover:underline">
+                iCloud, Proton or other mailboxes
+              </Link>
+            </div>
           }
         />
       </Tile>

@@ -2,6 +2,7 @@
 export const SETTINGS_SECTIONS = [
   { id: "profile", name: "Profile", hint: "name, time zone, language" },
   { id: "email", name: "Email & API keys", hint: "SMTP, Anthropic" },
+  { id: "connections", name: "Connections", hint: "Google, Microsoft, iCloud, Proton accounts" },
   { id: "notifications", name: "Notifications", hint: "email, WhatsApp, Telegram" },
   { id: "voice", name: "Voice briefing", hint: "categories, voice" },
   { id: "mcp", name: "Claude & MCP", hint: "token, config" },

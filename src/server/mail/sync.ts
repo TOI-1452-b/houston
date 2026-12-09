@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { mailAccounts, mailMessages } from "@/db/schema/mail";
 import { connectorFor } from "./accounts";
@@ -92,7 +92,8 @@ export async function syncAccount(accountId: number, opts: { connector?: MailCon
       await db.update(mailAccounts).set({ syncState: state }).where(eq(mailAccounts.id, accountId));
       if (!res.more) break;
     }
-    await db.update(mailAccounts).set({ status: "ok", lastSyncAt: new Date(), lastError: null }).where(eq(mailAccounts.id, accountId));
+    // A disconnect (VITA-153) can pause the account while this sync runs: never flip it back.
+    await db.update(mailAccounts).set({ status: "ok", lastSyncAt: new Date(), lastError: null }).where(and(eq(mailAccounts.id, accountId), ne(mailAccounts.status, "paused")));
     return totals;
   } catch (e) {
     const msg = e instanceof MailConnectError ? `${e.message} — ${e.hint}` : e instanceof Error ? e.message : String(e);
@@ -100,7 +101,7 @@ export async function syncAccount(accountId: number, opts: { connector?: MailCon
     await db
       .update(mailAccounts)
       .set({ status: authProblem ? "needs_auth" : "error", lastError: msg.slice(0, 500) })
-      .where(eq(mailAccounts.id, accountId));
+      .where(and(eq(mailAccounts.id, accountId), ne(mailAccounts.status, "paused")));
     return { error: msg };
   } finally {
     if (!opts.connector) await connector.close?.().catch(() => {});

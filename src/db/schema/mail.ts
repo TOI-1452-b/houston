@@ -54,6 +54,8 @@ export const mailAccounts = pgTable("mail_accounts", {
   /** Connector cursor: Gmail historyId, Graph deltaLinks, IMAP uidValidity/uidNext/modseq per folder. */
   syncState: jsonb("sync_state").$type<Record<string, unknown>>().notNull().default({}),
   position: integer("position").notNull().default(0),
+  /** Google / Microsoft sign-in this account borrows its tokens from (VITA-153). Null = own credentials. */
+  connectionId: integer("connection_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

@@ -48,12 +48,13 @@ describe("getOAuthClient", () => {
     expect(await getOAuthClient("microsoft")).toBeNull();
   });
 
-  it("prefers mail.* keys and falls back to the shared client", async () => {
+  it("prefers the shared Settings › Connections client (VITA-153) and falls back to mail.* keys", async () => {
+    settings["mail.google.clientId"] = "mail-id";
+    settings["mail.google.clientSecret"] = "mail-secret";
+    expect(await getOAuthClient("google")).toMatchObject({ clientId: "mail-id", clientSecret: "mail-secret" });
     settings["google.clientId"] = "shared-id";
     settings["google.clientSecret"] = "shared-secret";
     expect(await getOAuthClient("google")).toMatchObject({ clientId: "shared-id", clientSecret: "shared-secret" });
-    settings["mail.google.clientId"] = "mail-id";
-    expect(await getOAuthClient("google")).toMatchObject({ clientId: "mail-id", clientSecret: "shared-secret" });
   });
 
   it("google needs a secret; microsoft defaults tenant to common", async () => {
