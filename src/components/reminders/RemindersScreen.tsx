@@ -1,38 +1,101 @@
-// Reminders page (VITA-136): quick add in the header, KPI row, grouped list on the left,
-// detail panel on the right (fixed header, own scroll area).
+// Reminders page (VITA-136, VITA-149): quick add in the title row, one summary line, at most one
+// channel banner above the list, grouped list on the left, detail panel on the right.
+import Link from "next/link";
 import { Shell } from "@/components/shell/Shell";
 import { CardRow, Page, PageTitle } from "@/components/ui/layout";
-import { Card, EmptyState, KpiCard } from "@/components/ui/primitives";
-import { getReminder, listReminders, reminderKpis } from "@/server/reminders/service";
-import { getChannelStatus, getPrefs } from "@/server/notify/prefs";
+import { Card, EmptyState } from "@/components/ui/primitives";
+import { getReminder, listReminders, reminderKpis, type ReminderView } from "@/server/reminders/service";
+import { getChannelStatus, getPrefs, type Channel, type ChannelStatus } from "@/server/notify/prefs";
 import { QuickAdd } from "./QuickAdd";
 import { ReminderList } from "./ReminderList";
-import { FILTERS, type Filter } from "./filters";
 import { ReminderDetail } from "./ReminderDetail";
 import { LiveRefresh } from "./LiveRefresh";
+import { CHANNEL_NAME } from "./ChannelIcon";
+import { UndoToast } from "./undo-delete";
 
-export async function RemindersScreen({ selectedId, filter, isNew }: { selectedId?: number; filter?: string; isNew?: boolean }) {
+const ORDER: Channel[] = ["whatsapp", "telegram", "mail"];
+
+function joinNames(names: string[]) {
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
+}
+
+/**
+ * One sentence for all reminders that use a channel which can't send (ux-rules 5.2). Null when
+ * every channel in use works.
+ */
+function channelBanner(
+  list: ReminderView[],
+  status: Record<Channel, ChannelStatus>,
+): { text: string; action: string } | null {
+  const used = new Set(list.filter((r) => r.group !== "done" && !r.paused).flatMap((r) => r.channels));
+  const broken = ORDER.filter((c) => used.has(c) && !status[c].ready);
+  if (!broken.length) return null;
+  const names = joinNames(broken.map((c) => CHANNEL_NAME[c]));
+  const plural = broken.length > 1;
+  const unconfigured = broken.every((c) => !status[c].configured);
+  const disabled = broken.every((c) => status[c].configured && !status[c].enabled);
+  const state = unconfigured
+    ? `${plural ? "aren't" : "isn't"} set up yet`
+    : disabled
+      ? `${plural ? "are" : "is"} turned off`
+      : `${plural ? "aren't" : "isn't"} ready`;
+  const mailFallback = !broken.includes("mail") && status.mail.ready;
+  const effect = mailFallback ? "so those reminders go out by email instead" : "so those reminders only appear here";
+  return { text: `${names} ${state}, ${effect}.`, action: disabled ? "Turn on" : "Set up" };
+}
+
+function summaryLine(k: { overdue: number; dueToday: number; scheduled: number; deliveryRate: number | null }) {
+  const counts =
+    k.overdue || k.dueToday
+      ? [k.overdue ? `${k.overdue} overdue` : null, k.dueToday ? `${k.dueToday} due today` : null]
+          .filter(Boolean)
+          .join(", ")
+      : "Nothing due today";
+  const first = `${counts}, ${k.scheduled} scheduled`;
+  return k.deliveryRate == null ? first : `${first} · ${k.deliveryRate}% delivered in the last 30 days`;
+}
+
+export async function RemindersScreen({ selectedId, isNew }: { selectedId?: number; isNew?: boolean }) {
   const now = new Date();
-  const [kpis, list, status, prefs] = await Promise.all([reminderKpis(now), listReminders({ status: "all" }, now), getChannelStatus(), getPrefs()]);
-  const f: Filter = (FILTERS as readonly string[]).includes(filter ?? "") ? (filter as Filter) : "All";
+  const [kpis, list, status, prefs] = await Promise.all([
+    reminderKpis(now),
+    listReminders({ status: "all" }, now),
+    getChannelStatus(),
+    getPrefs(),
+  ]);
   const sel = selectedId ?? list.find((r) => r.group !== "done")?.id ?? list[0]?.id ?? null;
   const detail = sel ? await getReminder(sel, now) : null;
-  const timeZones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : ["Europe/Berlin", "UTC"];
+  const timeZones =
+    typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : ["Europe/Berlin", "UTC"];
+  const banner = channelBanner(list, status);
+  // Where to go after deleting the selected reminder: the next open one.
+  const open = list.filter((r) => r.group !== "done");
+  const idx = open.findIndex((r) => r.id === sel);
+  const nextId = (idx >= 0 ? (open[idx + 1] ?? open[idx - 1]) : open[0])?.id;
+  const afterDeleteHref = nextId && nextId !== sel ? `/reminders/${nextId}` : "/reminders";
 
   return (
     <Shell crumbs={[{ label: "Reminders", href: "/reminders" }]}>
       <Page>
-        <PageTitle title="Reminders" actions={<QuickAdd autoFocus={isNew} />} />
+        <PageTitle title="Reminders" actions={<QuickAdd autoFocus={isNew} />} summary={summaryLine(kpis)} />
         <LiveRefresh />
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <KpiCard label="overdue" value={<span className={kpis.overdue ? "text-accent" : undefined}>{kpis.overdue}</span>} accent={kpis.overdue > 0} />
-          <KpiCard label="due today" value={kpis.dueToday} />
-          <KpiCard label="scheduled" value={kpis.scheduled} />
-          <KpiCard label="delivered · 30 days" value={<span className="text-ok">{kpis.deliveryRate == null ? "—" : `${kpis.deliveryRate}%`}</span>} />
-        </div>
+        {banner && (
+          <div
+            role="status"
+            className="border-border bg-card flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border px-5 py-3 text-sm"
+          >
+            <span className="text-text-soft min-w-0 flex-1 text-pretty">{banner.text}</span>
+            <Link
+              href="/settings#notifications"
+              className="text-text shrink-0 font-medium underline-offset-2 hover:underline"
+            >
+              {banner.action}
+            </Link>
+          </div>
+        )}
         <CardRow>
-          <Card aria-label="Reminders" className="min-w-[300px] flex-[1_1_460px] px-5 py-5">
-            <ReminderList items={list} selectedId={sel} filter={f} />
+          <Card aria-label="Reminders" className="min-w-0 flex-[1_1_460px] px-5 py-5">
+            <ReminderList items={list} selectedId={sel} />
           </Card>
           <Card aria-label="Reminder detail" className="min-w-0 flex-[1_1_560px] p-0">
             {detail ? (
@@ -42,13 +105,22 @@ export async function RemindersScreen({ selectedId, filter, isNew }: { selectedI
                 status={status}
                 quiet={{ start: prefs.quietStart, end: prefs.quietEnd }}
                 timeZones={timeZones}
+                afterDeleteHref={afterDeleteHref}
               />
             ) : (
-              <EmptyState className="px-7" text={selectedId ? "This reminder doesn't exist (any more)." : "No reminder selected. Add one with the quick-add field."} />
+              <EmptyState
+                className="px-7"
+                text={
+                  selectedId
+                    ? "This reminder doesn't exist any more."
+                    : "Nothing selected yet. Type a reminder into the field at the top."
+                }
+              />
             )}
           </Card>
         </CardRow>
       </Page>
+      <UndoToast />
     </Shell>
   );
 }

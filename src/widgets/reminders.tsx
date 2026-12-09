@@ -6,6 +6,7 @@ import { Chip } from "@/components/ui/primitives";
 import { TileTitle } from "@/components/ui/tile";
 import { ScrollArea } from "@/components/ui/layout";
 import { WidgetQuickAdd } from "@/components/reminders/WidgetQuickAdd";
+import { ChannelIcons } from "@/components/reminders/ChannelIcon";
 import { listReminders, reminderKpis, todayTimeline, type ReminderView } from "@/server/reminders/service";
 import { getTimeZone } from "@/server/notify/prefs";
 import { zonedParts } from "@/server/reminders/lib/time";
@@ -34,12 +35,13 @@ function Row({
       href={href}
       title={via(title, channels)}
       className={cn(
-        "hover:text-text grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2.5 text-[13px] no-underline",
+        "hover:text-text grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-2.5 text-[13px] no-underline",
         tone === "muted" && "text-muted",
       )}
     >
       <span className={cn("num shrink-0 text-[12px]", tone === "accent" ? "text-accent" : "text-muted")}>{time}</span>
       <span className="line-clamp-2 min-w-0 break-words">{title}</span>
+      <ChannelIcons channels={channels} size={12} className="text-faint self-center" />
     </Link>
   );
 }

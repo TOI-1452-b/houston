@@ -1,4 +1,5 @@
 "use client";
+import { Plus } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { quickAdd } from "@/app/(app)/reminders/actions";
@@ -24,7 +25,7 @@ export function WidgetQuickAdd() {
   return (
     <form onSubmit={submit} className="relative z-10 flex flex-col gap-1">
       <label className="border-line bg-ground flex items-center gap-2 rounded-full border py-1 pr-1 pl-3.5">
-        <span className="text-muted font-mono">+</span>
+        <Plus size={14} className="text-muted shrink-0" aria-hidden />
         <input
           aria-label="Quick add reminder"
           value={text}
@@ -43,7 +44,11 @@ export function WidgetQuickAdd() {
           Add
         </button>
       </label>
-      {msg && <span className="text-muted px-3 text-xs" role="status">{msg}</span>}
+      {msg && (
+        <span className="text-muted px-3 text-xs" role="status">
+          {msg}
+        </span>
+      )}
     </form>
   );
 }
