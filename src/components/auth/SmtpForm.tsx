@@ -2,10 +2,12 @@
 import { useState } from "react";
 import { useSectionSave } from "@/components/settings/save-context";
 import { Segmented, Toggle } from "@/components/ui/controls";
-import { Chip, Field, PillButton, fieldClass } from "@/components/ui/primitives";
+import { Chip, PillButton } from "@/components/ui/primitives";
+import { LoaderCircle } from "lucide-react";
 import type { ActionResult, SmtpInput } from "@/server/auth/keys";
 import type { SmtpProvider, SmtpPublic } from "@/server/auth/mail";
 import { Notice } from "./AuthFrame";
+import { AuthField, PasswordInput, TextInput } from "./fields";
 
 const PROVIDERS: { value: SmtpProvider; label: string }[] = [
   { value: "resend", label: "Resend" },
@@ -58,7 +60,12 @@ export function SmtpForm({
   async function test(): Promise<string | void> {
     setBusy(true);
     setResult(null);
-    const r = await onTest({ provider, host, port: Number(port), secure, user, password, from });
+    let r: ActionResult;
+    try {
+      r = await onTest({ provider, host, port: Number(port), secure, user, password, from });
+    } catch {
+      r = { ok: false, error: "Can't reach Command Center. Check your connection and try again." };
+    }
     setBusy(false);
     setResult(r);
     if (!r.ok) return r.error;
@@ -70,14 +77,14 @@ export function SmtpForm({
   useSectionSave(saveId ?? "", !!saveId && dirty, test);
 
   const secretLabel =
-    provider === "resend" ? "Resend API key" : provider === "gmail" ? "Google app password" : "Password";
+    provider === "resend" ? "Resend API key" : provider === "gmail" ? "Google app password" : "Password (optional)";
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <span className="lbl">Email delivery</span>
+        <span className="lbl">Provider</span>
         <Segmented
-          label="Email delivery"
+          label="Provider"
           options={PROVIDERS}
           value={provider}
           onChange={(v) => {
@@ -90,17 +97,27 @@ export function SmtpForm({
 
       {provider === "custom" && (
         <div className="flex flex-wrap gap-3.5">
-          <Field label="SMTP host" className="flex-[1_1_240px]">
-            <input
-              className={fieldClass}
+          <AuthField label="SMTP host" className="flex-[1_1_240px]">
+            <TextInput
+              name="smtp-host"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
               value={host}
               onChange={(e) => setHost(e.target.value)}
               placeholder="smtp.example.com"
             />
-          </Field>
-          <Field label="Port" className="flex-[0_1_110px]">
-            <input className={fieldClass} inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value)} />
-          </Field>
+          </AuthField>
+          <AuthField label="Port" className="flex-[0_1_110px]">
+            <TextInput
+              name="smtp-port"
+              className="num font-mono"
+              inputMode="numeric"
+              autoComplete="off"
+              value={port}
+              onChange={(e) => setPort(e.target.value.replace(/\D/g, ""))}
+            />
+          </AuthField>
           <Toggle
             className="flex-[1_1_200px] self-end pb-2.5"
             label="TLS from the start"
@@ -113,33 +130,42 @@ export function SmtpForm({
 
       <div className="flex flex-wrap gap-3.5">
         {provider !== "resend" && (
-          <Field label={provider === "gmail" ? "Gmail address" : "User"} className="flex-[1_1_240px]">
-            <input
-              className={fieldClass}
+          <AuthField
+            label={provider === "gmail" ? "Gmail address" : "User (optional)"}
+            className="flex-[1_1_240px]"
+            hint={provider === "custom" ? "Leave user and password empty for a relay without login." : undefined}
+          >
+            <TextInput
+              name="smtp-user"
               type={provider === "gmail" ? "email" : "text"}
               autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
               value={user}
               onChange={(e) => setUser(e.target.value)}
             />
-          </Field>
+          </AuthField>
         )}
-        <Field
+        <AuthField
           label={secretLabel}
           className="flex-[1_1_240px]"
           hint={
-            provider === "gmail" ? "Google account › Security › App passwords (needs 2-step verification)." : undefined
+            provider === "gmail"
+              ? "Google account › Security › App passwords (needs 2-step verification)."
+              : provider === "resend"
+                ? "Resend › API keys. Sending access is enough."
+                : undefined
           }
         >
-          <input
-            className={fieldClass}
-            type="password"
+          <PasswordInput
+            name="smtp-secret"
             autoComplete="new-password"
             value={password}
             placeholder={mask ?? (provider === "resend" ? "re_…" : "")}
             onChange={(e) => setPassword(e.target.value)}
           />
-        </Field>
-        <Field
+        </AuthField>
+        <AuthField
           label="Sender address"
           className="flex-[1_1_240px]"
           hint={
@@ -150,24 +176,41 @@ export function SmtpForm({
                 : undefined
           }
         >
-          <input
-            className={fieldClass}
+          <TextInput
+            name="smtp-from"
             type="email"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
             value={from}
             onChange={(e) => setFrom(e.target.value)}
             placeholder={provider === "gmail" ? user || "you@gmail.com" : "dashboard@your-domain.com"}
           />
-        </Field>
+        </AuthField>
       </div>
 
-      {result && !result.ok && <Notice tone="accent">{result.error}</Notice>}
-      {result?.ok && <Notice tone="ok">Test email sent{testTo ? ` to ${testTo}` : ""}. Settings saved.</Notice>}
+      {busy && (
+        <p className="text-muted m-0 flex items-center gap-2 text-[13px]" role="status">
+          <LoaderCircle size={14} aria-hidden className="animate-spin motion-reduce:animate-none" />
+          Sending a test email{testTo ? ` to ${testTo}` : ""}… This can take up to 15 seconds.
+        </p>
+      )}
+      {result && !result.ok && (
+        <Notice tone="error" title="The test email wasn't sent">
+          {result.error}
+        </Notice>
+      )}
+      {result?.ok && (
+        <Notice tone="ok" title="Test email sent">
+          {testTo ? `It's on its way to ${testTo}. ` : ""}Settings saved.
+        </Notice>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <Chip tone={connected || result?.ok ? "ok" : "muted"} dot>
-          {connected || result?.ok ? "Connected" : "Not tested"}
+          {connected || result?.ok ? "Working" : "Not tested yet"}
         </Chip>
-        <PillButton type="button" onClick={() => void test()} disabled={busy}>
+        <PillButton type="button" onClick={() => void test()} disabled={busy} aria-busy={busy || undefined}>
           {busy ? "Sending…" : submitLabel}
         </PillButton>
       </div>

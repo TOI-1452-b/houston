@@ -18,7 +18,10 @@ export type SmtpConfig = {
 /** What the browser may see: everything except the secret, which is masked to its last 4 characters. */
 export type SmtpPublic = Omit<SmtpConfig, "password"> & { passwordMask: string | null; verifiedAt: string | null };
 
-export const SMTP_PRESETS: Record<Exclude<SmtpProvider, "custom">, { host: string; port: number; secure: boolean; user?: string }> = {
+export const SMTP_PRESETS: Record<
+  Exclude<SmtpProvider, "custom">,
+  { host: string; port: number; secure: boolean; user?: string }
+> = {
   resend: { host: "smtp.resend.com", port: 465, secure: true, user: "resend" },
   gmail: { host: "smtp.gmail.com", port: 465, secure: true },
 };
@@ -74,7 +77,7 @@ export async function getSmtpPublic(): Promise<SmtpPublic | null> {
   return { ...rest, passwordMask: maskSecret(password), verifiedAt };
 }
 
-/** Saves the config. An empty password keeps the stored one (masked fields are write-only). */
+/** Saves the config. `password` undefined keeps the stored one (masked fields are write-only); "" clears it. */
 export async function saveSmtpConfig(c: Omit<SmtpConfig, "password"> & { password?: string }, verified: boolean) {
   await Promise.all([
     setSetting("smtp.provider", c.provider),
@@ -83,17 +86,24 @@ export async function saveSmtpConfig(c: Omit<SmtpConfig, "password"> & { passwor
     setSetting("smtp.secure", c.secure),
     setSetting("smtp.user", c.user),
     setSetting("smtp.from", c.from),
-    c.password ? setSetting("smtp.password", c.password) : Promise.resolve(),
+    c.password !== undefined ? setSetting("smtp.password", c.password) : Promise.resolve(),
   ]);
   await setSetting("smtp.verifiedAt", verified ? new Date().toISOString() : null);
 }
 
 export function validateSmtp(c: SmtpConfig): string | null {
-  if (!c.host) return "SMTP host is missing.";
-  if (!c.port || c.port < 1 || c.port > 65535) return "SMTP port is invalid.";
-  if (!c.password) return c.provider === "resend" ? "Resend API key is missing." : "Password is missing.";
-  if (c.provider !== "resend" && !c.user) return "User is missing.";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.from.replace(/^.*<(.+)>$/, "$1"))) return "Sender address is invalid.";
+  if (!c.host) return "Enter the SMTP host.";
+  if (!c.port || c.port < 1 || c.port > 65535) return "Enter a port between 1 and 65535.";
+  if (c.provider === "resend" && !c.password) return "Enter your Resend API key.";
+  if (c.provider === "gmail" && !c.user) return "Enter your Gmail address.";
+  if (c.provider === "gmail" && !c.password) return "Enter a Google app password.";
+  // Custom SMTP may be a relay without login (VITA-152): both empty is fine, one of them isn't.
+  if (c.provider === "custom" && !!c.user !== !!c.password)
+    return c.user
+      ? "Enter the password for this user, or leave both empty for a relay without login."
+      : "Enter the user for this password, or leave both empty for a relay without login.";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.from.replace(/^.*<(.+)>$/, "$1")))
+    return "Enter a valid sender address, like dashboard@your-domain.com.";
   return null;
 }
 
@@ -102,7 +112,7 @@ function transport(c: SmtpConfig) {
     host: c.host,
     port: c.port,
     secure: c.secure,
-    auth: { user: c.user, pass: c.password },
+    auth: c.user ? { user: c.user, pass: c.password } : undefined,
     connectionTimeout: 15_000,
     greetingTimeout: 15_000,
   });
@@ -122,6 +132,39 @@ export async function sendMail(mail: Mail) {
   await sendMailWith(c, mail);
 }
 
+/**
+ * Turns a Nodemailer error into a sentence that says what to check (VITA-152). The server's own
+ * text follows on a second line so nothing is hidden.
+ */
+export function explainSmtpError(e: unknown, c: Pick<SmtpConfig, "provider" | "host" | "port">): string {
+  const err = e as {
+    message?: string;
+    code?: string;
+    responseCode?: number;
+    errors?: { message?: string; code?: string }[];
+  };
+  const code = err.code ?? err.errors?.[0]?.code ?? "";
+  const raw = (err.message || err.errors?.[0]?.message || code || "connection failed").trim();
+  const where = `${c.host}:${c.port}`;
+  let what: string;
+  if (code === "EAUTH" || err.responseCode === 535)
+    what =
+      c.provider === "resend"
+        ? "Resend rejected the API key. Check that you copied the whole key."
+        : c.provider === "gmail"
+          ? "Gmail rejected the login. Use an app password, not your normal Google password."
+          : "The server rejected the login. Check user and password, or leave both empty for a relay.";
+  else if (code === "ENOTFOUND" || code === "EDNS") what = `The host ${c.host} wasn't found. Check the spelling.`;
+  else if (code === "ETIMEDOUT" || code === "ECONNREFUSED" || code === "ECONNECTION" || code === "ESOCKET")
+    what = `Couldn't connect to ${where}. Check host, port and the TLS setting (465 uses TLS from the start, 587 doesn't).`;
+  else if (code === "EENVELOPE" || (err.responseCode && err.responseCode >= 550))
+    what = "The server refused the sender or recipient. Use a sender address the server may send from.";
+  else if (code === "ETLS" || /ssl|tls|wrong version/i.test(raw))
+    what = 'The TLS handshake failed. Switch "TLS from the start" to match the port.';
+  else what = "Sending the test email failed.";
+  return `${what}\nServer said: ${raw}`;
+}
+
 /* ---------- Templates ---------- */
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
@@ -136,6 +179,12 @@ ${paragraphs.map((p) => `<p style="font-size:14px;line-height:1.6;color:#C9C6BE;
 ${cta ? `<p style="margin:20px 0"><a href="${esc(cta.url)}" style="display:inline-block;background:#EDEBE6;color:#0F0F0E;border-radius:999px;padding:10px 18px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;text-decoration:none;font-family:'JetBrains Mono',Menlo,monospace">${esc(cta.label)}</a></p>` : ""}
 ${code ? `<p style="font-size:13px;color:#9B9890;margin:16px 0 6px">Or enter this code:</p><p style="font-family:'JetBrains Mono',Menlo,monospace;font-size:28px;letter-spacing:.3em;margin:0">${esc(code)}</p>` : ""}
 </div></div></body></html>`;
-  const text = [title, "", ...paragraphs, ...(cta ? ["", `${cta.label}: ${cta.url}`] : []), ...(code ? ["", `Code: ${code}`] : [])].join("\n");
+  const text = [
+    title,
+    "",
+    ...paragraphs,
+    ...(cta ? ["", `${cta.label}: ${cta.url}`] : []),
+    ...(code ? ["", `Code: ${code}`] : []),
+  ].join("\n");
   return { html, text };
 }

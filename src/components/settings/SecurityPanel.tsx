@@ -63,14 +63,14 @@ export function SecurityPanel({
 
   async function signOut() {
     await authClient.signOut();
-    router.push("/login");
+    router.push("/login?signedout=1");
   }
 
   async function everywhere() {
     if (!confirm("Sign out on every device, including this one?")) return;
     const r = await signOutEverywhere();
     if (!r.ok) return setMsg({ tone: "accent", text: r.error });
-    router.push("/login");
+    router.push("/login?signedout=1");
   }
 
   return (

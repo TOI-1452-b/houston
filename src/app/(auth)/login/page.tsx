@@ -1,36 +1,51 @@
 import type { Metadata } from "next";
-import { AuthFrame, Notice } from "@/components/auth/AuthFrame";
+import { AuthFrame, AuthTitle, Notice } from "@/components/auth/AuthFrame";
+import { SetupWindowTime } from "@/components/auth/SetupWindowTime";
 import { safeNext } from "@/server/auth/rules";
 import { getSetupWindow, isSetupComplete, isSetupWindowOpen } from "@/server/auth/state";
 import { LoginForm } from "./LoginForm";
 
 export const metadata: Metadata = { title: "Sign in · Command Center" };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+const Cred = ({ children }: { children: React.ReactNode }) => (
+  <code className="text-text font-mono" translate="no">
+    {children}
+  </code>
+);
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
   const sp = await searchParams;
   const done = await isSetupComplete();
   const [open, window] = done ? [false, null] : await Promise.all([isSetupWindowOpen(), getSetupWindow()]);
-  const until = window?.end.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   const next = safeNext(sp.next, done ? "/" : "/setup");
 
   return (
     <AuthFrame>
-      <div className="flex flex-col gap-2">
-        <span className="lbl">{done ? "Welcome back" : "First start"}</span>
-        <h1 className="big text-[40px]">Sign in</h1>
-      </div>
-      {sp.reset === "1" && <Notice tone="ok">Password changed. Sign in with your new password.</Notice>}
-      {sp.verified === "1" && <Notice tone="ok">Email verified.</Notice>}
+      <AuthTitle
+        title={done ? "Sign in" : "Welcome to Command Center"}
+        summary={done ? undefined : "Sign in once with the setup login to create your own account."}
+      />
+      {sp.reset === "1" && (
+        <Notice tone="ok" title="Password changed">
+          Sign in with your new password. Other devices were signed out.
+        </Notice>
+      )}
+      {sp.verified === "1" && <Notice tone="ok" title="Email verified" />}
+      {sp.signedout === "1" && <Notice tone="ok" title="You're signed out" />}
       {!done &&
-        (open ? (
-          <Notice>
-            Setting up a new instance? Sign in with <b className="font-mono">admin</b> / <b className="font-mono">admin</b>. The
-            setup login is open until <b className="font-mono">{until}</b>.
+        (open && window ? (
+          <Notice title="First start">
+            Sign in with <Cred>admin</Cred> and password <Cred>admin</Cred>. This setup login works until{" "}
+            <SetupWindowTime iso={window.end.toISOString()} />.
           </Notice>
         ) : (
-          <Notice tone="accent">
-            The setup login is closed (30 minutes after start). Restart the container to open a new window. If you already
-            created and verified your account, sign in with it below.
+          <Notice title="The setup login has closed">
+            It works for 30 minutes after each start. Restart the container to open it again; your progress is kept.
+            Already verified your own account? Sign in with it below.
           </Notice>
         ))}
       <LoginForm next={next} setupDone={done} />

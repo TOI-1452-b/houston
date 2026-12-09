@@ -100,3 +100,4 @@ Rule set: [`docs/design/ux-rules.md`](../design/ux-rules.md). Tickets live in Li
 - VITA-149 — UX: Reminders – one warning instead of one per row, honest channel toggles
 - VITA-150 — UX: Assistant – collapse the 148-tool list, one control style for rules
 - VITA-151 — UX: Settings – save state, empty profile, field alignment
+- VITA-152 — UX: Login and setup wizard – step bar, calm first-start copy, every error and loading state
