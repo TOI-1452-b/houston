@@ -115,7 +115,7 @@ function AccountItem({ a }: { a: AccountRow }) {
             {a.isWork && <span className="bg-line ml-2 rounded-full px-2 py-px text-[11px] text-[#C9C6BE]">Work</span>}
           </span>
           <span className="text-muted truncate text-[12px]" title={`${a.label}, ${a.methodLabel}`}>
-            {a.methodLabel}
+            {a.methodLabel.replaceAll(" · ", ", ")}
             {a.lastSyncAt ? ` · synced ${since(a.lastSyncAt)} ago` : ""}
           </span>
         </span>
