@@ -51,7 +51,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <span className={t.tone === "error" ? "text-accent" : undefined}>{t.text}</span>
             {t.action && (
               <button
-                className="text-text cursor-pointer font-mono text-[11px] tracking-[0.1em] uppercase underline-offset-4 hover:underline"
+                className="text-text cursor-pointer text-[13px] font-medium underline underline-offset-4"
                 onClick={() => {
                   t.action!.onClick();
                   dismiss(t.id);

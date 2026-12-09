@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { STATUS_LABEL, TASK_STATUSES, dueInfo, type TaskStatus } from "@/server/projects/rules";
-import { PRIORITY_COLOR, PRIORITY_LABEL } from "./format";
+import { useFormatDate, useFormatTime } from "@/components/ui/date";
+import { PRIORITY_COLOR, PRIORITY_LABEL, dueChipText } from "./format";
 import type { BoardTask } from "./types";
 
 type Drag = {
@@ -43,7 +44,10 @@ export function Board({
   onOpen,
   onMove,
   onAdd,
+  yearAlways = false,
 }: {
+  /** Print the year on every date (the view spans more than the current year). */
+  yearAlways?: boolean;
   tasks: BoardTask[];
   visible: (t: BoardTask) => boolean;
   selectedId: number | null;
@@ -54,6 +58,7 @@ export function Board({
   onAdd: (status: TaskStatus, title: string) => Promise<boolean>;
 }) {
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [adding, setAdding] = useState<TaskStatus | null>(null);
   const [announce, setAnnounce] = useState("");
   const dragRef = useRef<Drag | null>(null);
   const pending = useRef<Pending | null>(null);
@@ -314,10 +319,21 @@ export function Board({
                 isOver ? "border-[#5E5D59] bg-[#1C1C1B]" : "border-transparent bg-[#121211]",
               )}
             >
-              <div className="flex items-center justify-between px-1 pt-0.5 pb-1">
-                <span className="lbl text-[#C9C6BE]">{STATUS_LABEL[s]}</span>
-                <span className="text-muted font-mono text-[11px]">{cards.filter((c) => !(ptr && c.id === ptr.id && ptr.status !== s)).length}</span>
+              <div className="flex min-h-8 items-center gap-2 pl-1">
+                <span className="text-[13px] font-medium text-[#C9C6BE]">{STATUS_LABEL[s]}</span>
+                <span className="text-muted num text-[12px]">{cards.filter((c) => !(ptr && c.id === ptr.id && ptr.status !== s)).length}</span>
+                <button
+                  type="button"
+                  onClick={() => setAdding(s)}
+                  aria-label={`Add task to ${STATUS_LABEL[s]}`}
+                  title={`Add task to ${STATUS_LABEL[s]}`}
+                  className="text-muted hover:text-text hover:bg-chip ml-auto flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[12px] transition-colors"
+                >
+                  <span aria-hidden className="text-[15px] leading-none">+</span>
+                  Add task
+                </button>
               </div>
+              {adding === s && <AddInline status={s} onAdd={onAdd} onClose={() => setAdding(null)} />}
               <ul role="list" aria-label={`${STATUS_LABEL[s]}, ${cards.length} tasks`} className="-mx-1 my-0 flex max-h-[560px] list-none flex-col gap-2 overflow-y-auto overscroll-contain p-1">
                 {cards.map((t) => {
                   const isDragged = drag?.id === t.id;
@@ -330,6 +346,7 @@ export function Board({
                         t={t}
                         tz={tz}
                         now={now}
+                        yearAlways={yearAlways}
                         selected={selectedId === t.id}
                         dragging={isDragged && !!ptr}
                         lifted={isDragged && !!kb}
@@ -349,7 +366,6 @@ export function Board({
                   </li>
                 )}
               </ul>
-              <AddInline status={s} onAdd={onAdd} />
             </div>
           );
         })}
@@ -360,7 +376,7 @@ export function Board({
           className="pointer-events-none fixed z-50"
           style={{ left: ptr.x - ptr.offX, top: ptr.y - ptr.offY, width: ptr.w }}
         >
-          <CardBody t={dragged} tz={tz} now={now} className="scale-[1.03] rotate-[1.5deg] border-[#5E5D59] shadow-[0_18px_40px_rgba(0,0,0,.55)]" />
+          <CardBody t={dragged} tz={tz} now={now} yearAlways={yearAlways} className="scale-[1.03] rotate-[1.5deg] border-[#5E5D59] shadow-[0_18px_40px_rgba(0,0,0,.55)]" />
         </div>
       )}
     </>
@@ -375,6 +391,7 @@ function Card({
   t,
   tz,
   now,
+  yearAlways,
   selected,
   dragging,
   lifted,
@@ -385,6 +402,7 @@ function Card({
   t: BoardTask;
   tz: string;
   now: Date;
+  yearAlways: boolean;
   selected: boolean;
   dragging: boolean;
   lifted: boolean;
@@ -413,6 +431,7 @@ function Card({
         t={t}
         tz={tz}
         now={now}
+        yearAlways={yearAlways}
         className={cn(
           selected ? "border-text" : "border-transparent",
           dragging && "opacity-45",
@@ -423,22 +442,35 @@ function Card({
   );
 }
 
-function CardBody({ t, tz, now, className }: { t: BoardTask; tz: string; now: Date; className?: string }) {
+function CardBody({
+  t,
+  tz,
+  now,
+  yearAlways,
+  className,
+}: {
+  t: BoardTask;
+  tz: string;
+  now: Date;
+  yearAlways: boolean;
+  className?: string;
+}) {
+  const fmt = useFormatDate();
+  const fmtTime = useFormatTime();
   const due = dueInfo(
     { dueAt: t.dueAt ? new Date(t.dueAt) : null, dueHasTime: t.dueHasTime, status: t.status, completedAt: t.completedAt ? new Date(t.completedAt) : null },
     now,
     tz,
   );
-  const done = t.status === "done";
+  const dueText = dueChipText(due, t, (d) => fmt(d, { year: yearAlways ? "always" : "auto" }), (d) => fmtTime(d));
   return (
     <div
       className={cn(
         "bg-inner flex w-full flex-col gap-2 rounded-[14px] border px-3.5 py-3 transition-[transform,border-color,opacity] duration-150 ease-out hover:-translate-y-px hover:border-[#34342F]",
-        done && "opacity-75",
         className,
       )}
     >
-      <span className={cn("text-[13px] leading-[1.4]", done ? "text-muted line-through" : "text-text")}>{t.title}</span>
+      <span className="text-text text-[13px] leading-[1.4] break-words">{t.title}</span>
       <span className="flex flex-wrap items-center gap-1.5">
         <span
           className="h-[7px] w-[7px] rounded-full"
@@ -446,10 +478,10 @@ function CardBody({ t, tz, now, className }: { t: BoardTask; tz: string; now: Da
           title={`Priority: ${PRIORITY_LABEL[t.priority]}`}
           aria-label={`Priority ${PRIORITY_LABEL[t.priority]}`}
         />
-        {due.kind !== "none" && (
+        {dueText && (
           <span
             className={cn(
-              "rounded-full px-[7px] py-px font-mono text-[10px]",
+              "num rounded-full px-[7px] py-px text-[11px]",
               due.kind === "overdue"
                 ? "text-accent bg-[rgba(229,96,63,.16)]"
                 : due.kind === "today"
@@ -457,37 +489,41 @@ function CardBody({ t, tz, now, className }: { t: BoardTask; tz: string; now: Da
                   : "text-muted bg-line",
             )}
           >
-            {due.label}
+            {dueText}
           </span>
         )}
         {t.milestoneName && (
-          <span className="bg-line text-muted max-w-[140px] truncate rounded-full px-[7px] py-px font-mono text-[10px]">{t.milestoneName}</span>
+          <span title={t.milestoneName} className="bg-line text-muted max-w-[140px] truncate rounded-full px-[7px] py-px text-[11px]">
+            {t.milestoneName}
+          </span>
         )}
         {t.checklistTotal > 0 && (
-          <span className="text-faint font-mono text-[10px]">
+          <span className="text-faint num text-[11px]" title={`Checklist: ${t.checklistDone} of ${t.checklistTotal} done`}>
             {t.checklistDone}/{t.checklistTotal}
           </span>
         )}
-        {t.createdBy === "claude_mcp" && <span className="text-faint ml-auto font-mono text-[10px]">✦ Claude</span>}
+        {t.createdBy === "claude_mcp" && (
+          <span className="text-faint ml-auto text-[11px]" title="Created by Claude">
+            ✦ Claude
+          </span>
+        )}
       </span>
     </div>
   );
 }
 
-function AddInline({ status, onAdd }: { status: TaskStatus; onAdd: (s: TaskStatus, title: string) => Promise<boolean> }) {
-  const [open, setOpen] = useState(false);
+function AddInline({
+  status,
+  onAdd,
+  onClose,
+}: {
+  status: TaskStatus;
+  onAdd: (s: TaskStatus, title: string) => Promise<boolean>;
+  onClose: () => void;
+}) {
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
-  if (!open)
-    return (
-      <button
-        onClick={() => setOpen(true)}
-        className="text-faint hover:text-text mt-auto cursor-pointer rounded-full px-1.5 py-2 text-left text-[13px] transition-colors"
-      >
-        + Add
-      </button>
-    );
   return (
     <input
       ref={ref}
@@ -495,14 +531,14 @@ function AddInline({ status, onAdd }: { status: TaskStatus; onAdd: (s: TaskStatu
       value={value}
       disabled={busy}
       aria-label={`New task in ${STATUS_LABEL[status]}`}
-      placeholder="Title, Enter saves"
+      placeholder="Task title, Enter saves"
       onChange={(e) => setValue(e.target.value)}
-      onBlur={() => !value.trim() && setOpen(false)}
+      onBlur={() => !value.trim() && onClose()}
       onKeyDown={async (e) => {
         if (e.key === "Escape") {
           e.stopPropagation();
           setValue("");
-          setOpen(false);
+          onClose();
         }
         if (e.key === "Enter" && value.trim()) {
           setBusy(true);
@@ -512,7 +548,7 @@ function AddInline({ status, onAdd }: { status: TaskStatus; onAdd: (s: TaskStatu
           requestAnimationFrame(() => ref.current?.focus());
         }
       }}
-      className="bg-ground border-line text-text mt-auto w-full rounded-xl border px-3 py-2 text-[13px] outline-none focus:border-[#34342F]"
+      className="bg-ground border-line text-text w-full rounded-xl border px-3 py-2 text-[13px] outline-none focus:border-[#34342F]"
     />
   );
 }

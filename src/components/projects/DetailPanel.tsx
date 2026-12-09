@@ -2,6 +2,7 @@
 import { useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
+import { useFormatDate } from "@/components/ui/date";
 import { MarkdownField } from "./Markdown";
 import {
   ACTOR_LABEL,
@@ -9,8 +10,6 @@ import {
   STATUS_LABEL,
   TASK_STATUSES,
   dayInTz,
-  fmtDay,
-  fmtInstant,
   timeInTz,
   type Actor,
   type Priority,
@@ -107,18 +106,22 @@ function useSaver() {
     });
 }
 
-function Stamps({ createdAt, createdBy, updatedAt, updatedBy, prefs }: { createdAt: string; createdBy: Actor; updatedAt: string; updatedBy: Actor; prefs: Prefs }) {
+function Stamps({ createdAt, createdBy, updatedAt, updatedBy }: { createdAt: string; createdBy: Actor; updatedAt: string; updatedBy: Actor; prefs?: Prefs }) {
+  const fmt = useFormatDate();
   return (
     <div className="flex flex-col gap-1 rounded-xl bg-[#1A1A19] px-3 py-2.5">
-      <span className="text-muted font-mono text-[11px]">
-        Created {fmtInstant(new Date(createdAt), prefs.tz, prefs.dateFormat)} · {ACTOR_LABEL[createdBy]}
+      <span className="text-muted text-[12px]">
+        Created <span className="num font-mono">{fmt(createdAt, { time: true })}</span> by {actorName(createdBy)}
       </span>
-      <span className="text-muted font-mono text-[11px]">
-        Updated {fmtInstant(new Date(updatedAt), prefs.tz, prefs.dateFormat)} · {ACTOR_LABEL[updatedBy]}
+      <span className="text-muted text-[12px]">
+        Updated <span className="num font-mono">{fmt(updatedAt, { time: true })}</span> by {actorName(updatedBy)}
       </span>
     </div>
   );
 }
+
+/** "you" / "Claude (MCP)" / "the system" for the stamps line. */
+const actorName = (a: Actor) => (a === "user" ? "you" : a === "claude_mcp" ? "Claude (MCP)" : ACTOR_LABEL[a].toLowerCase());
 
 const localDay = (iso: string | null, tz: string) => (iso ? dayInTz(new Date(iso), tz) : "");
 const localTime = (iso: string | null, tz: string) => (iso ? timeInTz(new Date(iso), tz) : "");
@@ -306,8 +309,8 @@ export function TaskPanel({
           <span className="text-faint text-[11px]">Sent through your notification settings.</span>
         </F>
         {task.startedAt && (
-          <span className="text-muted col-span-2 font-mono text-[11px]">
-            Started {fmtInstant(new Date(task.startedAt), tz, prefs.dateFormat)}
+          <span className="text-muted col-span-2 text-[12px]">
+            Started <DateLine value={task.startedAt} />
           </span>
         )}
       </div>
@@ -330,7 +333,7 @@ export function TaskPanel({
         <button onClick={del} className="bg-chip text-accent cursor-pointer rounded-full px-3.5 py-2 text-[13px] hover:bg-[#2A2A28]">
           Delete
         </button>
-        <span className="text-faint font-mono text-[10px]">also editable via MCP</span>
+        <span className="text-faint text-[12px]">Claude can edit this too</span>
       </div>
     </PanelShell>
   );
@@ -420,7 +423,7 @@ function Links({ task }: { task: TaskDetail }) {
         </span>
       ))}
       {task.reminder && (
-        <span className="rounded-[10px] bg-[#1E1E1C] px-2.5 py-[7px] text-[12px] text-[#C9C6BE]">Reminder · set</span>
+        <span className="rounded-[10px] bg-[#1E1E1C] px-2.5 py-[7px] text-[12px] text-[#C9C6BE]">Reminder set</span>
       )}
       <div className="flex gap-1.5">
         <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className={cn(fld, "w-[110px] py-1.5")} aria-label="Link type">
@@ -490,7 +493,7 @@ export function MilestonePanel({
           >
             {m.state === "late" && (
               <option value="late" disabled>
-                Late · {m.lateDays} d (computed)
+                Late by {m.lateDays} {m.lateDays === 1 ? "day" : "days"}
               </option>
             )}
             <option value="planned">{MILESTONE_STATE_LABEL.planned}</option>
@@ -565,14 +568,20 @@ export function MilestonePanel({
               className={cn("h-[13px] w-[13px] shrink-0 rounded-[4px] border", t.status === "done" ? "bg-text border-text" : "border-faint")}
             />
             {t.title}
-            <span className="text-faint ml-auto font-mono text-[10px] no-underline">{STATUS_LABEL[t.status]}</span>
+            <span className="text-faint ml-auto text-[12px] no-underline">{STATUS_LABEL[t.status]}</span>
           </button>
         ))}
       </div>
       <div className="mt-2 flex items-center justify-between">
         <DeleteMilestone id={m.id} name={m.name} onDone={onClose} />
-        <span className="text-faint font-mono text-[10px]">
-          {m.targetDate ? `target ${fmtDay(m.targetDate, prefs.dateFormat)}` : "also editable via MCP"}
+        <span className="text-faint text-[12px]">
+          {m.targetDate ? (
+            <>
+              Target <DateLine value={m.targetDate} />
+            </>
+          ) : (
+            "Claude can edit this too"
+          )}
         </span>
       </div>
     </PanelShell>
@@ -597,4 +606,9 @@ function DeleteMilestone({ id, name, onDone }: { id: number; name: string; onDon
       Delete
     </button>
   );
+}
+
+function DateLine({ value }: { value: string }) {
+  const fmt = useFormatDate();
+  return <span className="num font-mono">{fmt(value, { time: !/^\d{4}-\d{2}-\d{2}$/.test(value) })}</span>;
 }

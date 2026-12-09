@@ -1,5 +1,5 @@
 // Display helpers shared by the Projects pages, widget and panels (client-safe).
-import type { DateFormat, Priority, ProjectStatus } from "@/server/projects/rules";
+import { dayInTz, type DueInfo, type Priority, type ProjectStatus } from "@/server/projects/rules";
 
 export const PRIORITY_COLOR: Record<Priority, string> = { high: "#F08A6E", medium: "#E0B567", low: "#6E6D68" };
 export const PRIORITY_LABEL: Record<Priority, string> = { high: "High", medium: "Medium", low: "Low" };
@@ -8,13 +8,50 @@ export function statusTone(s: ProjectStatus): string {
   return s === "at_risk" ? "text-accent" : s === "building" || s === "daily" ? "text-ok" : "text-muted";
 }
 
-/** Day without year in the user's format: "08.12." / "12-08" / "12/08". */
-export function fmtShort(day: string | null | undefined, fmt: DateFormat): string {
-  if (!day) return "";
-  const [, m, d] = day.split("-");
-  if (fmt === "YYYY-MM-DD") return `${m}-${d}`;
-  if (fmt === "MM/DD/YYYY") return `${m}/${d}`;
-  return `${d}.${m}.`;
+/** Routines ("daily" projects) are listed apart and have no progress (VITA-145). */
+export const isRoutine = (s: ProjectStatus) => s === "daily";
+
+/**
+ * ux-rules 3.8: one view never mixes "19.12." with "09.01.2027". True when any of the dates shown
+ * together falls outside the current year: then the whole view prints the year.
+ */
+export function viewNeedsYear(dates: (string | Date | null | undefined)[], now: Date, tz: string): boolean {
+  const year = dayInTz(now, tz).slice(0, 4);
+  return dates.some((d) => {
+    if (!d) return false;
+    const day = typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : dayInTz(new Date(d), tz);
+    return day.slice(0, 4) !== year;
+  });
+}
+
+type DateFmt = (d: Date | string | null | undefined, opts?: { time?: boolean }) => string;
+
+/**
+ * Text of the due chip on a board card (VITA-145): dates through the shared formatter
+ * (Settings › Date format, year only outside the current year), words in sentence case.
+ */
+export function dueChipText(
+  due: DueInfo,
+  t: { dueAt: string | null; dueHasTime: boolean; completedAt: string | null },
+  fmt: DateFmt,
+  fmtTime: (d: string) => string,
+): string {
+  switch (due.kind) {
+    case "done":
+      return t.completedAt ? `Done ${fmt(t.completedAt)}` : "Done";
+    case "overdue": {
+      const h = due.hours ?? 0;
+      if (t.dueHasTime && h < 48) return `Overdue ${h} h`;
+      const d = Math.floor(h / 24);
+      return `Overdue ${d} ${d === 1 ? "day" : "days"}`;
+    }
+    case "today":
+      return t.dueHasTime && t.dueAt ? `Today ${fmtTime(t.dueAt)}` : "Today";
+    case "future":
+      return t.dueAt ? fmt(t.dueAt) : "";
+    default:
+      return "";
+  }
 }
 
 /** Minutes -> "6 h", "1 h 30 min", "45 min". */
