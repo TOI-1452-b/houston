@@ -121,7 +121,7 @@ export function UploadButton({ maxMb = MAX_MB }: { maxMb?: number }) {
               className={`border-line text-muted hover:text-text flex h-32 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-dashed text-sm transition-colors ${drag ? "bg-inner text-text" : ""}`}
             >
               <span>Drop a PDF here or click to choose</span>
-              <span className="font-mono text-[11px]">up to {maxMb} MB</span>
+              <span className="text-xs">Up to {maxMb} MB</span>
             </button>
             <div className="flex flex-col gap-1">
               <span className="lbl">Or add by URL (e.g. arXiv)</span>

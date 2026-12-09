@@ -2,23 +2,24 @@
 import Link from "next/link";
 import { Shell } from "@/components/shell/Shell";
 import { CardRow, Page, PageTitle, ScrollArea } from "@/components/ui/layout";
-import { Card, EmptyState, KpiCard, KpiRow } from "@/components/ui/primitives";
-import { Heatmap } from "@/components/ui/charts";
+import { Card, EmptyState } from "@/components/ui/primitives";
+import { getDatePrefs } from "@/lib/date-prefs";
 import { requireModule } from "@/server/guards";
-import { getBook, listBooks, listHighlights, readingStats, goalStatus } from "@/server/reading/books";
+import { getBook, listBooks, listHighlights, readingStats, goalStatus, type ReadingStats } from "@/server/reading/books";
 import { maxUploadBytes } from "@/server/reading/upload";
 import { berlinTime } from "@/server/reading/time";
 import { UploadButton } from "@/components/reading/UploadButton";
 import { ReaderSection } from "@/components/reading/ReaderSection";
 import { GoalCard } from "@/components/reading/GoalCard";
 import { HighlightList } from "@/components/reading/HighlightList";
+import { ReadingHeatmap } from "@/components/reading/ReadingHeatmap";
 import { LoadMoreList } from "@/components/ui/LoadMoreList";
 
 export default async function ReadingPage({ searchParams }: PageProps<"/reading">) {
   await requireModule("reading");
   const sp = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-  const [library, stats, maxBytes] = await Promise.all([listBooks(), readingStats(), maxUploadBytes()]);
+  const [library, stats, maxBytes, prefs] = await Promise.all([listBooks(), readingStats(), maxUploadBytes(), getDatePrefs()]);
 
   const wanted = Number(one(sp.book));
   const current = (wanted && (await getBook(wanted))) || stats.pinned || library[0] || null;
@@ -30,13 +31,11 @@ export default async function ReadingPage({ searchParams }: PageProps<"/reading"
   return (
     <Shell crumbs={[{ label: "Reading" }]}>
       <Page>
-        <PageTitle title="Reading" actions={<UploadButton maxMb={Math.round(maxBytes / 1024 / 1024)} />} />
-        <KpiRow>
-          <KpiCard label="Pinned book" value={stats.pinnedPercent === null ? "–" : `${stats.pinnedPercent}%`} />
-          <KpiCard label="Needed per day" value={stats.neededPerDay === null ? "–" : fmt(stats.neededPerDay)} unit={stats.neededPerDay === null ? undefined : "pages"} />
-          <KpiCard label="Streak" value={stats.streak} unit={stats.streak === 1 ? "day" : "days"} />
-          <KpiCard label={`Finished ${year}`} value={stats.finishedThisYear} />
-        </KpiRow>
+        <PageTitle
+          title="Reading"
+          summary={summary(stats)}
+          actions={<UploadButton maxMb={Math.round(maxBytes / 1024 / 1024)} />}
+        />
 
         <CardRow>
           {current ? (
@@ -59,17 +58,29 @@ export default async function ReadingPage({ searchParams }: PageProps<"/reading"
                 bookId={current.id}
                 goal={goal}
                 defaultDate={`${year}-12-31`}
+                finished={current.finished}
+                pinned={current.pinned}
+                next={stats.nextBook && stats.nextBook.id !== current.id ? stats.nextBook : null}
               />
             ) : (
-              <span className="lbl text-text">Reading goal</span>
+              <div className="flex flex-col gap-2">
+                <h2 className="lbl text-text m-0">Reading goal</h2>
+                <span className="text-muted text-[13px]">Upload a PDF to set a goal for it.</span>
+              </div>
             )}
-            <div className="flex flex-col gap-2">
-              <span className="lbl">Pages read, last 28 days</span>
-              <Heatmap values={stats.heatmap.map((d) => d.pages)} label="Pages read, last 28 days" />
-            </div>
+            <ReadingHeatmap days={stats.heatmap} prefs={prefs} />
 
-            <div className="flex flex-col">
-              <span className="lbl pb-3">Library</span>
+            <section aria-labelledby="library-h" className="flex flex-col">
+              <div className="flex items-baseline justify-between gap-3 pb-3">
+                <h2 id="library-h" className="lbl text-text m-0">
+                  Library
+                </h2>
+                {stats.finishedThisYear > 0 && (
+                  <span className="text-muted text-xs">
+                    <span className="num">{stats.finishedThisYear}</span> finished in {year}
+                  </span>
+                )}
+              </div>
               {library.length ? (
                 <ScrollArea maxHeight={240} label="Library">
                   <LoadMoreList
@@ -81,14 +92,19 @@ export default async function ReadingPage({ searchParams }: PageProps<"/reading"
                           <Link
                             href={`/reading?book=${b.id}`}
                             aria-current={active ? "true" : undefined}
-                            className="hover:bg-inner -mx-2 flex flex-col gap-1.5 rounded-xl px-2 py-3.5 no-underline transition-colors"
+                            title={b.title}
+                            className={`hover:bg-inner -mx-2 flex flex-col gap-1.5 rounded-xl px-2 py-3.5 no-underline transition-colors ${active ? "bg-inner" : ""}`}
                           >
-                            <span className="flex justify-between gap-3">
-                              <span className="flex min-w-0 items-center gap-2 text-sm" style={{ color }}>
-                                {b.pinned && <span className="bg-accent h-1.5 w-1.5 shrink-0 rounded-full" aria-label="Pinned" />}
-                                <span className={active ? "truncate underline decoration-[#6E6D68] underline-offset-4" : "truncate"}>{b.title}</span>
+                            <span className="flex items-baseline justify-between gap-3">
+                              <span className="flex min-w-0 items-baseline gap-2 text-sm" style={{ color }}>
+                                {b.pinned && (
+                                  <span className="bg-accent h-1.5 w-1.5 shrink-0 translate-y-[-2px] rounded-full" role="img" aria-label="Pinned" title="Pinned" />
+                                )}
+                                <span className="line-clamp-2 min-w-0">{b.title}</span>
                               </span>
-                              <span className="text-muted font-mono text-[11px]">{b.textStatus === "pending" ? "…" : `${b.percent}%`}</span>
+                              <span className="text-muted shrink-0 text-xs">
+                                {b.finished ? "Finished" : b.textStatus === "pending" ? "Processing…" : <span className="num">{b.percent}%</span>}
+                              </span>
                             </span>
                             <span className="bg-line block h-1.5 rounded-[3px]">
                               <span className="block h-1.5 rounded-[3px]" style={{ width: `${b.percent}%`, background: color }} />
@@ -102,13 +118,15 @@ export default async function ReadingPage({ searchParams }: PageProps<"/reading"
               ) : (
                 <EmptyState text="No books yet." className="py-2" />
               )}
-            </div>
+            </section>
 
             {current && (
-              <div className="flex flex-col">
-                <span className="lbl pb-3">Highlights</span>
+              <section aria-labelledby="highlights-h" className="flex flex-col">
+                <h2 id="highlights-h" className="lbl text-text m-0 pb-3">
+                  Highlights
+                </h2>
                 <HighlightList bookId={current.id} items={hl.map((h) => ({ id: h.id, page: h.page, text: h.text }))} />
-              </div>
+              </section>
             )}
           </Card>
         </CardRow>
@@ -117,6 +135,19 @@ export default async function ReadingPage({ searchParams }: PageProps<"/reading"
   );
 }
 
-function fmt(n: number) {
-  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+/**
+ * One line under the title instead of four stat cards (ux-rules 2.4). Uses the same numbers as the
+ * goal panel, the reader ("page x / y") and the overview tile, so they never disagree.
+ */
+function summary(s: ReadingStats) {
+  const b = s.pinned;
+  const streak = s.streak > 0 ? `${s.streak}-day streak` : null;
+  const book = !b
+    ? "Pin a book to see your progress"
+    : b.finished
+      ? `Pinned: ${b.title}, finished`
+      : b.pages
+        ? `Pinned: ${b.title}, page ${b.page} of ${b.pages} (${b.percent}%)`
+        : `Pinned: ${b.title}, page ${b.page}`;
+  return [book, streak].filter(Boolean).join(" · ");
 }

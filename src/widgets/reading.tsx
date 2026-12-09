@@ -28,14 +28,14 @@ async function ReadingTile({ size }: WidgetProps) {
     );
   }
   const goal = b.goal;
-  const finished = b.percent >= 100 || goal?.label === "finished";
+  const finished = b.finished || goal?.status === "finished";
   // One status, never "100%" next to "on track · 0 p/day".
   const badge = finished ? (
     <Chip tone="ok">Finished</Chip>
-  ) : !goal ? undefined : goal.delta < 0 ? (
+  ) : !goal ? undefined : goal.status === "behind" ? (
     <Chip tone="accent">{goal.label}</Chip>
   ) : (
-    <Chip tone="ok">{goal.delta > 0 ? goal.label : "On track"}</Chip>
+    <Chip tone="ok">{goal.status === "ahead" ? goal.label : "On track"}</Chip>
   );
   const pageLine = finished
     ? b.pages

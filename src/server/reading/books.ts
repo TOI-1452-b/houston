@@ -1,5 +1,5 @@
 // Reading service layer: UI, API routes and MCP tools all call these functions.
-import { and, asc, desc, eq, gte, ilike, isNotNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { books, highlights, readingGoals, readingPageViews, readingPositions, readingSessions } from "@/db/schema";
 import { bookKeys, storage } from "@/lib/storage";
@@ -231,6 +231,8 @@ export type GoalStatus = {
   /** Positive = ahead, negative = behind (pages). */
   delta: number;
   label: string;
+  /** One status for every view (page, overview tile, MCP): never "on track" for a finished book. */
+  status: "ahead" | "on track" | "behind" | "finished";
 };
 
 export async function goalStatus(id: number): Promise<GoalStatus | null> {
@@ -238,7 +240,7 @@ export async function goalStatus(id: number): Promise<GoalStatus | null> {
   const [g] = await db.select().from(readingGoals).where(eq(readingGoals.bookId, id));
   const b = await getBook(id);
   if (!g || !b) return null;
-  return computeGoal(g, b.page, b.pages ?? 0, berlinDate());
+  return computeGoal(g, b.page, b.pages ?? 0, berlinDate(), b.finished);
 }
 
 export function computeGoal(
@@ -246,11 +248,13 @@ export function computeGoal(
   page: number,
   pages: number,
   today: string,
+  finished = false,
 ): GoalStatus {
   const started = g.startedOn ?? today;
   const startPage = g.startedOn ? (g.startPage ?? 1) : page;
   const elapsed = Math.max(0, daysBetween(started, today));
-  const remaining = Math.max(0, pages - page);
+  // A book marked finished needs nothing more, even if the reader was reopened at page 1.
+  const remaining = finished ? 0 : Math.max(0, pages - page);
   let needed: number;
   let expected: number;
   let mode: GoalStatus["mode"];
@@ -266,15 +270,19 @@ export function computeGoal(
     needed = remaining === 0 ? 0 : per / (mode === "week" ? 7 : 30);
     expected = startPage + needed * elapsed;
   }
-  const delta = Math.round(page - Math.min(pages || Infinity, expected));
-  const label = remaining === 0 ? "finished" : delta > 0 ? `+${delta} pages ahead` : delta < 0 ? `${-delta} pages behind` : "on track";
+  const done = finished || (pages > 0 && remaining === 0);
+  const delta = done ? 0 : Math.round(page - Math.min(pages || Infinity, expected));
+  const status: GoalStatus["status"] = done ? "finished" : delta > 0 ? "ahead" : delta < 0 ? "behind" : "on track";
+  const label = done ? "finished" : delta > 0 ? `+${delta} pages ahead` : delta < 0 ? `${-delta} pages behind` : "on track";
   return {
     mode,
     finishBy: g.finishBy,
     pagesPerPeriod: g.pagesPerPeriod,
-    neededPerDay: Math.round(needed * 10) / 10,
+    // Never "0 pages a day" while pages are left: round up to the smallest step instead.
+    neededPerDay: done ? 0 : needed > 0 ? Math.max(0.1, Math.round(needed * 10) / 10) : 0,
     delta,
     label,
+    status,
   };
 }
 
@@ -328,6 +336,8 @@ export async function finishedThisYear(): Promise<number> {
 export type ReadingStats = {
   pinned: (BookView & { goal: GoalStatus | null }) | null;
   pinnedPercent: number | null;
+  /** The book to suggest when the pinned one is finished (or nothing is pinned): first unfinished one in library order. */
+  nextBook: { id: number; title: string } | null;
   neededPerDay: number | null;
   streak: number;
   finishedThisYear: number;
@@ -338,11 +348,21 @@ export type ReadingStats = {
 
 export async function readingStats(): Promise<ReadingStats> {
   await syncTz();
-  const [pinned, s, f, heat] = await Promise.all([getPinned(), streak(), finishedThisYear(), pagesPerDay(28)]);
+  const [pinned, s, f, heat, next] = await Promise.all([
+    getPinned(),
+    streak(),
+    finishedThisYear(),
+    pagesPerDay(28),
+    withPos()
+      .where(and(eq(books.pinned, false), isNull(books.finishedAt)))
+      .orderBy(desc(sql`coalesce(${readingPositions.updatedAt}, ${books.createdAt})`))
+      .limit(1),
+  ]);
   const goal = pinned ? await goalStatus(pinned.id) : null;
   return {
     pinned: pinned ? { ...pinned, goal } : null,
     pinnedPercent: pinned?.percent ?? null,
+    nextBook: next[0] ? { id: next[0].b.id, title: next[0].b.title } : null,
     neededPerDay: goal?.neededPerDay ?? null,
     streak: s,
     finishedThisYear: f,
