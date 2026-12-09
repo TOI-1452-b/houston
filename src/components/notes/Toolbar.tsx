@@ -25,6 +25,7 @@ import {
   Workflow,
   AtSign,
   ArrowDownNarrowWide,
+  MoreHorizontal,
 } from "lucide-react";
 import { HIGHLIGHT_COLORS, kindFromGroup, searchItems } from "./extensions";
 import { cn } from "@/lib/cn";
@@ -37,7 +38,21 @@ const STYLES = [
   { id: "mono", label: "Monostyled", cls: "font-mono text-[13px]" },
 ] as const;
 
-function Popover({ open, onClose, children, className }: { open: boolean; onClose: () => void; children: React.ReactNode; className?: string }) {
+function Popover({
+  open,
+  onClose,
+  children,
+  className,
+  role,
+  label,
+}: {
+  open: boolean;
+  onClose: () => void;
+  children: React.ReactNode;
+  className?: string;
+  role?: string;
+  label?: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -54,11 +69,35 @@ function Popover({ open, onClose, children, className }: { open: boolean; onClos
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div ref={ref} className={cn("notes-menu absolute! top-full left-0 mt-1", className)}>
+    <div
+      ref={ref}
+      role={role}
+      aria-label={label}
+      className={cn("notes-menu absolute! top-full left-0 mt-1", className)}
+      onKeyDown={(e) => {
+        // Arrow keys move between the entries of an open menu.
+        if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+        const items = [...(ref.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
+        if (!items.length) return;
+        e.preventDefault();
+        const i = items.indexOf(document.activeElement as HTMLButtonElement);
+        items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+      }}
+    >
       {children}
     </div>
   );
 }
+
+export type MenuAction = {
+  key: string;
+  label: string;
+  icon?: React.ReactNode;
+  onSelect: () => void;
+  pressed?: boolean;
+  disabled?: boolean;
+  danger?: boolean;
+};
 
 function Btn({
   label,
@@ -91,7 +130,43 @@ function Btn({
 
 const Sep = () => <span className="bg-line mx-1 h-4 w-px shrink-0" aria-hidden="true" />;
 
-export function Toolbar({ editor, onPickFile, compact }: { editor: Editor; onPickFile: () => void; compact?: boolean }) {
+/* Widths used to decide what fits in one row (see .tb in notes.css: 30 px buttons, 2 px gap). */
+const BTN_W = 32;
+const SEP_W = 11;
+
+type Item = {
+  key: string;
+  label: string;
+  icon: React.ReactNode;
+  group: "Text" | "Lists" | "Insert" | "History";
+  /** Lower stays in the row longer when space runs out. */
+  prio: number;
+  run: () => void;
+  active?: boolean;
+  disabled?: boolean;
+  /** Has its own popover (highlight colours, link search): only shown in the row. */
+  popover?: "highlight" | "link";
+};
+
+/**
+ * Formatting toolbar: always one row (ux-rules 4.6). Whatever doesn't fit moves into the
+ * `⋯` menu, together with the note actions passed in `menuActions`.
+ */
+export function Toolbar({
+  editor,
+  onPickFile,
+  compact,
+  menuActions = [],
+  trailing,
+}: {
+  editor: Editor;
+  onPickFile: () => void;
+  compact?: boolean;
+  /** Note actions (lock, history, export, delete) listed at the end of the ⋯ menu. */
+  menuActions?: MenuAction[];
+  /** Buttons that always stay visible at the right end (e.g. Pin). */
+  trailing?: React.ReactNode;
+}) {
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -120,10 +195,29 @@ export function Toolbar({ editor, onPickFile, compact }: { editor: Editor; onPic
       inList: e.isActive("listItem") || e.isActive("taskItem"),
     }),
   });
-  const [menu, setMenu] = useState<null | "style" | "highlight" | "link">(null);
+  const [menu, setMenu] = useState<null | "style" | "highlight" | "link" | "more">(null);
   const close = () => setMenu(null);
   const c = () => editor.chain().focus();
   const itemType = editor.isActive("taskItem") ? "taskItem" : "listItem";
+  const rowRef = useRef<HTMLDivElement>(null);
+  const fixedRef = useRef<HTMLDivElement>(null);
+  const styleRef = useRef<HTMLSpanElement>(null);
+  const [room, setRoom] = useState(Infinity);
+
+  // Measure the free width for the icon buttons whenever the editor card resizes.
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const measure = () => {
+      const fixed = (fixedRef.current?.offsetWidth ?? 0) + (styleRef.current?.offsetWidth ?? 0);
+      setRoom(row.clientWidth - fixed - 24 /* row padding */ - 4 /* gaps */);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(row);
+    if (fixedRef.current) ro.observe(fixedRef.current);
+    return () => ro.disconnect();
+  }, []);
 
   const setStyle = (id: string) => {
     if (id === "title") c().setHeading({ level: 1 }).run();
@@ -134,54 +228,57 @@ export function Toolbar({ editor, onPickFile, compact }: { editor: Editor; onPic
     close();
   };
 
-  return (
-    <div className="note-toolbar flex flex-col">
-      <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-0.5 px-3 py-2">
-        <span className="relative">
-          <button
-            type="button"
-            className="tb gap-1 px-2!"
-            aria-haspopup="menu"
-            aria-expanded={menu === "style"}
-            title="Text style"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setMenu(menu === "style" ? null : "style")}
-          >
-            <span className="text-[13px]">{STYLES.find((x) => x.id === s.style)?.label ?? "Body"}</span>
-            <ChevronDown size={12} />
-          </button>
-          <Popover open={menu === "style"} onClose={close} className="min-w-[200px]">
-            {STYLES.map((st) => (
-              <button
-                key={st.id}
-                type="button"
-                role="option"
-                className="notes-menu-item"
-                aria-selected={s.style === st.id}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => setStyle(st.id)}
-              >
-                <span className={st.cls}>{st.label}</span>
-              </button>
-            ))}
-          </Popover>
-        </span>
-        <Sep />
-        <Btn label="Bold (Cmd+B)" active={s.bold} onClick={() => c().toggleBold().run()}>
-          <Bold size={15} />
-        </Btn>
-        <Btn label="Italic (Cmd+I)" active={s.italic} onClick={() => c().toggleItalic().run()}>
-          <Italic size={15} />
-        </Btn>
-        <Btn label="Underline (Cmd+U)" active={s.underline} onClick={() => c().toggleUnderline().run()}>
-          <Underline size={15} />
-        </Btn>
-        <Btn label="Strikethrough" active={s.strike} onClick={() => c().toggleStrike().run()}>
-          <Strikethrough size={15} />
-        </Btn>
-        <span className="relative">
-          <Btn label="Highlight" active={s.highlight} onClick={() => setMenu(menu === "highlight" ? null : "highlight")}>
-            <Highlighter size={15} />
+  const all: Item[] = [
+    { key: "bold", label: "Bold (Cmd+B)", icon: <Bold size={15} />, group: "Text", prio: 1, active: s.bold, run: () => c().toggleBold().run() },
+    { key: "italic", label: "Italic (Cmd+I)", icon: <Italic size={15} />, group: "Text", prio: 1, active: s.italic, run: () => c().toggleItalic().run() },
+    { key: "underline", label: "Underline (Cmd+U)", icon: <Underline size={15} />, group: "Text", prio: 3, active: s.underline, run: () => c().toggleUnderline().run() },
+    { key: "strike", label: "Strikethrough", icon: <Strikethrough size={15} />, group: "Text", prio: 3, active: s.strike, run: () => c().toggleStrike().run() },
+    { key: "highlight", label: "Highlight", icon: <Highlighter size={15} />, group: "Text", prio: 2, active: s.highlight, popover: "highlight", run: () => c().setHighlight({ color: HIGHLIGHT_COLORS[0].name }).run() },
+    { key: "link", label: "Link to web, task, mail, event or book", icon: <Link2 size={15} />, group: "Text", prio: 2, active: s.link, popover: "link", run: () => c().insertContent(" @").run() },
+    { key: "task", label: "Checklist", icon: <ListChecks size={16} />, group: "Lists", prio: 1, active: s.task, run: () => c().toggleTaskList().run() },
+    { key: "bullet", label: "Bulleted list", icon: <List size={16} />, group: "Lists", prio: 1, active: s.bullet, run: () => c().toggleBulletList().run() },
+    { key: "dashed", label: "Dashed list", icon: <Minus size={16} />, group: "Lists", prio: 4, active: s.dashed, run: () => c().toggleDashedList().run() },
+    { key: "ordered", label: "Numbered list", icon: <ListOrdered size={16} />, group: "Lists", prio: 2, active: s.ordered, run: () => c().toggleOrderedList().run() },
+    { key: "indent", label: "Indent (Tab)", icon: <IndentIncrease size={15} />, group: "Lists", prio: 5, disabled: !s.inList, run: () => c().sinkListItem(itemType).run() },
+    { key: "outdent", label: "Outdent (Shift+Tab)", icon: <IndentDecrease size={15} />, group: "Lists", prio: 5, disabled: !s.inList, run: () => c().liftListItem(itemType).run() },
+    { key: "checked", label: "Move checked items to the bottom", icon: <ArrowDownNarrowWide size={15} />, group: "Lists", prio: 6, run: () => c().moveCheckedToBottom().run() },
+    { key: "table", label: "Table", icon: <Table2 size={15} />, group: "Insert", prio: 2, active: s.table, run: () => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+    { key: "diagram", label: "Diagram", icon: <Workflow size={15} />, group: "Insert", prio: 3, run: () => c().insertDiagram().run() },
+    { key: "sketch", label: "Sketch", icon: <PenLine size={15} />, group: "Insert", prio: 3, run: () => c().insertSketch().run() },
+    { key: "file", label: "Image or file", icon: <ImagePlus size={15} />, group: "Insert", prio: 2, run: onPickFile },
+    { key: "code", label: "Monostyled", icon: <Code size={15} />, group: "Insert", prio: 6, active: s.style === "mono", run: () => c().toggleCodeBlock().run() },
+    { key: "mention", label: "Link to task, project, mail, event or book (@)", icon: <AtSign size={15} />, group: "Insert", prio: 6, run: () => c().insertContent(" @").run() },
+    { key: "tag", label: "Tag (#)", icon: <Hash size={15} />, group: "Insert", prio: 6, run: () => c().insertContent(" #").run() },
+    { key: "undo", label: "Undo (Cmd+Z)", icon: <Undo2 size={15} />, group: "History", prio: 1, disabled: !s.canUndo, run: () => c().undo().run() },
+    { key: "redo", label: "Redo (Cmd+Shift+Z)", icon: <Redo2 size={15} />, group: "History", prio: 1, disabled: !s.canRedo, run: () => c().redo().run() },
+  ];
+  // The compact editor (overview widget) keeps the row short on purpose.
+  const items = compact ? all.filter((i) => i.prio <= 3) : all;
+
+  // Drop the lowest-priority buttons until the row fits; the ⋯ button needs room once anything is hidden.
+  const shown = new Set(items.map((i) => i.key));
+  const widthOf = (keys: Set<string>) => {
+    const vis = items.filter((i) => keys.has(i.key));
+    const groups = new Set(vis.map((i) => i.group)).size;
+    return vis.length * BTN_W + groups * SEP_W;
+  };
+  if (Number.isFinite(room)) {
+    // `room` already excludes the right-hand part (Pin, ⋯), which is measured as rendered.
+    const order = [...items].sort((a, b) => b.prio - a.prio);
+    for (const it of order) {
+      if (widthOf(shown) <= room) break;
+      shown.delete(it.key);
+    }
+  }
+  const hidden = items.filter((i) => !shown.has(i.key));
+  const showMore = hidden.length > 0 || menuActions.length > 0;
+
+  const renderItem = (it: Item) => {
+    if (it.popover === "highlight")
+      return (
+        <span key={it.key} className="relative">
+          <Btn label={it.label} active={it.active} onClick={() => setMenu(menu === "highlight" ? null : "highlight")}>
+            {it.icon}
           </Btn>
           <Popover open={menu === "highlight"} onClose={close} className="flex min-w-0! items-center gap-1.5 p-2!">
             {HIGHLIGHT_COLORS.map((h) => (
@@ -212,75 +309,137 @@ export function Toolbar({ editor, onPickFile, compact }: { editor: Editor; onPic
             </button>
           </Popover>
         </span>
-        <span className="relative">
-          <Btn label="Link to web, task, mail, event or book" active={s.link} onClick={() => setMenu(menu === "link" ? null : "link")}>
-            <Link2 size={15} />
+      );
+    if (it.popover === "link")
+      return (
+        <span key={it.key} className="relative">
+          <Btn label={it.label} active={it.active} onClick={() => setMenu(menu === "link" ? null : "link")}>
+            {it.icon}
           </Btn>
           {menu === "link" && <LinkMenu editor={editor} onClose={close} />}
         </span>
-        <Sep />
-        <Btn label="Checklist" active={s.task} onClick={() => c().toggleTaskList().run()}>
-          <ListChecks size={16} />
-        </Btn>
-        <Btn label="Bulleted list" active={s.bullet} onClick={() => c().toggleBulletList().run()}>
-          <List size={16} />
-        </Btn>
-        <Btn label="Dashed list" active={s.dashed} onClick={() => c().toggleDashedList().run()}>
-          <Minus size={16} />
-        </Btn>
-        <Btn label="Numbered list" active={s.ordered} onClick={() => c().toggleOrderedList().run()}>
-          <ListOrdered size={16} />
-        </Btn>
-        {!compact && (
-          <>
-            <Btn label="Indent (Tab)" disabled={!s.inList} onClick={() => c().sinkListItem(itemType).run()}>
-              <IndentIncrease size={15} />
-            </Btn>
-            <Btn label="Outdent (Shift+Tab)" disabled={!s.inList} onClick={() => c().liftListItem(itemType).run()}>
-              <IndentDecrease size={15} />
-            </Btn>
-            <Btn label="Move checked items to the bottom" onClick={() => c().moveCheckedToBottom().run()}>
-              <ArrowDownNarrowWide size={15} />
-            </Btn>
-          </>
-        )}
-        <Sep />
-        <Btn label="Table" active={s.table} onClick={() => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>
-          <Table2 size={15} />
-        </Btn>
-        <Btn label="Diagram" onClick={() => c().insertDiagram().run()}>
-          <Workflow size={15} />
-        </Btn>
-        <Btn label="Sketch" onClick={() => c().insertSketch().run()}>
-          <PenLine size={15} />
-        </Btn>
-        <Btn label="Image or file" onClick={onPickFile}>
-          <ImagePlus size={15} />
-        </Btn>
-        {!compact && (
-          <>
-            <Btn label="Monostyled" active={s.style === "mono"} onClick={() => c().toggleCodeBlock().run()}>
-              <Code size={15} />
-            </Btn>
-            <Btn label="Link to task, project, mail, event or book (@)" onClick={() => c().insertContent(" @").run()}>
-              <AtSign size={15} />
-            </Btn>
-            <Btn label="Tag (#)" onClick={() => c().insertContent(" #").run()}>
-              <Hash size={15} />
-            </Btn>
-          </>
-        )}
-        <Sep />
-        <Btn label="Undo (Cmd+Z)" disabled={!s.canUndo} onClick={() => c().undo().run()}>
-          <Undo2 size={15} />
-        </Btn>
-        <Btn label="Redo (Cmd+Shift+Z)" disabled={!s.canRedo} onClick={() => c().redo().run()}>
-          <Redo2 size={15} />
-        </Btn>
+      );
+    return (
+      <Btn key={it.key} label={it.label} active={it.active} disabled={it.disabled} onClick={it.run}>
+        {it.icon}
+      </Btn>
+    );
+  };
+
+  const groups = (["Text", "Lists", "Insert", "History"] as const).map((g) => items.filter((i) => i.group === g && shown.has(i.key))).filter((g) => g.length);
+  const hiddenGroups = (["Text", "Lists", "Insert", "History"] as const)
+    .map((g) => ({ g, list: hidden.filter((i) => i.group === g) }))
+    .filter((x) => x.list.length);
+
+  return (
+    <div className="note-toolbar flex flex-col">
+      <div ref={rowRef} role="toolbar" aria-label="Formatting" className="flex min-w-0 flex-nowrap items-center gap-0.5 px-3 py-2">
+        <span ref={styleRef} className="relative shrink-0">
+          <button
+            type="button"
+            className="tb gap-1 px-2!"
+            aria-haspopup="menu"
+            aria-expanded={menu === "style"}
+            title="Text style"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setMenu(menu === "style" ? null : "style")}
+          >
+            <span className="text-[13px]">{STYLES.find((x) => x.id === s.style)?.label ?? "Body"}</span>
+            <ChevronDown size={12} aria-hidden="true" />
+          </button>
+          <Popover open={menu === "style"} onClose={close} className="min-w-[200px]">
+            {STYLES.map((st) => (
+              <button
+                key={st.id}
+                type="button"
+                role="menuitemradio"
+                className="notes-menu-item"
+                aria-checked={s.style === st.id}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setStyle(st.id)}
+              >
+                <span className={st.cls}>{st.label}</span>
+              </button>
+            ))}
+          </Popover>
+        </span>
+        {groups.map((g) => (
+          <span key={g[0].group} className="flex shrink-0 items-center gap-0.5">
+            <Sep />
+            {g.map(renderItem)}
+          </span>
+        ))}
+        <div ref={fixedRef} className="ml-auto flex shrink-0 items-center gap-0.5 pl-1">
+          {trailing}
+          {showMore && (
+            <span className="relative">
+              <button
+                type="button"
+                className="tb"
+                title="More"
+                aria-label="More formatting and note actions"
+                aria-haspopup="menu"
+                aria-expanded={menu === "more"}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setMenu(menu === "more" ? null : "more")}
+              >
+                <MoreHorizontal size={16} />
+              </button>
+              <Popover open={menu === "more"} onClose={close} className="right-0 left-auto! min-w-[230px]" role="menu" label="More">
+                {hiddenGroups.map(({ g, list }) => (
+                  <div key={g} role="group" aria-label={g}>
+                    <div className="text-faint px-2.5 pt-1.5 pb-1 text-[12px]">{g}</div>
+                    {list.map((it) => (
+                      <button
+                        key={it.key}
+                        type="button"
+                        role={it.active !== undefined ? "menuitemcheckbox" : "menuitem"}
+                        disabled={it.disabled}
+                        aria-checked={it.active}
+                        className="notes-menu-item disabled:cursor-default disabled:opacity-40"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          it.run();
+                          close();
+                        }}
+                      >
+                        <span className="text-muted flex w-4 justify-center">{it.icon}</span>
+                        <span className="min-w-0 flex-1">{it.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                ))}
+                {menuActions.length > 0 && (
+                  <div role="group" aria-label="Note" className={cn(hiddenGroups.length > 0 && "border-line mt-1 border-t pt-1")}>
+                    {hiddenGroups.length > 0 && <div className="text-faint px-2.5 pt-1.5 pb-1 text-[12px]">Note</div>}
+                    {menuActions.map((a) => (
+                      <button
+                        key={a.key}
+                        type="button"
+                        role={a.pressed !== undefined ? "menuitemcheckbox" : "menuitem"}
+                        disabled={a.disabled}
+                        aria-checked={a.pressed}
+                        className={cn("notes-menu-item disabled:cursor-default disabled:opacity-40", a.danger && "text-accent")}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          close();
+                          a.onSelect();
+                        }}
+                      >
+                        <span className={cn("flex w-4 justify-center", !a.danger && "text-muted")}>{a.icon}</span>
+                        <span className="min-w-0 flex-1">{a.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </Popover>
+            </span>
+          )}
+        </div>
       </div>
       {s.table && (
-        <div role="toolbar" aria-label="Table" className="border-line flex flex-wrap items-center gap-0.5 border-t px-3 py-1.5 text-[12px]">
-          <span className="lbl mr-2">Table</span>
+        <div role="toolbar" aria-label="Table" className="border-line flex flex-nowrap items-center gap-0.5 overflow-x-auto border-t px-3 py-1.5 text-[12px] [scrollbar-width:none]">
+          <span className="lbl mr-2 shrink-0">Table</span>
           {(
             [
               ["Row above", () => c().addRowBefore().run()],
@@ -293,7 +452,7 @@ export function Toolbar({ editor, onPickFile, compact }: { editor: Editor; onPic
               ["Delete table", () => c().deleteTable().run()],
             ] as const
           ).map(([label, run]) => (
-            <button key={label} type="button" className="tb text-[12px]" onMouseDown={(e) => e.preventDefault()} onClick={run}>
+            <button key={label} type="button" className="tb shrink-0 text-[12px] whitespace-nowrap" onMouseDown={(e) => e.preventDefault()} onClick={run}>
               {label}
             </button>
           ))}
@@ -365,7 +524,7 @@ function LinkMenu({ editor, onClose }: { editor: Editor; onClose: () => void }) 
             }}
           >
             <span className="min-w-0 flex-1 truncate">{h.title}</span>
-            <span className="text-faint font-mono text-[10px]">{h.group}</span>
+            <span className="text-faint text-[12px]">{h.group}</span>
           </button>
         ))
       )}

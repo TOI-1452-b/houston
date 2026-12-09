@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ChecklistItem } from "@/server/notes/doc";
 import { notesChannel, relTime, type NoteFull, type NoteSummary } from "./api";
 import { NoteEditor } from "./NoteEditor";
+import { TileTitle } from "@/components/ui/tile";
 import { cn } from "@/lib/cn";
 
 export type QuickState = { id: number; updatedAt: string; locked: boolean; items: ChecklistItem[] };
@@ -125,8 +126,8 @@ export function QuickNoteTile({ initial, recent, lines = 3 }: { initial: QuickSt
   return (
     <section aria-label="Quick note" className={tileCls}>
       <div className="flex items-center justify-between">
-        <Link href="/notes" className="lbl hover:text-text no-underline">
-          Notes →
+        <Link href="/notes" className="min-w-0 no-underline hover:underline">
+          <TileTitle>Notes</TileTitle>
         </Link>
       </div>
       <Link href={`/notes/${state.id}`} className="text-text w-fit text-[15px] font-medium no-underline hover:underline">
@@ -172,7 +173,7 @@ export function QuickNoteTile({ initial, recent, lines = 3 }: { initial: QuickSt
           {recent.map((n) => (
             <Link key={n.id} href={`/notes/${n.id}`} className="hover:text-text flex items-baseline justify-between gap-3 text-[13px] text-[#C9C6BE] no-underline">
               <span className="truncate">{n.title}</span>
-              <span className="text-faint shrink-0 font-mono text-[10px]">{relTime(n.updatedAt)}</span>
+              <span className="text-faint shrink-0 text-[12px]">{relTime(n.updatedAt)}</span>
             </Link>
           ))}
         </div>
@@ -190,7 +191,7 @@ export function QuickNoteTile({ initial, recent, lines = 3 }: { initial: QuickSt
           onBlur={() => text.trim() && commitJot()}
           placeholder="+ Jot something…"
           aria-label="Add to quick note"
-          className="bg-inner text-text placeholder:text-muted mt-auto rounded-[12px] border-0 px-3 py-[9px] text-[13px] outline-none"
+          className="bg-inner text-text placeholder:text-muted rounded-[12px] border-0 px-3 py-[9px] text-[13px] outline-none"
         />
       )}
     </section>
@@ -202,10 +203,10 @@ export function PinnedNoteTile({ note }: { note: NoteFull }) {
   return (
     <section aria-label={`Pinned note: ${note.title}`} className={cn(tileCls, "gap-2")}>
       <div className="flex items-center justify-between gap-3">
-        <Link href="/notes" className="lbl hover:text-text no-underline">
-          Notes →
+        <Link href="/notes" className="min-w-0 no-underline hover:underline">
+          <TileTitle>Notes</TileTitle>
         </Link>
-        <span className="text-faint font-mono text-[10px]">{note.isQuick ? "quick note" : "pinned"}</span>
+        <span className="text-faint text-[12px]">{note.isQuick ? "Quick note" : "Pinned"}</span>
       </div>
       <Link href={`/notes/${note.id}`} className="text-text w-fit text-[15px] font-medium no-underline hover:underline">
         {note.title}

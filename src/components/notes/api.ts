@@ -25,6 +25,9 @@ export const notesApi = {
     fetch(`/api/notes/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(patch), keepalive: true }).then((r) =>
       j<{ note: NoteFull }>(r),
     ),
+  /** Drops the note for good if it has no title, text or blocks. keepalive so it also works on tab close. */
+  discardIfEmpty: (id: number) =>
+    fetch(`/api/notes/${id}?ifEmpty=1`, { method: "DELETE", keepalive: true }).then((r) => j<{ discarded: boolean }>(r)),
   remove: (id: number) => fetch(`/api/notes/${id}`, { method: "DELETE" }).then((r) => j<{ ok: true }>(r)),
   restore: (id: number) => fetch(`/api/notes/${id}/restore`, { method: "POST" }).then((r) => j<{ ok: true }>(r)),
   versions: (id: number) => fetch(`/api/notes/${id}/versions`, { cache: "no-store" }).then((r) => j<{ versions: VersionSummary[] }>(r)),

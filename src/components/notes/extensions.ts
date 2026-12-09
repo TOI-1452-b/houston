@@ -663,6 +663,6 @@ export function noteExtensions(opts: { placeholder?: string } = {}) {
     TableShortcuts,
     SlashCommand,
     ItemMention,
-    Placeholder.configure({ placeholder: opts.placeholder ?? "Write, or type / for blocks" }),
+    Placeholder.configure({ placeholder: opts.placeholder ?? "Write, or type / for a checklist, table or sketch and @ to link a task" }),
   ];
 }
