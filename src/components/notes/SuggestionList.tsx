@@ -62,7 +62,7 @@ export const SuggestionList = forwardRef<SuggestionListHandle, Props>(function S
             }}
           >
             <span className="min-w-0 flex-1 truncate">{it.title}</span>
-            {it.hint && <span className="text-faint shrink-0 font-mono text-[10px]">{it.hint}</span>}
+            {it.hint && <span className="text-faint shrink-0 text-[12px]">{it.hint}</span>}
           </button>
         );
       })}

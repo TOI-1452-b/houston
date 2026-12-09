@@ -12,7 +12,7 @@ export async function GET(req: Request) {
       q: p.get("q") ?? undefined,
       folder: p.get("folder") ?? undefined,
       tag: p.get("tag") ?? undefined,
-      blockType: p.get("type") ?? undefined,
+      blockType: p.get("has") ?? p.get("type") ?? undefined,
       deleted: p.get("deleted") === "1",
       limit: Number(p.get("limit") ?? 200),
     }),

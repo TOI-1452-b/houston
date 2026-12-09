@@ -1,24 +1,15 @@
 "use client";
 import "./notes.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Search } from "lucide-react";
+import { ArrowLeft, ChevronDown, Plus, Search, X } from "lucide-react";
 import { NoteEditor } from "./NoteEditor";
 import { notesApi, type Facets, type NoteFull, type NoteSummary } from "./api";
-import { EmptyState } from "@/components/ui/primitives";
+import { TYPE_LABELS, filterToApi, filterToQuery, makeFilter, type NotesFilter } from "./filter";
 import { ScrollArea } from "@/components/ui/layout";
+import { useDatePrefs, useFormatDate, useFormatTime } from "@/components/ui/date";
 import { cn } from "@/lib/cn";
 
-type Filter = { kind: "all" } | { kind: "folder" | "tag" | "type"; value: string } | { kind: "deleted" };
-
-const TYPE_PILLS: Record<string, string> = { diagram: "Diagrams", sketch: "Sketches", checklist: "Checklists", table: "Tables" };
-
-function when(iso: string) {
-  const d = new Date(iso);
-  const now = new Date();
-  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  if (now.getTime() - d.getTime() < 6 * 86400_000) return d.toLocaleDateString("en-GB", { weekday: "short" });
-  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-}
+const DELETED = "__deleted";
 
 function groupOf(n: NoteSummary) {
   const d = new Date(n.updatedAt);
@@ -28,16 +19,42 @@ function groupOf(n: NoteSummary) {
   return "Earlier";
 }
 
-function metaOf(n: NoteSummary) {
-  if (n.isQuick) return "on the overview";
-  if (n.locked) return "locked";
-  return n.blockTypes.filter((t) => t !== "link").join(" · ") || "text";
+/** A note nobody wrote anything into yet (shown only while it is open, discarded when left). */
+export function isBlank(n: Pick<NoteSummary, "title" | "snippet" | "blockTypes" | "isQuick" | "locked">) {
+  return !n.isQuick && !n.locked && (!n.title || n.title === "Untitled") && !n.snippet && !n.blockTypes.length;
+}
+
+const KIND_WORDS: Record<string, string> = {
+  checklist: "checklist",
+  list: "list",
+  table: "table",
+  diagram: "diagram",
+  sketch: "sketch",
+  image: "image",
+  file: "file",
+  code: "code",
+};
+
+/** "Checklist, table and sketch" — what is inside, in words. */
+function contentOf(n: NoteSummary) {
+  if (n.isQuick) return "On the overview";
+  if (n.locked) return "Locked";
+  const words = n.blockTypes.map((t) => KIND_WORDS[t]).filter(Boolean);
+  if (!words.length) return "";
+  const s = words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : words[0];
+  return s[0].toUpperCase() + s.slice(1);
+}
+
+function pathFor(id: number | null, f: NotesFilter) {
+  const qs = filterToQuery(f);
+  return `${id ? `/notes/${id}` : "/notes"}${qs ? `?${qs}` : ""}`;
 }
 
 export function NotesApp({
   initialNotes,
   initialFacets,
   initialNote,
+  initialFilter,
   folders: initialFolders,
   createOnMount,
   deepLinked,
@@ -45,65 +62,142 @@ export function NotesApp({
   initialNotes: NoteSummary[];
   initialFacets: Facets;
   initialNote: NoteFull | null;
+  initialFilter: NotesFilter;
   folders: string[];
   createOnMount?: boolean;
   deepLinked?: boolean;
 }) {
   const [notes, setNotes] = useState(initialNotes);
   const [facets, setFacets] = useState(initialFacets);
-  const [filter, setFilter] = useState<Filter>({ kind: "all" });
-  const [q, setQ] = useState("");
+  const [filter, setFilterState] = useState<NotesFilter>(initialFilter);
+  const [q, setQ] = useState(initialFilter.q ?? "");
+  const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<NoteFull | null>(initialNote);
   const [mobileEditor, setMobileEditor] = useState(!!initialNote && !!deepLinked);
   const created = useRef(false);
+  const selectedRef = useRef(selected);
+  const filterRef = useRef(filter);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const reqId = useRef(0);
+  const fmtDate = useFormatDate();
+  const fmtTime = useFormatTime();
+  const prefs = useDatePrefs();
   const folders = useMemo(() => [...new Set([...initialFolders, ...facets.folders.map((f) => f.name)])].sort(), [initialFolders, facets.folders]);
 
-  const params = useMemo(() => {
-    const p: Record<string, string | undefined> = { q: q.trim() || undefined };
-    if (filter.kind === "folder") p.folder = filter.value;
-    if (filter.kind === "tag") p.tag = filter.value;
-    if (filter.kind === "type") p.type = filter.value;
-    if (filter.kind === "deleted") p.deleted = "1";
-    return p;
-  }, [q, filter]);
-
-  const reload = useCallback(async () => {
-    try {
-      const r = await notesApi.list(params);
-      setNotes(r.notes);
-      setFacets(r.facets);
-    } catch {}
-  }, [params]);
-
-  const first = useRef(true);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    const t = setTimeout(() => void reload(), 180);
+    selectedRef.current = selected;
+  }, [selected]);
+  useEffect(() => {
+    filterRef.current = filter;
+  }, [filter]);
+
+  const when = useCallback(
+    (iso: string) => {
+      const d = new Date(iso);
+      const now = new Date();
+      if (d.toDateString() === now.toDateString()) return fmtTime(d);
+      if (now.getTime() - d.getTime() < 6 * 86400_000)
+        return new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: prefs.timeZone }).format(d);
+      return fmtDate(d);
+    },
+    [fmtDate, fmtTime, prefs.timeZone],
+  );
+
+  /** Shows a note in the editor (or the empty state for null) and keeps the URL in step. */
+  const show = useCallback((n: NoteFull | null, open: boolean) => {
+    setSelected(n);
+    if (open) setMobileEditor(true);
+    window.history.replaceState(null, "", pathFor(n?.id ?? null, filterRef.current));
+  }, []);
+
+  /**
+   * Reloads the list for the current filter. With `pickFirst` (the filter changed), the editor
+   * moves to the first match when the open note no longer belongs to the list.
+   */
+  const reload = useCallback(
+    async (opts: { pickFirst?: boolean } = {}) => {
+      const f = filterRef.current;
+      const req = ++reqId.current;
+      try {
+        const r = await notesApi.list(filterToApi(f));
+        if (req !== reqId.current) return; // a newer list request or a new note superseded this one
+        const cur = selectedRef.current;
+        // A note created a moment ago may be missing from a list fetched just before: keep its row.
+        if (!opts.pickFirst && cur && !cur.deletedAt && !r.notes.some((n) => n.id === cur.id) && isBlank(cur)) r.notes.unshift(cur);
+        setNotes(r.notes);
+        setFacets(r.facets);
+        if (opts.pickFirst) {
+          if (!cur || !r.notes.some((n) => n.id === cur.id)) {
+            const first = r.notes.find((n) => !isBlank(n));
+            if (!first) show(null, false);
+            else {
+              const { note } = await notesApi.get(first.id);
+              if (req === reqId.current) show(note, false);
+            }
+          }
+        }
+      } catch {
+        /* offline: keep the list */
+      } finally {
+        if (req === reqId.current) setLoading(false);
+      }
+    },
+    [show],
+  );
+
+  const setFilter = useCallback(
+    (patch: Partial<Omit<NotesFilter, "active">>) => {
+      const next = makeFilter({ ...filterRef.current, ...patch });
+      filterRef.current = next;
+      setFilterState(next);
+      setLoading(true);
+      window.history.replaceState(null, "", pathFor(selectedRef.current?.id ?? null, next));
+      void reload({ pickFirst: true });
+    },
+    [reload],
+  );
+
+  // Search: debounce typing into the filter.
+  useEffect(() => {
+    const v = q.trim() || undefined;
+    if (v === filterRef.current.q) return;
+    const t = setTimeout(() => setFilter({ q: v }), 200);
     return () => clearTimeout(t);
-  }, [reload]);
+  }, [q, setFilter]);
 
   useEffect(() => {
     const t = setInterval(() => document.visibilityState === "visible" && void reload(), 10_000);
     return () => clearInterval(t);
   }, [reload]);
 
-  const select = useCallback(async (id: number) => {
-    const { note } = await notesApi.get(id);
-    setSelected(note);
-    setMobileEditor(true);
-    window.history.replaceState(null, "", `/notes/${id}`);
-  }, []);
+  const select = useCallback(
+    async (id: number) => {
+      if (id === selectedRef.current?.id) {
+        setMobileEditor(true);
+        return;
+      }
+      const { note } = await notesApi.get(id);
+      show(note, true);
+    },
+    [show],
+  );
 
   const createNote = useCallback(async () => {
-    const { note } = await notesApi.create({ folder: filter.kind === "folder" ? filter.value : null, tags: filter.kind === "tag" ? [filter.value] : [] });
-    setSelected(note);
-    setMobileEditor(true);
-    window.history.replaceState(null, "", `/notes/${note.id}`);
-    void reload();
-  }, [filter, reload]);
+    const cur = selectedRef.current;
+    // An empty new note is already open: reuse it instead of stacking up "Untitled" notes.
+    if (cur && isBlank(cur) && !cur.deletedAt) {
+      setMobileEditor(true);
+      document.querySelector<HTMLTextAreaElement>("textarea[aria-label='Title']")?.focus();
+      return;
+    }
+    const f = filterRef.current;
+    const { note } = await notesApi.create({ folder: f.folder ?? null, tags: f.tag ? [f.tag] : [] });
+    reqId.current++; // lists fetched before this note existed must not replace the list
+    setLoading(false);
+    setNotes((ns) => [note, ...ns]);
+    show(note, true);
+  }, [show]);
 
   useEffect(() => {
     const h = () => void createNote();
@@ -120,6 +214,7 @@ export function NotesApp({
 
   // Keep the row of the open note in sync while typing.
   const onChange = useCallback((n: NoteFull) => {
+    setSelected((s) => (s && s.id === n.id ? n : s));
     setNotes((ns) => {
       const i = ns.findIndex((x) => x.id === n.id);
       if (i < 0) return ns;
@@ -131,40 +226,60 @@ export function NotesApp({
 
   const onDeleted = useCallback(
     (id: number) => {
-      setSelected(null);
       setNotes((ns) => ns.filter((n) => n.id !== id));
-      window.history.replaceState(null, "", `/notes`);
-      void reload();
+      show(null, false);
+      void reload({ pickFirst: true });
     },
-    [reload],
+    [reload, show],
   );
 
+  // The editor dropped an empty note when it was left.
+  const onDiscarded = useCallback((id: number) => {
+    setNotes((ns) => ns.filter((n) => n.id !== id));
+    setFacets((f) => ({ ...f, all: Math.max(0, f.all - 1) }));
+  }, []);
+
+  const visible = useMemo(() => notes.filter((n) => n.id === selected?.id || !isBlank(n)), [notes, selected?.id]);
+
   const grouped = useMemo(() => {
-    const showPinned = filter.kind !== "deleted" && !q.trim();
+    const showPinned = !filter.deleted && !filter.q;
     const groups: { label: string; items: NoteSummary[] }[] = [];
     const add = (label: string, n: NoteSummary) => {
       let g = groups.find((x) => x.label === label);
       if (!g) groups.push((g = { label, items: [] }));
       g.items.push(n);
     };
-    if (showPinned) for (const n of notes) if (n.pinned || n.isQuick) add("Pinned", n);
-    for (const n of notes) if (!showPinned || !(n.pinned || n.isQuick)) add(q.trim() ? "Results" : filter.kind === "deleted" ? "Recently deleted" : groupOf(n), n);
+    if (showPinned) for (const n of visible) if (n.pinned || n.isQuick) add("Pinned", n);
+    for (const n of visible)
+      if (!showPinned || !(n.pinned || n.isQuick)) add(filter.q ? "Results" : filter.deleted ? "Recently deleted" : groupOf(n), n);
     const order = ["Pinned", "Results", "Recently deleted", "Today", "This week", "Earlier"];
     return groups.sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label));
-  }, [notes, filter, q]);
+  }, [visible, filter]);
 
-  const pills: { key: string; label: string; n?: number; f: Filter }[] = [
-    { key: "all", label: "All", n: facets.all, f: { kind: "all" } },
-    ...facets.folders.map((f) => ({ key: `f:${f.name}`, label: f.name, n: f.n, f: { kind: "folder" as const, value: f.name } })),
-    ...facets.tags.slice(0, 5).map((t) => ({ key: `t:${t.name}`, label: `#${t.name}`, n: t.n, f: { kind: "tag" as const, value: t.name } })),
-    ...facets.blockTypes
-      .filter((b) => TYPE_PILLS[b.name])
-      .sort((a, b) => Object.keys(TYPE_PILLS).indexOf(a.name) - Object.keys(TYPE_PILLS).indexOf(b.name))
-      .map((b) => ({ key: `y:${b.name}`, label: TYPE_PILLS[b.name], n: b.n, f: { kind: "type" as const, value: b.name } })),
-    ...(facets.deleted ? [{ key: "deleted", label: "Recently deleted", n: facets.deleted, f: { kind: "deleted" as const } }] : []),
-  ];
-  const pillKey = (f: Filter) => (f.kind === "all" ? "all" : f.kind === "deleted" ? "deleted" : `${f.kind[0]}:${f.value}`);
-  const activeKey = pillKey(filter);
+  const clearFilters = () => {
+    setQ("");
+    setFilter({ q: undefined, folder: undefined, tag: undefined, has: undefined, deleted: undefined });
+  };
+
+  // Arrow keys move between notes in the list.
+  const onListKey = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const rows = [...(listRef.current?.querySelectorAll<HTMLButtonElement>("[data-note-row]") ?? [])];
+    if (!rows.length) return;
+    e.preventDefault();
+    const i = rows.indexOf(document.activeElement as HTMLButtonElement);
+    const next = e.key === "ArrowDown" ? Math.min(rows.length - 1, i + 1) : Math.max(0, i < 0 ? 0 : i - 1);
+    rows[next].focus();
+  };
+
+  const typeOptions = facets.blockTypes
+    .filter((b) => TYPE_LABELS[b.name])
+    .sort((a, b) => Object.keys(TYPE_LABELS).indexOf(a.name) - Object.keys(TYPE_LABELS).indexOf(b.name));
+  if (filter.has && !typeOptions.some((t) => t.name === filter.has)) typeOptions.push({ name: filter.has, n: 0 });
+  const tagOptions = [...facets.tags];
+  if (filter.tag && !tagOptions.some((t) => t.name === filter.tag)) tagOptions.push({ name: filter.tag, n: 0 });
+
+  const filteredOut = filter.active && !visible.length;
 
   return (
     <div className="notes-shell flex min-h-0 flex-1 gap-3">
@@ -175,63 +290,131 @@ export function NotesApp({
           mobileEditor && selected ? "hidden md:flex" : "flex w-full",
         )}
       >
-        <div className="border-border flex shrink-0 flex-col gap-2.5 border-b px-3.5 pt-3.5 pb-2.5">
-          <label className="bg-ground flex items-center gap-2 rounded-full border border-[#2E2E2B] px-3.5 py-[7px]">
+        <div className="border-border flex shrink-0 flex-col gap-2 border-b p-3">
+          <label className="bg-ground border-border-strong focus-within:border-muted flex h-9 items-center gap-2 rounded-full border px-3.5 transition-colors">
             <Search size={14} className="text-muted shrink-0" aria-hidden="true" />
             <input
+              ref={searchRef}
+              type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search notes, #tags, checklists"
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && q) {
+                  e.stopPropagation();
+                  setQ("");
+                }
+              }}
+              placeholder="Search, #tag or has:sketch"
               aria-label="Search notes"
-              className="text-text min-w-0 flex-1 border-0 bg-transparent text-[14px] outline-none"
+              className="text-text placeholder:text-faint min-w-0 flex-1 border-0 bg-transparent text-[14px] outline-none focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
             />
-          </label>
-          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter">
-            {pills.map((p) => (
-              <button
-                key={p.key}
-                type="button"
-                role="tab"
-                aria-selected={activeKey === p.key}
-                onClick={() => setFilter(activeKey === p.key && p.key !== "all" ? { kind: "all" } : p.f)}
-                className={cn(
-                  "cursor-pointer rounded-full border-0 px-[11px] py-1 text-[12px] transition-colors",
-                  activeKey === p.key ? "bg-text text-ground" : "bg-chip text-[#C9C6BE] hover:text-text",
-                )}
-              >
-                {p.label} {p.n !== undefined && <span className="font-mono text-[10px] opacity-70">{p.n}</span>}
+            {q && (
+              <button type="button" aria-label="Clear search" title="Clear search" className="text-muted hover:text-text -mr-1 cursor-pointer border-0 bg-transparent p-1" onClick={() => setQ("")}>
+                <X size={14} />
               </button>
-            ))}
+            )}
+          </label>
+          <div className="flex min-w-0 gap-1.5" role="group" aria-label="Filter notes">
+            <FilterSelect
+              label="Folder"
+              value={filter.deleted ? DELETED : (filter.folder ?? "")}
+              onChange={(v) => (v === DELETED ? setFilter({ deleted: true }) : setFilter({ folder: v || undefined, deleted: undefined }))}
+            >
+              <option value="">All folders</option>
+              {facets.folders.map((f) => (
+                <option key={f.name} value={f.name}>
+                  {f.name}
+                </option>
+              ))}
+              {(facets.deleted > 0 || filter.deleted) && <option value={DELETED}>Recently deleted ({facets.deleted})</option>}
+            </FilterSelect>
+            <FilterSelect label="Tag" value={filter.tag ?? ""} disabled={filter.deleted} onChange={(v) => setFilter({ tag: v || undefined })}>
+              <option value="">All tags</option>
+              {tagOptions.map((t) => (
+                <option key={t.name} value={t.name}>
+                  #{t.name}
+                </option>
+              ))}
+            </FilterSelect>
+            <FilterSelect label="Content" value={filter.has ?? ""} disabled={filter.deleted} onChange={(v) => setFilter({ has: v || undefined })}>
+              <option value="">All types</option>
+              {typeOptions.map((t) => (
+                <option key={t.name} value={t.name}>
+                  {TYPE_LABELS[t.name] ?? t.name}
+                </option>
+              ))}
+            </FilterSelect>
           </div>
         </div>
-        <ScrollArea className="flex-1 p-2" label="Note list">
-          {!notes.length && <EmptyState className="px-3" text={q ? "No notes match." : filter.kind === "deleted" ? "Nothing deleted." : "No notes yet."} />}
-          {grouped.map((g) => (
-            <div key={g.label} className="flex flex-col">
-              <span className="lbl block px-3 pt-3 pb-1.5 first:pt-1.5">{g.label}</span>
-              {g.items.map((n) => (
-                <button
-                  key={n.id}
-                  type="button"
-                  onClick={() => void select(n.id)}
-                  aria-current={selected?.id === n.id ? "true" : undefined}
-                  className={cn(
-                    "flex w-full cursor-pointer flex-col gap-0.5 rounded-[14px] border-0 px-3 py-2.5 text-left transition-colors",
-                    selected?.id === n.id ? "bg-chip" : "hover:bg-[#1C1C1B] bg-transparent",
-                  )}
-                >
-                  <span className={cn("text-text truncate text-[14px]", (n.pinned || n.isQuick) && "font-medium")}>{n.title}</span>
-                  <span className="text-muted truncate text-[12px]">
-                    <span className="font-mono text-[11px]">{when(n.updatedAt)}</span> · {n.snippet || "No text"}
-                  </span>
-                  <span className="text-faint font-mono text-[10px]">
-                    {metaOf(n)}
-                    {n.updatedBy === "claude_mcp" ? " · edited by Claude" : ""}
-                  </span>
-                </button>
-              ))}
-            </div>
-          ))}
+        <ScrollArea className={cn("flex-1 p-2 transition-opacity", loading && "opacity-60")} label="Note list">
+          <div ref={listRef} onKeyDown={onListKey} aria-busy={loading || undefined}>
+            {!visible.length && (
+              <div className="flex flex-col items-start gap-3 px-3 py-6 text-[14px]">
+                <span className="text-muted">
+                  {loading
+                    ? "Searching…"
+                    : filter.deleted
+                      ? filter.q
+                        ? "Nothing deleted matches this search."
+                        : "Nothing in Recently deleted."
+                      : filteredOut
+                        ? "No notes match these filters."
+                        : "No notes yet. Write the first one."}
+                </span>
+                {!loading &&
+                  (filteredOut ? (
+                    <button type="button" className="notes-pill" onClick={clearFilters}>
+                      Clear filter
+                    </button>
+                  ) : (
+                    <button type="button" className="notes-pill" onClick={() => void createNote()}>
+                      <Plus size={14} aria-hidden="true" /> New note
+                    </button>
+                  ))}
+              </div>
+            )}
+            {grouped.map((g) => (
+              <div key={g.label} className="flex flex-col">
+                <span className="lbl block px-3 pt-3 pb-1.5 first:pt-1.5">{g.label}</span>
+                {g.items.map((n) => {
+                  const blank = isBlank(n);
+                  const content = contentOf(n);
+                  return (
+                    <button
+                      key={n.id}
+                      type="button"
+                      data-note-row
+                      onClick={() => void select(n.id)}
+                      aria-current={selected?.id === n.id ? "true" : undefined}
+                      className={cn(
+                        "flex w-full min-w-0 cursor-pointer flex-col gap-0.5 rounded-[14px] border-0 px-3 py-2.5 text-left transition-colors",
+                        selected?.id === n.id ? "bg-chip" : "bg-transparent hover:bg-[#1C1C1B]",
+                      )}
+                    >
+                      <span
+                        title={n.title}
+                        className={cn("line-clamp-2 text-[14px] break-words", blank ? "text-muted" : "text-text", (n.pinned || n.isQuick) && "font-medium")}
+                      >
+                        {blank ? "New note" : n.title}
+                      </span>
+                      <span className="text-muted min-w-0 truncate text-[12px]">
+                        <time dateTime={n.updatedAt} className="num font-mono text-[11px]">
+                          {when(n.updatedAt)}
+                        </time>
+                        {n.snippet ? ` · ${n.snippet}` : ""}
+                      </span>
+                      {(content || n.updatedBy === "claude_mcp") && (
+                        <span className="text-faint truncate text-[12px]">
+                          {content}
+                          {n.updatedBy === "claude_mcp" ? (content ? ", edited by Claude" : "Edited by Claude") : ""}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
         </ScrollArea>
       </aside>
 
@@ -246,21 +429,72 @@ export function NotesApp({
           <>
             <button
               type="button"
-              className="tb note-noprint m-2 mb-0 w-fit gap-1.5 text-[12px] md:hidden"
+              className="tb note-noprint m-2 mb-0 w-fit gap-1.5 text-[13px] md:hidden"
               onClick={() => {
                 setMobileEditor(false);
                 void reload();
               }}
             >
-              <ArrowLeft size={14} /> All notes
+              <ArrowLeft size={14} aria-hidden="true" /> All notes
             </button>
-            <NoteEditor key={selected.id} note={selected} folders={folders} onChange={onChange} onDeleted={onDeleted} />
+            <NoteEditor
+              key={selected.id}
+              note={selected}
+              folders={folders}
+              onChange={onChange}
+              onDeleted={onDeleted}
+              onDiscarded={onDiscarded}
+            />
           </>
         ) : (
-          <EmptyState className="items-center" text="Pick a note or create a new one." />
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+            <span className="text-muted text-[14px]">{filteredOut ? "No note matches these filters." : "No note open."}</span>
+            <button type="button" className="notes-pill" onClick={() => void createNote()}>
+              <Plus size={14} aria-hidden="true" /> New note
+            </button>
+          </div>
         )}
       </article>
     </div>
+  );
+}
+
+/** Native select styled as a compact filter control; looks selected while it narrows the list. */
+function FilterSelect({
+  label,
+  value,
+  onChange,
+  disabled,
+  children,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  disabled?: boolean;
+  children: React.ReactNode;
+}) {
+  const active = !!value && !disabled;
+  return (
+    <span className="relative flex min-w-0 flex-1">
+      <select
+        aria-label={label}
+        title={label}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn(
+          "h-8 w-full min-w-0 cursor-pointer appearance-none truncate rounded-full border pr-6 pl-3 text-[13px] transition-colors outline-none disabled:cursor-default disabled:opacity-40",
+          active ? "bg-text text-ground border-transparent font-medium" : "bg-card border-border text-text-soft hover:border-border-strong hover:text-text",
+        )}
+      >
+        {children}
+      </select>
+      <ChevronDown
+        size={13}
+        aria-hidden="true"
+        className={cn("pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2", active ? "text-ground" : "text-muted")}
+      />
+    </span>
   );
 }
 
@@ -269,9 +503,9 @@ export function NewNoteButton() {
     <button
       type="button"
       onClick={() => window.dispatchEvent(new Event("notes:new"))}
-      className="bg-text text-ground cursor-pointer rounded-full border-0 px-3.5 py-2 text-[13px] font-medium whitespace-nowrap hover:bg-white"
+      className="bg-text text-ground inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border-0 px-4 text-[13px] font-medium whitespace-nowrap hover:bg-white"
     >
-      + New note
+      <Plus size={15} aria-hidden="true" /> New note
     </button>
   );
 }

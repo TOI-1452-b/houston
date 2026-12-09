@@ -102,24 +102,54 @@ export function toTsQuery(q: string): string | null {
   return words.map((w) => `'${w.replace(/'/g, "")}':*`).join(" & ");
 }
 
-/** Splits "#tag" tokens out of a search string. */
-export function parseQuery(q: string): { text: string; tags: string[] } {
+/** Content types a note can be filtered by (`has:sketch` in search, `?has=sketch` on the page). */
+export const CONTENT_TYPES = ["checklist", "table", "diagram", "sketch", "image", "file", "code"] as const;
+const TYPE_ALIASES: Record<string, string> = {
+  checklists: "checklist",
+  todo: "checklist",
+  todos: "checklist",
+  tables: "table",
+  diagrams: "diagram",
+  sketches: "sketch",
+  drawing: "sketch",
+  images: "image",
+  img: "image",
+  files: "file",
+  attachment: "file",
+  pdf: "file",
+};
+
+/** Maps "sketches" / "Sketch" to the stored block type "sketch"; unknown words stay as they are. */
+export function normalizeType(t: string): string {
+  const k = t.trim().toLowerCase();
+  return TYPE_ALIASES[k] ?? k;
+}
+
+/** Splits "#tag" and "has:type" tokens out of a search string. */
+export function parseQuery(q: string): { text: string; tags: string[]; types: string[] } {
   const tags: string[] = [];
+  const types: string[] = [];
   const text = q
     .replace(/(^|\s)#([\p{L}\p{N}_-]+)/gu, (_, sp, t) => {
       tags.push(t.toLowerCase());
       return sp;
     })
+    .replace(/(^|\s)has:([\p{L}]+)/giu, (_, sp, t) => {
+      types.push(normalizeType(t));
+      return sp;
+    })
+    .replace(/\s+/g, " ")
     .trim();
-  return { text, tags };
+  return { text, tags, types };
 }
 
 export async function listNotes(f: ListFilter = {}): Promise<NoteSummary[]> {
   const where: SQL[] = [f.deleted ? isNotNull(notes.deletedAt) : isNull(notes.deletedAt)];
   let rank: SQL | null = null;
   if (f.q?.trim()) {
-    const { text, tags } = parseQuery(f.q);
+    const { text, tags, types } = parseQuery(f.q);
     for (const t of tags) where.push(sql`${notes.tags} @> ARRAY[${t}]::text[]`);
+    for (const t of types) where.push(and(eq(notes.locked, false), sql`${notes.blockTypes} @> ARRAY[${t}]::text[]`)!);
     const tsq = text ? toTsQuery(text) : null;
     if (tsq) {
       const like = `%${text.replace(/[%_\\]/g, "\\$&")}%`;
@@ -135,7 +165,7 @@ export async function listNotes(f: ListFilter = {}): Promise<NoteSummary[]> {
   }
   if (f.folder) where.push(eq(notes.folder, f.folder));
   if (f.tag) where.push(sql`${notes.tags} @> ARRAY[${normalizeTag(f.tag)}]::text[]`);
-  if (f.blockType) where.push(and(eq(notes.locked, false), sql`${notes.blockTypes} @> ARRAY[${f.blockType}]::text[]`)!);
+  if (f.blockType) where.push(and(eq(notes.locked, false), sql`${notes.blockTypes} @> ARRAY[${normalizeType(f.blockType)}]::text[]`)!);
   if (f.pinned !== undefined) where.push(eq(notes.pinned, f.pinned));
   const rows = await db
     .select(summaryCols)
@@ -354,6 +384,40 @@ export async function deleteNote(id: number, actor: NoteActor = "user") {
     .where(and(eq(notes.id, id), isNull(notes.deletedAt), eq(notes.isQuick, false)))
     .returning({ id: notes.id, title: notes.title });
   return r ?? null;
+}
+
+/** A note with no title, no text and no blocks (what "New note" creates before you type). */
+function emptyWhere() {
+  return and(
+    eq(notes.isQuick, false),
+    eq(notes.locked, false),
+    eq(notes.pinned, false),
+    sql`btrim(${notes.title}) = ''`,
+    sql`btrim(${notes.plainText}) = ''`,
+    sql`cardinality(${notes.blockTypes}) = 0`,
+    sql`not exists (select 1 from ${noteAttachments} where ${noteAttachments.noteId} = ${notes.id})`,
+  )!;
+}
+
+/**
+ * Removes a note for good if it is still empty (ux-rules 5.1: leaving an empty new note discards it).
+ * Not soft-deleted: an empty note in Recently deleted would just be clutter again.
+ */
+export async function discardIfEmpty(id: number): Promise<boolean> {
+  const r = await db
+    .delete(notes)
+    .where(and(eq(notes.id, id), emptyWhere()))
+    .returning({ id: notes.id });
+  return r.length > 0;
+}
+
+/** Cleans up empty notes left behind (closed tab, crash) that nobody touched for `olderThanMs`. */
+export async function purgeEmptyNotes(olderThanMs = 10 * 60_000, now = new Date()): Promise<number> {
+  const r = await db
+    .delete(notes)
+    .where(and(emptyWhere(), lt(notes.updatedAt, new Date(now.getTime() - olderThanMs))))
+    .returning({ id: notes.id });
+  return r.length;
 }
 
 export async function restoreNote(id: number) {

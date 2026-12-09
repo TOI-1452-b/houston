@@ -2,13 +2,14 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { EditorContent, useEditor, type Editor, type JSONContent } from "@tiptap/react";
-import { Download, History, Lock, LockOpen, Pin, PinOff, RotateCcw, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, FileDown, FileText, Folder, History, ImageDown, Lock, LockOpen, Pin, PinOff, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import type { NoteDoc } from "@/db/schema/notes";
 import { noteExtensions } from "./extensions";
-import { Toolbar } from "./Toolbar";
+import { Toolbar, type MenuAction } from "./Toolbar";
 import { notesApi, notesChannel, relTime, type NoteFull, type VersionSummary } from "./api";
 import { PdfViewer } from "./PdfViewer";
 import { deriveKey, seal, unseal, unsealWithKey, type LockKey } from "./lock";
+import { useFormatDate } from "@/components/ui/date";
 import { cn } from "@/lib/cn";
 
 const SAVE_DELAY = 1000;
@@ -21,16 +22,13 @@ type Props = {
   /** Called after each save or remote refresh with the latest server copy. */
   onChange?: (n: NoteFull) => void;
   onDeleted?: (id: number) => void;
+  /** The note was left empty and removed for good (ux-rules 5.1). Only the full editor discards. */
+  onDiscarded?: (id: number) => void;
 };
 
-const actorLabel = (a: string) => (a === "claude_mcp" ? "Claude · MCP" : a === "system" ? "System" : "You");
+const actorLabel = (a: string) => (a === "claude_mcp" ? "Claude via MCP" : a === "system" ? "System" : "You");
 
-function fmtCreated(iso: string) {
-  const d = new Date(iso);
-  return `${d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} at ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
-}
-
-export function NoteEditor({ note: initial, folders = [], compact, onChange, onDeleted }: Props) {
+export function NoteEditor({ note: initial, folders = [], compact, onChange, onDeleted, onDiscarded }: Props) {
   const router = useRouter();
   const [note, setNote] = useState(initial);
   const [title, setTitle] = useState(initial.title === "Untitled" ? "" : initial.title);
@@ -47,6 +45,10 @@ export function NoteEditor({ note: initial, folders = [], compact, onChange, onD
   const titleRef = useRef(title);
   const lockRef = useRef<LockKey | null>(null);
   const editorRef = useRef<Editor | null>(null);
+  /** Nothing typed into the body yet (kept in a ref: the editor may be gone when we leave). */
+  const bodyEmpty = useRef(!initial.snippet && !initial.blockTypes.length);
+  const noteRef = useRef(initial);
+  const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const channel = useRef<BroadcastChannel | null>(null);
   const sourceId = useId();
 
@@ -62,6 +64,7 @@ export function NoteEditor({ note: initial, folders = [], compact, onChange, onD
   const applyServer = useCallback(
     (n: NoteFull) => {
       known.current = n.updatedAt;
+      noteRef.current = n;
       setNote(n);
       onChange?.(n);
     },
@@ -128,7 +131,8 @@ export function NoteEditor({ note: initial, folders = [], compact, onChange, onD
     content: (initial.doc as JSONContent | null) ?? undefined,
     editable: !initial.deletedAt && !initial.locked,
     // Only user changes save; normalization appended by plugins (trailing paragraph, table fixes) doesn't.
-    onUpdate: ({ transaction }) => {
+    onUpdate: ({ editor: ed, transaction }) => {
+      bodyEmpty.current = ed.isEmpty;
       if (transaction.docChanged) schedule();
     },
     editorProps: {
@@ -243,17 +247,39 @@ export function NoteEditor({ note: initial, folders = [], compact, onChange, onD
     };
   }, [initial.id, refresh, sourceId]);
 
-  // Flush on unmount / tab close.
+  // Leaving the note (other note, filter, tab close): save, or drop it if nothing was written.
   useEffect(() => {
-    const flush = () => {
-      if (dirty.current) void save();
+    const isEmpty = () => {
+      const n = noteRef.current;
+      return !compact && !n.isQuick && !n.locked && !n.deletedAt && !n.pinned && !titleRef.current.trim() && bodyEmpty.current;
     };
-    window.addEventListener("beforeunload", flush);
+    const discard = () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      // A pending save may still hold text that was deleted again: store the empty state first.
+      const wasDirty = dirty.current;
+      dirty.current = false;
+      void (saving.current ?? Promise.resolve())
+        .then(() => (wasDirty ? notesApi.update(initial.id, { title: "", doc: { type: "doc", content: [{ type: "paragraph" }] } as NoteDoc }) : null))
+        .then(() => notesApi.discardIfEmpty(initial.id))
+        .then((r) => r.discarded && onDiscarded?.(initial.id))
+        .catch(() => {});
+    };
+    const leave = () => {
+      if (isEmpty()) discard();
+      else if (dirty.current) void save();
+    };
+    // Dev StrictMode unmounts and remounts once: discard only if no remount follows right away.
+    if (leaveTimer.current) clearTimeout(leaveTimer.current);
+    leaveTimer.current = null;
+    window.addEventListener("pagehide", leave);
     return () => {
-      window.removeEventListener("beforeunload", flush);
-      flush();
+      window.removeEventListener("pagehide", leave);
+      if (isEmpty()) leaveTimer.current = setTimeout(discard, 0);
+      else if (dirty.current) void save();
     };
-  }, [save]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per note; refs carry the latest state
+  }, [save, initial.id]);
 
   const patchMeta = async (patch: Parameters<typeof notesApi.update>[1]) => {
     const { note: n } = await notesApi.update(initial.id, patch);
@@ -320,7 +346,46 @@ export function NoteEditor({ note: initial, folders = [], compact, onChange, onD
 
   const statusText =
     status === "saving" ? "Saving…" : status === "pending" ? "Editing…" : status === "error" ? "Not saved, retrying on next edit" : null;
-  const editedBy = note.updatedBy === "claude_mcp" ? " by Claude · MCP" : "";
+  // "Edited …" only once the note changed after it was created (a new note has nothing to report).
+  const edited = +new Date(note.updatedAt) - +new Date(note.createdAt) > 60_000;
+  const editedText = edited ? `Edited ${relTime(note.updatedAt)}${note.updatedBy === "claude_mcp" ? " by Claude" : ""}` : null;
+
+  const deleteNote = async () => {
+    if (!window.confirm(`Delete "${note.title}"? It stays in Recently deleted for 30 days.`)) return;
+    await notesApi.remove(initial.id);
+    onDeleted?.(initial.id);
+  };
+
+  const menuActions: MenuAction[] = compact
+    ? []
+    : [
+        ...(!note.isQuick
+          ? [
+              {
+                key: "lock",
+                label: note.locked ? "Lock settings" : "Lock with passphrase",
+                icon: note.locked ? <LockOpen size={14} /> : <Lock size={14} />,
+                pressed: panel === "lock",
+                onSelect: () => setPanel(panel === "lock" ? null : "lock"),
+              },
+            ]
+          : []),
+        { key: "history", label: "Version history", icon: <History size={14} />, pressed: panel === "history", onSelect: () => setPanel(panel === "history" ? null : "history") },
+        {
+          key: "md",
+          label: "Export as Markdown",
+          icon: <FileText size={14} />,
+          disabled: note.locked,
+          onSelect: () => {
+            const a = document.createElement("a");
+            a.href = `/api/notes/${initial.id}/export`;
+            a.click();
+          },
+        },
+        { key: "pdf", label: "Export as PDF", icon: <FileDown size={14} />, onSelect: () => setTimeout(() => window.print(), 50) },
+        { key: "png", label: "Export as image", icon: <ImageDown size={14} />, onSelect: () => void exportImage() },
+        ...(!note.isQuick ? [{ key: "delete", label: "Delete note", icon: <Trash2 size={14} />, danger: true, onSelect: () => void deleteNote() }] : []),
+      ];
 
   if (note.locked && !lockKey && !note.deletedAt) {
     return <LockScreen title={note.title} onUnlock={unlock} compact={compact} />;
@@ -331,75 +396,27 @@ export function NoteEditor({ note: initial, folders = [], compact, onChange, onD
       <input ref={fileInput} type="file" multiple hidden onChange={onFiles} />
       {pdf && <PdfViewer url={pdf.url} name={pdf.name} onClose={() => setPdf(null)} />}
       {editor && !readOnly && (
-        <div className={cn("border-border flex flex-wrap items-start border-b", compact && "-mx-1")}>
-          <div className="min-w-0 flex-1">
-            <Toolbar editor={editor} onPickFile={() => fileInput.current?.click()} compact={compact} />
-          </div>
-          {!compact && (
-            <div className="note-noprint flex items-center gap-0.5 px-3 py-2">
-              {!note.isQuick && (
-                <button type="button" className="tb gap-1.5 text-[12px]" aria-pressed={note.pinned} onClick={() => patchMeta({ pinned: !note.pinned })}>
-                  {note.pinned ? <PinOff size={14} /> : <Pin size={14} />}
-                  {note.pinned ? "Unpin" : "Pin"}
-                </button>
-              )}
-              {!note.isQuick && (
-                <button type="button" className="tb gap-1.5 text-[12px]" aria-pressed={panel === "lock"} onClick={() => setPanel(panel === "lock" ? null : "lock")}>
-                  {note.locked ? <LockOpen size={14} /> : <Lock size={14} />}
-                  {note.locked ? "Locked" : "Lock"}
-                </button>
-              )}
-              <button type="button" className="tb gap-1.5 text-[12px]" aria-pressed={panel === "history"} onClick={() => setPanel(panel === "history" ? null : "history")}>
-                <History size={14} />
-                History
-              </button>
-              <span className="relative">
-                <button type="button" className="tb gap-1.5 text-[12px]" aria-pressed={panel === "export"} onClick={() => setPanel(panel === "export" ? null : "export")}>
-                  <Download size={14} />
-                  Export
-                </button>
-                {panel === "export" && (
-                  <div className="notes-menu absolute! top-full right-0 mt-1 min-w-[180px]!">
-                    {note.locked ? (
-                      <div className="text-muted px-2.5 py-1.5">Remove the lock to export.</div>
-                    ) : (
-                      <a className="notes-menu-item" href={`/api/notes/${initial.id}/export`} onClick={() => setPanel(null)}>
-                        Markdown (.md)
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      className="notes-menu-item"
-                      onClick={() => {
-                        setPanel(null);
-                        setTimeout(() => window.print(), 50);
-                      }}
-                    >
-                      PDF (print)
-                    </button>
-                    <button type="button" className="notes-menu-item" onClick={() => void exportImage()}>
-                      Image (.png)
-                    </button>
-                  </div>
-                )}
-              </span>
-              {!note.isQuick && (
+        <div className={cn("border-border min-w-0 border-b", compact && "-mx-1")}>
+          <Toolbar
+            editor={editor}
+            onPickFile={() => fileInput.current?.click()}
+            compact={compact}
+            menuActions={menuActions}
+            trailing={
+              !compact && !note.isQuick ? (
                 <button
                   type="button"
-                  className="tb text-[12px]"
-                  title="Delete note"
-                  aria-label="Delete note"
-                  onClick={async () => {
-                    if (!window.confirm(`Delete "${note.title}"? It stays in Recently deleted for 30 days.`)) return;
-                    await notesApi.remove(initial.id);
-                    onDeleted?.(initial.id);
-                  }}
+                  className="tb note-noprint"
+                  title={note.pinned ? "Unpin note" : "Pin note to the top"}
+                  aria-label={note.pinned ? "Unpin note" : "Pin note"}
+                  aria-pressed={note.pinned}
+                  onClick={() => patchMeta({ pinned: !note.pinned })}
                 >
-                  <Trash2 size={14} />
+                  {note.pinned ? <PinOff size={15} /> : <Pin size={15} />}
                 </button>
-              )}
-            </div>
-          )}
+              ) : null
+            }
+          />
         </div>
       )}
 
@@ -434,7 +451,7 @@ export function NoteEditor({ note: initial, folders = [], compact, onChange, onD
                 note={note}
                 folders={folders}
                 readOnly={readOnly}
-                editedText={`edited ${relTime(note.updatedAt)}${editedBy}`}
+                editedText={editedText}
                 statusText={statusText}
                 onTags={(tags) => patchMeta({ tags })}
                 onFolder={(folder) => patchMeta({ folder })}
@@ -465,12 +482,6 @@ export function NoteEditor({ note: initial, folders = [], compact, onChange, onD
             <div className={cn("note-editor", compact && "compact")}>
               <EditorContent editor={editor} />
             </div>
-            {!compact && !readOnly && (
-              <p className="note-noprint text-faint mt-2 text-[13px]">
-                Type <span className="text-text font-mono">/</span> for blocks: checklist, table, diagram, sketch, image, file, code, quote, divider; <span className="text-text font-mono">@</span> to
-                link a task, mail, event or book.
-              </p>
-            )}
           </div>
         </div>
         {panel === "history" && !compact && (
@@ -491,7 +502,10 @@ export function NoteEditor({ note: initial, folders = [], compact, onChange, onD
   );
 }
 
-/* ---------- meta line: created, edited, tags, folder ---------- */
+/* ---------- meta line: date and folder as text, tag and folder pickers as small buttons ---------- */
+
+const metaBtn =
+  "border-border text-muted hover:text-text hover:border-border-strong inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border bg-transparent px-2.5 text-[12px] transition-colors";
 
 function MetaLine({
   note,
@@ -505,29 +519,55 @@ function MetaLine({
   note: NoteFull;
   folders: string[];
   readOnly: boolean;
-  editedText: string;
+  editedText: string | null;
   statusText: string | null;
   onTags: (t: string[]) => void;
   onFolder: (f: string | null) => void;
 }) {
+  const fmt = useFormatDate();
   const [adding, setAdding] = useState(false);
   const [tag, setTag] = useState("");
+  const [folderMenu, setFolderMenu] = useState(false);
   const [newFolder, setNewFolder] = useState<string | null>(null);
+  const menuRef = useRef<HTMLSpanElement>(null);
   const allFolders = [...new Set([...folders, ...(note.folder ? [note.folder] : [])])].sort();
+
+  useEffect(() => {
+    if (!folderMenu) return;
+    const h = (e: MouseEvent) => menuRef.current && !menuRef.current.contains(e.target as Node) && setFolderMenu(false);
+    const k = (e: KeyboardEvent) => e.key === "Escape" && setFolderMenu(false);
+    document.addEventListener("mousedown", h);
+    document.addEventListener("keydown", k);
+    return () => {
+      document.removeEventListener("mousedown", h);
+      document.removeEventListener("keydown", k);
+    };
+  }, [folderMenu]);
+
+  const addTag = () => {
+    const t = tag.trim().replace(/^#/, "");
+    if (t && !note.tags.includes(t.toLowerCase())) onTags([...note.tags, t]);
+    setTag("");
+    setAdding(false);
+  };
+
   return (
-    <div className="text-faint flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px]">
-      <span>{fmtCreated(note.createdAt)}</span>
-      <span>·</span>
-      <span aria-live="polite">{statusText ?? editedText}</span>
+    <div className="note-meta flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px]">
+      <span className="text-muted">
+        <time dateTime={note.createdAt} className="num" title="Created">
+          {fmt(note.createdAt, { time: true })}
+        </time>
+        {note.folder && <> · {note.folder}</>}
+      </span>
       {note.tags.map((t) => (
-        <span key={t} className="group inline-flex items-center gap-0.5">
-          <span>·</span>
-          <span className="text-blue">#{t}</span>
+        <span key={t} className="bg-chip text-blue inline-flex h-7 items-center gap-0.5 rounded-full pr-1 pl-2.5 text-[12px]">
+          #{t}
           {!readOnly && (
             <button
               type="button"
               aria-label={`Remove tag ${t}`}
-              className="text-faint hover:text-text hidden cursor-pointer border-0 bg-transparent p-0 group-hover:inline"
+              title={`Remove #${t}`}
+              className="text-faint hover:text-text inline-flex cursor-pointer rounded-full border-0 bg-transparent p-1"
               onClick={() => onTags(note.tags.filter((x) => x !== t))}
             >
               <X size={11} />
@@ -536,70 +576,105 @@ function MetaLine({
         </span>
       ))}
       {!readOnly && (
-        <>
-          <span>·</span>
+        <span className="note-noprint flex items-center gap-1.5">
           {adding ? (
             <input
               autoFocus
               value={tag}
               onChange={(e) => setTag(e.target.value)}
-              onBlur={() => {
-                setAdding(false);
-                setTag("");
-              }}
+              onBlur={addTag}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && tag.trim()) {
-                  onTags([...note.tags, tag.trim().replace(/^#/, "")]);
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addTag();
+                }
+                if (e.key === "Escape") {
                   setTag("");
                   setAdding(false);
                 }
-                if (e.key === "Escape") setAdding(false);
               }}
-              placeholder="tag"
+              placeholder="Tag name"
               aria-label="New tag"
-              className="bg-inner text-text w-24 rounded-md border-0 px-1.5 py-0.5 font-mono text-[11px] outline-none"
+              className="bg-inner border-border-strong text-text h-7 w-28 rounded-full border px-2.5 text-[12px] outline-none"
             />
           ) : (
-            <button type="button" className="hover:text-text cursor-pointer border-0 bg-transparent p-0 font-mono text-[11px]" onClick={() => setAdding(true)}>
-              + tag
+            <button type="button" className={metaBtn} onClick={() => setAdding(true)}>
+              <Plus size={12} aria-hidden="true" /> Tag
             </button>
           )}
-          <span>·</span>
-          {newFolder !== null ? (
-            <input
-              autoFocus
-              value={newFolder}
-              onChange={(e) => setNewFolder(e.target.value)}
-              onBlur={() => setNewFolder(null)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && newFolder.trim()) {
-                  onFolder(newFolder.trim());
-                  setNewFolder(null);
-                }
-                if (e.key === "Escape") setNewFolder(null);
-              }}
-              placeholder="Folder name"
-              aria-label="New folder"
-              className="bg-inner text-text w-28 rounded-md border-0 px-1.5 py-0.5 font-mono text-[11px] outline-none"
-            />
-          ) : (
-            <select
-              aria-label="Folder"
-              value={note.folder ?? ""}
-              disabled={note.isQuick}
-              onChange={(e) => (e.target.value === "__new" ? setNewFolder("") : onFolder(e.target.value || null))}
-              className="hover:text-text cursor-pointer border-0 bg-transparent p-0 font-mono text-[11px] text-inherit outline-none"
-            >
-              <option value="">No folder</option>
-              {allFolders.map((f) => (
-                <option key={f} value={f}>
-                  {f}
-                </option>
-              ))}
-              <option value="__new">New folder…</option>
-            </select>
+          {!note.isQuick && (
+            <span ref={menuRef} className="relative">
+              {newFolder !== null ? (
+                <input
+                  autoFocus
+                  value={newFolder}
+                  onChange={(e) => setNewFolder(e.target.value)}
+                  onBlur={() => setNewFolder(null)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && newFolder.trim()) {
+                      onFolder(newFolder.trim());
+                      setNewFolder(null);
+                    }
+                    if (e.key === "Escape") setNewFolder(null);
+                  }}
+                  placeholder="Folder name"
+                  aria-label="New folder"
+                  className="bg-inner border-border-strong text-text h-7 w-32 rounded-full border px-2.5 text-[12px] outline-none"
+                />
+              ) : (
+                <button
+                  type="button"
+                  className={metaBtn}
+                  aria-haspopup="menu"
+                  aria-expanded={folderMenu}
+                  onClick={() => setFolderMenu((o) => !o)}
+                >
+                  <Folder size={12} aria-hidden="true" /> {note.folder ? "Move" : "Folder"}
+                  <ChevronDown size={12} aria-hidden="true" />
+                </button>
+              )}
+              {folderMenu && (
+                <div role="menu" aria-label="Folder" className="notes-menu absolute! top-full left-0 mt-1 min-w-[200px]!">
+                  {[null, ...allFolders].map((f) => (
+                    <button
+                      key={f ?? ""}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={(note.folder ?? null) === f}
+                      className="notes-menu-item"
+                      onClick={() => {
+                        setFolderMenu(false);
+                        if ((note.folder ?? null) !== f) onFolder(f);
+                      }}
+                    >
+                      <span className="flex w-4 justify-center">{(note.folder ?? null) === f && <Check size={13} />}</span>
+                      <span className="min-w-0 flex-1 truncate">{f ?? "No folder"}</span>
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="notes-menu-item border-line mt-1 border-t"
+                    onClick={() => {
+                      setFolderMenu(false);
+                      setNewFolder("");
+                    }}
+                  >
+                    <span className="flex w-4 justify-center">
+                      <Plus size={13} />
+                    </span>
+                    New folder…
+                  </button>
+                </div>
+              )}
+            </span>
           )}
-        </>
+        </span>
+      )}
+      {(statusText ?? editedText) && (
+        <span aria-live="polite" className="note-noprint text-faint ml-auto text-[12px]">
+          {statusText ?? editedText}
+        </span>
       )}
     </div>
   );
@@ -719,6 +794,7 @@ function LockPanel({
 /* ---------- history ---------- */
 
 function HistoryPanel({ noteId, stamp, onClose, onRestored }: { noteId: number; stamp: string; onClose: () => void; onRestored: () => Promise<void> }) {
+  const fmt = useFormatDate();
   const [versions, setVersions] = useState<VersionSummary[] | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   useEffect(() => {
@@ -731,7 +807,7 @@ function HistoryPanel({ noteId, stamp, onClose, onRestored }: { noteId: number; 
   return (
     <aside aria-label="Version history" className="note-noprint border-border flex w-[280px] shrink-0 flex-col border-l">
       <div className="flex items-center justify-between px-4 py-3">
-        <span className="lbl">History · last 30</span>
+        <span className="text-text text-[14px] font-medium" title="The last 30 versions are kept">Version history</span>
         <button type="button" className="tb" aria-label="Close history" onClick={onClose}>
           <X size={14} />
         </button>
@@ -741,11 +817,11 @@ function HistoryPanel({ noteId, stamp, onClose, onRestored }: { noteId: number; 
         {versions?.map((v, i) => (
           <div key={v.id} className="hover:bg-inner flex flex-col gap-1 rounded-[12px] px-2.5 py-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[13px]">
-                {new Date(v.createdAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
-              </span>
+              <time dateTime={v.createdAt} className="num text-[13px]">
+                {fmt(v.createdAt, { time: true })}
+              </time>
               {i === 0 ? (
-                <span className="text-faint font-mono text-[10px]">current</span>
+                <span className="text-faint text-[12px]">Current</span>
               ) : (
                 <button
                   type="button"
@@ -762,8 +838,8 @@ function HistoryPanel({ noteId, stamp, onClose, onRestored }: { noteId: number; 
                 </button>
               )}
             </div>
-            <span className={cn("font-mono text-[10px]", v.createdBy === "claude_mcp" ? "text-violet" : "text-faint")}>
-              edited by {actorLabel(v.createdBy)}
+            <span className={cn("text-[12px]", v.createdBy === "claude_mcp" ? "text-violet" : "text-faint")}>
+              Edited by {actorLabel(v.createdBy).replace(/^You$/, "you")}
             </span>
             <span className="text-muted line-clamp-2 text-[12px]">{v.snippet || "Empty"}</span>
           </div>

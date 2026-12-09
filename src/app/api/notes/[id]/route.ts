@@ -1,4 +1,4 @@
-import { deleteNote, getNote, getNoteStamp, updateNote, type NoteInput } from "@/server/notes/service";
+import { deleteNote, discardIfEmpty, getNote, getNoteStamp, updateNote, type NoteInput } from "@/server/notes/service";
 import { badRequest, idParam, notFound, notesInactive } from "@/server/notes/http";
 
 export const dynamic = "force-dynamic";
@@ -35,11 +35,13 @@ export async function PATCH(req: Request, { params }: Ctx) {
   return note ? Response.json({ note }) : notFound();
 }
 
-export async function DELETE(_req: Request, { params }: Ctx) {
+export async function DELETE(req: Request, { params }: Ctx) {
   const off = await notesInactive();
   if (off) return off;
   const id = idParam((await params).id);
   if (!id) return notFound();
+  // ?ifEmpty=1: the editor was left without any content, drop the note for good (no-op otherwise).
+  if (new URL(req.url).searchParams.get("ifEmpty")) return Response.json({ discarded: await discardIfEmpty(id) });
   const r = await deleteNote(id, "user");
   return r ? Response.json({ ok: true }) : badRequest("Note not found or it is the Quick note");
 }
