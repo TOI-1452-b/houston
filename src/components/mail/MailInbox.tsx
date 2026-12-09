@@ -320,14 +320,14 @@ export function MailInbox({
       <section
         aria-label="Message list"
         className={cn(
-          "bg-card border-border min-h-0 min-w-[280px] flex-[1_1_380px] flex-col rounded-3xl border md:max-w-[460px]",
+          "bg-card border-border @container min-h-0 min-w-[280px] flex-[1_1_380px] flex-col rounded-3xl border md:max-w-[460px]",
           threadId ? "hidden md:flex" : "flex",
         )}
       >
         <div className="border-border flex flex-col gap-2.5 border-b px-4 pt-4 pb-3">
-          <div className="flex min-w-0 items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <h2
-              className={cn("m-0 min-w-0 truncate text-[17px] font-medium", !state.q && "hidden lg:block")}
+              className={cn("m-0 min-w-0 flex-1 truncate text-[17px] font-medium", !state.q && "hidden lg:block")}
               title={state.q ? `Search: ${state.q}` : list.title}
             >
               {state.q ? `Search: ${state.q}` : list.title}
@@ -356,31 +356,28 @@ export function MailInbox({
                 ))}
               </select>
             )}
-            <span className="text-muted num hidden shrink-0 text-[12px] sm:inline" title={subtitleTitle}>
+            <span className="text-muted num hidden shrink-0 text-[12px] @sm:inline" title={subtitleTitle}>
               {subtitle}
             </span>
-            {sortSelect("sm:hidden")}
+            {sortSelect("")}
           </div>
-          <div className="flex min-w-0 items-center gap-2">
-            <div
-              role="group"
-              aria-label="Filters"
-              className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto [scrollbar-width:none]"
-            >
-              <Pill active={state.unread} onClick={() => go({ unread: !state.unread })}>
-                Unread
-              </Pill>
-              <Pill active={state.toMe} onClick={() => go({ toMe: !state.toMe })}>
-                To me
-              </Pill>
-              <Pill active={state.attachments} onClick={() => go({ attachments: !state.attachments })}>
-                Attachments
-              </Pill>
-              <Pill active={state.vip} onClick={() => go({ vip: !state.vip })}>
-                VIP
-              </Pill>
-            </div>
-            {sortSelect("hidden sm:block")}
+          <div
+            role="group"
+            aria-label="Filters"
+            className="flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto [scrollbar-width:none]"
+          >
+            <Pill active={state.unread} onClick={() => go({ unread: !state.unread })}>
+              Unread
+            </Pill>
+            <Pill active={state.toMe} onClick={() => go({ toMe: !state.toMe })}>
+              To me
+            </Pill>
+            <Pill active={state.attachments} onClick={() => go({ attachments: !state.attachments })}>
+              Attachments
+            </Pill>
+            <Pill active={state.vip} onClick={() => go({ vip: !state.vip })}>
+              VIP
+            </Pill>
           </div>
         </div>
         <VirtualRows
