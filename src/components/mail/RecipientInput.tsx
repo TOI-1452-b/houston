@@ -3,7 +3,17 @@ import { useEffect, useRef, useState } from "react";
 import type { MailAddress } from "@/db/schema/mail";
 
 /** To / Cc / Bcc with chips and contact autocomplete. */
-export function RecipientInput({ label, value, onChange, autoFocus }: { label: string; value: MailAddress[]; onChange: (v: MailAddress[]) => void; autoFocus?: boolean }) {
+export function RecipientInput({
+  label,
+  value,
+  onChange,
+  autoFocus,
+}: {
+  label: string;
+  value: MailAddress[];
+  onChange: (v: MailAddress[]) => void;
+  autoFocus?: boolean;
+}) {
   const [text, setText] = useState("");
   const [found, setHits] = useState<{ address: string; name: string | null }[]>([]);
   const hits = text.trim().length < 2 ? [] : found;
@@ -36,12 +46,16 @@ export function RecipientInput({ label, value, onChange, autoFocus }: { label: s
   };
 
   const commitText = () => {
-    const parts = text.split(/[,;\s]+(?=[^>]*(?:<|$))/).map((s) => s.trim()).filter(Boolean);
+    const parts = text
+      .split(/[,;\s]+(?=[^>]*(?:<|$))/)
+      .map((s) => s.trim())
+      .filter(Boolean);
     const out: MailAddress[] = [];
     for (const p of parts) {
       const m = /^(.*)<([^>]+)>$/.exec(p);
       const address = (m ? m[2] : p).trim().toLowerCase();
-      if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) out.push(m && m[1].trim() ? { address, name: m[1].trim().replace(/^"|"$/g, "") } : { address });
+      if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address))
+        out.push(m && m[1].trim() ? { address, name: m[1].trim().replace(/^"|"$/g, "") } : { address });
     }
     if (out.length) {
       onChange([...value, ...out.filter((o) => !value.some((v) => v.address === o.address))]);
@@ -51,13 +65,24 @@ export function RecipientInput({ label, value, onChange, autoFocus }: { label: s
   };
 
   return (
-    <div className="border-line relative flex min-h-[40px] flex-wrap items-center gap-1.5 border-b py-1.5" onClick={() => inputRef.current?.focus()}>
-      <span className="text-muted w-9 shrink-0 font-mono text-[11px]">{label}</span>
+    <div
+      className="border-line relative flex min-h-[40px] flex-wrap items-center gap-1.5 border-b py-1.5"
+      onClick={() => inputRef.current?.focus()}
+    >
+      <span className="text-muted w-9 shrink-0 text-[12px]">{label}</span>
       {value.map((v) => (
-        <span key={v.address} className="bg-chip inline-flex items-center gap-1 rounded-full py-0.5 pr-1.5 pl-2.5 text-xs">
+        <span
+          key={v.address}
+          className="bg-chip inline-flex items-center gap-1 rounded-full py-0.5 pr-1.5 pl-2.5 text-xs"
+        >
           {v.name ? `${v.name}` : v.address}
           {v.name && <span className="text-muted">{v.address}</span>}
-          <button type="button" aria-label={`Remove ${v.address}`} className="text-muted hover:text-text cursor-pointer px-0.5" onClick={() => onChange(value.filter((x) => x.address !== v.address))}>
+          <button
+            type="button"
+            aria-label={`Remove ${v.address}`}
+            className="text-muted hover:text-text cursor-pointer px-0.5"
+            onClick={() => onChange(value.filter((x) => x.address !== v.address))}
+          >
             ×
           </button>
         </span>
@@ -89,7 +114,10 @@ export function RecipientInput({ label, value, onChange, autoFocus }: { label: s
         className="text-text min-w-[120px] flex-1 bg-transparent py-1 text-sm outline-none"
       />
       {hits.length > 0 && (
-        <ul role="listbox" className="bg-inner border-border-strong absolute top-full left-9 z-20 mt-1 w-[320px] overflow-hidden rounded-xl border py-1 shadow-[0_8px_24px_rgba(0,0,0,.5)]">
+        <ul
+          role="listbox"
+          className="bg-inner border-border-strong absolute top-full left-9 z-20 mt-1 w-[320px] overflow-hidden rounded-xl border py-1 shadow-[0_8px_24px_rgba(0,0,0,.5)]"
+        >
           {hits.map((h, i) => (
             <li
               key={h.address}
@@ -102,7 +130,7 @@ export function RecipientInput({ label, value, onChange, autoFocus }: { label: s
               className={`flex cursor-pointer flex-col px-3 py-1.5 text-sm ${i === active ? "bg-chip" : ""}`}
             >
               <span>{h.name ?? h.address}</span>
-              <span className="text-muted font-mono text-[11px]">{h.address}</span>
+              <span className="text-muted text-[12px]">{h.address}</span>
             </li>
           ))}
         </ul>

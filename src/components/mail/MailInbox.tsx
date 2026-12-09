@@ -6,6 +6,7 @@ import { setThreadsSeen } from "@/app/(app)/mail/actions";
 import type { BoxCount, MailRow, MailSort, ThreadView as ThreadData } from "@/server/mail/list";
 import { cn } from "@/lib/cn";
 import { Dot, Pill, selectClass, Tag } from "./bits";
+import { focusMailSearch } from "./MailHeaderActions";
 import type { ComposeAccount } from "./ComposePanel";
 import { openCompose, toast } from "./events";
 import { shortTime } from "./format";
@@ -14,12 +15,20 @@ import { toSearch, type InboxState } from "./inbox-params";
 
 type Counts = {
   boxes: BoxCount[];
-  accounts: { id: number; label: string; address: string; color: string; unread: number; status: string; provider: string }[];
+  accounts: {
+    id: number;
+    label: string;
+    address: string;
+    color: string;
+    unread: number;
+    status: string;
+    provider: string;
+  }[];
   drafts: number;
   personalFilter: boolean;
 };
 
-const ROW = 106;
+const ROW = 88;
 const PAGE = 60;
 const FOLDERS = [
   { key: "sent", label: "Sent" },
@@ -30,7 +39,7 @@ const FOLDERS = [
 const SORTS: { key: MailSort; label: string }[] = [
   { key: "newest", label: "Newest first" },
   { key: "oldest_unanswered", label: "Oldest unanswered" },
-  { key: "importance", label: "Importance ✦" },
+  { key: "importance", label: "Importance" },
   { key: "sender", label: "Sender A–Z" },
 ];
 
@@ -67,16 +76,23 @@ export function MailInbox({
   // beyond it (infinite scroll) are kept. Derived during render, not in an effect.
   const [rowState, setRowState] = useState({ key: listKey, src: list.rows, rows: list.rows });
   if (rowState.src !== list.rows) {
-    const keep = rowState.key === listKey ? rowState.rows.slice(list.rows.length).filter((r) => !list.rows.some((x) => x.threadId === r.threadId)) : [];
+    const keep =
+      rowState.key === listKey
+        ? rowState.rows.slice(list.rows.length).filter((r) => !list.rows.some((x) => x.threadId === r.threadId))
+        : [];
     setRowState({ key: listKey, src: list.rows, rows: [...list.rows, ...keep] });
   }
   const rows = rowState.rows;
-  const setRows = useCallback((fn: (rs: MailRow[]) => MailRow[]) => setRowState((s) => ({ ...s, rows: fn(s.rows) })), []);
+  const setRows = useCallback(
+    (fn: (rs: MailRow[]) => MailRow[]) => setRowState((s) => ({ ...s, rows: fn(s.rows) })),
+    [],
+  );
 
   // The open thread follows the URL (pushState keeps useSearchParams in sync, so back works).
   const threadId = Number(params.get("thread")) || null;
   const [fetched, setFetched] = useState<ThreadData | null>(null);
-  const thread = initialThread?.thread.id === threadId ? initialThread : fetched?.thread.id === threadId ? fetched : null;
+  const thread =
+    initialThread?.thread.id === threadId ? initialThread : fetched?.thread.id === threadId ? fetched : null;
   const threadRef = useRef<ThreadHandle>(null);
   const loading = useRef(false);
 
@@ -168,7 +184,7 @@ export function MailInbox({
       }
       if (k === "/") {
         e.preventDefault();
-        document.getElementById("mail-search")?.focus();
+        focusMailSearch();
         return;
       }
       if (k === "c") {
@@ -206,22 +222,65 @@ export function MailInbox({
     else closeThread();
   };
 
-  const unreadTotal = rows.reduce((n, r) => n + (r.unread > 0 ? 1 : 0), 0);
   const isFocus = state.box === "focus" || (!state.box && !state.folder && !state.account && !state.q);
+  const activeBox =
+    !state.q && !state.folder && !state.account
+      ? counts.boxes.find((b) => b.key === (state.box ?? "focus"))
+      : undefined;
   const subtitle = state.q
-    ? `${list.total} results`
-    : `${list.total} ${list.total === 1 ? "thread" : "threads"}${isFocus && counts.personalFilter ? ` · ${unreadTotal} unread · to me personally` : ""}`;
+    ? `${list.total} ${list.total === 1 ? "result" : "results"}`
+    : `${list.total} ${list.total === 1 ? "thread" : "threads"}`;
+  const subtitleTitle = isFocus && counts.personalFilter ? "Focus shows mail sent to you personally" : undefined;
+  const sortSelect = (className: string) => (
+    <select
+      aria-label="Sort"
+      className={cn(selectClass, "max-w-[150px] shrink-0", className)}
+      value={state.sort ?? defaultSort}
+      onChange={(e) => go({ sort: e.target.value as MailSort })}
+    >
+      {SORTS.map((s) => (
+        <option key={s.key} value={s.key}>
+          {s.label}
+        </option>
+      ))}
+    </select>
+  );
+  const [showEmpty, setShowEmpty] = useState(false);
+  const emptyBoxes = counts.boxes.filter(
+    (b) => b.count === 0 && b.key !== "focus" && b.key !== "everything" && b.key !== activeBox?.key,
+  );
+  const shownBoxes = showEmpty ? counts.boxes : counts.boxes.filter((b) => !emptyBoxes.includes(b));
 
   return (
     <div className="flex min-h-[560px] flex-1 gap-3">
-      <aside aria-label="Boxes" className={cn("bg-card border-border hidden min-h-0 w-[236px] shrink-0 flex-col gap-0.5 overflow-y-auto overscroll-contain rounded-3xl border px-2.5 py-4 lg:flex")}>
+      <aside
+        aria-label="Boxes"
+        className={cn(
+          "bg-card border-border hidden min-h-0 w-[236px] shrink-0 flex-col gap-0.5 overflow-y-auto overscroll-contain rounded-3xl border px-2.5 py-4 lg:flex",
+        )}
+      >
         <span className="lbl px-2.5 py-1.5">Smart boxes</span>
-        {counts.boxes.map((b) => {
-          const active = !state.q && !state.folder && !state.account && (state.box ?? "focus") === b.key;
-          return (
-            <BoxLink key={b.key} href={`/mail?${toSearch({ box: b.key })}`} active={active} icon={b.icon} label={b.name} count={b.count} />
-          );
-        })}
+        {shownBoxes.map((b) => (
+          <BoxLink
+            key={b.key}
+            href={`/mail?${toSearch({ box: b.key })}`}
+            active={activeBox?.key === b.key}
+            label={b.name}
+            count={b.count}
+            countTitle={b.key === "everything" ? "Threads" : b.key === "waiting" ? "Waiting for your reply" : "Unread"}
+            dim={b.count === 0}
+          />
+        ))}
+        {emptyBoxes.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowEmpty((v) => !v)}
+            aria-expanded={showEmpty}
+            className="text-faint hover:text-text w-fit cursor-pointer rounded-xl px-2.5 py-1.5 text-left text-[13px]"
+          >
+            {showEmpty ? "Hide empty boxes" : `Show empty (${emptyBoxes.length})`}
+          </button>
+        )}
         <span className="lbl px-2.5 pt-4 pb-1.5">Accounts</span>
         {counts.accounts.map((a) => (
           <BoxLink
@@ -230,75 +289,133 @@ export function MailInbox({
             active={state.account === a.id && !state.folder}
             icon={<Dot color={a.color} />}
             label={a.address}
+            title={a.label === a.address ? a.address : `${a.label} (${a.address})`}
             count={a.unread}
+            countTitle="Unread"
             warn={a.status === "error" || a.status === "needs_auth"}
           />
         ))}
-        <Link href="/mail/settings#mailboxes" className="text-muted hover:bg-card-hover hover:text-text flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm no-underline">
-          + Connect mailbox
+        <Link
+          href="/mail/settings#mailboxes"
+          className="text-muted hover:bg-card-hover hover:text-text flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm no-underline"
+        >
+          <span className="grid w-[18px] shrink-0 place-items-center" aria-hidden="true">
+            +
+          </span>
+          Connect mailbox
         </Link>
         <span className="lbl px-2.5 pt-4 pb-1.5">Folders</span>
         {FOLDERS.map((f) => (
-          <BoxLink key={f.key} href={`/mail?${toSearch({ folder: f.key })}`} active={state.folder === f.key} label={f.label} count={f.key === "drafts" ? counts.drafts : undefined} />
+          <BoxLink
+            key={f.key}
+            href={`/mail?${toSearch({ folder: f.key })}`}
+            active={state.folder === f.key}
+            label={f.label}
+            count={f.key === "drafts" ? counts.drafts : undefined}
+            countTitle="Drafts"
+          />
         ))}
       </aside>
 
-      <section aria-label="Message list" className={cn("bg-card border-border min-h-0 min-w-[280px] flex-[1_1_380px] flex-col rounded-3xl border md:max-w-[460px]", threadId ? "hidden md:flex" : "flex")}>
-        <div className="border-border flex flex-col gap-2.5 border-b px-4 pt-4 pb-2.5">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-            <h2 className="m-0 min-w-0 truncate text-[17px] font-medium">{state.q ? `Search: ${state.q}` : list.title}</h2>
-            <span className="text-muted min-w-0 truncate font-mono text-[11px]">{subtitle}</span>
+      <section
+        aria-label="Message list"
+        className={cn(
+          "bg-card border-border min-h-0 min-w-[280px] flex-[1_1_380px] flex-col rounded-3xl border md:max-w-[460px]",
+          threadId ? "hidden md:flex" : "flex",
+        )}
+      >
+        <div className="border-border flex flex-col gap-2.5 border-b px-4 pt-4 pb-3">
+          <div className="flex min-w-0 items-center justify-between gap-3">
+            <h2
+              className={cn("m-0 min-w-0 truncate text-[17px] font-medium", !state.q && "hidden lg:block")}
+              title={state.q ? `Search: ${state.q}` : list.title}
+            >
+              {state.q ? `Search: ${state.q}` : list.title}
+            </h2>
+            {!state.q && (
+              <select
+                aria-label="Box"
+                className={cn(selectClass, "min-w-0 flex-1 py-1.5 text-[13px] lg:hidden")}
+                value={state.folder ? `f:${state.folder}` : state.account ? "" : (state.box ?? "focus")}
+                onChange={(e) =>
+                  e.target.value.startsWith("f:")
+                    ? go({ folder: e.target.value.slice(2), box: null, account: null })
+                    : go({ box: e.target.value, folder: null, account: null })
+                }
+              >
+                {state.account && <option value="">{list.title}</option>}
+                {counts.boxes.map((b) => (
+                  <option key={b.key} value={b.key}>
+                    {b.count ? `${b.name} (${b.count})` : b.name}
+                  </option>
+                ))}
+                {FOLDERS.map((f) => (
+                  <option key={f.key} value={`f:${f.key}`}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            )}
+            <span className="text-muted num hidden shrink-0 text-[12px] sm:inline" title={subtitleTitle}>
+              {subtitle}
+            </span>
+            {sortSelect("sm:hidden")}
           </div>
-          <select
-            aria-label="Box"
-            className={cn(selectClass, "lg:hidden")}
-            value={state.folder ? `f:${state.folder}` : (state.box ?? "focus")}
-            onChange={(e) => (e.target.value.startsWith("f:") ? go({ folder: e.target.value.slice(2), box: null, account: null }) : go({ box: e.target.value, folder: null, account: null }))}
-          >
-            {counts.boxes.map((b) => (
-              <option key={b.key} value={b.key}>
-                {b.name} ({b.count})
-              </option>
-            ))}
-            {FOLDERS.map((f) => (
-              <option key={f.key} value={`f:${f.key}`}>
-                {f.label}
-              </option>
-            ))}
-          </select>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Pill active={state.unread} onClick={() => go({ unread: !state.unread })}>
-              Unread
-            </Pill>
-            <Pill active={state.toMe} onClick={() => go({ toMe: !state.toMe })}>
-              To me
-            </Pill>
-            <Pill active={state.attachments} onClick={() => go({ attachments: !state.attachments })}>
-              Attachments
-            </Pill>
-            <Pill active={state.vip} onClick={() => go({ vip: !state.vip })}>
-              VIP
-            </Pill>
-            <select aria-label="Sort" className={cn(selectClass, "ml-auto")} value={state.sort ?? defaultSort} onChange={(e) => go({ sort: e.target.value as MailSort })}>
-              {SORTS.map((s) => (
-                <option key={s.key} value={s.key}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
+          <div className="flex min-w-0 items-center gap-2">
+            <div
+              role="group"
+              aria-label="Filters"
+              className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto [scrollbar-width:none]"
+            >
+              <Pill active={state.unread} onClick={() => go({ unread: !state.unread })}>
+                Unread
+              </Pill>
+              <Pill active={state.toMe} onClick={() => go({ toMe: !state.toMe })}>
+                To me
+              </Pill>
+              <Pill active={state.attachments} onClick={() => go({ attachments: !state.attachments })}>
+                Attachments
+              </Pill>
+              <Pill active={state.vip} onClick={() => go({ vip: !state.vip })}>
+                VIP
+              </Pill>
+            </div>
+            {sortSelect("hidden sm:block")}
           </div>
         </div>
-        <VirtualRows key={listKey} rows={rows} total={list.total} selected={threadId} accounts={counts.accounts} tz={tz} onOpen={open} onEnd={loadMore} />
+        <VirtualRows
+          key={listKey}
+          rows={rows}
+          total={list.total}
+          selected={threadId}
+          accounts={counts.accounts}
+          tz={tz}
+          onOpen={open}
+          onEnd={loadMore}
+        />
       </section>
 
       {thread && threadId ? (
         <div className="flex min-h-0 min-w-0 flex-[2_1_480px] flex-col gap-2">
           <button
             type="button"
-            className="text-muted hover:text-text w-fit cursor-pointer font-mono text-[11px] md:hidden"
+            className="text-muted hover:text-text inline-flex w-fit cursor-pointer items-center gap-1 text-[13px] md:hidden"
             onClick={closeThread}
           >
-            ← Back to list
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M15 6l-6 6 6 6" />
+            </svg>
+            Back to list
           </button>
           <ThreadView
             key={thread.thread.id}
@@ -314,26 +431,197 @@ export function MailInbox({
           />
         </div>
       ) : (
-        <div className="bg-card border-border text-muted hidden min-w-0 flex-[2_1_480px] flex-col items-center justify-center gap-2 rounded-3xl border text-sm md:flex">
-          {threadId ? "Loading…" : rows.length ? "Pick a conversation. J / K to move, E to archive, C to compose." : "Nothing here."}
-        </div>
+        <Waiting
+          loading={!!threadId}
+          rows={rows}
+          title={state.q ? "Search results" : list.title}
+          unread={activeBox && activeBox.key !== "everything" && activeBox.key !== "waiting" ? activeBox.count : null}
+          total={list.total}
+          tz={tz}
+          onOpen={open}
+        />
       )}
     </div>
   );
 }
 
-function BoxLink({ href, active, icon, label, count, warn }: { href: string; active: boolean; icon?: React.ReactNode; label: string; count?: number; warn?: boolean }) {
+function BoxLink({
+  href,
+  active,
+  icon,
+  label,
+  title,
+  count,
+  countTitle,
+  warn,
+  dim,
+}: {
+  href: string;
+  active: boolean;
+  icon?: React.ReactNode;
+  label: string;
+  title?: string;
+  count?: number;
+  countTitle?: string;
+  warn?: boolean;
+  dim?: boolean;
+}) {
   return (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={cn("flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm no-underline", active ? "bg-chip text-text" : "text-[#C9C6BE] hover:bg-card-hover hover:text-text")}
+      title={title ?? label}
+      className={cn(
+        "flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm no-underline",
+        active
+          ? "bg-chip text-text"
+          : dim
+            ? "text-faint hover:bg-card-hover hover:text-text"
+            : "text-[#C9C6BE] hover:bg-card-hover hover:text-text",
+      )}
     >
-      <span className="grid w-[18px] shrink-0 place-items-center text-center text-[13px]">{icon}</span>
+      {icon && <span className="grid w-[18px] shrink-0 place-items-center">{icon}</span>}
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {warn && <span className="text-accent font-mono text-[10px]">!</span>}
-      {count != null && count > 0 && <span className={cn("font-mono text-[11px]", active ? "text-text" : "text-muted")}>{count}</span>}
+      {warn && (
+        <span className="text-accent text-[12px]" title="Needs attention: open mail settings">
+          Check
+        </span>
+      )}
+      {count != null && count > 0 && (
+        <span className={cn("num text-[12px]", active ? "text-text" : "text-muted")} title={countTitle}>
+          {count}
+        </span>
+      )}
     </Link>
+  );
+}
+
+/** Rows with these tags say nothing new in a personal inbox, so the list leaves them out. */
+const QUIET_TAGS = new Set(["To me", "CC", "Sent"]);
+
+function Paperclip() {
+  return (
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M21 11.5l-8.6 8.6a5 5 0 01-7.1-7.1l8.6-8.6a3.3 3.3 0 014.7 4.7l-8.6 8.6a1.7 1.7 0 01-2.4-2.4l7.9-7.9" />
+    </svg>
+  );
+}
+
+function Flag() {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
+    </svg>
+  );
+}
+
+/**
+ * Reading pane when no thread is open (VITA-147): what is waiting in this box, newest unread
+ * first, each one click away. The keyboard hint is a footnote, never the only content.
+ */
+function Waiting({
+  loading,
+  rows,
+  title,
+  unread,
+  total,
+  tz,
+  onOpen,
+}: {
+  loading: boolean;
+  rows: MailRow[];
+  title: string;
+  unread: number | null;
+  total: number;
+  tz: string;
+  onOpen: (id: number) => void;
+}) {
+  const [now] = useState(() => new Date());
+  const unreadRows = rows.filter((r) => r.unread > 0);
+  const unreadCount = unread ?? unreadRows.length;
+  const pick = (unreadRows.length ? unreadRows : rows).slice(0, 5);
+  const flagged = rows.filter((r) => r.flagged).length;
+
+  return (
+    <section
+      aria-label="Reading pane"
+      className="bg-card border-border hidden min-h-0 min-w-0 flex-[2_1_480px] flex-col overflow-y-auto overscroll-contain rounded-3xl border px-6 py-6 md:flex"
+    >
+      {loading ? (
+        <p className="text-muted m-auto text-sm">Loading…</p>
+      ) : !rows.length ? (
+        <p className="text-muted m-auto text-sm">Nothing in {title}. New mail shows up here as it arrives.</p>
+      ) : (
+        <div className="flex max-w-[560px] flex-col gap-6">
+          <div className="flex flex-col gap-1.5">
+            <span className="tile-title">{title}</span>
+            <p className="font-display m-0 text-[26px] leading-tight font-light">
+              {unreadCount ? (
+                <>
+                  <span className="num">{unreadCount}</span> unread {unreadCount === 1 ? "thread" : "threads"}
+                </>
+              ) : (
+                "All caught up"
+              )}
+            </p>
+            <p className="text-muted m-0 text-[13px]">
+              {unreadCount
+                ? flagged
+                  ? `${flagged} flagged in this list`
+                  : `${total} ${total === 1 ? "thread" : "threads"} in this box`
+                : `Nothing unread. ${total} ${total === 1 ? "thread" : "threads"} in this box.`}
+            </p>
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-muted text-[12px]">{unreadRows.length ? "Start with" : "Latest"}</span>
+            {pick.map((r) => (
+              <button
+                key={r.threadId}
+                type="button"
+                onClick={() => onOpen(r.threadId)}
+                className="hover:bg-card-hover -mx-3 flex min-w-0 cursor-pointer items-baseline gap-3 rounded-xl px-3 py-2.5 text-left"
+              >
+                <span
+                  className={cn("w-[140px] shrink-0 truncate text-sm", r.unread > 0 ? "font-medium" : "text-text-soft")}
+                  title={r.fromName || r.fromAddress}
+                >
+                  {r.fromMe ? `To ${r.to[0]?.name || r.to[0]?.address || "…"}` : r.fromName || r.fromAddress}
+                </span>
+                <span className="text-text-soft min-w-0 flex-1 truncate text-[13px]" title={r.subject}>
+                  {r.subject || "(no subject)"}
+                </span>
+                <span className="text-muted num shrink-0 text-[12px]">{shortTime(r.date, tz, now)}</span>
+              </button>
+            ))}
+          </div>
+          <p className="text-faint m-0 text-[12px]">
+            Keys: <kbd className="font-mono">J</kbd> and <kbd className="font-mono">K</kbd> move,{" "}
+            <kbd className="font-mono">E</kbd> archives, <kbd className="font-mono">C</kbd> composes,{" "}
+            <kbd className="font-mono">/</kbd> searches.
+          </p>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -376,7 +664,8 @@ function VirtualRows({
     if (end >= rows.length - 8 && rows.length < total) onEnd();
   }, [end, rows.length, total, onEnd]);
 
-  if (!rows.length) return <div className="text-muted flex flex-1 items-center justify-center p-8 text-sm">No mail here.</div>;
+  if (!rows.length)
+    return <div className="text-muted flex flex-1 items-center justify-center p-8 text-sm">No mail here.</div>;
 
   return (
     <div
@@ -392,6 +681,7 @@ function VirtualRows({
           const acc = accMap.get(r.accountId);
           const unread = r.unread > 0;
           const sel = r.threadId === selected;
+          const tag = r.tag && !QUIET_TAGS.has(r.tag) ? r.tag.replace(/^✦\s*/, "") : null;
           return (
             <div
               key={r.threadId}
@@ -400,35 +690,71 @@ function VirtualRows({
               aria-selected={sel}
               tabIndex={-1}
               onClick={() => onOpen(r.threadId)}
-              className={cn("absolute right-0 left-0 flex cursor-pointer gap-3 overflow-hidden rounded-2xl px-4 py-3.5", sel ? "bg-chip" : "hover:bg-card-hover")}
+              className={cn(
+                "absolute right-0 left-0 flex cursor-pointer gap-3 overflow-hidden rounded-2xl px-4 py-3",
+                sel ? "bg-chip" : "hover:bg-card-hover",
+              )}
               style={{ top: (start + i) * ROW, height: ROW - 4 }}
             >
               <span className="w-2 shrink-0 pt-[7px]">
-                <span className="block h-2 w-2 rounded-full" style={{ background: unread ? "#EDEBE6" : "transparent" }} />
+                <span className={cn("block h-2 w-2 rounded-full", unread ? "bg-text" : "bg-transparent")} />
+                {unread && <span className="sr-only">Unread</span>}
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <div className="flex justify-between gap-2">
-                  <span className={cn("truncate", unread ? "font-medium" : "font-normal")}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className={cn("min-w-0 truncate", unread ? "font-medium" : "font-normal")}>
                     {r.fromMe ? `To: ${r.to[0]?.name || r.to[0]?.address || "…"}` : r.fromName || r.fromAddress}
-                    {r.count > 1 && <span className="text-muted ml-1.5 font-mono text-[11px]">{r.count}</span>}
+                    {r.count > 1 && (
+                      <span className="text-muted num ml-1.5 text-[12px] font-normal" title={`${r.count} messages`}>
+                        {r.count}
+                      </span>
+                    )}
                   </span>
-                  <span className="text-muted shrink-0 font-mono text-[11px]">{shortTime(r.date, tz, now)}</span>
+                  <span className="text-muted flex shrink-0 items-center gap-2">
+                    {r.flagged && (
+                      <span className="text-accent" title="Flagged">
+                        <Flag />
+                        <span className="sr-only">Flagged</span>
+                      </span>
+                    )}
+                    {r.hasAttachments && (
+                      <span title="Has attachments">
+                        <Paperclip />
+                        <span className="sr-only">Has attachments</span>
+                      </span>
+                    )}
+                    {acc && (
+                      <span
+                        className="inline-flex"
+                        title={acc.label === acc.address ? acc.address : `${acc.label} (${acc.address})`}
+                      >
+                        <Dot color={acc.color} size={7} />
+                        <span className="sr-only">Account: {acc.label}</span>
+                      </span>
+                    )}
+                    <span className="num text-[12px]">{shortTime(r.date, tz, now)}</span>
+                  </span>
                 </div>
-                <span className="text-text truncate text-[13px]">{r.subject || "(no subject)"}</span>
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="text-text min-w-0 flex-1 truncate text-[13px]" title={r.subject}>
+                    {r.subject || "(no subject)"}
+                  </span>
+                  {tag && (
+                    <Tag ai={r.tagAi} className="shrink-0">
+                      {tag}
+                    </Tag>
+                  )}
+                </div>
                 <span className="text-muted truncate text-xs">{r.snippet}</span>
-                <div className="mt-1 flex items-center gap-1.5">
-                  <Dot color={acc?.color ?? "#555"} size={6} />
-                  <span className="text-muted max-w-[120px] truncate font-mono text-[10px]">{acc?.label ?? ""}</span>
-                  {r.tag && <Tag ai={r.tagAi}>{r.tag}</Tag>}
-                  {r.hasAttachments && <span className="text-muted font-mono text-[10px]">· att</span>}
-                  {r.flagged && <span className="text-accent font-mono text-[10px]">· flagged</span>}
-                </div>
               </div>
             </div>
           );
         })}
         {rows.length < total && (
-          <div className="text-muted absolute right-0 left-0 text-center font-mono text-[11px]" style={{ top: rows.length * ROW + 30 }}>
+          <div
+            className="text-muted absolute right-0 left-0 text-center text-[12px]"
+            style={{ top: rows.length * ROW + 30 }}
+          >
             Loading more…
           </div>
         )}

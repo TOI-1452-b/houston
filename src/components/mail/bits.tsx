@@ -3,7 +3,19 @@ import { initialsOf } from "./format";
 
 /* Small presentational pieces shared by the mail views (design: Mail*.dc.html). */
 
-export function Avatar({ name, color, size = 32, accountColor, className }: { name: string; color: string; size?: number; accountColor?: string; className?: string }) {
+export function Avatar({
+  name,
+  color,
+  size = 32,
+  accountColor,
+  className,
+}: {
+  name: string;
+  color: string;
+  size?: number;
+  accountColor?: string;
+  className?: string;
+}) {
   return (
     <span
       className={cn("text-text relative grid shrink-0 place-items-center rounded-full", className)}
@@ -12,22 +24,31 @@ export function Avatar({ name, color, size = 32, accountColor, className }: { na
     >
       {initialsOf(name)}
       {accountColor && (
-        <span className="border-card absolute -right-px -bottom-px h-2.5 w-2.5 rounded-full border-2" style={{ background: accountColor }} />
+        <span
+          className="border-card absolute -right-px -bottom-px h-2.5 w-2.5 rounded-full border-2"
+          style={{ background: accountColor }}
+        />
       )}
     </span>
   );
 }
 
 export function Dot({ color, size = 8 }: { color: string; size?: number }) {
-  return <span className="inline-block shrink-0 rounded-full" style={{ width: size, height: size, background: color }} aria-hidden="true" />;
+  return (
+    <span
+      className="inline-block shrink-0 rounded-full"
+      style={{ width: size, height: size, background: color }}
+      aria-hidden="true"
+    />
+  );
 }
 
-/** Mono 10px tag (To me, CC, ✦ box, Receipt, Notification). */
+/** Small tag (Receipt, Newsletter, an AI box name). Sans, sentence case. */
 export function Tag({ children, ai, className }: { children: React.ReactNode; ai?: boolean; className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-[7px] py-px font-mono text-[10px] whitespace-nowrap",
+        "inline-flex items-center rounded-full px-2 py-px text-[11px] whitespace-nowrap",
         ai ? "text-accent bg-[rgba(240,138,110,.14)]" : "bg-line text-[#C9C6BE]",
         className,
       )}
@@ -38,7 +59,11 @@ export function Tag({ children, ai, className }: { children: React.ReactNode; ai
 }
 
 /** Filter pill (Unread, To me, …). Active = filled light. */
-export function Pill({ active, className, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean }) {
+export function Pill({
+  active,
+  className,
+  ...rest
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean }) {
   return (
     <button
       type="button"
@@ -54,7 +79,11 @@ export function Pill({ active, className, ...rest }: React.ButtonHTMLAttributes<
 }
 
 /** Soft rounded button from the mail design (.btn). */
-export function SoftButton({ primary, className, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean }) {
+export function SoftButton({
+  primary,
+  className,
+  ...rest
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean }) {
   return (
     <button
       type="button"

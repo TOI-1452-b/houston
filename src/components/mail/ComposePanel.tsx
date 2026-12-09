@@ -17,7 +17,17 @@ type Upload = { filename: string; contentType: string; size: number; key: string
  * Compose side panel (not a modal, VITA-128): From, To/Cc/Bcc with autocomplete,
  * subject, rich text, attachments, signature, undo send, send later, drafts every 5 s.
  */
-export function ComposePanel({ accounts, defaultAccountId, undoSeconds, sendLater }: { accounts: ComposeAccount[]; defaultAccountId?: number; undoSeconds: number; sendLater: boolean }) {
+export function ComposePanel({
+  accounts,
+  defaultAccountId,
+  undoSeconds,
+  sendLater,
+}: {
+  accounts: ComposeAccount[];
+  defaultAccountId?: number;
+  undoSeconds: number;
+  sendLater: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [accountId, setAccountId] = useState<number>(defaultAccountId ?? accounts[0]?.id ?? 0);
   const [to, setTo] = useState<MailAddress[]>([]);
@@ -38,23 +48,26 @@ export function ComposePanel({ accounts, defaultAccountId, undoSeconds, sendLate
 
   const account = accounts.find((a) => a.id === accountId);
 
-  const reset = useCallback((p: ComposePrefill) => {
-    setAccountId(p.accountId ?? defaultAccountId ?? accounts[0]?.id ?? 0);
-    setTo(p.to ?? []);
-    setCc(p.cc ?? []);
-    setBcc([]);
-    setShowCc(!!p.cc?.length);
-    setSubject(p.subject ?? "");
-    setReplyTo(p.replyToMessageId ?? null);
-    setDraftId(p.draftId ?? null);
-    setUploads([]);
-    setLater("");
-    setSavedAt(null);
-    dirty.current = false;
-    requestAnimationFrame(() => {
-      if (editor.current) editor.current.innerText = p.text ?? "";
-    });
-  }, [accounts, defaultAccountId]);
+  const reset = useCallback(
+    (p: ComposePrefill) => {
+      setAccountId(p.accountId ?? defaultAccountId ?? accounts[0]?.id ?? 0);
+      setTo(p.to ?? []);
+      setCc(p.cc ?? []);
+      setBcc([]);
+      setShowCc(!!p.cc?.length);
+      setSubject(p.subject ?? "");
+      setReplyTo(p.replyToMessageId ?? null);
+      setDraftId(p.draftId ?? null);
+      setUploads([]);
+      setLater("");
+      setSavedAt(null);
+      dirty.current = false;
+      requestAnimationFrame(() => {
+        if (editor.current) editor.current.innerText = p.text ?? "";
+      });
+    },
+    [accounts, defaultAccountId],
+  );
 
   useEffect(() => {
     const on = (e: Event) => {
@@ -68,7 +81,19 @@ export function ComposePanel({ accounts, defaultAccountId, undoSeconds, sendLate
   const input = useCallback((): ComposeInput => {
     const html = editor.current?.innerHTML ?? "";
     const text = editor.current?.innerText ?? "";
-    return { accountId, to, cc, bcc, subject, text, html: /<(b|strong|a|ul|ol|li|i|em)\b/i.test(html) ? html : null, replyToMessageId: replyTo, attachments: uploads, draftId, sendAt: later ? new Date(later).toISOString() : null };
+    return {
+      accountId,
+      to,
+      cc,
+      bcc,
+      subject,
+      text,
+      html: /<(b|strong|a|ul|ol|li|i|em)\b/i.test(html) ? html : null,
+      replyToMessageId: replyTo,
+      attachments: uploads,
+      draftId,
+      sendAt: later ? new Date(later).toISOString() : null,
+    };
   }, [accountId, to, cc, bcc, subject, replyTo, uploads, draftId, later]);
 
   // Drafts saved every 5 s while something changed.
@@ -107,7 +132,14 @@ export function ComposePanel({ accounts, defaultAccountId, undoSeconds, sendLate
     const ok = await sendWithUndo(i, {
       undoSeconds,
       onUndo: () => {
-        reset({ accountId: snapshot.accountId, to: snapshot.to, cc: snapshot.cc, subject: snapshot.subject, text: snapshot.text, replyToMessageId: snapshot.replyToMessageId });
+        reset({
+          accountId: snapshot.accountId,
+          to: snapshot.to,
+          cc: snapshot.cc,
+          subject: snapshot.subject,
+          text: snapshot.text,
+          replyToMessageId: snapshot.replyToMessageId,
+        });
         setOpen(true);
       },
     });
@@ -144,11 +176,11 @@ export function ComposePanel({ accounts, defaultAccountId, undoSeconds, sendLate
       <div className="border-border flex items-center justify-between border-b px-6 py-4">
         <span className="text-[17px] font-medium">{replyTo ? "Reply" : "New message"}</span>
         <div className="flex items-center gap-2">
-          {savedAt && <span className="text-faint font-mono text-[11px]">Draft saved</span>}
+          {savedAt && <span className="text-faint text-[12px]">Draft saved</span>}
           {draftId && (
             <button
               type="button"
-              className="text-muted hover:text-text cursor-pointer font-mono text-[11px] uppercase"
+              className="text-muted hover:text-text cursor-pointer text-[12px] hover:underline"
               onClick={async () => {
                 await discardDraftMail(draftId);
                 setOpen(false);
@@ -158,15 +190,24 @@ export function ComposePanel({ accounts, defaultAccountId, undoSeconds, sendLate
               Discard
             </button>
           )}
-          <button type="button" aria-label="Close compose" className="text-muted hover:text-text hover:bg-inner grid h-8 w-8 cursor-pointer place-items-center rounded-full" onClick={() => setOpen(false)}>
+          <button
+            type="button"
+            aria-label="Close compose"
+            className="text-muted hover:text-text hover:bg-inner grid h-8 w-8 cursor-pointer place-items-center rounded-full"
+            onClick={() => setOpen(false)}
+          >
             ×
           </button>
         </div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-2" onInput={markDirty}>
         <label className="border-line flex items-center gap-2 border-b py-2">
-          <span className="text-muted w-9 shrink-0 font-mono text-[11px]">From</span>
-          <select className={selectClass} value={accountId} onChange={(e) => (setAccountId(Number(e.target.value)), markDirty())}>
+          <span className="text-muted w-9 shrink-0 text-[12px]">From</span>
+          <select
+            className={selectClass}
+            value={accountId}
+            onChange={(e) => (setAccountId(Number(e.target.value)), markDirty())}
+          >
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.address}
@@ -174,7 +215,11 @@ export function ComposePanel({ accounts, defaultAccountId, undoSeconds, sendLate
             ))}
           </select>
           {!showCc && (
-            <button type="button" className="text-muted hover:text-text ml-auto cursor-pointer font-mono text-[11px]" onClick={() => setShowCc(true)}>
+            <button
+              type="button"
+              className="text-muted hover:text-text ml-auto cursor-pointer text-[12px] hover:underline"
+              onClick={() => setShowCc(true)}
+            >
               Cc / Bcc
             </button>
           )}
@@ -233,7 +278,7 @@ export function ComposePanel({ accounts, defaultAccountId, undoSeconds, sendLate
         />
         {account?.signature && (
           <div className="text-faint border-line mb-2 border-t pt-2 text-xs whitespace-pre-line">
-            <span className="font-mono text-[10px] tracking-[0.1em] uppercase">Signature · added on send</span>
+            <span className="text-[11px]">Signature, added when you send</span>
             {"\n"}
             {account.signature}
           </div>
@@ -241,9 +286,17 @@ export function ComposePanel({ accounts, defaultAccountId, undoSeconds, sendLate
         {uploads.length > 0 && (
           <div className="flex flex-wrap gap-2 py-2">
             {uploads.map((u) => (
-              <span key={u.key} className="bg-inner inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 font-mono text-[11px] text-[#C9C6BE]">
+              <span
+                key={u.key}
+                className="bg-inner inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 text-[12px] text-[#C9C6BE]"
+              >
                 {u.filename} · {fileSize(u.size)}
-                <button type="button" aria-label={`Remove ${u.filename}`} className="text-muted hover:text-text cursor-pointer" onClick={() => setUploads((x) => x.filter((y) => y.key !== u.key))}>
+                <button
+                  type="button"
+                  aria-label={`Remove ${u.filename}`}
+                  className="text-muted hover:text-text cursor-pointer"
+                  onClick={() => setUploads((x) => x.filter((y) => y.key !== u.key))}
+                >
                   ×
                 </button>
               </span>
@@ -255,7 +308,7 @@ export function ComposePanel({ accounts, defaultAccountId, undoSeconds, sendLate
         <input ref={fileInput} type="file" multiple hidden onChange={(e) => void upload(e.target.files)} />
         <SoftButton onClick={() => fileInput.current?.click()}>Attach</SoftButton>
         {sendLater && (
-          <label className="text-muted flex items-center gap-2 font-mono text-[11px]">
+          <label className="text-muted flex items-center gap-2 text-[12px]">
             Send later
             <input
               type="datetime-local"
@@ -265,7 +318,7 @@ export function ComposePanel({ accounts, defaultAccountId, undoSeconds, sendLate
             />
           </label>
         )}
-        <span className="text-faint ml-auto hidden font-mono text-[10px] sm:inline">⌘↵ send</span>
+        <span className="text-faint ml-auto hidden text-[11px] sm:inline">⌘↵ to send</span>
         <SoftButton primary disabled={busy} onClick={() => void send()} className={cn("px-5 py-2.5")}>
           {later ? "Schedule" : "Send"}
         </SoftButton>

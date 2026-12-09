@@ -1,16 +1,59 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Segmented } from "@/components/ui/controls";
 import { cn } from "@/lib/cn";
 import { openCompose } from "./events";
 import { SoftButton } from "./bits";
 
-/** Mail header: search, List / Chat switch, mail settings, + Compose (design: Mail.dc.html). */
+const iconBtn =
+  "bg-chip hover:bg-[#2A2A28] text-[#C9C6BE] hover:text-text grid h-[34px] w-[34px] shrink-0 cursor-pointer place-items-center rounded-full";
+
+function SearchIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-4-4" />
+    </svg>
+  );
+}
+
+/** Ask the mail header to open and focus its search (the `/` key; on narrow screens search is an icon). */
+export function focusMailSearch() {
+  window.dispatchEvent(new Event("mail:search"));
+}
+
+/**
+ * Mail title-row actions (VITA-147, ux-rules 1.4 / 4.6): search, List / Chat, mail settings, compose.
+ * One row at every width: from lg the search is a field; below it is an icon that swaps the row
+ * for a search field; on phones compose becomes an icon button.
+ */
 export function MailHeaderActions({ view, search = true }: { view: "list" | "chat" | "settings"; search?: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
-  const [q, setQ] = useState(params.get("q") ?? "");
+  const current = params.get("q") ?? "";
+  const [q, setQ] = useState(current);
+  const [open, setOpen] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onSearch = () => {
+      setOpen(true);
+      requestAnimationFrame(() => input.current?.focus());
+    };
+    window.addEventListener("mail:search", onSearch);
+    return () => window.removeEventListener("mail:search", onSearch);
+  }, []);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -19,56 +62,133 @@ export function MailHeaderActions({ view, search = true }: { view: "list" | "cha
     router.push(`/mail${sp.size ? `?${sp}` : "?box=focus"}`);
   };
 
+  const composeLabel = view === "chat" ? "New message" : "Compose";
+
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-nowrap items-center gap-2">
       {search && (
-        <form onSubmit={submit} role="search" className="bg-card border-border flex min-w-[200px] flex-[0_1_380px] items-center gap-2.5 rounded-full border px-4 py-2">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9B9890" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" />
-            <path d="M20 20l-4-4" />
-          </svg>
+        <form
+          onSubmit={submit}
+          role="search"
+          className={cn(
+            "bg-card border-border focus-within:border-accent h-[38px] min-w-0 items-center gap-2.5 rounded-full border px-4",
+            open ? "flex w-[min(380px,calc(100vw-150px))]" : "hidden lg:flex lg:w-[340px] xl:w-[380px]",
+          )}
+        >
+          <span className="text-faint">
+            <SearchIcon />
+          </span>
           <input
             id="mail-search"
+            ref={input}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => e.key === "Escape" && (e.currentTarget as HTMLInputElement).blur()}
-            placeholder="Search all mail · from: has:attachment before:"
+            onBlur={() => !q && setOpen(false)}
+            onKeyDown={(e) => {
+              if (e.key !== "Escape") return;
+              setOpen(false);
+              e.currentTarget.blur();
+            }}
+            placeholder="Search all mail"
+            title="Try from:anna, has:attachment, before:2026-11-01"
             aria-label="Search mail"
-            className="text-text placeholder:text-faint min-w-0 flex-1 bg-transparent text-sm outline-none"
+            type="search"
+            enterKeyHint="search"
+            // The form draws the focus state (accent border), so the field itself has no ring.
+            style={{ outline: "none" }}
+            className="text-text placeholder:text-faint min-w-0 flex-1 bg-transparent text-sm [&::-webkit-search-cancel-button]:appearance-none"
           />
+          {open && (
+            <button
+              type="button"
+              aria-label="Close search"
+              title="Close search"
+              className="text-muted hover:text-text -mr-1 cursor-pointer px-1 lg:hidden"
+              onClick={() => setOpen(false)}
+            >
+              ×
+            </button>
+          )}
         </form>
       )}
-      <div role="tablist" aria-label="View" className="bg-card border-border flex gap-1 rounded-full border p-1">
-        <Link
-          role="tab"
-          aria-selected={view === "list"}
-          href="/mail?box=focus"
-          className={cn("rounded-full px-3.5 py-1.5 text-[13px] no-underline", view === "list" ? "bg-text text-ground" : "text-muted hover:text-text")}
+      {search && !open && (
+        <button
+          type="button"
+          aria-label="Search mail"
+          title="Search mail (/)"
+          onClick={focusMailSearch}
+          className={cn(iconBtn, "lg:hidden", current && "ring-accent ring-1")}
         >
-          List
-        </Link>
-        <Link
-          role="tab"
-          aria-selected={view === "chat"}
-          href="/mail/chat"
-          className={cn("rounded-full px-3.5 py-1.5 text-[13px] no-underline", view === "chat" ? "bg-text text-ground" : "text-muted hover:text-text")}
-        >
-          Chat
-        </Link>
-      </div>
-      <Link href="/mail/settings" aria-label="Mail settings" title="Mail settings" className="bg-chip hover:bg-[#2A2A28] grid h-[34px] w-[34px] place-items-center rounded-full">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#C9C6BE" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-          <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
-          <circle cx="16" cy="6" r="2" />
-          <circle cx="10" cy="12" r="2" />
-          <circle cx="18" cy="18" r="2" />
-        </svg>
-      </Link>
-      {view !== "settings" && (
-        <SoftButton primary onClick={() => openCompose()} aria-keyshortcuts="c">
-          {view === "chat" ? "+ New message" : "+ Compose"}
-        </SoftButton>
+          <SearchIcon />
+        </button>
       )}
+      <div className={cn("flex flex-nowrap items-center gap-2", open && "hidden lg:flex")}>
+        {view === "settings" ? (
+          <Link
+            href="/mail?box=focus"
+            className="bg-chip text-text inline-flex h-[34px] items-center rounded-full px-3.5 text-[13px] no-underline hover:bg-[#2A2A28]"
+          >
+            Back to mail
+          </Link>
+        ) : (
+          <Segmented
+            label="View"
+            value={view === "chat" ? "chat" : "list"}
+            options={[
+              { value: "list", label: "List", href: "/mail?box=focus" },
+              { value: "chat", label: "Chat", href: "/mail/chat" },
+            ]}
+          />
+        )}
+        {view !== "settings" && (
+          <Link href="/mail/settings" aria-label="Mail settings" title="Mail settings" className={iconBtn}>
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
+              <circle cx="16" cy="6" r="2" />
+              <circle cx="10" cy="12" r="2" />
+              <circle cx="18" cy="18" r="2" />
+            </svg>
+          </Link>
+        )}
+        {view !== "settings" && (
+          <>
+            <span className="hidden sm:contents">
+              <SoftButton primary onClick={() => openCompose()} aria-keyshortcuts="c" className="h-[34px]">
+                {composeLabel}
+              </SoftButton>
+            </span>
+            <button
+              type="button"
+              onClick={() => openCompose()}
+              aria-label={composeLabel}
+              title={`${composeLabel} (C)`}
+              className="bg-text text-ground grid h-[34px] w-[34px] shrink-0 cursor-pointer place-items-center rounded-full hover:bg-white sm:hidden"
+            >
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </button>
+          </>
+        )}
+      </div>
     </div>
   );
 }
