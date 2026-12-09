@@ -1,101 +1,99 @@
 "use client";
-// Feed card body: pill tabs that stay on top, list scrolls inside (max 560 px), loads more at the end.
+// Feed card body (VITA-144): category chips stay on top (state in `?cat=`), the list scrolls inside
+// (max 560 px), grouped by day with the clock time per row, loads more at the end.
 import { useCallback, useRef, useState, useTransition } from "react";
+import { BookmarkCheck, BookmarkPlus } from "lucide-react";
 import { ScrollArea } from "@/components/ui/layout";
+import { FilterChips } from "@/components/ui/controls";
 import { EmptyState, PillButton, Skeleton } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import { loadFeedAction, saveToReadingAction } from "@/app/(app)/news/actions";
 import type { FeedRow } from "@/app/(app)/news/format";
 import type { Category } from "@/server/news/config";
 
-const TABS: { value: "all" | Category; label: string }[] = [
+export const FEED_TABS: { value: "all" | Category; label: string; title?: string }[] = [
   { value: "all", label: "All" },
   { value: "tech", label: "Tech" },
-  { value: "yc", label: "YC" },
+  { value: "yc", label: "Y Combinator" },
   { value: "world", label: "World" },
   { value: "research", label: "Research" },
 ];
 
-export function Feed({ initial, initialCursor }: { initial: FeedRow[]; initialCursor: string | null }) {
-  const [tab, setTab] = useState<"all" | Category>("all");
+/** Remount with `key={category}`: the server renders the first page of the selected category. */
+export function Feed({
+  category,
+  initial,
+  initialCursor,
+}: {
+  category: "all" | Category;
+  initial: FeedRow[];
+  initialCursor: string | null;
+}) {
   const [rows, setRows] = useState(initial);
   const [cursor, setCursor] = useState(initialCursor);
-  const [loading, start] = useTransition();
-  const loadingMore = useRef(false);
-  const tabRef = useRef(tab);
+  // Shown between a chip click and the server's new first page.
+  const [switching, setSwitching] = useState(false);
+  const [loadingMore, startMore] = useTransition();
+  const busy = useRef(false);
 
-  const pick = (t: "all" | Category) => {
-    setTab(t);
-    tabRef.current = t;
-    setCursor(null);
-    start(async () => {
-      const page = await loadFeedAction({ category: t === "all" ? undefined : t });
-      if (tabRef.current !== t) return;
-      setRows(page.items);
-      setCursor(page.nextCursor);
+  const more = useCallback(() => {
+    if (!cursor || busy.current) return;
+    busy.current = true;
+    startMore(async () => {
+      try {
+        const page = await loadFeedAction({ category: category === "all" ? undefined : category, cursor });
+        setRows((r) => [...r, ...page.items.filter((x) => !r.some((y) => y.id === x.id))]);
+        setCursor(page.nextCursor);
+      } finally {
+        busy.current = false;
+      }
     });
-  };
+  }, [cursor, category]);
 
-  const more = useCallback(async () => {
-    if (!cursor || loadingMore.current) return;
-    loadingMore.current = true;
-    const t = tabRef.current;
-    try {
-      const page = await loadFeedAction({ category: t === "all" ? undefined : t, cursor });
-      if (tabRef.current !== t) return;
-      setRows((r) => [...r, ...page.items.filter((x) => !r.some((y) => y.id === x.id))]);
-      setCursor(page.nextCursor);
-    } finally {
-      loadingMore.current = false;
-    }
-  }, [cursor]);
+  const label = FEED_TABS.find((t) => t.value === category)?.label;
 
   return (
     <>
-      <div role="tablist" aria-label="Feed category" className="border-line flex shrink-0 flex-wrap gap-x-7 gap-y-1 border-b pb-2">
-        {TABS.map((t) => (
-          <button
-            key={t.value}
-            role="tab"
-            aria-selected={tab === t.value}
-            onClick={() => pick(t.value)}
-            className={cn(
-              "cursor-pointer rounded-full px-3.5 py-2 font-mono text-[11px] tracking-[0.08em] uppercase transition-colors",
-              tab === t.value ? "bg-text text-ground" : "text-muted hover:text-text",
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="border-line flex shrink-0 items-center gap-4 border-b pb-3">
+        <FilterChips
+          param="cat"
+          label="Feed category"
+          options={FEED_TABS}
+          defaultValue="all"
+          resetParams={["item"]}
+          onChange={(v) => v !== category && setSwitching(true)}
+        />
       </div>
-      <ScrollArea maxHeight={560} label="News feed" onEndReached={cursor && !loading ? more : undefined}>
-        {loading ? (
+      <ScrollArea maxHeight={560} label="News feed" onEndReached={cursor && !loadingMore && !switching ? more : undefined}>
+        {switching ? (
           <div className="flex flex-col gap-4 py-5" aria-busy="true">
             {Array.from({ length: 5 }, (_, i) => (
-              <Skeleton key={i} className="h-[84px]" />
+              <Skeleton key={i} className="h-[72px]" />
             ))}
           </div>
         ) : rows.length === 0 ? (
           <EmptyState
             className="min-h-[200px]"
-            text={tab === "all" ? "No news yet. Feeds are fetched in the background." : `No ${TABS.find((t) => t.value === tab)?.label} items in the last 30 days.`}
-            action={
-              tab !== "all" ? (
-                <PillButton size="sm" onClick={() => pick("all")}>
-                  Show all
-                </PillButton>
-              ) : undefined
+            text={
+              category === "all"
+                ? "No news yet. Press Fetch now to load your sources."
+                : `No ${label} items in the last 30 days.`
             }
           />
         ) : (
           <>
-            {rows.map((n) => (
-              <FeedItem key={n.id} n={n} />
+            {groupByDay(rows).map(([day, list]) => (
+              <section key={day} aria-label={day}>
+                <h3 className="text-muted m-0 pt-5 pb-1 text-xs font-medium">{day}</h3>
+                {list.map((n) => (
+                  <FeedItem key={n.id} n={n} />
+                ))}
+              </section>
             ))}
             {cursor && (
               <div className="flex justify-center py-5">
-                <PillButton size="sm" onClick={more}>
-                  Load more
+                <PillButton size="sm" onClick={more} disabled={loadingMore}>
+                  {loadingMore ? "Loading…" : "Load more"}
                 </PillButton>
               </div>
             )}
@@ -106,50 +104,78 @@ export function Feed({ initial, initialCursor }: { initial: FeedRow[]; initialCu
   );
 }
 
-function FeedItem({ n }: { n: FeedRow }) {
-  const [saved, setSaved] = useState(n.saved);
-  const [pending, start] = useTransition();
-  const title = (
-    <span className="text-base leading-[1.45]">
-      {n.title}
+function groupByDay(rows: FeedRow[]): [string, FeedRow[]][] {
+  const groups = new Map<string, FeedRow[]>();
+  for (const r of rows) groups.set(r.day, [...(groups.get(r.day) ?? []), r]);
+  return [...groups];
+}
+
+function TierBadge({ n }: { n: FeedRow }) {
+  if (n.score == null || (n.tier !== "urgent" && n.tier !== "important")) return null;
+  const urgent = n.tier === "urgent";
+  return (
+    <span
+      title={n.reason ?? undefined}
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] whitespace-nowrap",
+        urgent ? "text-accent bg-[rgba(240,138,110,.14)]" : "bg-chip text-text-soft",
+      )}
+    >
+      {urgent ? "Urgent" : "Important"}
+      <span className="num font-mono text-[11px]">{n.score}</span>
     </span>
   );
+}
+
+function FeedItem({ n }: { n: FeedRow }) {
+  const [saved, setSaved] = useState(n.saved);
+  const [error, setError] = useState(false);
+  const [pending, start] = useTransition();
   return (
-    <article className="group grid grid-cols-[56px_minmax(0,1fr)] gap-4 border-b border-[#1E1E1C] py-5">
-      <span className="text-muted pt-0.5 font-mono text-xs">{n.time}</span>
+    <article className="border-line grid grid-cols-[44px_minmax(0,1fr)] gap-x-4 border-b py-4 last:border-b-0">
+      <span className="text-muted num pt-[3px] font-mono text-xs">{n.time}</span>
       <div className="flex min-w-0 flex-col gap-1.5">
         {n.url ? (
-          <a href={n.url} target="_blank" rel="noreferrer" className="no-underline hover:underline">
-            {title}
+          <a
+            href={n.url}
+            target="_blank"
+            rel="noreferrer"
+            title={n.title}
+            className="line-clamp-2 text-base leading-[1.45] no-underline hover:underline"
+          >
+            {n.title}
           </a>
         ) : (
-          title
-        )}
-        {n.summary && <span className="text-muted line-clamp-2 text-[13px]">{n.summary}</span>}
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="lbl">
-            {n.source} · {n.category}
+          <span title={n.title} className="line-clamp-2 text-base leading-[1.45]">
+            {n.title}
           </span>
-          {n.score != null && (n.tier === "urgent" || n.tier === "important") && (
-            <span
-              className={cn("font-mono text-[11px]", n.tier === "urgent" ? "text-accent" : "text-text-soft")}
-              title={n.reason ?? undefined}
-            >
-              {n.score} · {n.tier}
-            </span>
-          )}
+        )}
+        {n.summary && (
+          <span title={n.summary} className="text-muted line-clamp-2 text-[13px]">
+            {n.summary}
+          </span>
+        )}
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <span className="text-muted text-xs">{n.source}</span>
+          <TierBadge n={n} />
           {n.readingCandidate && (
             <button
-              className="lbl hover:text-text cursor-pointer disabled:cursor-default"
+              type="button"
+              className={cn(
+                "inline-flex items-center gap-1 text-xs",
+                saved ? "text-ok cursor-default" : "text-muted hover:text-text cursor-pointer",
+              )}
               disabled={saved || pending}
               onClick={() =>
                 start(async () => {
                   const r = await saveToReadingAction(n.id);
+                  setError(!r.ok);
                   if (r.ok) setSaved(true);
                 })
               }
             >
-              {saved ? "Saved to Reading" : pending ? "Saving…" : "+ Save to Reading"}
+              {saved ? <BookmarkCheck size={14} aria-hidden /> : <BookmarkPlus size={14} aria-hidden />}
+              {saved ? "Saved to Reading" : pending ? "Saving…" : error ? "Could not save, try again" : "Save to Reading"}
             </button>
           )}
         </span>

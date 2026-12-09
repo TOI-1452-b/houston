@@ -35,6 +35,8 @@ export type NewsRow = {
   reason: string | null;
   dismissed: boolean;
   savedBookId: number | null;
+  /** Seeded sample item (`--sample`), marked once on the page. */
+  sample: boolean;
 };
 
 const rowSelect = {
@@ -53,6 +55,7 @@ const rowSelect = {
   reason: itemScores.reason,
   dismissed: sql<boolean>`${itemScores.dismissedAt} is not null`,
   savedBookId: items.savedBookId,
+  sample: sql<boolean>`${items.guid} like 'sample:%'`,
 };
 
 const baseQuery = () =>
@@ -69,7 +72,8 @@ export async function getNewsStats() {
     db
       .select({
         urgent: sql<number>`count(*) filter (where ${itemScores.tier} = 'urgent' and ${itemScores.dismissedAt} is null)::int`,
-        important: sql<number>`count(*) filter (where ${itemScores.tier} = 'important')::int`,
+        // Important = scored 60 up to the urgent threshold; never counts urgent items, so both numbers add up.
+        important: sql<number>`count(*) filter (where ${itemScores.tier} = 'important' and ${itemScores.dismissedAt} is null)::int`,
       })
       .from(itemScores)
       .innerJoin(items, eq(items.id, itemScores.itemId))
