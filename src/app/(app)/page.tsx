@@ -1,5 +1,6 @@
-// Level 1 · Overview (VITA-105, VITA-132): greeting, urgent headline, widget grid with edit mode.
+// Level 1, Overview (VITA-105, VITA-132, VITA-141): greeting, a headline that names what needs you, widget grid with edit mode.
 import { Suspense } from "react";
+import Link from "next/link";
 import { cookies, headers } from "next/headers";
 import { userAgent } from "next/server";
 import { Shell } from "@/components/shell/Shell";
@@ -8,11 +9,21 @@ import { Skeleton } from "@/components/ui/primitives";
 import { getSetting } from "@/lib/settings";
 import { ensureDefaultLayout } from "@/server/dashboard";
 import { getDashboard, otherDeviceWith, removalMessage, widgetInfo } from "@/server/dashboard-ops";
-import { getOverviewNumbers } from "@/server/overview";
+import { getAttention } from "@/server/overview";
+import { getDatePrefs } from "@/lib/date-prefs";
+import { formatDate } from "@/lib/format-date";
 import { widgetList, widgetById } from "@/widgets/registry";
 import { Dashboard, type TileInfo } from "@/components/overview/Dashboard";
 import { TileBoundary } from "@/components/overview/TileBoundary";
-import { COLS_FOR, urgentLine, type Device, type LayoutEntry, type Size } from "@/components/overview/layout-model";
+import {
+  COLS_FOR,
+  attentionPhrases,
+  attentionVerb,
+  listSeparator,
+  type Device,
+  type LayoutEntry,
+  type Size,
+} from "@/components/overview/layout-model";
 
 function greeting(h: number) {
   return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
@@ -37,27 +48,29 @@ function render(widget: string, size: Size, cols: number, rows: number) {
   );
 }
 
-export default async function OverviewPage({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
+export default async function OverviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[]>>;
+}) {
   const edit = (await searchParams).edit === "1";
   await ensureDefaultLayout();
   const device = await detectDevice();
-  const [dash, numbers, name, tz] = await Promise.all([
+  const [dash, name, prefs] = await Promise.all([
     getDashboard(),
-    getOverviewNumbers(),
     getSetting<string>("profile.name", ""),
-    getSetting<string>("profile.timezone", "Europe/Berlin"),
+    getDatePrefs(),
   ]);
   const layout: LayoutEntry[] = dash[device];
+  const attention = await getAttention(layout.map((e) => e.widget));
+  const phrases = attentionPhrases(attention);
 
   const now = new Date();
-  // "Tuesday · 8 December" (en-GB has no comma after the weekday, so build it from parts).
-  const dateLine = (() => {
-    const parts = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: tz }).formatToParts(now);
-    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-    return `${get("weekday")} · ${get("day")} ${get("month")}`;
-  })();
-  const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }).format(now);
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(now));
+  // Date and time follow Settings › Date format ("Wed 09.12. 14:05").
+  const dateLine = formatDate(now, prefs, { weekday: true, time: true });
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: prefs.timeZone }).format(now),
+  );
 
   const tiles: Record<string, React.ReactNode> = {};
   for (const e of layout) tiles[e.widget] = render(e.widget, e.size, e.cols, e.rows);
@@ -94,12 +107,28 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     <Shell>
       <Page>
         <div className="flex flex-col gap-2">
-          <span className="lbl">
-            {dateLine} · {time}
-          </span>
-          <h1 className="font-display m-0 text-[clamp(30px,5vw,48px)] leading-[1.1] font-light tracking-[-0.02em]">
+          <time className="lbl num" dateTime={now.toISOString()}>
+            {dateLine}
+          </time>
+          <h1 className="font-display m-0 text-[clamp(28px,4.2vw,44px)] leading-[1.15] font-light tracking-[-0.02em] text-balance">
             {greeting(hour)}
-            {name ? `, ${name.split(" ")[0]}` : ""}. <span className="text-muted">{urgentLine(numbers.urgent)}</span>
+            {name ? `, ${name.split(" ")[0]}` : ""}.{" "}
+            <span className="text-muted">
+              {phrases.length === 0
+                ? "Nothing needs you right now."
+                : phrases.map((p, i) => (
+                    <span key={p.key}>
+                      {listSeparator(i, phrases.length)}
+                      <Link
+                        href={p.href}
+                        className="text-text decoration-faint hover:decoration-text underline decoration-1 underline-offset-[6px] transition-colors"
+                      >
+                        {p.text}
+                      </Link>
+                    </span>
+                  ))}
+              {phrases.length > 0 && ` ${attentionVerb(attention)}`}
+            </span>
           </h1>
         </div>
         <Dashboard device={device} layout={layout} edit={edit} tiles={tiles} variants={variants} infos={infos} />

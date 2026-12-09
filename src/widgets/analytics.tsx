@@ -1,21 +1,16 @@
-// Owned by milestone "2 · Overview (L1)". Last 7 days: tasks done and pages read.
+// Owned by milestone "2 · Overview (L1)". Last 7 days: tasks done and pages read (VITA-141).
 // Reads the projects and reading tables read-only (via the overview numbers query).
+// M: two rows of daily bars with totals and short day labels. L: + three-letter weekdays. XL: + the value under every bar and pages per day.
+// Each series has its own row and scale, so a few tasks aren't flattened by many pages; every bar shows its value on hover.
 import type { WidgetDef, WidgetProps } from "./types";
-import { SmoothLineChart } from "@/components/ui/charts";
 import { cn } from "@/lib/cn";
 import { getOverviewNumbers } from "@/server/overview";
-
-const TASK = "#EDEBE6";
-const PAGE = "#8DB8A9";
+import { TileTitle } from "@/components/ui/tile";
 
 const weekday = (iso: string, long = false) =>
-  new Intl.DateTimeFormat("en-GB", { weekday: long ? "long" : "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
-
-/** Each series on its own scale so a few tasks aren't flattened by many pages. */
-const norm = (v: number[]) => {
-  const max = Math.max(1, ...v);
-  return v.map((x) => (x / max) * 100);
-};
+  new Intl.DateTimeFormat("en-GB", { weekday: long ? "long" : "short", timeZone: "UTC" }).format(
+    new Date(`${iso}T00:00:00Z`),
+  );
 
 async function LastSevenDays({ size }: WidgetProps) {
   const { last7 } = await getOverviewNumbers();
@@ -24,83 +19,119 @@ async function LastSevenDays({ size }: WidgetProps) {
   const tasks = sum(tasksDone);
   const pages = sum(pagesRead);
   const empty = tasks === 0 && pages === 0;
-  const best = days.length ? days[pagesRead.indexOf(Math.max(...pagesRead))] : null;
+  const showValues = size === "XL";
 
   return (
-    <section aria-label="Last 7 days" className="bg-card border-border flex h-full min-w-0 flex-col gap-4 rounded-[24px] border p-7">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="lbl">Last 7 days</span>
-        <span className="flex gap-4">
-          <Legend color={TASK} label="Tasks done" />
-          <Legend color={PAGE} label="Pages read" />
-        </span>
-      </div>
-
-      {size !== "M" && (
-        <div className="flex flex-wrap gap-x-8 gap-y-2">
-          <Stat value={tasks} label="tasks done" />
-          <Stat value={pages} label="pages read" />
-          {size === "XL" && <Stat value={Math.round(pages / 7)} label="pages per day" />}
-          {size === "XL" && best && pages > 0 && <Stat value={weekday(best, true)} label="best reading day" small />}
-        </div>
-      )}
-
-      <div className="mt-auto flex flex-col">
-        {empty ? (
-          <p className="text-muted m-0 py-6 text-sm">No tasks done or pages read this week yet.</p>
-        ) : (
-          <SmoothLineChart
-            height={size === "M" ? 110 : 140}
-            label={`Tasks done and pages read over the last 7 days: ${tasks} tasks, ${pages} pages`}
-            series={[
-              { values: norm(pagesRead), color: PAGE, fill: "rgba(141,184,169,.12)" },
-              { values: norm(tasksDone), color: TASK, fill: "rgba(237,235,230,.08)" },
-            ]}
-          />
+    <section
+      aria-label="Last 7 days"
+      className="bg-card border-border flex h-full min-w-0 flex-col gap-4 rounded-[24px] border p-7"
+    >
+      <div className="flex shrink-0 items-center justify-between gap-3">
+        <TileTitle>Last 7 days</TileTitle>
+        {size === "XL" && pages > 0 && (
+          <span className="text-muted num text-[13px]">{Math.round(pages / 7)} pages a day on average</span>
         )}
-        <div className="mt-1 grid grid-cols-7">
-          {days.map((d, i) => {
-            const today = i === days.length - 1;
-            return (
-              <span key={d} className="flex flex-col items-center gap-0.5">
-                <span
-                  className={cn(
-                    "rounded-full px-1.5 font-mono text-[11px]",
-                    today ? "bg-chip text-text" : "text-muted",
-                  )}
-                  aria-current={today ? "date" : undefined}
-                >
-                  {today ? "Today" : weekday(d).slice(0, 2)}
-                </span>
-                {size === "XL" && (
-                  <span className="text-faint font-mono text-[10px]">
-                    {tasksDone[i]} · {pagesRead[i]}
-                  </span>
-                )}
-              </span>
-            );
-          })}
-        </div>
       </div>
+
+      {empty ? (
+        <p className="text-muted m-0 text-[13px]">
+          No tasks done or pages read in the last 7 days. Finish a task or log some reading to see it here.
+        </p>
+      ) : (
+        <figure className="m-0 flex min-h-0 flex-1 flex-col justify-end gap-3">
+          <Series
+            name="Tasks done"
+            unit={["task", "tasks"]}
+            total={tasks}
+            values={tasksDone}
+            days={days}
+            color="bg-text-soft"
+            showValues={showValues}
+          />
+          <Series
+            name="Pages read"
+            unit={["page", "pages"]}
+            total={pages}
+            values={pagesRead}
+            days={days}
+            color="bg-ok"
+            showValues={showValues}
+          />
+          {
+            <div className="grid grid-cols-[72px_1fr] gap-3">
+              <span />
+              <div className="grid grid-cols-7 gap-1.5">
+                {days.map((d, i) => {
+                  const today = i === days.length - 1;
+                  return (
+                    <span
+                      key={d}
+                      className={cn("rounded-full text-center text-[11px]", today ? "bg-chip text-text" : "text-muted")}
+                      title={today ? "Today" : weekday(d, true)}
+                      aria-current={today ? "date" : undefined}
+                    >
+                      {size === "M" ? weekday(d).slice(0, 2) : weekday(d)}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          }
+          <figcaption className="text-muted text-[12px]">
+            Per day, today highlighted. Hover a bar for its value.
+          </figcaption>
+        </figure>
+      )}
     </section>
   );
 }
 
-function Legend({ color, label }: { color: string; label: string }) {
+function Series({
+  name,
+  unit,
+  total,
+  values,
+  days,
+  color,
+  showValues,
+}: {
+  name: string;
+  unit: [string, string];
+  total: number;
+  values: number[];
+  days: string[];
+  color: string;
+  showValues: boolean;
+}) {
+  const max = Math.max(1, ...values);
+  const H = 44;
   return (
-    <span className="lbl flex items-center gap-1.5">
-      <span className="h-2 w-2 rounded-full" style={{ background: color }} />
-      {label}
-    </span>
-  );
-}
-
-function Stat({ value, label, small }: { value: React.ReactNode; label: string; small?: boolean }) {
-  return (
-    <span className="flex items-baseline gap-2">
-      <span className={cn("big", small ? "text-[22px]" : "text-[32px]")}>{value}</span>
-      <span className="text-muted text-[13px]">{label}</span>
-    </span>
+    <div className="grid grid-cols-[72px_1fr] items-end gap-3">
+      <span className="flex flex-col">
+        <span className="big num text-[24px] leading-none">{total}</span>
+        <span className="text-muted text-[12px]">{name.toLowerCase()}</span>
+      </span>
+      <div className="grid grid-cols-7 items-end gap-1.5" role="list" aria-label={name}>
+        {values.map((v, i) => {
+          const label = `${weekday(days[i], true)}: ${v} ${v === 1 ? unit[0] : unit[1]}`;
+          return (
+            <span
+              key={days[i]}
+              role="listitem"
+              aria-label={label}
+              title={label}
+              className="flex flex-col items-center gap-1"
+            >
+              <span
+                className={cn("block w-full rounded-[4px]", v > 0 ? color : "bg-line")}
+                style={{ height: v > 0 ? Math.max(4, (v / max) * H) : 2 }}
+              />
+              {showValues && <span className="text-faint num text-[11px]">{v}</span>}
+            </span>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -108,7 +139,7 @@ export const analyticsWidget: WidgetDef = {
   id: "analytics",
   module: "analytics",
   title: "Last 7 days",
-  description: "Tasks done and pages read over the last week, today highlighted.",
+  description: "Tasks done and pages read per day over the last week, today highlighted.",
   switchesOn: "Nothing else, analytics only",
   sizes: ["M", "L", "XL"],
   component: (p) => <LastSevenDays {...p} />,

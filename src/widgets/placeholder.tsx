@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/ui/primitives";
 export function PlaceholderTile({ title, href }: { title: string; href: string | null } & WidgetProps) {
   const body = (
     <>
-      <span className="lbl">{title}</span>
+      <span className="tile-title">{title}</span>
       <EmptyState text="Coming soon." />
     </>
   );

@@ -21,17 +21,20 @@ export function ProgressRing({
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${Math.round(v)} percent`}>
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#262624" strokeWidth={stroke} />
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={r}
-        fill="none"
-        stroke={color}
-        strokeWidth={stroke}
-        strokeLinecap="round"
-        strokeDasharray={`${(c * v) / 100} ${c}`}
-        transform={`rotate(-90 ${size / 2} ${size / 2})`}
-      />
+      {/* No arc at 0 %: a round cap alone draws a stray knob at 12 o'clock; tiny values get butt caps for the same reason. */}
+      {v > 0 && (
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap={v < 8 ? "butt" : "round"}
+          strokeDasharray={`${(c * v) / 100} ${c}`}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        />
+      )}
       <text
         x={size / 2}
         y={sublabel ? size / 2 - 2 : size / 2 + 6}
