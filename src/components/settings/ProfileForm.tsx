@@ -1,8 +1,10 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { Notice } from "@/components/auth/AuthFrame";
-import { Chip, Field, PillButton, fieldClass } from "@/components/ui/primitives";
+import { Field, PillButton, fieldClass } from "@/components/ui/primitives";
 import { changeEmail, saveProfile, type ProfileInput } from "@/server/auth/actions";
+import { cn } from "@/lib/cn";
 import { useSectionSave } from "./save-context";
 
 export function ProfileForm({
@@ -24,7 +26,7 @@ export function ProfileForm({
 
   useSectionSave("profile", dirty, async () => {
     const r = await saveProfile(v);
-    if (!r.ok) return r.error;
+    if (!r.ok) return r.error === "Not signed in." ? "Sign in to save your profile." : r.error;
     setSaved(v);
   });
 
@@ -48,38 +50,63 @@ export function ProfileForm({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap gap-3.5">
         <Field label="Name" className="flex-[1_1_240px]" hint="Used in the greeting.">
-          <input className={fieldClass} value={v.name} onChange={set("name")} autoComplete="name" />
+          <input
+            className={fieldClass}
+            value={v.name}
+            onChange={set("name")}
+            autoComplete="name"
+            placeholder="Your name"
+          />
         </Field>
-        <label className="flex min-w-0 flex-[1_1_240px] flex-col gap-1">
-          <span className="lbl flex items-center justify-between gap-2">
-            Email
-            {email && (
-              <Chip tone={verified ? "ok" : "accent"} className="px-2 py-0 tracking-normal normal-case">
-                {verified ? "verified" : "not verified"}
-              </Chip>
-            )}
-          </span>
+        <Field
+          label="Email"
+          className="flex-[1_1_240px]"
+          hint={
+            email ? (
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className={cn("inline-flex items-center gap-1.5", verified ? "text-ok" : "text-accent")}>
+                  <span className="size-1.5 rounded-full bg-current" aria-hidden />
+                  {verified ? "Verified" : "Not verified"}
+                </span>
+                <span>Changing it needs a new verification by mail.</span>
+              </span>
+            ) : (
+              <>
+                <Link href="/login?next=%2Fsettings" className="text-text underline-offset-2 hover:underline">
+                  Sign in
+                </Link>{" "}
+                to see and change your email address.
+              </>
+            )
+          }
+        >
           <div className="flex gap-2">
             <input
               className={fieldClass}
               type="email"
+              autoComplete="email"
+              spellCheck={false}
               value={newEmail}
               disabled={!email}
+              placeholder={email ? undefined : "Not signed in"}
               onChange={(e) => {
                 setNewEmail(e.target.value);
                 setEmailMsg(null);
               }}
             />
             {emailChanged && (
-              <PillButton type="button" size="sm" onClick={sendEmailChange} disabled={busy}>
-                Verify
+              <PillButton
+                type="button"
+                size="sm"
+                className="h-auto self-stretch"
+                onClick={sendEmailChange}
+                disabled={busy}
+              >
+                {busy ? "Sending…" : "Verify"}
               </PillButton>
             )}
           </div>
-          <span className="text-muted text-xs">
-            {email ? "Changing it needs re-verification by mail." : "No signed-in user (DEV_AUTH_BYPASS)."}
-          </span>
-        </label>
+        </Field>
       </div>
       {emailMsg && <Notice tone={emailMsg.tone}>{emailMsg.text}</Notice>}
       <div className="flex flex-wrap gap-3.5">

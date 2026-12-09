@@ -25,7 +25,13 @@ export function Page({
   wide?: boolean;
 }) {
   return (
-    <main className={cn("px-edge flex w-full min-w-0 flex-col gap-6 pt-10", full ? "h-full min-h-0 pb-6" : "pb-16", className)}>
+    <main
+      className={cn(
+        "px-edge flex w-full min-w-0 flex-col gap-6 pt-10",
+        full ? "h-full min-h-0 pb-6" : "pb-16",
+        className,
+      )}
+    >
       {children}
     </main>
   );
@@ -105,7 +111,13 @@ export function ScrollArea({
   }, [onEndReached]);
 
   const fade =
-    edges.top && edges.bottom ? "scroll-fade-both" : edges.bottom ? "scroll-fade-bottom" : edges.top ? "scroll-fade-top" : "";
+    edges.top && edges.bottom
+      ? "scroll-fade-both"
+      : edges.bottom
+        ? "scroll-fade-bottom"
+        : edges.top
+          ? "scroll-fade-top"
+          : "";
 
   return (
     <div
@@ -132,46 +144,61 @@ export function SideNav({
   scrollRootId?: string;
 }) {
   const [active, setActive] = useState(items[0]?.id);
+  // After a click the clicked entry stays selected until that scroll ends (no flicker through
+  // the sections in between; a short last section stays selected even if it can't reach the top).
+  const lock = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const navRef = useRef<HTMLElement>(null);
+
+  // Phone pill row: keep the active pill visible (horizontal scroll only, never the page).
+  useEffect(() => {
+    const nav = navRef.current;
+    const btn = nav?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!nav || !btn || nav.scrollWidth <= nav.clientWidth) return;
+    const left = btn.offsetLeft; // the sticky nav is the offsetParent
+    if (left < nav.scrollLeft || left + btn.offsetWidth > nav.scrollLeft + nav.clientWidth)
+      nav.scrollTo({ left: Math.max(0, left - 16) });
+  }, [active]);
 
   useEffect(() => {
     const root = document.getElementById(scrollRootId);
-    // At the very bottom the last section may never reach the top band: highlight it then.
-    const atBottom = () => {
-      const el = root ?? document.scrollingElement;
-      return !!el && el.scrollHeight > el.clientHeight && el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
+    const scroller = root ?? document.scrollingElement;
+    // Active = the last section whose top has passed a line a third down the visible area.
+    // At the very bottom the last sections may never reach that line: highlight the last one then.
+    const update = () => {
+      if (!scroller || lock.current) return;
+      const sections = items.map((i) => document.getElementById(i.id)).filter((el): el is HTMLElement => !!el);
+      if (!sections.length) return;
+      const top = root ? root.getBoundingClientRect().top : 0;
+      const line = top + Math.min(160, scroller.clientHeight / 3);
+      const atBottom =
+        scroller.scrollHeight > scroller.clientHeight &&
+        scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
+      let current = sections[0];
+      for (const el of sections) if (el.getBoundingClientRect().top <= line) current = el;
+      setActive(atBottom ? sections[sections.length - 1].id : current.id);
     };
-    const last = items[items.length - 1];
-    const obs = new IntersectionObserver(
-      (entries) => {
-        if (atBottom() && last && document.getElementById(last.id)) return setActive(last.id);
-        const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (vis[0]) setActive(vis[0].target.id);
-      },
-      { root, rootMargin: "0px 0px -60% 0px" },
-    );
-    items.forEach((i) => {
-      const el = document.getElementById(i.id);
-      if (el) obs.observe(el);
-    });
-    const onScroll = () => {
-      if (atBottom() && last && document.getElementById(last.id)) setActive(last.id);
-    };
-    (root ?? window).addEventListener("scroll", onScroll, { passive: true });
+    update();
+    const target = root ?? window;
+    target.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
     return () => {
-      obs.disconnect();
-      (root ?? window).removeEventListener("scroll", onScroll);
+      target.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
     };
   }, [items, scrollRootId]);
 
   const go = (id: string) => {
+    if (lock.current) clearTimeout(lock.current);
+    lock.current = setTimeout(() => (lock.current = null), 900);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     document.getElementById(id)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-    history.replaceState(null, "", `#${id}`);
+    history.replaceState(history.state, "", `#${id}`); // keep the router state
     setActive(id);
   };
 
   return (
     <nav
+      ref={navRef}
       aria-label="Sections"
       className="bg-ground/95 sticky top-0 z-10 -mx-1 flex gap-1 overflow-x-auto px-1 py-2 md:top-10 md:mx-0 md:w-[200px] md:shrink-0 md:flex-col md:self-start md:overflow-visible md:bg-transparent md:p-0"
     >
@@ -265,7 +292,8 @@ function restoreContentScroll(root: HTMLElement, onlyReload = false): boolean {
   const tick = () => {
     root.scrollTop = target;
     // Content may still be streaming in (too short to reach the target yet): retry for a few frames.
-    if (root.scrollTop < target - 2 && root.scrollHeight - root.clientHeight < target && tries++ < 30) requestAnimationFrame(tick);
+    if (root.scrollTop < target - 2 && root.scrollHeight - root.clientHeight < target && tries++ < 30)
+      requestAnimationFrame(tick);
   };
   tick();
   return true;

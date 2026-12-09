@@ -1,7 +1,6 @@
 // Owned by "2 · Overview (L1)". Settings › Modules & data (VITA-132).
 // Shows which modules are on (= widget on the dashboard), where, and the separate "Delete module data".
-import Link from "next/link";
-import { Card, CardHeader, Chip } from "@/components/ui/primitives";
+import { Card, CardHeader, Chip, PillLink } from "@/components/ui/primitives";
 import { MODULES } from "@/lib/modules";
 import { ensureDefaultLayout, getActiveModules, getPlacement } from "@/server/dashboard";
 import { moduleDataSummary } from "@/server/module-data";
@@ -17,12 +16,9 @@ export async function ModulesSection() {
         title="Modules & data"
         titleClassName="text-text"
         right={
-          <Link
-            href="/?edit=1"
-            className="border-line text-text hover:bg-inner rounded-full border px-3 py-1.5 font-mono text-[11px] tracking-[0.1em] uppercase no-underline transition-colors"
-          >
+          <PillLink href="/?edit=1" size="sm">
             Edit dashboard
-          </Link>
+          </PillLink>
         }
       />
       <p className="text-muted m-0 pb-4 text-[13px] leading-relaxed">

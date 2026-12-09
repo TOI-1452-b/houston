@@ -96,7 +96,9 @@ export function SecurityPanel({
         )}
       </div>
 
-      {panel === "password" && <ChangePassword onDone={() => done("Password changed. Other devices were signed out.")} />}
+      {panel === "password" && (
+        <ChangePassword onDone={() => done("Password changed. Other devices were signed out.")} />
+      )}
       {panel === "2fa" && <EnableTotp onDone={() => done("Two-factor is on. Keep your backup codes safe.")} />}
       {panel === "2fa-off" && <DisableTotp onDone={() => done("Two-factor is off.")} />}
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
@@ -128,7 +130,7 @@ export function SecurityPanel({
           <div key={s.id} className="border-line flex flex-wrap items-center justify-between gap-3 border-t py-3">
             <span className="flex items-center gap-2">
               {s.device}
-              {s.current && <Chip tone="ok">this device</Chip>}
+              {s.current && <Chip tone="ok">This device</Chip>}
             </span>
             <span className="flex min-w-0 flex-wrap items-center gap-3">
               <span className="text-muted font-mono text-[12px] break-all">
