@@ -101,8 +101,10 @@ async function waitForSchema() {
 }
 
 console.log("[worker] started");
-await waitForSchema();
-void heartbeat();
-setInterval(heartbeat, 60_000);
-setInterval(tick, 5_000);
-void tick();
+// No top-level await: `pnpm worker` (tsx) compiles this file as CommonJS.
+void waitForSchema().then(() => {
+  void heartbeat();
+  setInterval(heartbeat, 60_000);
+  setInterval(tick, 5_000);
+  void tick();
+});
