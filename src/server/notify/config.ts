@@ -1,6 +1,6 @@
 // Reads channel credentials from settings. Agreed SMTP keys with the Auth session:
 // smtp.host, smtp.port, smtp.secure, smtp.user, smtp.password (secret), smtp.from.
-// Resend shortcut: smtp.resendKey (secret) → smtp.resend.com:465, user "resend".
+// Resend shortcut: smtp.resendKey (secret) → smtp.resend.com:587 (STARTTLS), user "resend".
 import { getSetting } from "@/lib/settings";
 import { getRecipientEmail } from "./prefs";
 import type { CallMeBotConfig, SmtpConfig } from "./senders";
@@ -29,7 +29,7 @@ export async function getSmtpConfig(): Promise<SmtpConfig | null> {
       to,
     };
   }
-  if (resendKey) return { host: "smtp.resend.com", port: 465, secure: true, user: "resend", password: resendKey, from: from || to, to };
+  if (resendKey) return { host: "smtp.resend.com", port: 587, secure: false, user: "resend", password: resendKey, from: from || to, to };
   return null;
 }
 

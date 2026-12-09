@@ -19,8 +19,9 @@ export type SmtpConfig = {
 export type SmtpPublic = Omit<SmtpConfig, "password"> & { passwordMask: string | null; verifiedAt: string | null };
 
 export const SMTP_PRESETS: Record<Exclude<SmtpProvider, "custom">, { host: string; port: number; secure: boolean; user?: string }> = {
-  resend: { host: "smtp.resend.com", port: 465, secure: true, user: "resend" },
-  gmail: { host: "smtp.gmail.com", port: 465, secure: true },
+  // Port 587 + STARTTLS (required, see transport()): many home and office networks block outgoing 465.
+  resend: { host: "smtp.resend.com", port: 587, secure: false, user: "resend" },
+  gmail: { host: "smtp.gmail.com", port: 587, secure: false },
 };
 
 export function maskSecret(v: string | null | undefined): string | null {
@@ -63,6 +64,11 @@ export async function getSmtpConfig(): Promise<SmtpConfig | null> {
     getSetting<string>("smtp.from", ""),
     getSetting<string>("smtp.password", ""),
   ]);
+  // Presets always use the current preset server, so configs saved with the old port 465 move along.
+  if (provider === "resend" || provider === "gmail") {
+    const p = SMTP_PRESETS[provider];
+    return { provider, host: p.host, port: p.port, secure: p.secure, user, from, password };
+  }
   return { provider, host, port, secure, user, from, password };
 }
 
@@ -102,6 +108,8 @@ function transport(c: SmtpConfig) {
     host: c.host,
     port: c.port,
     secure: c.secure,
+    // Presets run on 587: refuse to send credentials if the server doesn't upgrade to TLS.
+    requireTLS: !c.secure && c.provider !== "custom",
     auth: { user: c.user, pass: c.password },
     connectionTimeout: 15_000,
     greetingTimeout: 15_000,
