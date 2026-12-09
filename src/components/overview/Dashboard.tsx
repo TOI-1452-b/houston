@@ -248,7 +248,7 @@ export function Dashboard({ device, layout, edit, tiles, variants, infos }: Prop
           <div className="flex flex-col">
             <span className="lbl text-text">Editing dashboard</span>
             <span className="text-muted text-xs">
-              {device === "phone" ? "Phone layout" : "Desktop layout"} · drag the handle or use the arrow keys to move
+              {device === "phone" ? "Phone layout." : "Desktop layout."} Drag the handle or use the arrow keys to move a widget.
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -322,7 +322,7 @@ export function Dashboard({ device, layout, edit, tiles, variants, infos }: Prop
                               aria-label={`Size ${s}`}
                               onClick={() => apply((l) => resizeEntry(l, metas, device, e.widget, s), `${i.title} is now size ${s}.`)}
                               className={cn(
-                                "h-7 min-w-7 cursor-pointer rounded-full px-2 font-mono text-[11px] transition-colors",
+                                "h-7 min-w-7 cursor-pointer rounded-full px-2 text-[12px] font-medium transition-colors",
                                 e.size === s ? "bg-text text-ground" : "text-muted hover:text-text",
                               )}
                             >
@@ -339,11 +339,11 @@ export function Dashboard({ device, layout, edit, tiles, variants, infos }: Prop
                               apply((l) => resizeEntry(l, metas, device, e.widget, e.size, e.rows === 2 ? 1 : 2))
                             }
                             className={cn(
-                              "h-7 cursor-pointer rounded-full px-2.5 font-mono text-[11px]",
+                              "h-7 cursor-pointer rounded-full px-2.5 text-[12px]",
                               e.rows === 2 ? "bg-text text-ground" : "bg-ground/90 text-muted hover:text-text",
                             )}
                           >
-                            {e.rows === 2 ? "2×" : "1×"}
+                            {e.rows === 2 ? "Tall" : "Normal"}
                           </button>
                         )}
                         <button
@@ -370,7 +370,7 @@ export function Dashboard({ device, layout, edit, tiles, variants, infos }: Prop
             <button
               type="button"
               onClick={() => setLib(true)}
-              className="border-border-strong text-muted hover:text-text hover:bg-card col-span-full flex min-h-[120px] cursor-pointer items-center justify-center gap-2 rounded-[24px] border border-dashed font-mono text-[11px] tracking-[0.1em] uppercase transition-colors"
+              className="border-border-strong text-muted hover:text-text hover:bg-card col-span-full flex min-h-[120px] cursor-pointer items-center justify-center gap-2 rounded-[24px] border border-dashed text-[13px] transition-colors"
             >
               <Plus size={14} aria-hidden /> Add widget
             </button>
@@ -426,7 +426,7 @@ export function Dashboard({ device, layout, edit, tiles, variants, infos }: Prop
                           <span className="text-muted text-[13px] leading-snug">{w.description}</span>
                           <span className="text-text-soft text-xs">Switches on: {w.switchesOn}</span>
                           {w.needs && <span className="text-muted text-xs">Needs {w.needs}</span>}
-                          <span className="text-faint font-mono text-[11px]">Sizes {w.sizes.join(" · ")}</span>
+                          <span className="text-faint text-xs">Sizes {w.sizes.join(", ")}</span>
                         </div>
                         <PillButton
                           variant="soft"

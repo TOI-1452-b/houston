@@ -3,6 +3,84 @@ import { cache } from "react";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { MODULES, type ModuleId } from "@/lib/modules";
+import type { AttentionItem } from "@/components/overview/layout-model";
+import { getNewsStats } from "@/server/news/queries";
+import { getProjectStats } from "@/server/projects";
+import { reminderKpis } from "@/server/reminders/service";
+import { mailStats } from "@/server/mail/stats";
+import { listAccounts } from "@/server/mail/accounts";
+import { getSummary } from "@/server/calendar/events";
+
+/*
+ * Request-cached module numbers. The overview headline and the tiles read the SAME calls, so the
+ * headline can never name a different count than a tile's badge (VITA-141, ux-rules 2.2).
+ */
+export const newsStatsCached = cache(() => getNewsStats());
+export const projectStatsCached = cache(() => getProjectStats());
+export const reminderKpisCached = cache(() => reminderKpis());
+export const mailStatsCached = cache(() => mailStats());
+export const mailAccountsCached = cache(() => listAccounts());
+export const calendarSummaryCached = cache(() => getSummary());
+
+const safe = async <T>(f: () => Promise<T>): Promise<T | null> => {
+  try {
+    return await f();
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * What needs the user, one entry per tile badge in accent tone, for the widgets on the dashboard.
+ * Order: most time-critical first. Each links to the place to act.
+ */
+export async function getAttention(widgets: string[]): Promise<AttentionItem[]> {
+  const on = new Set(widgets);
+  const [news, projects, reminders, mailAccounts, calendar] = await Promise.all([
+    on.has("news") ? safe(newsStatsCached) : null,
+    on.has("projects") ? safe(projectStatsCached) : null,
+    on.has("reminders") ? safe(reminderKpisCached) : null,
+    on.has("mail") ? safe(mailAccountsCached) : null,
+    on.has("calendar") ? safe(calendarSummaryCached) : null,
+  ]);
+  const mail = mailAccounts?.length ? await safe(mailStatsCached) : null;
+  const out: AttentionItem[] = [];
+  if (news)
+    out.push({ key: "news", n: news.urgent, one: "urgent news item", many: "urgent news items", href: "/news" });
+  if (reminders)
+    out.push({
+      key: "reminders",
+      n: reminders.overdue,
+      one: "overdue reminder",
+      many: "overdue reminders",
+      href: "/reminders?f=today",
+    });
+  if (calendar)
+    out.push({
+      key: "calendar",
+      n: calendar.conflictsToday,
+      one: "calendar conflict today",
+      many: "calendar conflicts today",
+      href: "/calendar",
+    });
+  if (projects)
+    out.push({
+      key: "projects",
+      n: projects.atRisk,
+      one: "project at risk",
+      many: "projects at risk",
+      href: "/projects",
+    });
+  if (mail)
+    out.push({
+      key: "mail",
+      n: mail.waitingOnMe,
+      one: "unanswered email",
+      many: "unanswered emails",
+      href: "/mail?sort=oldest_unanswered",
+    });
+  return out;
+}
 
 export type OverviewNumbers = {
   generatedAt: string;
@@ -11,7 +89,10 @@ export type OverviewNumbers = {
   activeModules: ModuleId[];
   news: { urgent: number; newToday: number; important: number };
   projects: { dueToday: number; overdue: number; open: number; atRisk: number; weekDonePct: number | null };
-  reading: { book: { title: string; author: string | null; page: number; pages: number | null } | null; pagesToday: number };
+  reading: {
+    book: { title: string; author: string | null; page: number; pages: number | null } | null;
+    pagesToday: number;
+  };
   assistant: { callsToday: number; lastTool: string | null; lastAt: string | null };
   last7: { days: string[]; tasksDone: number[]; pagesRead: number[] };
 };

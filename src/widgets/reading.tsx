@@ -1,9 +1,10 @@
-// Owned by milestone "5 · Reading". Overview tile (design: Main.dc.html "Reading").
-// S: progress ring, page, pages/day, goal status, small cover + title.
-// M: the same with a larger cover row incl. author and cover source (VITA-102).
-import { EmptyState, Tile } from "@/components/ui/primitives";
+// Owned by milestone "5 · Reading". Overview tile (design: Main.dc.html "Reading"; VITA-141).
+// S: percent read, page, goal status, book title. M: + progress ring, cover with author and what the goal needs per day.
+import { Chip, EmptyState } from "@/components/ui/primitives";
+import { Tile } from "@/components/ui/tile";
+import { ClampText } from "@/components/ui/text";
 import { ProgressRing } from "@/components/ui/charts";
-import { BookCover, coverLine } from "@/components/reading/BookCover";
+import { BookCover } from "@/components/reading/BookCover";
 import type { WidgetDef, WidgetProps } from "./types";
 
 async function ReadingTile({ size }: WidgetProps) {
@@ -14,63 +15,71 @@ async function ReadingTile({ size }: WidgetProps) {
   const b = s.pinned;
   if (!b) {
     return (
-      <Tile href="/reading" className="h-full">
-        <span className="lbl">Reading</span>
+      <Tile href="/reading" className="h-full" title="Reading">
         <EmptyState
-          text="No book pinned yet."
-          action={<span className="bg-text text-ground w-fit rounded-full px-3.5 py-1.5 text-[13px] font-medium">Pin a book</span>}
+          text="Pin a book to see your progress here."
+          action={
+            <span className="bg-text text-ground w-fit rounded-full px-3.5 py-1.5 text-[13px] font-medium">
+              Pin a book
+            </span>
+          }
         />
       </Tile>
     );
   }
   const goal = b.goal;
-  const status = !goal ? "no goal" : goal.delta >= 0 ? "on track" : goal.label;
-  const tone = goal && goal.delta < 0 ? "text-accent" : goal ? "text-ok" : "text-muted";
+  const finished = b.percent >= 100 || goal?.label === "finished";
+  // One status, never "100%" next to "on track · 0 p/day".
+  const badge = finished ? (
+    <Chip tone="ok">Finished</Chip>
+  ) : !goal ? undefined : goal.delta < 0 ? (
+    <Chip tone="accent">{goal.label}</Chip>
+  ) : (
+    <Chip tone="ok">{goal.delta > 0 ? goal.label : "On track"}</Chip>
+  );
+  const pageLine = finished
+    ? b.pages
+      ? `All ${b.pages} pages read`
+      : "Read to the end"
+    : b.pages
+      ? `Page ${b.page} of ${b.pages}`
+      : `Page ${b.page}`;
+  const goalLine =
+    !finished && goal && goal.neededPerDay > 0
+      ? `Read ${Math.ceil(goal.neededPerDay)} pages a day to reach your goal`
+      : !finished && !goal
+        ? "No goal set"
+        : null;
+
   if (size === "S") {
     return (
-      <Tile href="/reading" className="h-full gap-4 p-6">
-        <span className="lbl">Reading</span>
-        <div className="flex items-center gap-3">
-          <ProgressRing value={b.percent} size={64} stroke={6} />
-          <div className="flex min-w-0 flex-col gap-0.5 font-mono text-[11px] leading-snug">
-            <span className="whitespace-nowrap">
-              p. {b.page}
-              {b.pages ? `/${b.pages}` : ""}
-            </span>
-            {goal && <span className="text-muted whitespace-nowrap">{goal.neededPerDay} p/day</span>}
-            <span className={tone}>{status}</span>
-          </div>
-        </div>
-        <div className="bg-inner mt-auto flex items-center gap-2.5 rounded-2xl p-2.5" title={coverLine(b)}>
-          <BookCover book={b} width={36} />
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="line-clamp-2 text-[11px] leading-snug">{b.title}</span>
-            <span className="text-faint font-mono text-[9px]">{coverLine(b, true)}</span>
-          </div>
-        </div>
+      <Tile
+        href="/reading"
+        className="h-full"
+        title="Reading"
+        badge={badge}
+        value={b.percent}
+        unit="% read"
+        line={pageLine}
+      >
+        <ClampText text={b.title} className="mt-auto text-[13px] leading-snug" />
       </Tile>
     );
   }
   return (
-    <Tile href="/reading" className="h-full">
-      <span className="lbl">Reading</span>
+    <Tile href="/reading" className="h-full" title="Reading" badge={badge}>
       <div className="flex items-center gap-5">
-        <ProgressRing value={b.percent} size={96} stroke={8} />
-        <div className="flex min-w-0 flex-col gap-1 font-mono text-xs">
-          <span>
-            p. {b.page}
-            {b.pages ? ` / ${b.pages}` : ""}
-          </span>
-          {goal && <span className="text-muted">{goal.neededPerDay} p/day</span>}
-          <span className={tone}>{status}</span>
+        <ProgressRing value={b.percent} size={88} stroke={8} />
+        <div className="flex min-w-0 flex-col gap-1 text-[13px]">
+          <span className="num">{pageLine}</span>
+          {goalLine && <span className="text-muted">{goalLine}</span>}
         </div>
       </div>
-      <div className="bg-inner flex items-center gap-3.5 rounded-2xl p-3">
-        <BookCover book={b} width={60} />
+      <div className="bg-inner mt-auto flex items-center gap-3.5 rounded-2xl p-3">
+        <BookCover book={b} width={48} />
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="line-clamp-2 text-[13px] leading-snug">{b.title}</span>
-          {b.author && <span className="text-muted truncate text-xs">{b.author}</span>}
-          <span className="text-faint font-mono text-[10px]">{coverLine(b)}</span>
+          <ClampText text={b.title} className="text-[13px] leading-snug" />
+          {b.author && <ClampText text={b.author} lines={1} className="text-muted text-xs" />}
         </div>
       </div>
     </Tile>

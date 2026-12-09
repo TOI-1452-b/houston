@@ -9,6 +9,8 @@ import {
   resizeEntry,
   sanitize,
   urgentLine,
+  attentionSentence,
+  type AttentionItem,
   type WidgetMeta,
 } from "./layout-model";
 
@@ -65,7 +67,12 @@ describe("layout ops", () => {
   it("adds after a widget at the default size", () => {
     const without = removeEntry(base, "mail");
     const next = addEntry(without, W, "desktop", { widget: "mail", after: "calendar", size: "L" });
-    expect(next[next.findIndex((e) => e.widget === "calendar") + 1]).toEqual({ widget: "mail", size: "L", cols: 6, rows: 1 });
+    expect(next[next.findIndex((e) => e.widget === "calendar") + 1]).toEqual({
+      widget: "mail",
+      size: "L",
+      cols: 6,
+      rows: 1,
+    });
   });
 
   it("rejects duplicates and unsupported sizes", () => {
@@ -76,7 +83,9 @@ describe("layout ops", () => {
 
   it("resizes with the column count of the size, full width on phone", () => {
     expect(resizeEntry(base, W, "desktop", "mail", "M").find((e) => e.widget === "mail")?.cols).toBe(4);
-    expect(resizeEntry(defaultLayout("phone"), W, "phone", "mail", "S").find((e) => e.widget === "mail")?.cols).toBe(12);
+    expect(resizeEntry(defaultLayout("phone"), W, "phone", "mail", "S").find((e) => e.widget === "mail")?.cols).toBe(
+      12,
+    );
     expect(resizeEntry(base, W, "desktop", "calendar", "L", 2).find((e) => e.widget === "calendar")?.rows).toBe(2);
     expect(() => resizeEntry(base, W, "desktop", "mail", "L", 2)).toThrow(/heights/);
   });
@@ -107,5 +116,24 @@ describe("urgentLine", () => {
     expect(urgentLine(1)).toBe("One thing needs you.");
     expect(urgentLine(3)).toBe("Three things need you.");
     expect(urgentLine(14)).toBe("14 things need you.");
+  });
+});
+
+describe("attentionSentence", () => {
+  const it3: AttentionItem[] = [
+    { key: "news", n: 2, one: "urgent news item", many: "urgent news items", href: "/news" },
+    { key: "projects", n: 1, one: "project at risk", many: "projects at risk", href: "/projects" },
+    { key: "mail", n: 0, one: "unanswered email", many: "unanswered emails", href: "/mail" },
+    { key: "reminders", n: 1, one: "overdue reminder", many: "overdue reminders", href: "/reminders" },
+  ];
+  it("names every non-zero thing with its count", () => {
+    expect(attentionSentence(it3)).toBe("2 urgent news items, 1 project at risk and 1 overdue reminder need you.");
+  });
+  it("uses the singular for exactly one thing", () => {
+    expect(attentionSentence([{ ...it3[1] }])).toBe("1 project at risk needs you.");
+    expect(attentionSentence([{ ...it3[0] }])).toBe("2 urgent news items need you.");
+  });
+  it("says nothing needs you when all are zero", () => {
+    expect(attentionSentence(it3.map((i) => ({ ...i, n: 0 })))).toBe("Nothing needs you right now.");
   });
 });

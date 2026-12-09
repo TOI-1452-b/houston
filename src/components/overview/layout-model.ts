@@ -94,9 +94,11 @@ export function addEntry(
   opts: { widget: string; size?: Size; index?: number; after?: string; before?: string },
 ): LayoutEntry[] {
   const m = meta(widgets, opts.widget);
-  if (layout.some((e) => e.widget === opts.widget)) throw new LayoutError(`"${opts.widget}" is already on the dashboard.`);
+  if (layout.some((e) => e.widget === opts.widget))
+    throw new LayoutError(`"${opts.widget}" is already on the dashboard.`);
   const size = opts.size ?? defaultSizeFor(m);
-  if (!m.sizes.includes(size)) throw new LayoutError(`"${opts.widget}" supports sizes ${m.sizes.join(", ")}, not ${size}.`);
+  if (!m.sizes.includes(size))
+    throw new LayoutError(`"${opts.widget}" supports sizes ${m.sizes.join(", ")}, not ${size}.`);
   const entry: LayoutEntry = { widget: opts.widget, size, cols: colsFor(size, device), rows: 1 };
   const index = resolveIndex(layout, opts);
   const next = [...layout];
@@ -138,7 +140,9 @@ export function resizeEntry(
     throw new LayoutError(`"${widget}" supports heights ${heights.join(", ")}, not ${rows}.`);
   if (!layout.some((e) => e.widget === widget)) throw new LayoutError(`"${widget}" is not on the dashboard.`);
   return layout.map((e) =>
-    e.widget === widget ? { ...e, size, cols: colsFor(size, device), rows: rows ?? (heights.includes(e.rows) ? e.rows : 1) } : e,
+    e.widget === widget
+      ? { ...e, size, cols: colsFor(size, device), rows: rows ?? (heights.includes(e.rows) ? e.rows : 1) }
+      : e,
   );
 }
 
@@ -164,7 +168,8 @@ export function sanitize(layout: LayoutEntry[], widgets: WidgetMeta[], device: D
     if (!m || seen.has(e.widget)) continue;
     seen.add(e.widget);
     const size = m.sizes.includes(e.size) ? e.size : defaultSizeFor(m);
-    const cols = device === "phone" ? GRID_COLS : size === e.size ? clamp(Math.round(e.cols), 1, GRID_COLS) : COLS_FOR[size];
+    const cols =
+      device === "phone" ? GRID_COLS : size === e.size ? clamp(Math.round(e.cols), 1, GRID_COLS) : COLS_FOR[size];
     const rows = (m.heights ?? [1]).includes(e.rows) ? e.rows : 1;
     out.push({ widget: e.widget, size, cols, rows });
   }
@@ -181,4 +186,33 @@ export function urgentLine(n: number) {
   if (n <= 0) return "Nothing needs you right now.";
   const w = WORDS[n] ?? String(n);
   return n === 1 ? `${w} thing needs you.` : `${w} things need you.`;
+}
+
+/** One thing that needs the user, as shown on its tile's badge (VITA-141). */
+export type AttentionItem = { key: string; n: number; one: string; many: string; href: string };
+
+/** The non-zero items as phrases ("2 urgent news items"), in the given order. */
+export function attentionPhrases(items: AttentionItem[]): { key: string; text: string; href: string }[] {
+  return items
+    .filter((i) => i.n > 0)
+    .map((i) => ({ key: i.key, href: i.href, text: `${i.n} ${i.n === 1 ? i.one : i.many}` }));
+}
+
+/** "needs you." for exactly one single thing, otherwise "need you." */
+export function attentionVerb(items: AttentionItem[]): string {
+  const on = items.filter((i) => i.n > 0);
+  return on.length === 1 && on[0].n === 1 ? "needs you." : "need you.";
+}
+
+/** Joins with commas and a final "and": ["a", "b", "c"] -> separators ["", ", ", " and "]. */
+export function listSeparator(index: number, count: number): string {
+  if (index === 0) return "";
+  return index === count - 1 ? " and " : ", ";
+}
+
+/** The headline as plain text (for aria and tests). */
+export function attentionSentence(items: AttentionItem[]): string {
+  const p = attentionPhrases(items);
+  if (!p.length) return "Nothing needs you right now.";
+  return `${p.map((x, i) => listSeparator(i, p.length) + x.text).join("")} ${attentionVerb(items)}`;
 }

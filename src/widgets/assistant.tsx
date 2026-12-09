@@ -1,5 +1,6 @@
-// Owned by milestone "6 · Assistant & MCP". S: MCP calls today + last call. M: plus recent calls.
-import { Chip, Tile } from "@/components/ui/primitives";
+// Owned by milestone "6 · Assistant & MCP" (VITA-141 presentation). S: MCP calls today + last call. M: + connection badge and the last 3 calls.
+import { Chip } from "@/components/ui/primitives";
+import { Tile } from "@/components/ui/tile";
 import { getAssistantStats, listMcpCalls } from "@/server/assistant/stats";
 import type { WidgetDef } from "./types";
 
@@ -17,31 +18,54 @@ async function AssistantTile({ size }: { size: "S" | "M" | "L" | "XL" }) {
   const stats = await getAssistantStats();
   const recent = size === "S" ? [] : await listMcpCalls(3);
   const connected = isRecent(stats.lastCall?.at);
+  const last = stats.lastCall;
   return (
-    <Tile href="/assistant" className="h-full" aria-label={`Assistant: ${stats.mcpCallsToday} MCP calls today`}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="lbl">Assistant</span>
-        {size !== "S" && (
+    <Tile
+      href="/assistant"
+      className="h-full"
+      title="Assistant"
+      aria-label={`Assistant: ${stats.mcpCallsToday} calls from Claude today`}
+      badge={
+        size !== "S" ? (
           <Chip tone={connected ? "ok" : "muted"} dot>
-            {connected ? "MCP connected" : "MCP idle"}
+            {connected ? "Active today" : "Idle"}
           </Chip>
-        )}
-      </div>
-      <div className="flex flex-col gap-1">
-        <span className="big text-[56px]">{stats.mcpCallsToday}</span>
-        <span className="text-muted text-[13px]">MCP calls today</span>
-      </div>
+        ) : undefined
+      }
+      value={stats.mcpCallsToday}
+      unit={stats.mcpCallsToday === 1 ? "call today" : "calls today"}
+      line={
+        size === "S"
+          ? last
+            ? `Last call from Claude ${ago(last.at)}`
+            : "No calls from Claude yet"
+          : "From Claude via MCP"
+      }
+    >
       {size === "S" ? (
-        <span className="text-muted mt-auto truncate font-mono text-[11px]">
-          {stats.lastCall ? `Last: ${stats.lastCall.tool} · ${ago(stats.lastCall.at)}` : "No calls yet"}
-        </span>
+        last && (
+          <span className="mt-auto min-w-0 font-mono text-[12px] break-all" title={last.tool}>
+            {last.tool}
+          </span>
+        )
       ) : (
-        <ul className="m-0 mt-auto flex list-none flex-col gap-1.5 p-0">
-          {recent.length === 0 && <li className="text-muted text-[13px]">Connect Claude Desktop in Settings › Claude & MCP.</li>}
+        <ul className="m-0 mt-auto flex list-none flex-col gap-1.5 p-0" aria-label="Last calls">
+          {recent.length === 0 && (
+            <li className="text-muted text-[13px]">Connect Claude Desktop in Settings › Claude & MCP.</li>
+          )}
           {recent.map((c) => (
-            <li key={c.id} className="flex items-center justify-between gap-3 font-mono text-[11px]">
-              <span className={c.status === "ok" ? "text-text-soft truncate" : "text-accent truncate"}>{c.tool}</span>
-              <span className="text-muted shrink-0">{ago(c.at)}</span>
+            <li key={c.id} className="flex items-baseline justify-between gap-3 text-[12px]">
+              <span
+                className={
+                  c.status === "ok"
+                    ? "text-text-soft min-w-0 truncate font-mono"
+                    : "text-accent min-w-0 truncate font-mono"
+                }
+                title={c.status === "ok" ? c.tool : `${c.tool} failed`}
+              >
+                {c.tool}
+              </span>
+              <span className="text-muted num shrink-0">{ago(c.at)}</span>
             </li>
           ))}
         </ul>

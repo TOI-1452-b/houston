@@ -1,9 +1,12 @@
-// Owned by milestone "8 · Calendar" (VITA-123). Overview tile; the whole tile links to /calendar.
+// Owned by milestone "8 · Calendar" (VITA-123; presentation VITA-141). Overview tile; the whole tile links to /calendar.
 // S: count + next · M: + free time and next card · L: design tile with the 08–20 day bar · XL: L + today's agenda.
-import { Tile } from "@/components/ui/primitives";
+import { Chip, Tile } from "@/components/ui/primitives";
+import { TileTitle } from "@/components/ui/tile";
+import { ClampText } from "@/components/ui/text";
+import { calendarSummaryCached } from "@/server/overview";
 import { cn } from "@/lib/cn";
 import type { WidgetDef, WidgetProps } from "./types";
-import { getSummary, type DaySummary } from "@/server/calendar/events";
+import type { DaySummary } from "@/server/calendar/events";
 import { formatDuration, formatRange, relativeIn } from "@/components/calendar/format";
 import { hhmm, minuteOfDay } from "@/server/calendar/time";
 
@@ -20,7 +23,7 @@ export const calendarWidget: WidgetDef = {
 async function CalendarTile({ size }: WidgetProps) {
   let s: DaySummary;
   try {
-    s = await getSummary();
+    s = await calendarSummaryCached();
   } catch {
     return <Empty text="Calendar is not available right now." />;
   }
@@ -30,18 +33,16 @@ async function CalendarTile({ size }: WidgetProps) {
   if (size === "S")
     return (
       <Tile href="/calendar" className="h-full gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="lbl">Calendar</span>
-          {s.conflictsToday > 0 && <Dot accent />}
+        <div className="flex items-center justify-between gap-3">
+          <TileTitle>Calendar</TileTitle>
+          {chip}
         </div>
-        <div className="flex flex-col gap-1.5">
-          <span className="big text-[56px]">{s.eventsToday}</span>
-          <span className="text-muted text-[13px]">events today</span>
-        </div>
+        <Value n={s.eventsToday} />
         {s.next && (
-          <span className="text-muted truncate font-mono text-[11px]">
-            Next · {relativeIn(s.next.start)} · {s.next.title}
-          </span>
+          <div className="mt-auto flex min-w-0 flex-col gap-0.5 text-[13px]">
+            <ClampText text={s.next.title} />
+            <span className="text-muted">Next, {relativeIn(s.next.start)}</span>
+          </div>
         )}
       </Tile>
     );
@@ -50,10 +51,11 @@ async function CalendarTile({ size }: WidgetProps) {
     <div className="bg-inner flex min-w-0 flex-[1_1_220px] items-center gap-3.5 rounded-2xl px-4 py-3.5">
       <span className="w-1 self-stretch rounded-sm" style={{ background: s.next.color }} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="lbl text-accent">Next · {relativeIn(s.next.start)}</span>
-        <span className="truncate text-[15px]">{s.next.title}</span>
-        <span className="text-muted truncate font-mono text-[11px]">
-          {formatRange(s.next.start, s.next.end, s.tz, false)} · {s.next.calendarName}
+        <span className="text-accent text-[12px]">Next, {relativeIn(s.next.start)}</span>
+        <ClampText text={s.next.title} className="text-[15px] leading-snug" />
+        <span className="text-muted truncate text-[12px]" title={s.next.calendarName}>
+          <span className="num">{formatRange(s.next.start, s.next.end, s.tz, false)}</span> in{" "}
+          {s.next.calendarName.split(" · ").pop()}
         </span>
       </span>
     </div>
@@ -62,38 +64,24 @@ async function CalendarTile({ size }: WidgetProps) {
   if (size === "M")
     return (
       <Tile href="/calendar" className="h-full">
-        <div className="flex items-center justify-between gap-2">
-          <span className="lbl">Calendar</span>
+        <div className="flex items-center justify-between gap-3">
+          <TileTitle>Calendar</TileTitle>
           {chip}
         </div>
-        <div className="flex items-end gap-4">
-          <span className="big text-[56px]">{s.eventsToday}</span>
-          <span className="text-muted pb-1 text-[13px]">
-            events today
-            <br />
-            {formatDuration(s.freeTodayMin)} free
-          </span>
-        </div>
-        {next ?? <span className="text-muted text-[13px]">Nothing else today.</span>}
+        <Value n={s.eventsToday} free={s.freeTodayMin} />
+        <div className="mt-auto flex">{next ?? <span className="text-muted text-[13px]">Nothing else today.</span>}</div>
       </Tile>
     );
 
   const bar = <DayBar s={s} />;
   const body = (
     <>
-      <div className="flex items-center justify-between gap-2">
-        <span className="lbl">Calendar</span>
+      <div className="flex items-center justify-between gap-3">
+        <TileTitle>Calendar</TileTitle>
         {chip}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-5">
-        <div className="flex flex-col gap-1.5">
-          <span className="big text-[64px]">{s.eventsToday}</span>
-          <span className="text-muted text-[13px]">
-            events today
-            <br />
-            {formatDuration(s.freeTodayMin)} free
-          </span>
-        </div>
+        <Value n={s.eventsToday} free={s.freeTodayMin} />
         {next ?? <span className="text-muted flex-[1_1_220px] text-[13px]">Nothing else today.</span>}
       </div>
       {bar}
@@ -112,14 +100,26 @@ async function CalendarTile({ size }: WidgetProps) {
       <div className="flex flex-wrap gap-6">
         <div className="flex min-w-[280px] flex-[2_1_360px] flex-col gap-5">{body}</div>
         <div className="flex min-w-[220px] flex-[1_1_240px] flex-col gap-2">
-          <span className="lbl">Today</span>
+          <span className="text-muted text-[13px]">Today</span>
           <ul className="m-0 flex max-h-[200px] list-none flex-col gap-1 overflow-y-auto p-0 pr-1">
             {s.today.map((o) => (
-              <li key={o.key} className={cn("flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-[13px]", Date.parse(o.end) < Date.parse(s.now) && "opacity-50")}>
+              <li
+                key={o.key}
+                className={cn(
+                  "flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-[13px]",
+                  Date.parse(o.end) < Date.parse(s.now) && "opacity-50",
+                )}
+              >
                 <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ background: o.color }} />
-                <span className="text-muted w-[42px] shrink-0 font-mono text-[11px]">{o.allDay ? "all-day" : hhmm(new Date(o.start), s.tz)}</span>
-                <span className={cn("truncate", o.myResponse === "declined" && "line-through")}>{o.title}</span>
-                {o.conflictWith.length > 0 && <span className="text-accent ml-auto shrink-0 font-mono text-[9px] uppercase">conflict</span>}
+                <span className="text-muted num w-[48px] shrink-0 text-[12px]">
+                  {o.allDay ? "All day" : hhmm(new Date(o.start), s.tz)}
+                </span>
+                <span className={cn("min-w-0 truncate", o.myResponse === "declined" && "line-through")} title={o.title}>
+                  {o.title}
+                </span>
+                {o.conflictWith.length > 0 && (
+                  <span className="text-accent ml-auto shrink-0 text-[12px]">Conflict</span>
+                )}
               </li>
             ))}
             {!s.today.length && <li className="text-muted text-[13px]">No events today.</li>}
@@ -130,15 +130,26 @@ async function CalendarTile({ size }: WidgetProps) {
   );
 }
 
+/** Only problems get a badge; "synced" is the normal state and states the obvious (ux-rules 6). */
 function StatusChip({ s }: { s: DaySummary }) {
-  const base = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[11px] whitespace-nowrap";
-  if (s.conflictsToday > 0) return <span className={cn(base, "text-accent bg-[rgba(240,138,110,.14)]")}>{s.conflictsToday === 1 ? "1 conflict" : `${s.conflictsToday} conflicts`}</span>;
-  if (s.calendars.needsReconnect > 0) return <span className={cn(base, "text-accent bg-[rgba(240,138,110,.14)]")}>{s.calendars.needsReconnect} needs reconnect</span>;
-  if (s.calendars.errors > 0) return <span className={cn(base, "text-accent bg-[rgba(240,138,110,.14)]")}>sync error</span>;
+  if (s.conflictsToday > 0)
+    return <Chip tone="accent">{s.conflictsToday === 1 ? "1 conflict" : `${s.conflictsToday} conflicts`}</Chip>;
+  if (s.calendars.needsReconnect > 0) return <Chip tone="accent">Reconnect needed</Chip>;
+  if (s.calendars.errors > 0) return <Chip tone="accent">Sync error</Chip>;
+  return null;
+}
+
+function Value({ n, free }: { n: number; free?: number }) {
   return (
-    <span className={cn(base, "bg-chip text-[#C9C6BE]")}>
-      {s.calendars.total} {s.calendars.total === 1 ? "calendar" : "calendars"} · synced
-    </span>
+    <div className="flex min-w-0 flex-col gap-2">
+      <div className="big num text-[40px]">
+        {n}
+        <span className="text-muted ml-1.5 text-lg">{n === 1 ? "event today" : "events today"}</span>
+      </div>
+      {free != null && (
+        <p className="text-muted m-0 -mt-2 text-[13px]">{formatDuration(free)} free in today&apos;s work hours</p>
+      )}
+    </div>
   );
 }
 
@@ -150,8 +161,12 @@ function DayBar({ s }: { s: DaySummary }) {
   const now = minuteOfDay(new Date(), s.tz);
   const blocks = s.today.filter((o) => !o.allDay && o.busyBlockerOf == null);
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="bg-inner relative h-7 rounded-[10px]" aria-label="Today from 08:00 to 20:00">
+    <figure className="m-0 flex flex-col gap-1.5">
+      <div
+        className="bg-inner relative h-7 rounded-[10px]"
+        role="img"
+        aria-label={`Your events today between 08:00 and 20:00: ${blocks.length}`}
+      >
         {blocks.map((o) => {
           const a = minuteOfDay(new Date(o.start), s.tz);
           const b = Math.max(a + 10, minuteOfDay(new Date(o.end), s.tz) || 1440);
@@ -160,35 +175,53 @@ function DayBar({ s }: { s: DaySummary }) {
             <span
               key={o.key}
               title={`${hhmm(new Date(o.start), s.tz)} ${o.title}`}
-              className={cn("absolute top-1 bottom-1 rounded-md", o.conflictWith.length > 0 && "outline-accent outline outline-1")}
-              style={{ left: pct(a), width: `calc(${pct(Math.min(b, START + SPAN))} - ${pct(a)})`, background: o.color, opacity: o.myResponse === "declined" ? 0.35 : 1 }}
+              className={cn(
+                "absolute top-1 bottom-1 rounded-md",
+                o.conflictWith.length > 0 && "outline-accent outline outline-1",
+              )}
+              style={{
+                left: pct(a),
+                width: `calc(${pct(Math.min(b, START + SPAN))} - ${pct(a)})`,
+                background: o.color,
+                opacity: o.myResponse === "declined" ? 0.35 : 1,
+              }}
             />
           );
         })}
-        {now >= START && now <= START + SPAN && <span className="bg-accent absolute -top-[3px] -bottom-[3px] w-0.5 rounded-[1px]" style={{ left: pct(now) }} />}
+        {now >= START && now <= START + SPAN && (
+          <span
+            className="bg-accent absolute -top-[3px] -bottom-[3px] w-0.5 rounded-[1px]"
+            style={{ left: pct(now) }}
+          />
+        )}
       </div>
-      <div className="text-faint flex justify-between font-mono text-[10px]">
-        <span>08</span>
-        <span>11</span>
-        <span>14</span>
-        <span>17</span>
-        <span>20</span>
+      <div className="text-faint num flex justify-between text-[11px]">
+        <span>08:00</span>
+        <span>11:00</span>
+        <span>14:00</span>
+        <span>17:00</span>
+        <span>20:00</span>
       </div>
-    </div>
+      <figcaption className="text-muted text-[12px]">
+        {now >= START && now <= START + SPAN
+          ? "Today from 08:00 to 20:00; the red line is now."
+          : "Today from 08:00 to 20:00; hover a block for details."}
+      </figcaption>
+    </figure>
   );
-}
-
-function Dot({ accent }: { accent?: boolean }) {
-  return <span className={cn("h-2 w-2 rounded-full", accent ? "bg-accent" : "bg-ok")} aria-label={accent ? "Conflict today" : undefined} />;
 }
 
 function Empty({ text, cta }: { text: string; cta?: boolean }) {
   return (
     <Tile href={cta ? "/calendar?connect=1" : "/calendar"} className="h-full">
-      <span className="lbl">Calendar</span>
+      <TileTitle>Calendar</TileTitle>
       <div className="flex flex-1 flex-col items-start justify-center gap-3">
         <span className="text-muted text-sm">{text}</span>
-        {cta && <span className="bg-text text-ground rounded-full px-4 py-2 text-[13px] font-medium">Connect your first calendar</span>}
+        {cta && (
+          <span className="bg-text text-ground rounded-full px-4 py-2 text-[13px] font-medium">
+            Connect your first calendar
+          </span>
+        )}
       </div>
     </Tile>
   );
