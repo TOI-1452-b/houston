@@ -32,8 +32,8 @@ export type AccountRow = {
 };
 
 export type OAuthStatus = {
-  google: { configured: boolean; clientId: string | null; redirectUri: string };
-  microsoft: { configured: boolean; clientId: string | null; tenant: string; redirectUri: string };
+  google: { configured: boolean; clientId: string | null };
+  microsoft: { configured: boolean; clientId: string | null; tenant: string };
 };
 
 const STATUS: Record<string, { text: string; cls: string }> = {

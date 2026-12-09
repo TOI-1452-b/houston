@@ -10,11 +10,8 @@ vi.mock("@/lib/settings", () => ({
 
 import { MailConnectError } from "./types";
 import {
-  authorizeUrl,
-  exchangeCode,
   fetchWithRetry,
   getOAuthClient,
-  redirectUriFor,
   refreshToken,
 } from "./oauth";
 
@@ -67,56 +64,12 @@ describe("getOAuthClient", () => {
   });
 });
 
-describe("authorizeUrl / redirectUriFor", () => {
-  it("builds the redirect uri from APP_URL", () => {
-    vi.stubEnv("APP_URL", "https://houston.example.com/");
-    expect(redirectUriFor("google")).toBe("https://houston.example.com/api/mail/oauth/google/callback");
-  });
-
-  it("google asks for offline access with consent and gmail scopes", async () => {
-    settings["mail.google.clientId"] = "gid";
-    settings["mail.google.clientSecret"] = "gsecret";
-    const u = new URL(await authorizeUrl("google", "st", "http://localhost:3000/cb"));
-    expect(u.origin + u.pathname).toBe("https://accounts.google.com/o/oauth2/v2/auth");
-    expect(u.searchParams.get("access_type")).toBe("offline");
-    expect(u.searchParams.get("prompt")).toBe("consent");
-    expect(u.searchParams.get("state")).toBe("st");
-    expect(u.searchParams.get("scope")).toContain("https://www.googleapis.com/auth/gmail.modify");
-    expect(u.searchParams.get("scope")).toContain("https://www.googleapis.com/auth/gmail.send");
-  });
-
-  it("microsoft uses the tenant and Mail scopes", async () => {
-    settings["mail.microsoft.clientId"] = "mid";
-    settings["mail.microsoft.tenant"] = "org";
-    const u = new URL(await authorizeUrl("microsoft", "st", "http://localhost:3000/cb"));
-    expect(u.pathname).toBe("/org/oauth2/v2.0/authorize");
-    expect(u.searchParams.get("scope")).toBe("offline_access Mail.ReadWrite Mail.Send User.Read");
-  });
-
-  it("throws a MailConnectError when not configured", async () => {
-    await expect(authorizeUrl("google", "s", "r")).rejects.toBeInstanceOf(MailConnectError);
-  });
-});
-
 describe("token endpoints", () => {
   beforeEach(() => {
     settings["mail.google.clientId"] = "gid";
     settings["mail.google.clientSecret"] = "gsecret";
     settings["mail.microsoft.clientId"] = "mid";
     settings["mail.microsoft.clientSecret"] = "msecret";
-  });
-
-  it("exchangeCode posts the code and returns credentials", async () => {
-    stubFetch(() => Response.json({ access_token: "at", refresh_token: "rt", expires_in: 3600, scope: "s" }));
-    const before = Date.now();
-    const c = await exchangeCode("google", "the-code", "http://x/cb");
-    expect(c).toMatchObject({ kind: "oauth", accessToken: "at", refreshToken: "rt", scope: "s" });
-    expect(c.expiresAt).toBeGreaterThanOrEqual(before + 3_599_000);
-    expect(calls[0].url).toBe("https://oauth2.googleapis.com/token");
-    const body = new URLSearchParams(String(calls[0].init.body));
-    expect(body.get("grant_type")).toBe("authorization_code");
-    expect(body.get("code")).toBe("the-code");
-    expect(body.get("client_secret")).toBe("gsecret");
   });
 
   it("refreshToken keeps the old refresh token when Google omits it", async () => {

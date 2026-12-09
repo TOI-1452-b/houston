@@ -11,6 +11,9 @@ Redirect URIs (replace the domain with the address you open the dashboard at; it
 - Google: `https://<domain>/api/connect/google/callback`
 - Microsoft: `https://<domain>/api/connect/microsoft/callback`
 
+These are the only redirect URIs. Older versions used `/api/calendar/{google,microsoft}/callback` and
+`/api/mail/oauth/{google,microsoft}/callback`; those routes are gone, so replace them with the two above.
+
 ## Google (about 10 minutes, free)
 
 1. https://console.cloud.google.com/projectcreate: create a project, e.g. "Command Center".

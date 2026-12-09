@@ -4,20 +4,13 @@ Accounts are connected in *Settings → Mail → Connect mailbox*. OAuth client 
 stored encrypted via settings (never in `.env`). `${APP_URL}` is the public URL of the web
 service (Coolify sets it from `SERVICE_FQDN_WEB`).
 
-## Gmail — Gmail API (recommended)
+## Gmail and Microsoft (Outlook.com / Microsoft 365) — one-click sign-in
 
-1. In Google Cloud Console use your own project (the same one as the calendar is fine) and
-   enable the **Gmail API**.
-2. *OAuth consent screen*: user type External, add yourself as a user, and set the publishing
-   status to **In production** — in "Testing" refresh tokens expire after 7 days. The scopes
-   are restricted, so the consent screen shows the "unverified app" warning once; that is
-   expected for a private client.
-3. Scopes: `https://www.googleapis.com/auth/gmail.modify` and
-   `https://www.googleapis.com/auth/gmail.send`.
-4. *Credentials → OAuth client ID → Web application*, authorized redirect URI:
-   `${APP_URL}/api/mail/oauth/google/callback`.
-5. Store the client in settings: `mail.google.clientId` and `mail.google.clientSecret`
-   (if unset, the calendar's `google.clientId` / `google.clientSecret` are used).
+Gmail (Gmail API) and Microsoft (Graph) connect through *Settings › Connections* with
+**Continue with Google** / **Continue with Microsoft**. The same sign-in also connects the
+calendar. Register your own Google and Microsoft app once per install; the redirect URIs are
+`${APP_URL}/api/connect/google/callback` and `${APP_URL}/api/connect/microsoft/callback`.
+Setup steps, scopes and permissions: [../connections.md](../connections.md).
 
 ## Gmail — app password (fallback, no Cloud project)
 
@@ -25,17 +18,6 @@ Needs 2-step verification on the Google account. Create an app password at
 myaccount.google.com → Security → App passwords, then choose *Gmail (app password)* in the
 dialog: IMAP `imap.gmail.com:993` (TLS), SMTP `smtp.gmail.com:465` (TLS), user = full address.
 Gmail keeps the sent copy itself; "Archive" moves mail to *All Mail* (removes the Inbox label).
-
-## Microsoft (Outlook.com / Microsoft 365) — Graph
-
-1. Entra admin center → *App registrations* → new registration (the calendar's app is fine).
-   Supported account types: personal + work accounts, unless you only want one tenant.
-2. Redirect URI (Web): `${APP_URL}/api/mail/oauth/microsoft/callback`.
-3. *API permissions* → Microsoft Graph → delegated: `Mail.ReadWrite`, `Mail.Send`,
-   `offline_access`.
-4. *Certificates & secrets* → new client secret.
-5. Settings: `mail.microsoft.clientId`, `mail.microsoft.clientSecret`, `mail.microsoft.tenant`
-   (`common` by default; `organizations`, `consumers` or a tenant id).
 
 ## iCloud — IMAP with an app-specific password
 

@@ -23,7 +23,6 @@ export const GOOGLE_SCOPES = [
 
 export const MICROSOFT_SCOPES = "offline_access Mail.ReadWrite Mail.Send User.Read";
 
-const GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
 const msBase = (tenant: string) => `https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0`;
 
@@ -79,37 +78,6 @@ export function appUrl(): string {
   return (process.env.APP_URL || "http://localhost:3000").replace(/\/+$/, "");
 }
 
-export function redirectUriFor(provider: OAuthProvider): string {
-  return `${appUrl()}/api/mail/oauth/${provider}/callback`;
-}
-
-export async function authorizeUrl(provider: OAuthProvider, state: string, redirectUri: string): Promise<string> {
-  const client = await requireClient(provider);
-  if (provider === "google") {
-    const q = new URLSearchParams({
-      client_id: client.clientId,
-      redirect_uri: redirectUri,
-      response_type: "code",
-      scope: GOOGLE_SCOPES,
-      access_type: "offline",
-      prompt: "consent",
-      include_granted_scopes: "true",
-      state,
-    });
-    return `${GOOGLE_AUTH}?${q}`;
-  }
-  const q = new URLSearchParams({
-    client_id: client.clientId,
-    redirect_uri: redirectUri,
-    response_type: "code",
-    response_mode: "query",
-    scope: MICROSOFT_SCOPES,
-    prompt: "select_account",
-    state,
-  });
-  return `${msBase(client.tenant)}/authorize?${q}`;
-}
-
 type TokenResponse = {
   access_token?: string;
   refresh_token?: string;
@@ -163,16 +131,6 @@ function toCreds(json: TokenResponse & { access_token: string }, fallbackRefresh
     expiresAt: Date.now() + (json.expires_in ?? 3600) * 1000,
     ...(json.scope ? { scope: json.scope } : {}),
   };
-}
-
-export async function exchangeCode(provider: OAuthProvider, code: string, redirectUri: string): Promise<OAuthCredentials> {
-  const client = await requireClient(provider);
-  const json = await tokenRequest(provider, client, {
-    grant_type: "authorization_code",
-    code,
-    redirect_uri: redirectUri,
-  });
-  return toCreds(json, null);
 }
 
 /** New access token. Google usually omits a new refresh token: the old one is kept. */

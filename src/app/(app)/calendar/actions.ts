@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { calendarTargetRules } from "@/db/schema";
-import { connectIcloud, connectProton, disconnectAccount, startOAuth } from "@/server/calendar/accounts";
+import { connectIcloud, connectProton, disconnectAccount } from "@/server/calendar/accounts";
 import {
   blockTimeForTask,
   createEvent,
@@ -109,14 +109,6 @@ export async function syncNowAction(accountId: number) {
 
 export async function disconnectAction(accountId: number) {
   return run(() => disconnectAccount(accountId));
-}
-
-export async function startOAuthAction(provider: "google" | "microsoft", input: { label?: string; clientId: string; clientSecret: string; accountId?: number }) {
-  try {
-    return { ok: true as const, url: await startOAuth(provider, input) };
-  } catch (e) {
-    return { ok: false as const, error: e instanceof Error ? e.message : String(e) };
-  }
 }
 
 export async function connectIcloudAction(input: { label?: string; username: string; password: string }) {

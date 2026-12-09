@@ -1,11 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
 import {
   ADMIN_CONSENT_MESSAGE,
-  authUrl,
   authedFetch,
   ensureAccessToken,
-  exchangeCode,
-  fetchAccountName,
   GOOGLE_TOKEN_URL,
   MICROSOFT_TOKEN_URL,
   oauthErrorMessage,
@@ -88,44 +85,6 @@ describe("authedFetch", () => {
     );
     const g = authedFetch(creds({ expiresAt: Date.now() + 3600_000 }), { fetch: always401 }, GOOGLE_TOKEN_URL);
     await expect(g("https://api.example/x")).rejects.toBeInstanceOf(ReconnectError);
-  });
-});
-
-describe("authUrl / exchangeCode / account name", () => {
-  it("builds Google and Microsoft consent URLs", () => {
-    const g = new URL(authUrl("google", creds(), "https://app/cb", "st"));
-    expect(g.origin + g.pathname).toBe("https://accounts.google.com/o/oauth2/v2/auth");
-    expect(g.searchParams.get("access_type")).toBe("offline");
-    expect(g.searchParams.get("prompt")).toBe("consent");
-    expect(g.searchParams.get("scope")).toContain("calendar.events");
-    expect(g.searchParams.get("state")).toBe("st");
-    const m = new URL(authUrl("microsoft", creds(), "https://app/cb", "st"));
-    expect(m.pathname).toBe("/common/oauth2/v2.0/authorize");
-    expect(m.searchParams.get("scope")).toBe("offline_access User.Read Calendars.ReadWrite");
-  });
-
-  it("exchanges the code", async () => {
-    const fetch = vi.fn(async () => json({ access_token: "at", refresh_token: "rt", expires_in: 3600 }));
-    const out = await exchangeCode("google", { clientId: "c", clientSecret: "s", state: "x" }, "code1", "https://app/cb", fetch);
-    expect(out).toMatchObject({ accessToken: "at", refreshToken: "rt", state: undefined });
-    const body = new URLSearchParams(String((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body));
-    expect(body.get("grant_type")).toBe("authorization_code");
-    expect(body.get("code")).toBe("code1");
-  });
-
-  it("maps a Microsoft admin consent error on code exchange", async () => {
-    const fetch = vi.fn(async () =>
-      json({ error: "invalid_grant", error_description: "AADSTS65001: The user or administrator has not consented" }, 400),
-    );
-    await expect(exchangeCode("microsoft", creds(), "c", "https://app/cb", fetch)).rejects.toThrow(ADMIN_CONSENT_MESSAGE);
-  });
-
-  it("fetches the account name", async () => {
-    const fetch = vi.fn(async (url: string | URL | Request) =>
-      String(url).includes("googleapis") ? json({ email: "me@gmail.com" }) : json({ mail: null, userPrincipalName: "me@corp.com" }),
-    );
-    expect(await fetchAccountName("google", "t", fetch)).toBe("me@gmail.com");
-    expect(await fetchAccountName("microsoft", "t", fetch)).toBe("me@corp.com");
   });
 });
 

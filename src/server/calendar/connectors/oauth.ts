@@ -4,12 +4,8 @@ import { ReconnectError, type ConnectorContext, type FetchFn, type OAuthCredenti
 
 export type OAuthProvider = "google" | "microsoft";
 
-export const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 export const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
-export const GOOGLE_SCOPES =
-  "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly openid email";
 
-export const MICROSOFT_AUTH_URL = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
 export const MICROSOFT_TOKEN_URL = "https://login.microsoftonline.com/common/oauth2/v2.0/token";
 export const MICROSOFT_SCOPES = "offline_access User.Read Calendars.ReadWrite";
 
@@ -18,8 +14,6 @@ export const ADMIN_CONSENT_MESSAGE =
 
 /** Refresh when the access token expires within this window. */
 const REFRESH_MARGIN_MS = 60_000;
-
-const TOKEN_URL: Record<OAuthProvider, string> = { google: GOOGLE_TOKEN_URL, microsoft: MICROSOFT_TOKEN_URL };
 
 function fetchOf(ctx: ConnectorContext | FetchFn | undefined): FetchFn {
   if (typeof ctx === "function") return ctx;
@@ -85,72 +79,9 @@ export function oauthErrorMessage(provider: OAuthProvider, errorCode?: string | 
   return `${name} sign-in failed.`;
 }
 
-/** Build the consent URL the user is redirected to. */
-export function authUrl(provider: OAuthProvider, creds: OAuthCredentials, redirectUri: string, state: string): string {
-  const p = new URLSearchParams({
-    client_id: creds.clientId,
-    redirect_uri: redirectUri,
-    response_type: "code",
-    state,
-  });
-  if (provider === "google") {
-    p.set("scope", GOOGLE_SCOPES);
-    p.set("access_type", "offline");
-    p.set("prompt", "consent");
-    p.set("include_granted_scopes", "true");
-    return `${GOOGLE_AUTH_URL}?${p.toString()}`;
-  }
-  p.set("scope", MICROSOFT_SCOPES);
-  p.set("response_mode", "query");
-  p.set("prompt", "select_account");
-  return `${MICROSOFT_AUTH_URL}?${p.toString()}`;
-}
-
 function expiresAtFrom(t: TokenResponse): number {
   const secs = Number(t.expires_in ?? 3600);
   return Date.now() + (Number.isFinite(secs) ? secs : 3600) * 1000;
-}
-
-/** Exchange the authorization code from the callback for tokens. Throws an Error with a readable message. */
-export async function exchangeCode(
-  provider: OAuthProvider,
-  creds: OAuthCredentials,
-  code: string,
-  redirectUri: string,
-  fetchImpl: FetchFn = fetch,
-): Promise<OAuthCredentials> {
-  const body = new URLSearchParams({
-    grant_type: "authorization_code",
-    code,
-    redirect_uri: redirectUri,
-    client_id: creds.clientId,
-    client_secret: creds.clientSecret,
-  });
-  if (provider === "microsoft") body.set("scope", MICROSOFT_SCOPES);
-  const res = await fetchImpl(TOKEN_URL[provider], {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
-    body: body.toString(),
-  });
-  const t = await readTokenResponse(res);
-  if (!res.ok || t.error || !t.access_token) {
-    throw new Error(oauthErrorMessage(provider, t.error ?? `http_${res.status}`, t.error_description));
-  }
-  const refreshToken = t.refresh_token ?? creds.refreshToken;
-  if (!refreshToken) {
-    throw new Error(
-      provider === "google"
-        ? "Google did not return a refresh token. Remove the app's access in your Google account settings and connect again."
-        : "Microsoft did not return a refresh token. Make sure the offline_access permission is granted, then connect again.",
-    );
-  }
-  return {
-    ...creds,
-    accessToken: t.access_token,
-    refreshToken,
-    expiresAt: expiresAtFrom(t),
-    state: undefined,
-  };
 }
 
 /**
@@ -225,13 +156,4 @@ export function authedFetch(
     if (res.status === 401) throw new ReconnectError();
     return res;
   };
-}
-
-/** Display name of the connected account (email address). */
-export async function fetchAccountName(provider: OAuthProvider, accessToken: string, fetchImpl: FetchFn = fetch): Promise<string | null> {
-  const url = provider === "google" ? "https://www.googleapis.com/oauth2/v3/userinfo" : "https://graph.microsoft.com/v1.0/me";
-  const res = await fetchImpl(url, { headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" } });
-  if (!res.ok) return null;
-  const j = (await res.json()) as { email?: string; mail?: string | null; userPrincipalName?: string };
-  return provider === "google" ? (j.email ?? null) : (j.mail ?? j.userPrincipalName ?? null);
 }

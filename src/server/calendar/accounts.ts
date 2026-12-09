@@ -3,11 +3,10 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { calendarAccounts, calendars } from "@/db/schema";
-import { decrypt, encrypt, randomToken } from "@/lib/crypto";
+import { decrypt, encrypt } from "@/lib/crypto";
 import { CONNECTORS, PROVIDER_LABEL } from "./connectors";
 import { ReconnectError, type CalendarConnector, type OAuthCredentials, type Provider } from "./connectors/types";
 import { normalizeIcsUrl } from "./connectors/proton";
-import { authUrl, exchangeCode, fetchAccountName, oauthErrorMessage } from "./connectors/oauth";
 import { getAppClient } from "@/server/connections/client";
 import { saveRotatedRefreshToken, sharedTokens } from "@/server/connections/tokens";
 
@@ -18,7 +17,6 @@ export const CALENDAR_COLORS = ["#7FA6D9", "#A89BE0", "#E0B567", "#8DB8A9", "#F0
 const PROVIDER_COLOR: Record<Provider, string> = { google: "#7FA6D9", microsoft: "#A89BE0", icloud: "#E0B567", proton: "#8DB8A9" };
 
 export const appUrl = () => (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
-export const redirectUri = (p: "google" | "microsoft") => `${appUrl()}/api/calendar/${p}/callback`;
 
 export function readCredentials<T>(acc: Pick<AccountRow, "credentials">): T | null {
   if (!acc.credentials) return null;
@@ -170,63 +168,6 @@ function pickColor(remote: string | null | undefined, p: Provider) {
 }
 
 /* ---------- Connect flows ---------- */
-
-/** Step 1 of Google / Microsoft: store the user's own OAuth client (encrypted), return the consent URL. */
-export async function startOAuth(provider: "google" | "microsoft", input: { label?: string; clientId: string; clientSecret: string; accountId?: number }) {
-  const clientId = input.clientId.trim();
-  const clientSecret = input.clientSecret.trim();
-  if (!clientId || !clientSecret) throw new Error("Client ID and secret are required.");
-  const state = randomToken(24);
-  let accountId = input.accountId;
-  if (accountId) {
-    const acc = await getAccount(accountId);
-    if (!acc || acc.provider !== provider) throw new Error("Account not found.");
-    const prev = readCredentials<OAuthCredentials>(acc) ?? { clientId, clientSecret };
-    await writeCredentials(accountId, { ...prev, clientId, clientSecret, state });
-  } else {
-    const [acc] = await db
-      .insert(calendarAccounts)
-      .values({
-        provider,
-        label: input.label?.trim() || PROVIDER_LABEL[provider],
-        status: "pending",
-        credentials: encrypt(JSON.stringify({ clientId, clientSecret, state } satisfies OAuthCredentials)),
-      })
-      .returning();
-    accountId = acc.id;
-  }
-  return authUrl(provider, { clientId, clientSecret }, redirectUri(provider), `${accountId}.${state}`);
-}
-
-/** Step 2: OAuth callback. Returns the account id or throws a readable error. */
-export async function finishOAuth(provider: "google" | "microsoft", params: URLSearchParams): Promise<number> {
-  const [idPart, state] = (params.get("state") ?? "").split(".");
-  const acc = await getAccount(Number(idPart));
-  if (!acc || acc.provider !== provider) throw new Error("Unknown connect request. Start again from the Calendar page.");
-  const creds = readCredentials<OAuthCredentials>(acc);
-  if (!creds?.state || creds.state !== state) throw new Error("The connect request expired. Start again.");
-  const err = params.get("error");
-  if (err) {
-    const msg = oauthErrorMessage(provider, err, params.get("error_description") ?? "");
-    await db.update(calendarAccounts).set({ status: acc.lastSyncAt ? "reconnect" : "error", lastError: msg }).where(eq(calendarAccounts.id, acc.id));
-    throw new Error(msg);
-  }
-  const code = params.get("code");
-  if (!code) throw new Error("Missing authorization code.");
-  const next = await exchangeCode(provider, creds, code, redirectUri(provider), fetch);
-  delete next.state;
-  let accountName: string | null = acc.accountName;
-  try {
-    accountName = (await fetchAccountName(provider, next.accessToken ?? "", fetch)) ?? accountName;
-  } catch {}
-  await db
-    .update(calendarAccounts)
-    .set({ credentials: encrypt(JSON.stringify(next)), status: "ok", lastError: null, accountName, syncRequestedAt: new Date() })
-    .where(eq(calendarAccounts.id, acc.id));
-  const fresh = (await getAccount(acc.id))!;
-  await refreshCalendarList(fresh);
-  return acc.id;
-}
 
 /** iCloud: Apple ID + app-specific password. Validates by listing calendars. */
 export async function connectIcloud(input: { label?: string; username: string; password: string }) {

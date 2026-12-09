@@ -91,14 +91,7 @@ Or run the whole stack in Docker: `docker compose up` (web on http://localhost:3
 
 The Calendar page (**+ Connect calendar**) brings Google, Microsoft, iCloud and Proton into one view. Every connect dialog has the same steps behind its ⓘ. Credentials are stored encrypted and never returned by MCP. The worker (`pnpm worker`) syncs: Google every 2 min, Microsoft live via webhooks (polling every 2 min as fallback), iCloud every 5 min, Proton every 15 min.
 
-**Google** (two-way, your own OAuth client, because this is open source):
-
-1. [Google Cloud console](https://console.cloud.google.com/): create a project, then *APIs & Services › Library* → enable the **Google Calendar API**.
-2. *OAuth consent screen*: user type **External**, then set the publishing status to **In production**. In "Testing" the refresh token expires after 7 days and the calendar shows "Reconnect".
-3. *Credentials › Create credentials › OAuth client ID*, type **Web application**, authorized redirect URI `https://<your-domain>/api/calendar/google/callback` (locally `http://localhost:3000/api/calendar/google/callback`).
-4. Paste the client ID and secret into the connect dialog, press **Connect Google** and accept the "Google hasn't verified this app" screen once (*Advanced › Go to …*). Pick the calendars to sync.
-
-**Microsoft** (Outlook.com and Microsoft 365, two-way, live): Entra admin center › *App registrations › New registration*, account type "Accounts in any organizational directory and personal Microsoft accounts", redirect URI `https://<your-domain>/api/calendar/microsoft/callback`; *Certificates & secrets › New client secret*; paste client ID and secret, **Connect Microsoft**. If a work account is blocked, your IT admin has to approve the app. Live updates need an `https://` `APP_URL`, and `/api/calendar/microsoft/notify` must stay reachable without a login.
+**Google and Microsoft** (two-way; Microsoft live via webhooks): register your own Google and Microsoft app once per install in *Settings › Connections*, then connect each account with **Continue with Google** / **Continue with Microsoft**. One sign-in covers calendar and mail. The only redirect URIs are `https://<your-domain>/api/connect/google/callback` and `https://<your-domain>/api/connect/microsoft/callback` (locally `http://localhost:3000/...`). Step-by-step setup: [docs/connections.md](docs/connections.md). Microsoft live updates need an `https://` `APP_URL`, and `/api/calendar/microsoft/notify` must stay reachable without a login.
 
 **iCloud** (CalDAV, two-way): [account.apple.com](https://account.apple.com) › *Sign-In and Security › App-Specific Passwords* → generate one and paste it with your Apple ID email. Never use your normal Apple password.
 
