@@ -5,6 +5,10 @@ import type { Conflict, Occurrence, TargetRule } from "@/server/calendar/pure";
 
 export type ViewMode = "day" | "week" | "month";
 
+/** Kinds of events the "Show" menu can hide (kept in `?hide=` so a reload keeps the view). */
+export const HIDDEN_KINDS = ["meetings", "focus", "allday", "other", "declined", "blockers"] as const;
+export type HiddenKind = (typeof HIDDEN_KINDS)[number];
+
 export type BlockerRuleView = {
   id: number;
   sourceCalendarId: number;
@@ -33,6 +37,7 @@ export type CalendarPageData = {
   palette: string[];
   openEventId: number | null;
   findDuration: number | null;
+  hidden: HiddenKind[];
   openConnect: boolean;
   openNew: boolean;
   flash: { connected: string | null; error: string | null };

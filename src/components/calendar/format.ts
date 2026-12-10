@@ -79,3 +79,20 @@ export function tint(hex: string, alpha = 0.22) {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
+
+/**
+ * Name of a calendar inside its account: Google names the main calendar after the account's
+ * address, which repeated the address shown in the account line right above it.
+ */
+export function calendarName(c: { name: string; alias: string | null; accountName: string | null; accountLabel: string }) {
+  if (c.alias) return c.alias;
+  const n = c.name.trim().toLowerCase();
+  if (n.includes("@") && (n === c.accountName?.trim().toLowerCase() || n === c.accountLabel.trim().toLowerCase()))
+    return "Main calendar";
+  return c.name;
+}
+
+/** "Google · Main calendar": a calendar named outside its account (selects, rules). */
+export function calendarLabel(c: Parameters<typeof calendarName>[0] & { providerLabel: string }) {
+  return `${c.providerLabel} · ${calendarName(c)}`;
+}

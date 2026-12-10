@@ -1,12 +1,15 @@
 "use client";
-// Day / week grid: hours scroll inside the card, now-line, today highlighted, work hours shaded,
-// optional second time zone, click-drag to create, drop tasks to time-block, drag events to move.
+// Day / week grid: fills the calendar card, hours scroll inside it under a sticky day header and
+// all-day row; opens at the current time (or an hour before work starts), now-line with its time
+// in the gutter; hours outside work hours are shaded and the gutter marks the work hours (click =
+// settings). Optional second time zone, click-drag to create, drop tasks to time-block, drag
+// events to move.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { hhmm, parseYmd, zonedParts } from "@/server/calendar/time";
+import { hhmm, isoWeek, parseYmd, zonedParts } from "@/server/calendar/time";
 import type { FreeSlot } from "@/server/calendar/pure";
 import type { CalendarView, Occurrence, TaskBar } from "./types";
-import { dayMinuteToIso, formatRange, tint } from "./format";
+import { calendarName, dayMinuteToIso, formatRange, tint } from "./format";
 import { MorePopover } from "./MorePopover";
 
 export const HOUR_H = 48;
@@ -21,6 +24,8 @@ export const MIN_EVENT_W = 104;
 /** Width of the "+n more" strip; the compact one ("+n") when the column is too narrow for the full one. */
 const MORE_W = 40;
 const MORE_W_COMPACT = 26;
+/** All-day events shown per day before "+n more" (keeps the sticky all-day row short). */
+const ALL_DAY_MAX = 2;
 
 type Seg = {
   occ: Occurrence;
@@ -50,6 +55,7 @@ export function TimeGrid({
   tz,
   secondTz,
   workHours,
+  weekNumbers,
   occurrences,
   calendars,
   highlightCal,
@@ -57,6 +63,7 @@ export function TimeGrid({
   taskBars,
   freeSlots,
   onSlotClick,
+  onSettings,
   handlers,
 }: {
   days: string[];
@@ -64,6 +71,7 @@ export function TimeGrid({
   tz: string;
   secondTz: string | null;
   workHours: { days: number[]; start: number; end: number };
+  weekNumbers: boolean;
   occurrences: Occurrence[];
   calendars: CalendarView[];
   highlightCal: number | null;
@@ -71,6 +79,7 @@ export function TimeGrid({
   taskBars: TaskBar[];
   freeSlots: FreeSlot[];
   onSlotClick: (s: FreeSlot) => void;
+  onSettings: () => void;
   handlers: GridHandlers;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -83,13 +92,22 @@ export function TimeGrid({
     return () => clearInterval(t);
   }, []);
 
-  // Scroll to one hour before work starts (or now) once.
+  // Open at the current time when today is shown and it's daytime (1.5 h of context above), else an
+  // hour before work starts (at 01:00 the empty night is not what you came for). Once per range, so
+  // the refresh every minute doesn't move what you're looking at.
+  const scrolledFor = useRef<string | null>(null);
+  const showsToday = days.includes(today);
   useEffect(() => {
     const el = scroller.current;
-    if (!el) return;
-    const startMin = Math.max(0, workHours.start - 60);
-    el.scrollTop = (startMin / 60) * HOUR_H;
-  }, [workHours.start]);
+    const key = `${days[0]}:${days.length}`;
+    if (!el || scrolledFor.current === key || (showsToday && !now)) return;
+    scrolledFor.current = key;
+    const p = now ? zonedParts(now, tz) : null;
+    const nowM = p ? p.h * 60 + p.mi : null;
+    const daytime = nowM != null && nowM >= workHours.start - 120 && nowM < 22 * 60;
+    const startMin = showsToday && daytime && nowM != null ? nowM - 90 : workHours.start - 60;
+    el.scrollTop = (Math.max(0, startMin) / 60) * HOUR_H;
+  }, [days, showsToday, now, tz, workHours.start]);
 
   const dayInfo = useMemo(
     () =>
@@ -145,6 +163,7 @@ export function TimeGrid({
   }, [days.length]);
   const placedByDay = useMemo(() => segsByDay.map((segs) => fit(segs, colW)), [segsByDay, colW]);
   const [more, setMore] = useState<{ day: number; m: More; rect: DOMRect } | null>(null);
+  const [allDayMore, setAllDayMore] = useState<{ day: number; list: Occurrence[]; rect: DOMRect } | null>(null);
 
   const hours = Array.from({ length: 24 }, (_, h) => h);
   const nowMin = now ? zonedParts(now, tz).h * 60 + zonedParts(now, tz).mi : null;
@@ -213,78 +232,119 @@ export function TimeGrid({
   const cols = `${secondTz ? "88px" : "48px"} repeat(${days.length}, minmax(0, 1fr))`;
   const wh = (weekday: number) => workHours.days.includes(weekday);
 
+  const whLabel = `${fmtMin(workHours.start)}–${fmtMin(workHours.end)}`;
+  const week = weekNumbers ? isoWeek(dayInfo[0].start, tz) : null;
+
   return (
-    <div className="flex min-h-0 flex-col gap-1">
-      {/* Day header */}
-      <div className="grid gap-1" style={{ gridTemplateColumns: cols }}>
-        <span
-          className="text-faint self-end pb-1 text-[10px] leading-tight"
-          title={secondTz ? `${tz} and ${secondTz}` : undefined}
-        >
-          {secondTz ? `${short(tz)} / ${short(secondTz)}` : ""}
-        </span>
-        {dayInfo.map((d) => {
-          const isToday = d.ymd === today;
-          return (
-            <div
-              key={d.ymd}
-              className={cn("rounded-xl py-1.5 text-center", isToday && "bg-text")}
-              aria-current={isToday ? "date" : undefined}
-            >
-              <span className={cn("lbl", isToday && "text-ground")}>{DAY_NAMES[d.weekday]}</span>{" "}
-              <span className={cn("text-[15px]", isToday ? "text-ground" : "text-[#C9C6BE]")}>{d.num}</span>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* All-day row */}
-      {allDay.length > 0 && (
-        <div className="grid gap-1" style={{ gridTemplateColumns: cols }}>
-          <span className="text-faint pt-1 text-[11px]">All day</span>
-          {dayInfo.map((d) => (
-            <div key={d.ymd} className="flex min-w-0 flex-col gap-1">
-              {allDay
-                .filter((o) => coversDay(o, d))
-                .map((o) => (
-                  <EventChip
-                    key={o.key}
-                    o={o}
-                    cal={calMap.get(o.calendarId)}
-                    calMap={calMap}
-                    dim={highlightCal != null && !o.sources.some((s) => s.calendarId === highlightCal)}
-                    selected={selectedKey === o.key}
-                    handlers={handlers}
-                    tz={tz}
-                    compact
-                  />
-                ))}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Hours */}
+    <div className="flex min-h-0 flex-1 flex-col">
       <div
         ref={scroller}
-        className="max-h-[560px] min-h-0 overflow-y-auto overscroll-contain pr-1"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1 [scrollbar-gutter:stable]"
         tabIndex={0}
         aria-label="Hours"
       >
+        {/* Sticky: day header and all-day row stay on top while the hours scroll. */}
+        <div className="bg-card sticky top-0 z-[8] flex flex-col gap-1 pb-1">
+          <div className="grid gap-1" style={{ gridTemplateColumns: cols }}>
+            <span
+              className="text-faint num self-center text-[11px] leading-tight"
+              title={[week != null ? `ISO week ${week}` : null, secondTz ? `Times: ${tz}, then ${secondTz}` : null].filter(Boolean).join(". ") || undefined}
+            >
+              {week != null && <span className="block">W{week}</span>}
+              {secondTz && <span className="block truncate">{short(secondTz)}</span>}
+            </span>
+            {dayInfo.map((d) => {
+              const isToday = d.ymd === today;
+              return (
+                <div
+                  key={d.ymd}
+                  className={cn("rounded-xl py-1.5 text-center text-[13px]", isToday ? "bg-text text-ground" : "text-muted")}
+                  aria-current={isToday ? "date" : undefined}
+                >
+                  {DAY_NAMES[d.weekday]}{" "}
+                  <span className={cn("num text-[15px]", isToday ? "text-ground" : "text-[#C9C6BE]")}>{d.num}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          {allDay.length > 0 && (
+            <div className="grid gap-1" style={{ gridTemplateColumns: cols }}>
+              <span className="text-faint pt-0.5 text-[11px] leading-tight">All day</span>
+              {dayInfo.map((d, di) => {
+                const list = allDay.filter((o) => coversDay(o, d));
+                const extra = list.length - ALL_DAY_MAX;
+                return (
+                  <div key={d.ymd} className="flex min-w-0 flex-col gap-1">
+                    {list.slice(0, extra > 0 ? ALL_DAY_MAX - 1 : ALL_DAY_MAX).map((o) => (
+                      <EventChip
+                        key={o.key}
+                        o={o}
+                        cal={calMap.get(o.calendarId)}
+                        calMap={calMap}
+                        dim={highlightCal != null && !o.sources.some((s) => s.calendarId === highlightCal)}
+                        selected={selectedKey === o.key}
+                        handlers={handlers}
+                        tz={tz}
+                        compact
+                      />
+                    ))}
+                    {extra > 0 && (
+                      <button
+                        type="button"
+                        aria-haspopup="dialog"
+                        onClick={(e) => {
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setAllDayMore((cur) => (cur?.day === di ? null : { day: di, list, rect }));
+                        }}
+                        className="text-muted hover:text-text w-fit cursor-pointer rounded-md px-1.5 py-0.5 text-left text-[11px]"
+                      >
+                        +{extra + 1} more
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
         <div className="grid gap-1" style={{ gridTemplateColumns: cols }}>
           <div className="relative" style={{ height: 24 * HOUR_H }}>
             {hours.map((h) => (
               <span
                 key={h}
-                className="text-faint absolute left-0 font-mono text-[10px]"
-                style={{ top: h * HOUR_H - 6 }}
+                className={cn(
+                  "num absolute left-0 text-[11px] leading-none",
+                  h * 60 >= workHours.start && h * 60 < workHours.end ? "text-muted" : "text-faint",
+                )}
+                style={{ top: h * HOUR_H - 5 }}
               >
-                {h > 0 && String(h).padStart(2, "0")}
+                {h > 0 && `${String(h).padStart(2, "0")}:00`}
                 {h > 0 && secondTz && (
-                  <span className="text-[#4F4E4A]"> · {secondHour(dayInfo[0].start, h, tz, secondTz)}</span>
+                  <span className="text-faint block pt-0.5">{secondHour(dayInfo[0].start, h, tz, secondTz)}:00</span>
                 )}
               </span>
             ))}
+            {/* Work hours marker: explains the shading, opens the settings where they're changed. */}
+            <button
+              type="button"
+              onClick={onSettings}
+              aria-label={`Work hours ${whLabel}. Change in calendar settings`}
+              title={`Work hours ${whLabel}. Hours outside them are shaded. Click to change.`}
+              className="group absolute right-0 w-2 cursor-pointer"
+              style={{ top: (workHours.start / 60) * HOUR_H, height: ((workHours.end - workHours.start) / 60) * HOUR_H }}
+            >
+              <span className="bg-border-strong group-hover:bg-text-soft absolute inset-y-0 right-0.5 w-[2px] rounded-full transition-colors" />
+            </button>
+            {showsToday && nowMin != null && (
+              <span
+                className="bg-accent text-ground num pointer-events-none absolute left-0 z-[6] -translate-y-1/2 rounded px-1 text-[10px] leading-[14px]"
+                style={{ top: (nowMin / 60) * HOUR_H }}
+              >
+                {fmtMin(nowMin)}
+              </span>
+            )}
           </div>
           {dayInfo.map((d, di) => {
             const isToday = d.ymd === today;
@@ -309,7 +369,7 @@ export function TimeGrid({
                 onDrop={(e) => onDrop(e, di)}
                 aria-label={`${DAY_NAMES[d.weekday]} ${d.num}`}
               >
-                {/* Work hours shaded: outside work hours darker */}
+                {/* Outside work hours shaded (the gutter marker explains it) */}
                 {wh(d.weekday) ? (
                   <>
                     <div
@@ -440,10 +500,17 @@ export function TimeGrid({
                   <div
                     className="bg-accent pointer-events-none absolute inset-x-0 z-[5] h-0.5"
                     style={{ top: (nowMin / 60) * HOUR_H }}
-                    aria-label="Now"
+                    aria-hidden
                   >
                     <span className="bg-accent absolute -top-[3px] -left-1 h-2 w-2 rounded-full" />
                   </div>
+                )}
+                {!isToday && showsToday && nowMin != null && (
+                  <div
+                    className="bg-accent/30 pointer-events-none absolute inset-x-0 z-[1] h-px"
+                    style={{ top: (nowMin / 60) * HOUR_H }}
+                    aria-hidden
+                  />
                 )}
               </div>
             );
@@ -459,6 +526,17 @@ export function TimeGrid({
           tz={tz}
           onOpen={(o) => (setMore(null), handlers.onOpen(o))}
           onClose={() => setMore(null)}
+        />
+      )}
+      {allDayMore && (
+        <MorePopover
+          anchor={allDayMore.rect}
+          title={`${DAY_NAMES[dayInfo[allDayMore.day]?.weekday ?? 0]} ${dayInfo[allDayMore.day]?.num ?? ""}, all day`}
+          events={allDayMore.list}
+          calendars={calendars}
+          tz={tz}
+          onOpen={(o) => (setAllDayMore(null), handlers.onOpen(o))}
+          onClose={() => setAllDayMore(null)}
         />
       )}
     </div>
@@ -531,11 +609,10 @@ function EventBlock({
       }}
     >
       <span className="flex min-w-0 items-center gap-1 text-[12px] leading-[1.3] font-medium">
-        {!o.canWrite && <Lock />}
         <span className={cn("min-w-0 break-words", twoLines ? "line-clamp-2" : "truncate")}>{o.title}</span>
       </span>
       {seg.height > 34 && (
-        <span className="truncate text-[10px] text-[#C9C6BE]">
+        <span className="truncate text-[11px] text-[#C9C6BE]">
           <span className="num font-mono">{formatRange(o.start, o.end, tz, false)}</span>{" "}
           {o.syncState === "pending"
             ? "saving…"
@@ -543,7 +620,7 @@ function EventBlock({
               ? "not saved"
               : o.sources.length > 1
                 ? o.sources.map((s) => calMap.get(s.calendarId)?.providerLabel).join(" + ")
-                : (cal?.displayName ?? "")}
+                : cal ? calendarName(cal) : ""}
         </span>
       )}
       {seg.height > 52 && (o.sources.length > 1 || conflict) && (
@@ -557,7 +634,7 @@ function EventBlock({
                 style={{ background: calMap.get(s.calendarId)?.color }}
               />
             ))}
-          {conflict && <span className="text-accent text-[10px]">Conflict</span>}
+          {conflict && <span className="text-accent text-[11px]">Overlaps</span>}
         </span>
       )}
     </div>
@@ -596,6 +673,7 @@ export function EventChip({
       onClick={() => handlers.onOpen(o)}
       onMouseEnter={(e) => handlers.onHover(o, e.currentTarget)}
       onMouseLeave={handlers.onLeave}
+      aria-label={`${o.title}${o.allDay ? ", all day" : `, ${hhmm(new Date(o.start), tz)}`}${o.canWrite ? "" : ", read-only"}`}
       className={cn(
         "flex w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-[11px] transition-opacity duration-200",
         dim && "opacity-35",
@@ -606,7 +684,6 @@ export function EventChip({
       style={{ background: o.allDay ? tint(color, 0.22) : undefined }}
     >
       {!o.allDay && <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} />}
-      {!o.canWrite && <Lock />}
       {!compact && !o.allDay && (
         <span className="text-muted shrink-0 font-mono text-[10px]">{hhmm(new Date(o.start), tz)}</span>
       )}

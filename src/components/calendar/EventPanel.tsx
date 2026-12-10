@@ -17,7 +17,7 @@ import {
   updateEventAction,
 } from "@/app/(app)/calendar/actions";
 import type { CalendarView, Occurrence } from "./types";
-import { formatDayLong, formatRange, fromLocalInput, toLocalInput } from "./format";
+import { calendarLabel, formatDayLong, formatRange, fromLocalInput, toLocalInput } from "./format";
 import { Lock } from "./TimeGrid";
 import { videoName } from "./HoverCard";
 
@@ -171,7 +171,7 @@ function EventView({
         {sources.map((c) => (
           <span key={c.id} className="bg-chip inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] text-[#C9C6BE]">
             <span className="h-2 w-2 rounded-[2px]" style={{ background: c.color }} />
-            {c.fullName}
+            {calendarLabel(c)}
             {!c.canWrite && <Lock />}
           </span>
         ))}
@@ -279,10 +279,10 @@ function EventView({
                   else act(() => moveEventAction(occ.eventId, id, false), "Moved", true);
                 }}
               >
-                <option value={occ.calendarId}>{cal?.fullName}</option>
+                <option value={occ.calendarId}>{cal ? calendarLabel(cal) : ""}</option>
                 {writable.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.fullName}
+                    {calendarLabel(c)}
                   </option>
                 ))}
               </select>
@@ -465,7 +465,7 @@ function EventForm({
               className={cn("flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] transition-colors", effectiveCal === c.id ? "bg-text text-ground" : "bg-chip hover:bg-[#2A2A28]")}
             >
               <span className="h-2 w-2 rounded-[2px]" style={{ background: c.color }} />
-              {c.fullName}
+              {calendarLabel(c)}
             </button>
           ))}
           {!writable.length && <span className="text-muted text-[13px]">Connect a writable calendar first.</span>}

@@ -1,7 +1,9 @@
 import type { ViewMode } from "./types";
 
+/** Calendar URL; in the browser it keeps the "Show" menu's hidden kinds (`?hide=`). */
 export const calendarHref = (view: ViewMode, date: string, extra: Record<string, string> = {}) => {
-  const q = new URLSearchParams({ view, date, ...extra });
+  const hide = typeof window === "undefined" ? null : new URL(window.location.href).searchParams.get("hide");
+  const q = new URLSearchParams({ view, date, ...(hide ? { hide } : {}), ...extra });
   return `/calendar?${q.toString()}`;
 };
 

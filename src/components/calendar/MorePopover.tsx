@@ -3,7 +3,7 @@
 // Placed beside the strip that opened it (never over it), closes on Esc and outside click.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CalendarView, Occurrence } from "./types";
-import { formatRange, tint } from "./format";
+import { calendarName, formatRange, tint } from "./format";
 
 const W = 260;
 const GAP = 8;
@@ -88,9 +88,16 @@ export function MorePopover({
               {o.title}
             </span>
             <span className="text-muted text-[11px]">
-              <span className="num font-mono">{formatRange(o.start, o.end, tz, false)}</span>{" "}
-              {cal(o.calendarId)?.displayName}
-              {o.conflictWith.length > 0 && <span className="text-accent"> (conflict)</span>}
+              {!o.allDay && (
+                <>
+                  <span className="num font-mono">{formatRange(o.start, o.end, tz, false)}</span>{" "}
+                </>
+              )}
+              {(() => {
+                const c = cal(o.calendarId);
+                return c ? calendarName(c) : "";
+              })()}
+              {o.conflictWith.length > 0 && <span className="text-accent"> (overlaps)</span>}
             </span>
           </button>
         );

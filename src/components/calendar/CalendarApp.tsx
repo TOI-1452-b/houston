@@ -1,15 +1,17 @@
 "use client";
-// Calendar page client: calendars card + grid card, filters, search, hover card, side panel,
-// find time, tasks drawer, keyboard shortcuts. All writes go through server actions → engine outbox.
+// Calendar page client: calendars card + grid card, "Show" menu, filter field, hover card, side panel,
+// find free time, tasks drawer, settings dialog, keyboard shortcuts. Both cards fill the content
+// area (Page full): only the grid and the calendar list scroll, never the page (VITA-118/146).
+// All writes go through server actions → engine outbox.
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
-import { CardRow, ScrollArea } from "@/components/ui/layout";
+import { ScrollArea } from "@/components/ui/layout";
 import { PillButton, Segmented } from "@/components/ui/primitives";
 import { Toggle } from "@/components/ui/controls";
 import { DateText } from "@/components/ui/date";
 import { Menu } from "./Menu";
-import { isoWeek, parseYmd, ymd, zonedParts } from "@/server/calendar/time";
+import { parseYmd, ymd, zonedParts } from "@/server/calendar/time";
 import type { FreeSlot } from "@/server/calendar/pure";
 import {
   blockTaskAction,
@@ -20,23 +22,24 @@ import {
   updateCalendarAction,
   updateEventAction,
 } from "@/app/(app)/calendar/actions";
-import type { CalendarPageData, CalendarView, Occurrence } from "./types";
+import type { CalendarPageData, CalendarView, HiddenKind, Occurrence } from "./types";
 import { TimeGrid, type GridHandlers } from "./TimeGrid";
 import { MonthGrid } from "./MonthGrid";
 import { HoverCard } from "./HoverCard";
 import { EventPanel, type PanelState } from "./EventPanel";
 import { CalendarsCard } from "./CalendarsCard";
 import { ConnectDialog } from "./ConnectDialog";
-import { SettingsCards } from "./SettingsCards";
+import { CalendarSettings } from "./SettingsCards";
 import { calendarHref, shiftDate } from "./nav";
-import { formatNextFree } from "./format";
+import { calendarName, formatNextFree } from "./format";
 
-type Filter = "meetings" | "focus" | "allday";
-const FILTERS: { id: Filter; label: string }[] = [
-  { id: "meetings", label: "Meetings" },
-  { id: "focus", label: "Focus" },
-  { id: "allday", label: "All-day" },
-];
+/** Which "Show" kind an event belongs to (each event has exactly one). */
+function kindOf(o: Occurrence): "meetings" | "focus" | "allday" | "other" {
+  if (o.allDay || Date.parse(o.end) - Date.parse(o.start) >= 86400000) return "allday";
+  if (o.attendeeCount > 0) return "meetings";
+  if (/^focus\b/i.test(o.title)) return "focus";
+  return "other";
+}
 
 export function CalendarApp({ data }: { data: CalendarPageData }) {
   const router = useRouter();
@@ -77,9 +80,16 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
 
   const [hoverCal, setHoverCal] = useState<number | null>(null);
   const [solo, setSolo] = useState<number | null>(null);
-  const [filters, setFilters] = useState<Set<Filter>>(new Set());
-  const [hideDeclined, setHideDeclined] = useState(false);
-  const [hideBlockers, setHideBlockers] = useState(false);
+  // Hidden event kinds live in the URL (?hide=) so a reload or a shared link keeps the view.
+  const [hidden, setHidden] = useState<Set<HiddenKind>>(() => new Set(data.hidden));
+  const setHiddenKinds = (next: Set<HiddenKind>) => {
+    setHidden(next);
+    const url = new URL(window.location.href);
+    if (next.size) url.searchParams.set("hide", [...next].join(","));
+    else url.searchParams.delete("hide");
+    window.history.replaceState(window.history.state, "", url);
+  };
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const [panel, setPanel] = useState<PanelState | null>(() => {
@@ -97,12 +107,14 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
     range: "today" | "week";
     workOnly: boolean;
     slots: FreeSlot[];
+    searching: boolean;
   }>({
     open: !!data.findDuration,
     duration: data.findDuration ?? 60,
     range: "week",
     workOnly: true,
     slots: [],
+    searching: false,
   });
   const [drawer, setDrawer] = useState(false);
 
@@ -115,19 +127,13 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
     const q = query.trim().toLowerCase();
     return data.occurrences.filter((o) => {
       if (!o.sources.some((s) => visibleIds.has(s.calendarId))) return false;
-      if (hideDeclined && o.myResponse === "declined") return false;
-      if (hideBlockers && o.busyBlockerOf != null) return false;
-      if (filters.size) {
-        const ok =
-          (filters.has("meetings") && o.attendeeCount > 0) ||
-          (filters.has("focus") && /^focus\b/i.test(o.title)) ||
-          (filters.has("allday") && o.allDay);
-        if (!ok) return false;
-      }
+      if (hidden.has("declined") && o.myResponse === "declined") return false;
+      if (hidden.has("blockers") && o.busyBlockerOf != null) return false;
+      if (hidden.has(kindOf(o))) return false;
       if (q && !`${o.title} ${o.location ?? ""}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [data.occurrences, visibleIds, hideDeclined, hideBlockers, filters, query]);
+  }, [data.occurrences, visibleIds, hidden, query]);
 
   // Open ?event= deep link once.
   const openedDeep = useRef(false);
@@ -159,8 +165,11 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
     return () => clearInterval(t);
   }, [anyPending, refresh]);
 
+  // Keyboard navigation loads the next range on the server: the grid dims while it does.
+  const [navPending, startNav] = useTransition();
   const go = useCallback(
-    (view: CalendarPageData["view"], date: string) => router.push(calendarHref(view, date), { scroll: false }),
+    (view: CalendarPageData["view"], date: string) =>
+      startNav(() => router.push(calendarHref(view, date), { scroll: false })),
     [router],
   );
 
@@ -286,6 +295,7 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
   };
 
   const runFind = (dur = find.duration, range = find.range, workOnly = find.workOnly) => {
+    setFind((f) => ({ ...f, open: true, duration: dur, range, workOnly, searching: true }));
     const now = new Date();
     const from =
       range === "today"
@@ -302,9 +312,11 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
         to: to.toISOString(),
         workHoursOnly: workOnly,
       });
-      if (!r.ok) return notify(r.error, "error");
-      setFind({ open: true, duration: dur, range, workOnly, slots: r.data ?? [] });
-      if (!r.data?.length) notify("No free slot in that range.");
+      if (!r.ok) {
+        setFind((f) => ({ ...f, searching: false }));
+        return notify(r.error, "error");
+      }
+      setFind({ open: true, duration: dur, range, workOnly, slots: r.data ?? [], searching: false });
       if (range === "week" && data.view === "day") go("week", data.date);
     });
   };
@@ -317,6 +329,8 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
   }, [data.findDuration]);
 
   const d0 = parseYmd(data.days[0], tz)!;
+  // Year only outside the current year (ux-rules 3.8); the month title always names it.
+  const otherYear = data.days.some((d) => d.slice(0, 4) !== data.today.slice(0, 4));
   const title =
     data.view === "month"
       ? new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: tz }).format(
@@ -327,19 +341,19 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
             weekday: "long",
             day: "numeric",
             month: "long",
-            year: "numeric",
+            ...(otherYear ? { year: "numeric" as const } : {}),
             timeZone: tz,
           }).format(d0)
-        : weekTitle(data.days, tz);
-  const legend = calendars.filter((c) => c.enabled && visibleIds.has(c.id));
-  const gridDays = data.view === "month" ? data.days : data.days;
+        : weekTitle(data.days, tz, otherYear);
   const conflictCount = new Set(
     data.conflicts.flatMap((c) => [c.a, c.b]).filter((k) => occurrences.some((o) => o.key === k)),
   ).size;
+  const soloCal = solo != null ? calendars.find((c) => c.id === solo) : null;
+  const toggleFind = () => (find.open ? setFind((f) => ({ ...f, open: false, slots: [] })) : runFind());
 
   return (
     <>
-      <CardRow className="items-stretch">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row md:gap-4">
         <CalendarsCard
           calendars={calendars}
           palette={data.palette}
@@ -380,112 +394,90 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
             });
           }}
           onConnect={() => setConnect({})}
+          onSettings={() => setSettingsOpen(true)}
           onDropEvent={dropEventOnCalendar}
         />
 
         <section
           aria-label={title}
-          className="bg-card border-border flex min-w-0 flex-[999_1_560px] flex-col gap-3 rounded-[24px] border px-3 pt-5 pb-3 sm:px-5"
+          aria-busy={navPending}
+          className="bg-card border-border flex min-h-0 min-w-0 flex-1 flex-col gap-3 rounded-[24px] border px-3 pt-4 pb-3 sm:px-4"
         >
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-2">
-            <h2 className="m-0 text-[17px] font-normal">{title}</h2>
-            <span className="text-muted flex flex-wrap items-baseline gap-x-3 text-[13px]">
+          {/* One header row: what is shown (range, overlaps) left, the tools right. Never wraps inside a group. */}
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1">
+            <div className="flex min-w-0 items-baseline gap-x-3">
+              <h2 className="m-0 truncate text-[17px] font-normal">{title}</h2>
               {conflictCount > 0 && (
-                <span role="status" className="text-accent inline-flex items-center gap-1.5">
+                <span
+                  role="status"
+                  className="text-accent inline-flex shrink-0 items-center gap-1.5 text-[13px]"
+                  title="Events outlined in orange overlap another event"
+                >
                   <span aria-hidden className="bg-accent h-1.5 w-1.5 rounded-full" />
-                  {conflictCount} {conflictCount === 1 ? "event overlaps" : "events overlap"}
+                  {conflictCount} {conflictCount === 1 ? "overlapping event" : "overlapping events"}
                 </span>
               )}
-              {solo != null && (
-                <button
-                  onClick={() => setSolo(null)}
-                  className="text-text cursor-pointer underline-offset-2 hover:underline"
-                >
-                  Only {calendars.find((c) => c.id === solo)?.displayName}, show all
-                </button>
-              )}
-              {data.view !== "month" && data.prefs.weekNumbers && (
-                <span title={`Time zone: ${tz}`}>Week {isoWeek(d0, tz)}</span>
-              )}
-            </span>
-          </div>
-
-          {/* Filters (one kind: event types) left, display options and tools right. */}
-          <div className="flex flex-col gap-2 px-2 md:flex-row md:items-center md:justify-between">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <div
-                role="group"
-                aria-label="Show only"
-                className="flex min-w-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]"
-              >
-                {FILTERS.map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    aria-pressed={filters.has(f.id)}
-                    onClick={() => setFilters((s) => toggle(s, f.id))}
-                    className={cn(
-                      "h-8 shrink-0 cursor-pointer rounded-full px-3 text-[13px] whitespace-nowrap transition-colors",
-                      filters.has(f.id) ? "bg-text text-ground" : "bg-inner text-muted hover:text-text",
-                    )}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-              <DisplayMenu
-                hideDeclined={hideDeclined}
-                hideBlockers={hideBlockers}
-                onDeclined={setHideDeclined}
-                onBlockers={setHideBlockers}
-              />
             </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <label className="relative min-w-0 flex-1 md:flex-none">
-                <span className="sr-only">Search events</span>
+            <div className="flex min-w-0 flex-[1_0_240px] items-center justify-end gap-1.5 md:flex-none">
+              <label className="relative min-w-0 flex-1 md:flex-none" title="Shows only events whose title or place contains this text. Shortcut: /">
+                <span className="sr-only">Filter events in this {data.view}</span>
+                <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden className="text-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
+                  <path d="M2 4h12M4.5 8h7M7 12h2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                </svg>
                 <input
                   ref={searchRef}
                   type="search"
+                  name="calendar-filter"
+                  autoComplete="off"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => e.key === "Escape" && (setQuery(""), e.currentTarget.blur())}
-                  placeholder="Search events"
-                  className="bg-inner border-line h-8 w-full rounded-full border pr-8 pl-3 text-[13px] outline-none focus:border-[#34342F] md:w-[180px]"
+                  placeholder={`Filter this ${data.view}…`}
+                  className="bg-inner border-line h-8 w-full rounded-full border pr-3 pl-8 text-[13px] outline-none focus-visible:border-[#34342F] md:w-[170px]"
                 />
-                <kbd
-                  aria-hidden
-                  className="text-faint border-line pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded border px-1 font-mono text-[11px] leading-[16px]"
-                >
-                  /
-                </kbd>
               </label>
+              <ShowMenu hidden={hidden} onChange={setHiddenKinds} />
               <PillButton
                 size="sm"
                 variant={find.open ? "primary" : "soft"}
                 aria-pressed={find.open}
-                onClick={() =>
-                  find.open
-                    ? setFind((f) => ({ ...f, open: false, slots: [] }))
-                    : setFind((f) => ({ ...f, open: true }))
-                }
+                aria-expanded={find.open}
+                title="Mark free slots in the grid; click one to book it"
+                onClick={toggleFind}
+                className="shrink-0"
               >
-                Find time
+                Find free time
               </PillButton>
-              <PillButton
-                size="sm"
-                variant={drawer ? "primary" : "soft"}
-                aria-pressed={drawer}
-                onClick={() => setDrawer((d) => !d)}
-              >
-                Tasks
-              </PillButton>
+              <span className="hidden md:contents">
+                <PillButton
+                  size="sm"
+                  variant={drawer ? "primary" : "soft"}
+                  aria-pressed={drawer}
+                  aria-expanded={drawer}
+                  title="Show your open tasks to drag into the calendar"
+                  onClick={() => setDrawer((d) => !d)}
+                  className="shrink-0"
+                >
+                  Plan tasks
+                </PillButton>
+              </span>
             </div>
           </div>
 
+          {soloCal && (
+            <p role="status" className="text-muted m-0 flex items-center gap-2 px-1 text-[13px]">
+              <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: soloCal.color }} aria-hidden />
+              Showing only {calendarName(soloCal)}.
+              <button onClick={() => setSolo(null)} className="text-text cursor-pointer underline-offset-2 hover:underline">
+                Show all calendars
+              </button>
+            </p>
+          )}
+
           {find.open && (
-            <div className="bg-inner mx-2 flex flex-wrap items-center gap-2 rounded-2xl px-3 py-2.5 text-[12px]">
-              <span className="lbl">Find a free slot</span>
+            <div className="bg-inner flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl px-3 py-2 text-[13px]">
               <Segmented
+                label="Length"
                 options={[
                   { value: "30", label: "30 min" },
                   { value: "60", label: "1 h" },
@@ -495,6 +487,7 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
                 onChange={(v) => runFind(Number(v))}
               />
               <Segmented
+                label="When"
                 options={[
                   { value: "today", label: "Today" },
                   { value: "week", label: "This week" },
@@ -505,25 +498,31 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
               <Toggle
                 checked={find.workOnly}
                 onChange={(v) => runFind(undefined, undefined, v)}
-                label={<span className="text-[13px]">Only work hours</span>}
+                label={<span className="text-[13px]">Work hours only</span>}
                 className="items-center gap-2"
               />
-              <PillButton size="sm" variant="primary" onClick={() => runFind()}>
-                Search
-              </PillButton>
-              {find.slots.length > 0 && (
-                <span className="text-ok text-[12px]">
-                  {find.slots.length} free slots across all calendars. Click one to book it.
-                </span>
-              )}
+              <span role="status" className="text-muted min-w-0 flex-1 text-[12px]">
+                {find.searching
+                  ? "Searching all calendars…"
+                  : find.slots.length > 0
+                    ? `${find.slots.length} free ${find.slots.length === 1 ? "slot" : "slots"} marked in green. Click one to book it.`
+                    : `No free ${find.duration < 60 ? `${find.duration} min` : `${find.duration / 60} h`} slot ${find.range === "today" ? "left today" : "this week"}.`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setFind((f) => ({ ...f, open: false, slots: [] }))}
+                className="text-muted hover:text-text cursor-pointer text-[13px] underline-offset-2 hover:underline"
+              >
+                Done
+              </button>
             </div>
           )}
 
-          <div className="flex min-h-0 gap-3">
-            <div className="min-w-0 flex-1">
+          <div className={cn("flex min-h-0 flex-1 gap-3 transition-opacity", navPending && "opacity-60")}>
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
               {data.view === "month" ? (
                 <MonthGrid
-                  days={gridDays}
+                  days={data.days}
                   month={zonedParts(parseYmd(data.date, tz)!, tz).m}
                   today={data.today}
                   tz={tz}
@@ -536,11 +535,12 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
                 />
               ) : (
                 <TimeGrid
-                  days={gridDays}
+                  days={data.days}
                   today={data.today}
                   tz={tz}
                   secondTz={data.prefs.secondTz}
                   workHours={data.prefs.workHours}
+                  weekNumbers={data.prefs.weekNumbers}
                   occurrences={occurrences}
                   calendars={calendars}
                   highlightCal={hoverCal}
@@ -548,14 +548,18 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
                   taskBars={data.taskBars}
                   freeSlots={find.open ? find.slots : []}
                   onSlotClick={(s) => openNew(s.start, s.end)}
+                  onSettings={() => setSettingsOpen(true)}
                   handlers={handlers}
                 />
               )}
             </div>
             {drawer && (
-              <aside aria-label="Tasks" className="bg-inner flex w-[220px] shrink-0 flex-col gap-2 rounded-2xl p-3">
-                <span className="lbl">Drag a task into the grid</span>
-                <ScrollArea maxHeight={280} label="Open tasks" className="flex flex-col gap-1.5">
+              <aside aria-label="Open tasks" className="bg-inner hidden w-[232px] shrink-0 flex-col gap-2 rounded-2xl p-3 md:flex">
+                <div className="flex flex-col gap-0.5 px-1">
+                  <h3 className="m-0 text-[13px] font-medium">Open tasks</h3>
+                  <p className="text-muted m-0 text-[12px] leading-snug">Drag one into the grid to block time for it.</p>
+                </div>
+                <ScrollArea label="Open tasks" className="flex min-h-0 flex-1 flex-col gap-1.5">
                   {data.openTasks.map((t) => (
                     <div
                       key={t.id}
@@ -565,10 +569,10 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
                         e.dataTransfer.effectAllowed = "copy";
                       }}
                       className="bg-card hover:bg-card-hover flex cursor-grab flex-col gap-0.5 rounded-xl px-2.5 py-2 text-[12px] active:cursor-grabbing"
-                      title="Drag into the grid to block time"
+                      title={t.title}
                     >
                       <span className="line-clamp-2">{t.title}</span>
-                      <span className="text-muted flex items-center justify-between text-[11px]">
+                      <span className="text-muted flex items-center justify-between gap-2 text-[11px]">
                         {t.dueAt ? (
                           <span>
                             Due <DateText value={t.dueAt} />
@@ -577,58 +581,48 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
                           "No due date"
                         )}
                         {t.linkedEventId ? (
-                          <span className="text-ok">Blocked</span>
+                          <span className="text-ok">In calendar</span>
                         ) : (
                           <button
+                            title="Book the next free hour for this task"
                             onClick={() =>
                               startT(async () => {
                                 const r = await blockTaskAction(t.id, null);
                                 if (!r.ok) return notify(r.error, "error");
-                                notify(`Focus block created ${formatNextFree(r.data!.start, tz)}`);
+                                notify(`Booked ${formatNextFree(r.data!.start, tz)}`);
                                 refresh();
                               })
                             }
-                            className="hover:text-text cursor-pointer"
+                            className="hover:text-text cursor-pointer underline-offset-2 hover:underline"
                           >
-                            Auto-block
+                            Book next free hour
                           </button>
                         )}
                       </span>
                     </div>
                   ))}
-                  {!data.openTasks.length && <span className="text-muted text-[12px]">No open tasks.</span>}
+                  {!data.openTasks.length && (
+                    <p className="text-muted m-0 px-1 text-[12px]">No open tasks. Tasks you add in Projects show up here.</p>
+                  )}
                 </ScrollArea>
               </aside>
             )}
           </div>
-
-          {/* Legend: names, not just colors */}
-          <div className="flex flex-wrap gap-4 px-2 pt-1">
-            {legend.map((c) => (
-              <span key={c.id} className="text-muted flex items-center gap-1.5 text-[12px]">
-                <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: c.color }} />
-                {c.fullName}
-                {!c.canWrite && " (read-only)"}
-              </span>
-            ))}
-            {data.taskBars.length > 0 && (
-              <span className="text-muted flex items-center gap-1.5 text-[12px]">
-                <span className="h-[2px] w-3 rounded-full bg-[#C9C6BE]" />
-                Task due
-              </span>
-            )}
-          </div>
         </section>
-      </CardRow>
+      </div>
 
-      <SettingsCards
-        calendars={calendars}
-        targetRules={data.targetRules}
-        blockerRules={data.blockerRules}
-        prefs={data.prefs}
-        notify={notify}
-        onSaved={refresh}
-      />
+      {settingsOpen && (
+        <CalendarSettings
+          calendars={calendars}
+          targetRules={data.targetRules}
+          blockerRules={data.blockerRules}
+          prefs={data.prefs}
+          notify={notify}
+          onPatch={patchCalendar}
+          onSaved={refresh}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
 
       {hover && !panel && (
         <HoverCard
@@ -666,6 +660,7 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
       {toast && (
         <div
           role="status"
+          aria-live="polite"
           className={cn(
             "fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full px-4 py-2 text-[13px] shadow-[0_8px_24px_rgba(0,0,0,.45)]",
             toast.tone === "error" ? "bg-[#3A201A] text-accent" : "bg-text text-ground",
@@ -678,21 +673,16 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
   );
 }
 
-function toggle<T>(s: Set<T>, v: T) {
-  const n = new Set(s);
-  if (n.has(v)) n.delete(v);
-  else n.add(v);
-  return n;
-}
-
-function weekTitle(days: string[], tz: string) {
+function weekTitle(days: string[], tz: string, withYear: boolean) {
   const a = parseYmd(days[0], tz)!;
   const b = parseYmd(days[days.length - 1], tz)!;
   const pa = zonedParts(a, tz);
   const pb = zonedParts(b, tz);
   const month = (d: Date) => new Intl.DateTimeFormat("en-GB", { month: "long", timeZone: tz }).format(d);
-  if (pa.m === pb.m) return `${pa.d} – ${pb.d} ${month(b)} ${pb.y}`;
-  return `${pa.d} ${month(a)} – ${pb.d} ${month(b)} ${pb.y}`;
+  const y = (n: number) => (withYear ? ` ${n}` : "");
+  if (pa.m === pb.m) return `${pa.d}–${pb.d} ${month(b)}${y(pb.y)}`;
+  if (pa.y !== pb.y) return `${pa.d} ${month(a)}${y(pa.y)} – ${pb.d} ${month(b)}${y(pb.y)}`;
+  return `${pa.d} ${month(a)} – ${pb.d} ${month(b)}${y(pb.y)}`;
 }
 
 function weekStartIso(date: string, tz: string) {
@@ -701,44 +691,65 @@ function weekStartIso(date: string, tz: string) {
   return new Date(d.getTime() - (p.weekday - 1) * 86400000).toISOString();
 }
 
-/** Display options are on/off settings, not filters: they live behind one button, apart from the chips. */
-function DisplayMenu({
-  hideDeclined,
-  hideBlockers,
-  onDeclined,
-  onBlockers,
-}: {
-  hideDeclined: boolean;
-  hideBlockers: boolean;
-  onDeclined: (v: boolean) => void;
-  onBlockers: (v: boolean) => void;
-}) {
-  const hidden = Number(hideDeclined) + Number(hideBlockers);
+const SHOW_OPTIONS: { kind: HiddenKind; label: string; description?: string }[] = [
+  { kind: "meetings", label: "Meetings", description: "Events with other people" },
+  { kind: "focus", label: "Focus blocks", description: "Titles starting with \u201cFocus\u201d" },
+  { kind: "allday", label: "All-day events" },
+  { kind: "other", label: "Other events" },
+  { kind: "declined", label: "Declined invitations" },
+  { kind: "blockers", label: "Busy blockers", description: "Copies that keep your other calendars busy" },
+];
+
+/**
+ * "Show" menu: one switch per kind of event, all on by default (replaces the Meetings / Focus /
+ * All-day chips, which filtered to "only these" without looking selected, and the separate
+ * "Display" menu). The trigger says how many kinds are hidden.
+ */
+function ShowMenu({ hidden, onChange }: { hidden: Set<HiddenKind>; onChange: (next: Set<HiddenKind>) => void }) {
+  const n = hidden.size;
   return (
     <Menu
-      label="Display options"
+      label={n ? `Show: ${n} ${n === 1 ? "kind" : "kinds"} of events hidden` : "Show: all events"}
       trigger={
         <span className="inline-flex items-center gap-1.5">
-          Display
-          {hidden > 0 && (
-            <span className="bg-text text-ground num grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px]">
-              {hidden}
-            </span>
-          )}
+          Show
+          {n > 0 && <span className="num text-[12px]">({n} hidden)</span>}
         </span>
       }
-      triggerClassName="bg-inner text-muted hover:text-text h-8 shrink-0 rounded-full px-3 text-[13px]"
-      width={260}
+      triggerClassName={cn(
+        "h-8 shrink-0 rounded-full px-3 text-[13px] whitespace-nowrap",
+        n ? "bg-text text-ground" : "bg-inner text-text hover:bg-chip",
+      )}
+      width={280}
+      align="right"
     >
-      <div className="flex flex-col gap-3 p-2">
-        <Toggle checked={!hideDeclined} onChange={(v) => onDeclined(!v)} label="Declined events" />
-        <Toggle
-          checked={!hideBlockers}
-          onChange={(v) => onBlockers(!v)}
-          label="Busy blockers"
-          description="Copies that keep your other calendars busy"
-        />
+      <div className="flex flex-col gap-3 p-3">
+        {SHOW_OPTIONS.map((o) => (
+          <Toggle
+            key={o.kind}
+            checked={!hidden.has(o.kind)}
+            onChange={(on) => onChange(toggleTo(hidden, o.kind, !on))}
+            label={o.label}
+            description={o.description}
+          />
+        ))}
+        {n > 0 && (
+          <button
+            type="button"
+            onClick={() => onChange(new Set())}
+            className="text-muted hover:text-text w-fit cursor-pointer text-[13px] underline-offset-2 hover:underline"
+          >
+            Show everything
+          </button>
+        )}
       </div>
     </Menu>
   );
+}
+
+function toggleTo<T>(s: Set<T>, v: T, add: boolean) {
+  const n = new Set(s);
+  if (add) n.add(v);
+  else n.delete(v);
+  return n;
 }
