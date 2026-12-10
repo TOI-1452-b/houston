@@ -84,6 +84,14 @@ body {
 :focus:not(:focus-visible) {
   outline: none;
 }
+/* A field whose wrapper draws the border (search boxes, quick add): the wrapper shows the focus
+   ring, so the bare input inside must not draw a second one. Mark the wrapper with data-field. */
+[data-field] :is(input, textarea):focus-visible {
+  outline: none;
+}
+[data-field]:has(:is(input, textarea):focus-visible) {
+  border-color: var(--color-accent);
+}
 
 html {
   color-scheme: dark;

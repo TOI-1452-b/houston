@@ -356,7 +356,7 @@ export function SettingsModal({ sections, children }: { sections: SettingsSectio
   const nav = (
     <nav aria-label="Settings sections" onKeyDown={onNavKey} className="flex min-h-0 flex-1 flex-col">
       <div className="px-3 pt-3 pb-2">
-        <label className="bg-ground border-line focus-within:border-border-strong has-[:focus-visible]:border-accent flex h-10 items-center gap-2 rounded-xl border px-3">
+        <label data-field="" className="bg-ground border-line focus-within:border-border-strong flex h-10 items-center gap-2 rounded-xl border px-3">
           <Search size={16} className="text-muted shrink-0" aria-hidden />
           <span className="sr-only">Search settings</span>
           <input

@@ -291,7 +291,7 @@ export function NotesApp({
         )}
       >
         <div className="border-border flex shrink-0 flex-col gap-2 border-b p-3">
-          <label className="bg-ground border-border-strong focus-within:border-muted flex h-9 items-center gap-2 rounded-full border px-3.5 transition-colors">
+          <label data-field="" className="bg-ground border-border-strong focus-within:border-muted flex h-9 items-center gap-2 rounded-full border px-3.5 transition-colors">
             <Search size={14} className="text-muted shrink-0" aria-hidden="true" />
             <input
               ref={searchRef}

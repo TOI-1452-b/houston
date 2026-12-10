@@ -45,7 +45,7 @@ export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
 
   return (
     <form onSubmit={submit} className="flex w-[min(480px,calc(100vw-40px))] min-w-0 flex-col gap-1">
-      <label className="bg-card border-line focus-within:border-border-strong flex items-center gap-2.5 rounded-full border py-1.5 pr-1.5 pl-4">
+      <label data-field="" className="bg-card border-line focus-within:border-border-strong flex items-center gap-2.5 rounded-full border py-1.5 pr-1.5 pl-4">
         <Plus size={16} className="text-muted shrink-0" aria-hidden />
         <input
           aria-label="Quick add reminder"

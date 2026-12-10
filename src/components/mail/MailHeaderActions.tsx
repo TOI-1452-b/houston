@@ -71,6 +71,7 @@ export function MailHeaderActions({ view, search = true }: { view: "list" | "cha
         <form
           onSubmit={submit}
           role="search"
+          data-field=""
           className={cn(
             "bg-card border-border focus-within:border-accent h-[38px] min-w-0 items-center gap-2.5 rounded-full border px-4",
             open ? "flex w-[min(380px,calc(100vw-150px))]" : "hidden lg:flex lg:w-[340px] xl:w-[380px]",
