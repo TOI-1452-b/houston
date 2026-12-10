@@ -11,10 +11,20 @@ export const metadata: Metadata = {
   description: "Personal dashboard: projects, news, reading, calendar, mail and more.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+  settings,
+}: {
+  children: React.ReactNode;
+  /** Settings modal (`?settings=…`), see ./@settings. */
+  settings: React.ReactNode;
+}) {
   return (
     <html lang="en" className={`${inter.variable} ${interTight.variable} ${jetbrains.variable}`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        {settings}
+      </body>
     </html>
   );
 }

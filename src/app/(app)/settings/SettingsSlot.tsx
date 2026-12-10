@@ -9,11 +9,19 @@ import { DatePrefsProvider } from "@/components/ui/date";
 import { getDatePrefs } from "@/lib/date-prefs";
 import { SETTINGS_PARAM, SETTINGS_SECTIONS } from "@/lib/settings-sections";
 import { getActiveModules } from "@/server/dashboard";
+import { getViewer } from "@/server/auth/session";
+import { devBypass } from "@/server/auth/rules";
+import { isSetupComplete } from "@/server/auth/state";
 import { SECTION_COMPONENTS, type SectionParams } from "./sections";
 
 export async function SettingsSlot({ searchParams }: { searchParams: Promise<SectionParams> }) {
   const params = await searchParams;
   if (params[SETTINGS_PARAM] === undefined) return null;
+  // The slot renders next to the page, not inside the app layout's owner check: check it here too.
+  if (!devBypass()) {
+    const [{ viewer }, done] = await Promise.all([getViewer(), isSetupComplete()]);
+    if (viewer !== "owner" || !done) return null;
+  }
   const [active, datePrefs] = await Promise.all([getActiveModules(), getDatePrefs()]);
   const sections = SETTINGS_SECTIONS.filter((s) => !s.module || active.has(s.module));
   return (
