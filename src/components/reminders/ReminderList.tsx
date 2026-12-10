@@ -12,6 +12,7 @@ import { createBlankReminder } from "@/app/(app)/reminders/actions";
 import { ChannelIcons } from "./ChannelIcon";
 import { CHANNEL_FILTERS, readFilters, WHEN_FILTERS, type WhenFilter } from "./filters";
 import { usePendingDeletes } from "./undo-delete";
+import { requestDetailScroll, requestTitleFocus } from "./detail-scroll";
 
 const GROUPS = [
   { id: "overdue", name: "Overdue" },
@@ -48,7 +49,11 @@ export function ReminderList({ items, selectedId }: { items: ReminderView[]; sel
   const newReminder = () =>
     start(async () => {
       const r = await createBlankReminder();
-      if (r.ok && r.data) router.push(`/reminders/${r.data.id}${q}`, { scroll: false });
+      if (r.ok && r.data) {
+        requestDetailScroll();
+        requestTitleFocus();
+        router.push(`/reminders/${r.data.id}${q}`, { scroll: false });
+      }
     });
 
   const setChannel = (v: string) => {
@@ -95,7 +100,7 @@ export function ReminderList({ items, selectedId }: { items: ReminderView[]; sel
           </button>
         </span>
       </div>
-      <ScrollArea maxHeight={560} label="Reminders list" className="-mx-3 flex flex-col">
+      <ScrollArea label="Reminders list" className="-mx-3 flex flex-col max-lg:max-h-[480px] lg:flex-1">
         {visible.length === 0 && (
           <EmptyState
             className="px-3"
@@ -119,6 +124,7 @@ export function ReminderList({ items, selectedId }: { items: ReminderView[]; sel
                   key={r.id}
                   href={`/reminders/${r.id}${q}`}
                   scroll={false}
+                  onClick={requestDetailScroll}
                   aria-current={r.id === selectedId ? "true" : undefined}
                   className={cn(
                     "text-text flex items-start gap-3 rounded-2xl p-3 no-underline transition-colors",

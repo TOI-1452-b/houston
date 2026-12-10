@@ -42,3 +42,9 @@ export function ChannelIcons({ channels, className, size }: { channels: string[]
     </span>
   );
 }
+
+/** Decorative channel icon next to a visible channel name (buttons, chips). */
+export function ChannelGlyph({ channel, size = 14 }: { channel: string; size?: number }) {
+  const Icon = ICON[channel as keyof typeof ICON];
+  return Icon ? <Icon size={size} strokeWidth={1.75} aria-hidden className="shrink-0" /> : null;
+}

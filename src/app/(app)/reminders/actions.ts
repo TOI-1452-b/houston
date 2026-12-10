@@ -53,9 +53,10 @@ export async function quickAdd(text: string): Promise<Result<{ id: number }>> {
 export type ReminderForm = {
   title: string;
   message: string | null;
-  startAt: string; // ISO instant
-  timeZone: string;
-  rrule: string | null;
+  /** Timing is only sent when it changed: sending it recalculates the due time (and ends a snooze). */
+  startAt?: string; // ISO instant
+  timeZone?: string;
+  rrule?: string | null;
   channels: ReminderChannel[];
   alerts: number[];
   nagEveryMinutes: number | null;
@@ -66,7 +67,7 @@ export type ReminderForm = {
 
 export async function saveReminder(id: number, f: ReminderForm): Promise<Result> {
   return run(() =>
-    updateReminder(id, { ...f, startAt: new Date(f.startAt) }, "user").then(() => undefined),
+    updateReminder(id, { ...f, startAt: f.startAt ? new Date(f.startAt) : undefined }, "user").then(() => undefined),
   );
 }
 
