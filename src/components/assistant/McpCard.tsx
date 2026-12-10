@@ -80,7 +80,7 @@ export function McpCard(p: McpCardProps) {
         </span>
       </label>
 
-      <div className="flex flex-col gap-1">
+      <div id="mcp-token" className="flex flex-col gap-1">
         <span className="lbl" id="mcp-token-label">
           Access token
         </span>
@@ -122,9 +122,7 @@ export function McpCard(p: McpCardProps) {
         </span>
       </div>
 
-      {p.tools && p.tools.length > 0 && <McpToolList tools={p.tools} />}
-
-      <div className="flex flex-col gap-2">
+      <div id="mcp-config" className="flex flex-col gap-2">
         <Segmented
           label="Client"
           value={target}
@@ -153,6 +151,12 @@ export function McpCard(p: McpCardProps) {
           </span>
         )}
       </div>
+
+      {p.tools && p.tools.length > 0 && (
+        <div id="mcp-tools">
+          <McpToolList tools={p.tools} />
+        </div>
+      )}
     </Card>
   );
 }

@@ -1,7 +1,9 @@
 "use client";
-// Max upload size; saved by the Settings page-level "Save changes" pill (VITA-113).
+// Max upload size; saved by the settings modal's "Save changes" (VITA-113).
 import { useState } from "react";
 import { fieldClass } from "@/components/ui/primitives";
+import { SettingRow } from "@/components/settings/rows";
+import { cn } from "@/lib/cn";
 import { useSectionSave } from "@/components/settings/save-context";
 import { setMaxUploadMb } from "@/app/(app)/reading/actions";
 
@@ -19,12 +21,24 @@ export function StorageMaxUpload({ initialMb }: { initialMb: number }) {
     setSaved(Number(v));
   });
   return (
-    <div className="flex flex-wrap items-end gap-3">
-      <label className="flex w-40 flex-col gap-1">
-        <span className="lbl">Max upload (MB)</span>
-        <input className={fieldClass} type="number" min={1} max={2000} value={v} onChange={(e) => setV(e.target.value)} />
-      </label>
-      {error && <span className="text-accent text-xs">{error}</span>}
-    </div>
+    <SettingRow
+      id="storage-max-upload"
+      title="Largest upload"
+      description={error ? <span className="text-accent">{error}</span> : "PDFs bigger than this are refused."}
+      htmlFor="storage-max-upload-input"
+    >
+      <span className="flex items-center gap-2">
+        <input
+          id="storage-max-upload-input"
+          className={cn(fieldClass, "w-28 text-right")}
+          type="number"
+          min={1}
+          max={2000}
+          value={v}
+          onChange={(e) => setV(e.target.value)}
+        />
+        <span className="text-muted text-[13px]">MB</span>
+      </span>
+    </SettingRow>
   );
 }

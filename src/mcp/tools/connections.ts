@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { connectLink, listConnectionsForMcp, setupStatus } from "@/server/connections";
 import type { ToolDef } from "../types";
+import { settingsHref } from "@/lib/settings-sections";
 
 const tool = <S extends z.ZodRawShape>(t: ToolDef<S>) => t as unknown as ToolDef;
 
@@ -13,7 +14,7 @@ export const connectionsTools: ToolDef[] = [
       "Connected accounts (Google, Microsoft, iCloud, Proton): provider, account email, status (Connected / Syncing / Needs reconnect), modules (calendar, mail), last sync. Never returns tokens or passwords.",
     input: {},
     readOnly: true,
-    handler: async () => ({ data: await listConnectionsForMcp(), link: "/settings#connections" }),
+    handler: async () => ({ data: await listConnectionsForMcp(), link: settingsHref("connections") }),
   }),
   tool({
     name: "get_connect_link",
@@ -25,11 +26,21 @@ export const connectionsTools: ToolDef[] = [
       const s = (await setupStatus())[provider];
       if (!s.configured) {
         return {
-          data: { ready: false, message: `${provider === "google" ? "Google" : "Microsoft"} sign-in needs a one-time setup in Settings › Connections first.` },
-          link: "/settings#connections",
+          data: {
+            ready: false,
+            message: `${provider === "google" ? "Google" : "Microsoft"} sign-in needs a one-time setup in Settings › Connections first.`,
+          },
+          link: settingsHref("connections"),
         };
       }
-      return { data: { ready: true, url: connectLink(provider), message: "Open this link in the browser where you are signed in to the dashboard." }, link: "/settings#connections" };
+      return {
+        data: {
+          ready: true,
+          url: connectLink(provider),
+          message: "Open this link in the browser where you are signed in to the dashboard.",
+        },
+        link: settingsHref("connections"),
+      };
     },
   }),
 ];

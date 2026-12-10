@@ -38,6 +38,7 @@ import { modelId } from "@/server/news/scoring-core";
 import { db } from "@/db";
 import { projects } from "@/db/schema";
 import { requireRef } from "../guardrails";
+import { settingsHref } from "@/lib/settings-sections";
 
 const category = z.enum(CATEGORIES);
 const tier = z.enum(["urgent", "important", "normal"]);
@@ -273,7 +274,7 @@ export const newsTools: ToolDef[] = [
     readOnly: true,
     handler: async () => {
       const [s, status] = await Promise.all([getUrgencySettings(), scoringStatus()]);
-      return { data: { ...s, modelId: modelId(s.model), scoring: status }, link: "/assistant#urgency" };
+      return { data: { ...s, modelId: modelId(s.model), scoring: status }, link: settingsHref("news.rules") };
     },
   }),
   tool({
@@ -288,8 +289,12 @@ export const newsTools: ToolDef[] = [
     },
     handler: async (a) => ({
       data: await updateUrgencySettings(a),
-      link: "/assistant#urgency",
-      activity: `Urgency settings changed by Claude · MCP: ${Object.keys(a).filter((k) => a[k as keyof typeof a] !== undefined).join(", ") || "nothing"}`,
+      link: settingsHref("news.rules"),
+      activity: `Urgency settings changed by Claude · MCP: ${
+        Object.keys(a)
+          .filter((k) => a[k as keyof typeof a] !== undefined)
+          .join(", ") || "nothing"
+      }`,
     }),
   }),
   tool({
@@ -297,7 +302,7 @@ export const newsTools: ToolDef[] = [
     description: "Urgency rules table: name, match terms, weight (score multiplier), on/off.",
     input: {},
     readOnly: true,
-    handler: async () => ({ data: (await listRules()).map(ruleOut), link: "/assistant#urgency" }),
+    handler: async () => ({ data: (await listRules()).map(ruleOut), link: settingsHref("news.rules") }),
   }),
   tool({
     name: "add_urgency_rule",
@@ -310,7 +315,11 @@ export const newsTools: ToolDef[] = [
     },
     handler: async (a) => {
       const r = await addRule(a);
-      return { data: ruleOut(r), link: "/assistant#urgency", activity: `Urgency rule added by Claude · MCP: ${r.name}` };
+      return {
+        data: ruleOut(r),
+        link: settingsHref("news.rules"),
+        activity: `Urgency rule added by Claude · MCP: ${r.name}`,
+      };
     },
   }),
   tool({
@@ -326,7 +335,11 @@ export const newsTools: ToolDef[] = [
       const id = await ruleRef(rref);
       const r = await updateRule(id, p);
       return r
-        ? { data: ruleOut(r), link: "/assistant#urgency", activity: `Urgency rule changed by Claude · MCP: ${r.name}` }
+        ? {
+            data: ruleOut(r),
+            link: settingsHref("news.rules"),
+            activity: `Urgency rule changed by Claude · MCP: ${r.name}`,
+          }
         : { error: `Rule ${id} not found` };
     },
   }),
@@ -341,7 +354,7 @@ export const newsTools: ToolDef[] = [
       const r = await updateRule(id, { active: active ?? !cur.active });
       return {
         data: ruleOut(r!),
-        link: "/assistant#urgency",
+        link: settingsHref("news.rules"),
         activity: `Urgency rule turned ${r!.active ? "on" : "off"} by Claude · MCP: ${r!.name}`,
       };
     },
@@ -354,13 +367,17 @@ export const newsTools: ToolDef[] = [
     preview: async ({ id: rref }) => {
       const id = await ruleRef(rref);
       const r = (await listRules()).find((x) => x.id === id)!;
-      return { data: { rule: ruleOut(r) }, link: "/assistant#urgency" };
+      return { data: { rule: ruleOut(r) }, link: settingsHref("news.rules") };
     },
     handler: async ({ id: rref }) => {
       const id = await ruleRef(rref);
       const r = await deleteRule(id);
       return r
-        ? { data: { deleted: ruleOut(r) }, link: "/assistant#urgency", activity: `Urgency rule deleted by Claude · MCP: ${r.name}` }
+        ? {
+            data: { deleted: ruleOut(r) },
+            link: settingsHref("news.rules"),
+            activity: `Urgency rule deleted by Claude · MCP: ${r.name}`,
+          }
         : { error: `Rule ${id} not found` };
     },
   }),
@@ -384,7 +401,10 @@ export const newsTools: ToolDef[] = [
         weight: r.weight,
         active: r.active ?? true,
       }));
-      return { data: await testUrgencySettings({ ...s, rules: proposedRules }, hours ?? 24), link: "/assistant#urgency" };
+      return {
+        data: await testUrgencySettings({ ...s, rules: proposedRules }, hours ?? 24),
+        link: settingsHref("news.rules"),
+      };
     },
   }),
   tool({
@@ -402,7 +422,7 @@ export const newsTools: ToolDef[] = [
     description: "RSS/Atom sources with category, interval, status, last fetch and last error.",
     input: {},
     readOnly: true,
-    handler: async () => ({ data: (await listSources()).map(source), link: "/assistant#sources" }),
+    handler: async () => ({ data: (await listSources()).map(source), link: settingsHref("news.sources") }),
   }),
   tool({
     name: "add_source",
@@ -417,7 +437,7 @@ export const newsTools: ToolDef[] = [
       const r = await addSource(a);
       return {
         data: { source: source(r.source), check: r.check },
-        link: "/assistant#sources",
+        link: settingsHref("news.sources"),
         activity: `Source added by Claude · MCP: ${r.source.name}`,
       };
     },
@@ -436,7 +456,7 @@ export const newsTools: ToolDef[] = [
       const id = await sourceRef(sref);
       const r = await updateSource(id, p);
       return r
-        ? { data: source(r), link: "/assistant#sources", activity: `Source changed by Claude · MCP: ${r.name}` }
+        ? { data: source(r), link: settingsHref("news.sources"), activity: `Source changed by Claude · MCP: ${r.name}` }
         : { error: `Source ${id} not found` };
     },
   }),
@@ -448,7 +468,11 @@ export const newsTools: ToolDef[] = [
       const id = await sourceRef(sref);
       const r = await updateSource(id, { active: !(paused ?? true) });
       return r
-        ? { data: source(r), link: "/assistant#sources", activity: `Source ${r.active ? "resumed" : "paused"} by Claude · MCP: ${r.name}` }
+        ? {
+            data: source(r),
+            link: settingsHref("news.sources"),
+            activity: `Source ${r.active ? "resumed" : "paused"} by Claude · MCP: ${r.name}`,
+          }
         : { error: `Source ${id} not found` };
     },
   }),
@@ -460,13 +484,20 @@ export const newsTools: ToolDef[] = [
     preview: async ({ id: sref }) => {
       const id = await sourceRef(sref);
       const s = (await listSources()).find((x) => x.id === id)!;
-      return { data: { source: source(s), alsoDeletes: "items that only this source carried" }, link: "/assistant#sources" };
+      return {
+        data: { source: source(s), alsoDeletes: "items that only this source carried" },
+        link: settingsHref("news.sources"),
+      };
     },
     handler: async ({ id: sref }) => {
       const id = await sourceRef(sref);
       const r = await deleteSource(id);
       return r
-        ? { data: { deleted: source(r) }, link: "/assistant#sources", activity: `Source deleted by Claude · MCP: ${r.name}` }
+        ? {
+            data: { deleted: source(r) },
+            link: settingsHref("news.sources"),
+            activity: `Source deleted by Claude · MCP: ${r.name}`,
+          }
         : { error: `Source ${id} not found` };
     },
   }),

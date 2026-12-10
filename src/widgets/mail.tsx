@@ -6,8 +6,8 @@ import { Avatar } from "@/components/mail/bits";
 import { since } from "@/components/mail/format";
 import { mailAccountsCached, mailStatsCached } from "@/server/overview";
 import type { WidgetDef, WidgetProps } from "./types";
-import Link from "next/link";
 import { ContinueButton } from "@/components/connections/ContinueButton";
+import { SettingsLink } from "@/components/settings/SettingsLink";
 import { setupStatus } from "@/server/connections";
 
 async function MailTile({ size }: WidgetProps) {
@@ -25,9 +25,12 @@ async function MailTile({ size }: WidgetProps) {
                 <ContinueButton provider="google" ready={setup.google.configured} returnTo="/mail" size="sm" />
                 <ContinueButton provider="microsoft" ready={setup.microsoft.configured} returnTo="/mail" size="sm" />
               </div>
-              <Link href="/mail/settings#mailboxes" className="text-muted hover:text-text text-[12px] underline-offset-2 hover:underline">
+              <SettingsLink
+                to="mail.mailboxes"
+                className="text-muted hover:text-text text-[12px] underline-offset-2 hover:underline"
+              >
                 iCloud, Proton or other mailboxes
-              </Link>
+              </SettingsLink>
             </div>
           }
         />

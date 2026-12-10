@@ -11,6 +11,7 @@ vi.mock("@/lib/settings", () => ({
 
 import { OPENAI_TTS_URL, speechRequest, ttsStream } from "./openai-tts";
 import { GET, POST } from "@/app/api/voice/tts/route";
+import { settingsHref } from "@/lib/settings-sections";
 
 const KEY = "sk-test-0123456789abcdefghijklmnop";
 
@@ -93,7 +94,7 @@ describe("/api/voice/tts", () => {
     expect(res.status).toBe(502);
     const j = await res.json();
     expect(j.error).toMatch(/No OpenAI API key/);
-    expect(j.link).toBe("/settings#voice");
+    expect(j.link).toBe(settingsHref("voice"));
   });
 
   it("a rejected key gives a clear message that never contains the key", async () => {

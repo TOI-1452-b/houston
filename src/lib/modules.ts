@@ -26,7 +26,8 @@ export const MODULES: ModuleDef[] = [
   { id: "calendar", label: "Calendar", href: "/calendar", keywords: ["events", "agenda"] },
   { id: "mail", label: "Mail", href: "/mail", keywords: ["inbox", "email"] },
   { id: "reading", label: "Reading", href: "/reading", keywords: ["books", "pdf", "library"] },
-  { id: "assistant", label: "Assistant", href: "/assistant", alwaysOn: true, keywords: ["mcp", "claude", "rules"] },
+  // No page of its own: MCP, urgency rules and sources live in the settings modal.
+  { id: "assistant", label: "Assistant", href: null, alwaysOn: true, keywords: ["mcp", "claude", "rules"] },
   { id: "notes", label: "Notes", href: "/notes", keywords: ["note", "checklist"] },
   { id: "reminders", label: "Reminders", href: "/reminders", keywords: ["remind", "alerts"] },
   { id: "analytics", label: "Last 7 days", href: null },

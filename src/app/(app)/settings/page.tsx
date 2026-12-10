@@ -1,32 +1,27 @@
-// Settings (VITA-113). Each section lives in ./sections/<id>.tsx so modules can own theirs
-// (notifications → Reminders milestone, voice → Assistant milestone, mcp → Assistant milestone).
-import { Shell } from "@/components/shell/Shell";
-import { SaveBar, SettingsSaveProvider } from "@/components/settings/save-context";
-import { Page, PageTitle, SideNav } from "@/components/ui/layout";
-import { SETTINGS_SECTIONS } from "@/lib/settings-sections";
-import { SECTION_COMPONENTS } from "./sections";
+// Settings are a modal now (SettingsSlot, `?settings=<section>.<row>` on any page). /settings only
+// redirects: back to the page the link was clicked on (same-origin Referer) or to the overview,
+// with the modal open. Old anchors (/settings#notifications) survive the redirect as a hash, which
+// the modal maps to a section; `?section=` works too.
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { settingsHref } from "@/lib/settings-sections";
 
-export default async function SettingsPage() {
-  return (
-    <SettingsSaveProvider>
-      <Shell crumbs={[{ label: "Settings" }]}>
-        <Page>
-          <PageTitle title="Settings" actions={<SaveBar />} />
-          <div className="flex flex-col gap-6 md:flex-row md:gap-10">
-            <SideNav items={SETTINGS_SECTIONS.map((s) => ({ id: s.id, label: s.name }))} />
-            <div className="flex max-w-[880px] min-w-0 flex-1 flex-col gap-4">
-              {SETTINGS_SECTIONS.map((s) => {
-                const Section = SECTION_COMPONENTS[s.id];
-                return (
-                  <section key={s.id} id={s.id} className="scroll-mt-16 md:scroll-mt-6">
-                    <Section />
-                  </section>
-                );
-              })}
-            </div>
-          </div>
-        </Page>
-      </Shell>
-    </SettingsSaveProvider>
-  );
+export default async function SettingsRedirect({ searchParams }: { searchParams: Promise<{ section?: string }> }) {
+  const [{ section }, h] = await Promise.all([searchParams, headers()]);
+  redirect(settingsHref(section ?? "", await backTo(h)));
+}
+
+async function backTo(h: Headers): Promise<string> {
+  const ref = h.get("referer");
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  if (!ref || !host) return "/";
+  try {
+    const u = new URL(ref);
+    if (u.host !== host || /^\/(settings|login|setup|api|assistant|mail\/settings)(\/|$)/.test(u.pathname)) return "/";
+    u.searchParams.delete("settings");
+    const qs = u.searchParams.toString();
+    return `${u.pathname}${qs ? `?${qs}` : ""}`;
+  } catch {
+    return "/";
+  }
 }

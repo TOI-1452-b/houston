@@ -13,6 +13,7 @@ import { pauseText, syncLine } from "../sync-status";
 import type { SyncProgress } from "@/server/mail/sync-progress";
 import { Check, fld, InfoTip, Inner, Modal, SettingsCard } from "./controls";
 import { ContinueButton } from "@/components/connections/ContinueButton";
+import { useSettingsHref } from "@/components/settings/SettingsLink";
 import { IcloudModal, ProtonModal } from "@/components/connections/GuidedModals";
 
 export type AccountRow = {
@@ -271,6 +272,8 @@ const OPTIONS: { kind: Kind; title: string; sub: string; color: string }[] = [
 
 function ConnectDialog({ oauth, onClose }: { oauth: OAuthStatus; onClose: () => void }) {
   const [kind, setKind] = useState<Kind | null>(null);
+  // OAuth comes back to the current page with the settings modal open at Mail › Mailboxes.
+  const returnTo = useSettingsHref("mail.mailboxes");
   const opt = OPTIONS.find((o) => o.kind === kind);
   // VITA-153: iCloud and Proton use the guided setup shared with Settings › Connections.
   if (kind === "icloud") return <IcloudModal active={["mail"]} onClose={onClose} onDone={onClose} />;
@@ -280,9 +283,16 @@ function ConnectDialog({ oauth, onClose }: { oauth: OAuthStatus; onClose: () => 
       {!kind ? (
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <ContinueButton provider="google" ready={oauth.google.configured} returnTo="/mail/settings#mailboxes" className="w-full" />
-            <ContinueButton provider="microsoft" ready={oauth.microsoft.configured} returnTo="/mail/settings#mailboxes" className="w-full" />
-            <p className="text-faint m-0 text-[12px]">One sign-in covers mail and, when the Calendar widget is on, that account&apos;s calendars.</p>
+            <ContinueButton provider="google" ready={oauth.google.configured} returnTo={returnTo} className="w-full" />
+            <ContinueButton
+              provider="microsoft"
+              ready={oauth.microsoft.configured}
+              returnTo={returnTo}
+              className="w-full"
+            />
+            <p className="text-faint m-0 text-[12px]">
+              One sign-in covers mail and, when the Calendar widget is on, that account&apos;s calendars.
+            </p>
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {OPTIONS.filter((o) => o.kind !== "google" && o.kind !== "microsoft").map((o) => (

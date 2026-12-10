@@ -14,6 +14,7 @@ import {
   updateBriefingSettings,
 } from "@/server/assistant/briefing";
 import type { ToolDef } from "../types";
+import { settingsHref } from "@/lib/settings-sections";
 
 /** Keeps per-tool input inference while collecting into ToolDef[]. */
 const tool = <S extends z.ZodRawShape>(t: ToolDef<S>) => t as unknown as ToolDef;
@@ -53,7 +54,7 @@ export const assistantTools: ToolDef[] = [
     readOnly: true,
     handler: async () => {
       const s = await getBriefingSettings();
-      return { data: { ...s, categories: await categoryStates(s) }, link: "/settings#voice" };
+      return { data: { ...s, categories: await categoryStates(s) }, link: settingsHref("voice") };
     },
   }),
   tool({
@@ -73,7 +74,7 @@ export const assistantTools: ToolDef[] = [
     },
     handler: async (a) => {
       const next = await updateBriefingSettings(a as never, "claude_mcp");
-      return { data: { ...next, categories: await categoryStates(next) }, link: "/settings#voice" };
+      return { data: { ...next, categories: await categoryStates(next) }, link: settingsHref("voice") };
     },
   }),
   tool({

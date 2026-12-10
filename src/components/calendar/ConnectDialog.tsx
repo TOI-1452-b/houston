@@ -7,6 +7,7 @@ import { ContinueButton, type ConnectReady } from "@/components/connections/Cont
 import { Dialog } from "@/components/connections/Dialog";
 import { IcloudModal, ProtonModal } from "@/components/connections/GuidedModals";
 import { ProviderLogo } from "@/components/connections/ProviderLogo";
+import { openSettings } from "@/components/settings/settings-nav";
 
 type P = "google" | "microsoft" | "icloud" | "proton";
 
@@ -43,7 +44,18 @@ export function ConnectDialog({
       </p>
       <div className="flex flex-col gap-2">
         {oauth.map((p) => (
-          <ContinueButton key={p} provider={p} ready={ready[p]} returnTo="/calendar" className="w-full" variant={reconnect ? "primary" : "outline"} />
+          <ContinueButton
+            key={p}
+            provider={p}
+            ready={ready[p]}
+            returnTo="/calendar"
+            className="w-full"
+            variant={reconnect ? "primary" : "outline"}
+            onSetup={() => {
+              onClose();
+              openSettings(`connections.setup-${p}`);
+            }}
+          />
         ))}
       </div>
       {!ready.google || !ready.microsoft ? (

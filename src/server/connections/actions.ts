@@ -24,7 +24,7 @@ async function run<T>(fn: () => Promise<T>, refresh = true): Promise<Result<T>> 
   try {
     const data = await fn();
     if (refresh) {
-      revalidatePath("/settings");
+      revalidatePath("/", "layout"); // the settings modal can be open over any page
       revalidatePath("/calendar");
       revalidatePath("/mail", "layout");
       revalidatePath("/");

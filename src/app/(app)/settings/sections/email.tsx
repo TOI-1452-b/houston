@@ -1,6 +1,6 @@
-// Owned by "Auth & Setup". Settings › Email & API keys. Secrets are write-only (masked to the last 4).
-import { Card, CardHeader } from "@/components/ui/primitives";
+// Owned by "Auth & Setup". Settings › Email and API keys. Secrets are write-only (masked to the last 4).
 import { EmailKeysForm } from "@/components/settings/EmailKeysForm";
+import { SettingsNote } from "@/components/settings/rows";
 import { anthropicStatus } from "@/server/auth/keys";
 import { getSmtpPublic } from "@/server/auth/mail";
 import { getSession } from "@/server/auth/session";
@@ -8,16 +8,9 @@ import { getSession } from "@/server/auth/session";
 export async function EmailSection() {
   const [smtp, anthropic, session] = await Promise.all([getSmtpPublic(), anthropicStatus(), getSession()]);
   return (
-    <Card className="gap-4">
-      {/* Deep link alias: /settings#keys */}
-      <span id="keys" className="block scroll-mt-6" aria-hidden />
-      <CardHeader
-        title="Email & API keys"
-        titleClassName="text-text"
-        className="pb-0"
-        right={<span className="text-muted text-xs">Keys are stored encrypted</span>}
-      />
+    <>
+      <SettingsNote>Keys are stored encrypted and never shown again.</SettingsNote>
       <EmailKeysForm smtp={smtp} anthropic={anthropic} testTo={session?.user.email ?? smtp?.from ?? ""} />
-    </Card>
+    </>
   );
 }

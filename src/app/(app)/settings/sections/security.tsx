@@ -1,6 +1,6 @@
 // Owned by "Auth & Setup". Settings › Security: password, two-factor, passkeys, active sessions.
 import { desc, eq } from "drizzle-orm";
-import { Card, CardHeader, EmptyState, PillLink } from "@/components/ui/primitives";
+import { EmptyState, PillLink } from "@/components/ui/primitives";
 import { SecurityPanel } from "@/components/settings/SecurityPanel";
 import { db } from "@/db";
 import { passkey, session as sessionTable } from "@/db/schema";
@@ -11,17 +11,14 @@ export async function SecuritySection() {
   const current = await getSession();
   if (!current) {
     return (
-      <Card>
-        <CardHeader title="Security" titleClassName="text-text" />
-        <EmptyState
-          text="Sign in to change your password, set up two-factor and passkeys, and see where you are signed in."
-          action={
-            <PillLink href="/login?next=%2Fsettings%23security" size="sm">
-              Sign in
-            </PillLink>
-          }
-        />
-      </Card>
+      <EmptyState
+        text="Sign in to change your password, set up two-factor and passkeys, and see where you are signed in."
+        action={
+          <PillLink href="/login?next=%2F%3Fsettings%3Dsecurity" size="sm">
+            Sign in
+          </PillLink>
+        }
+      />
     );
   }
   const [sessions, keys] = await Promise.all([
@@ -36,26 +33,23 @@ export async function SecuritySection() {
       .where(eq(passkey.userId, current.user.id)),
   ]);
   return (
-    <Card className="gap-4">
-      <CardHeader title="Security" titleClassName="text-text" className="pb-0" />
-      <SecurityPanel
-        twoFactorEnabled={!!(current.user as { twoFactorEnabled?: boolean | null }).twoFactorEnabled}
-        passkeys={keys.map((k) => ({
-          id: k.id,
-          name: k.name ?? "Passkey",
-          createdAt: k.createdAt?.toISOString() ?? null,
+    <SecurityPanel
+      twoFactorEnabled={!!(current.user as { twoFactorEnabled?: boolean | null }).twoFactorEnabled}
+      passkeys={keys.map((k) => ({
+        id: k.id,
+        name: k.name ?? "Passkey",
+        createdAt: k.createdAt?.toISOString() ?? null,
+      }))}
+      sessions={sessions
+        .filter((s) => s.expiresAt > new Date())
+        .map((s) => ({
+          id: s.id,
+          device: describeUserAgent(s.userAgent),
+          ip: formatIp(s.ipAddress),
+          lastSeen: s.updatedAt.toISOString(),
+          current: s.id === current.session.id,
         }))}
-        sessions={sessions
-          .filter((s) => s.expiresAt > new Date())
-          .map((s) => ({
-            id: s.id,
-            device: describeUserAgent(s.userAgent),
-            ip: formatIp(s.ipAddress),
-            lastSeen: s.updatedAt.toISOString(),
-            current: s.id === current.session.id,
-          }))}
-      />
-    </Card>
+    />
   );
 }
 

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { SettingsLink } from "@/components/settings/SettingsLink";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Segmented } from "@/components/ui/controls";
@@ -141,7 +142,7 @@ export function MailHeaderActions({ view, search = true }: { view: "list" | "cha
           />
         )}
         {view !== "settings" && (
-          <Link href="/mail/settings" aria-label="Mail settings" title="Mail settings" className={iconBtn}>
+          <SettingsLink to="mail" aria-label="Mail settings" title="Mail settings" className={iconBtn}>
             <svg
               width="15"
               height="15"
@@ -157,7 +158,7 @@ export function MailHeaderActions({ view, search = true }: { view: "list" | "cha
               <circle cx="10" cy="12" r="2" />
               <circle cx="18" cy="18" r="2" />
             </svg>
-          </Link>
+          </SettingsLink>
         )}
         {view !== "settings" && (
           <>

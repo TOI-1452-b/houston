@@ -13,10 +13,14 @@ type Ctx = { setEntry: (id: string, save: Saver | null) => void };
 
 const SaveCtx = createContext<Ctx | null>(null);
 type Failure = { id: string; error: string } | null;
-const DirtyCtx = createContext<{ ids: string[]; saveAll: () => Promise<Failure> }>({
+const DirtyCtx = createContext<{ ids: string[]; saveAll: () => Promise<Failure>; discard: () => void }>({
   ids: [],
   saveAll: async () => null,
+  discard: () => {},
 });
+
+/** Unsaved section ids, save-all and discard-all (the settings modal asks before closing). */
+export const useSettingsDirty = () => useContext(DirtyCtx);
 
 const LEAVE = "You have unsaved changes. Leave without saving?";
 const GUARD = "__settingsUnsaved";
@@ -49,6 +53,12 @@ export function SettingsSaveProvider({ children }: { children: React.ReactNode }
     return failure;
   }, []);
 
+  // Forget every unsaved edit (the sections unmount right after, when the modal closes).
+  const discard = useCallback(() => {
+    savers.current.clear();
+    setIds([]);
+  }, []);
+
   const dirty = ids.length > 0;
   useEffect(() => {
     if (!dirty) return;
@@ -56,6 +66,7 @@ export function SettingsSaveProvider({ children }: { children: React.ReactNode }
     const onClick = (e: MouseEvent) => {
       const a = (e.target as HTMLElement).closest("a");
       if (!a || a.target === "_blank" || !a.href || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      if (a.hasAttribute("data-settings-nav")) return; // moves inside the settings modal
       if (a.href.startsWith(location.href.split("#")[0] + "#")) return;
       if (!confirm(LEAVE)) {
         e.preventDefault();
@@ -88,7 +99,7 @@ export function SettingsSaveProvider({ children }: { children: React.ReactNode }
   }, [dirty]);
 
   const ctx = useMemo(() => ({ setEntry }), [setEntry]);
-  const dirtyCtx = useMemo(() => ({ ids, saveAll }), [ids, saveAll]);
+  const dirtyCtx = useMemo(() => ({ ids, saveAll, discard }), [ids, saveAll, discard]);
   return (
     <SaveCtx.Provider value={ctx}>
       <DirtyCtx.Provider value={dirtyCtx}>{children}</DirtyCtx.Provider>
@@ -125,8 +136,11 @@ export function unsavedLabel(ids: string[]): string {
 
 type Status = "idle" | "saving" | "saved" | "error";
 
-/** Save control for the title row: hidden while nothing is unsaved. ⌘S / Ctrl+S saves too. */
-export function SaveBar() {
+/**
+ * Save control: hidden while nothing is unsaved. ⌘S / Ctrl+S saves too. `floating` (page title
+ * row): while the row is scrolled out of view the control floats at the bottom of the screen.
+ */
+export function SaveBar({ floating = true }: { floating?: boolean } = {}) {
   const { ids, saveAll } = useContext(DirtyCtx);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
@@ -179,13 +193,13 @@ export function SaveBar() {
   const [inView, setInView] = useState(true);
   useEffect(() => {
     const el = anchor.current;
-    if (!el) return;
+    if (!el || !floating) return;
     const obs = new IntersectionObserver(([e]) => setInView(e.isIntersecting), {
       root: document.getElementById("content"),
     });
     obs.observe(el);
     return () => obs.disconnect();
-  }, []);
+  }, [floating]);
 
   const content = showSaved ? (
     <span className="text-ok inline-flex items-center gap-1.5 text-[13px]">
@@ -216,10 +230,10 @@ export function SaveBar() {
 
   return (
     <>
-      <div ref={anchor} className="flex min-h-8 min-w-0 items-center gap-3" aria-live="polite">
+      <div ref={anchor} data-savebar="" className="flex min-h-8 min-w-0 items-center gap-3" aria-live="polite">
         {content}
       </div>
-      {visible && !inView && (
+      {floating && visible && !inView && (
         <div
           className={cn(
             "bg-card border-border fixed bottom-4 left-1/2 z-30 flex min-h-11 max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3 rounded-full border py-1.5 pl-4 shadow-[0_8px_24px_rgba(0,0,0,.35)]",

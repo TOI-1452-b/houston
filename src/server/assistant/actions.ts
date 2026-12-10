@@ -10,7 +10,7 @@ import type { DraftRule } from "./urgency-core";
 type Res<T = unknown> = { ok: true; data?: T } | { ok: false; error: string };
 const done = <T,>(r: { data?: T; error?: string }): Res<T> => {
   if (r.error) return { ok: false, error: r.error };
-  revalidatePath("/assistant");
+  revalidatePath("/", "layout"); // News & urgency settings live in the settings modal
   return { ok: true, data: r.data };
 };
 
@@ -52,14 +52,14 @@ export async function rotateTokenAction(): Promise<Res<{ token: string; desktop:
   const token = await rotateToken();
   const { logSettingsChange } = await import("./profile");
   await logSettingsChange(["MCP token rotated"], "user");
-  revalidatePath("/assistant");
-  revalidatePath("/settings");
+  revalidatePath("/", "layout"); // News & urgency settings live in the settings modal
+  revalidatePath("/", "layout"); // the settings modal can be open over any page
   return { ok: true, data: { token, desktop: desktopConfig(token), claudeCode: claudeCodeCommand(token) } };
 }
 
 export async function saveBriefingSettingsAction(s: Partial<BriefingSettings>): Promise<Res<BriefingSettings>> {
   const next = await updateBriefingSettings(s, "user");
-  revalidatePath("/settings");
+  revalidatePath("/", "layout"); // the settings modal can be open over any page
   return { ok: true, data: next };
 }
 
@@ -74,6 +74,6 @@ export async function saveOpenAIKeyAction(key: string): Promise<Res> {
   else if (!k.startsWith("sk-") || k.length < 20) return { ok: false, error: "That doesn't look like an OpenAI API key (starts with sk-)." };
   else await setSetting("openai.apiKey", k);
   await logSettingsChange([k ? "OpenAI key" : "OpenAI key removed"], "user");
-  revalidatePath("/settings");
+  revalidatePath("/", "layout"); // the settings modal can be open over any page
   return { ok: true };
 }

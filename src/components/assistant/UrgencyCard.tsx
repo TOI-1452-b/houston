@@ -7,6 +7,7 @@ import { useLoadMore } from "@/components/ui/LoadMoreList";
 import { Card, Chip, PillButton, fieldClass } from "@/components/ui/primitives";
 import { TileTitle } from "@/components/ui/tile";
 import { cn } from "@/lib/cn";
+import { useSectionSave } from "@/components/settings/save-context";
 import { saveUrgencyAction, testUrgencyAction } from "@/server/assistant/actions";
 import { UI_LOCALE, formatWeight, parseWeight } from "./weight";
 
@@ -74,7 +75,6 @@ export function UrgencyCard({
   const [rules, setRules] = useState<Rule[]>(() => toRules(initialRules));
   const [test, setTest] = useState<TestResult | null>(null);
   const [msg, setMsg] = useState<{ tone: "ok" | "accent"; text: string } | null>(null);
-  const [pending, start] = useTransition();
   const [testing, startTest] = useTransition();
 
   const dirty = useMemo(
@@ -91,27 +91,31 @@ export function UrgencyCard({
     setRules((rs) => [...rs, { key: `n${Date.now()}`, name: "", matchTerms: "", weight: 1, active: true }]);
   };
 
-  const save = () =>
-    start(async () => {
-      const res = await saveUrgencyAction({
-        settings: s,
-        rules: rules
-          .filter((r) => r.id || !r.deleted)
-          .map(({ id, name, matchTerms, weight, active, deleted }) => ({
-            id,
-            name,
-            matchTerms,
-            weight,
-            active,
-            deleted,
-          })),
-      });
-      if (!res.ok) return setMsg({ tone: "accent", text: res.error });
-      setMsg({ tone: "ok", text: "Saved" });
-      const kept = rules.filter((r) => !r.deleted);
-      setBase({ settings: s, rules: kept });
-      setRules(kept);
+  // Saved by the settings modal's "Save changes" (and ⌘S); closing with unsaved rules asks first.
+  const persist = async (): Promise<string | void> => {
+    const res = await saveUrgencyAction({
+      settings: s,
+      rules: rules
+        .filter((r) => r.id || !r.deleted)
+        .map(({ id, name, matchTerms, weight, active, deleted }) => ({
+          id,
+          name,
+          matchTerms,
+          weight,
+          active,
+          deleted,
+        })),
     });
+    if (!res.ok) {
+      setMsg({ tone: "accent", text: res.error });
+      return res.error;
+    }
+    setMsg({ tone: "ok", text: "Saved" });
+    const kept = rules.filter((r) => !r.deleted);
+    setBase({ settings: s, rules: kept });
+    setRules(kept);
+  };
+  useSectionSave("news:rules", dirty, persist);
 
   const runTest = () =>
     startTest(async () => {
@@ -124,7 +128,7 @@ export function UrgencyCard({
     });
 
   return (
-    <Card id="rules" aria-label="Urgency engine" className="flex-[3_1_540px] scroll-mt-6 gap-7">
+    <Card id="news-rules" aria-label="Urgency engine" className="flex-[3_1_540px] scroll-mt-6 gap-7">
       <div className="flex flex-col gap-1.5">
         <div className="flex min-h-7 items-center justify-between gap-3">
           <TileTitle>Urgency engine</TileTitle>
@@ -287,9 +291,6 @@ export function UrgencyCard({
       <div className="mt-auto flex flex-wrap items-center gap-2">
         <PillButton type="button" onClick={runTest} disabled={testing}>
           {testing ? "Testing…" : "Test on last 24 h"}
-        </PillButton>
-        <PillButton type="button" variant="primary" onClick={save} disabled={!dirty || pending}>
-          {pending ? "Saving…" : "Save changes"}
         </PillButton>
         {msg?.tone === "accent" && <span className="text-accent text-sm">{msg.text}</span>}
       </div>

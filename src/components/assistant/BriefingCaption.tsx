@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { SettingsLink } from "@/components/settings/SettingsLink";
+import { SETTINGS_PARAM } from "@/lib/settings-sections";
 import { cn } from "@/lib/cn";
 import s from "./voice.module.css";
 import type { PlayerSnapshot } from "./useBriefingPlayer";
@@ -52,12 +54,7 @@ export function BriefingCaption({ snap, onStop, inline }: { snap: PlayerSnapshot
         <span className={cn("lbl", color)}>{label}</span>
         {snap.state === "error" && snap.error ? (
           <span className="text-text-soft text-[13px] leading-[1.45]">
-            {snap.error.message}{" "}
-            {snap.error.link && (
-              <Link href={snap.error.link} onClick={onStop} className="text-text underline">
-                Open settings
-              </Link>
-            )}
+            {snap.error.message} {snap.error.link && <ErrorLink href={snap.error.link} onClick={onStop} />}
           </span>
         ) : snap.state === "thinking" ? (
           <span className="text-text-soft text-[13px] leading-[1.45]">Reading your dashboard…</span>
@@ -81,5 +78,21 @@ export function BriefingCaption({ snap, onStop, inline }: { snap: PlayerSnapshot
         {snap.state === "error" ? "Close" : "Stop"}
       </button>
     </div>
+  );
+}
+
+/** Settings links (`/?settings=voice`) open the settings modal over the current page. */
+function ErrorLink({ href, onClick }: { href: string; onClick?: () => void }) {
+  const target = new URL(href, "http://x").searchParams.get(SETTINGS_PARAM);
+  if (target !== null)
+    return (
+      <SettingsLink to={target} onClick={onClick} className="text-text underline">
+        Open settings
+      </SettingsLink>
+    );
+  return (
+    <Link href={href} onClick={onClick} className="text-text underline">
+      Open settings
+    </Link>
   );
 }

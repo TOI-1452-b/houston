@@ -1,6 +1,6 @@
 "use client";
 // Calendar page client: calendars card + grid card, "Show" menu, filter field, hover card, side panel,
-// find free time, tasks drawer, settings dialog, keyboard shortcuts. Both cards fill the content
+// find free time, tasks drawer, keyboard shortcuts (settings live in the settings modal). Both cards fill the content
 // area (Page full): only the grid and the calendar list scroll, never the page (VITA-118/146).
 // All writes go through server actions → engine outbox.
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -29,7 +29,7 @@ import { HoverCard } from "./HoverCard";
 import { EventPanel, type PanelState } from "./EventPanel";
 import { CalendarsCard } from "./CalendarsCard";
 import { ConnectDialog } from "./ConnectDialog";
-import { CalendarSettings } from "./SettingsCards";
+import { openSettings } from "@/components/settings/settings-nav";
 import { calendarHref, shiftDate } from "./nav";
 import { calendarName, formatNextFree } from "./format";
 
@@ -89,7 +89,6 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
     else url.searchParams.delete("hide");
     window.history.replaceState(window.history.state, "", url);
   };
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const [panel, setPanel] = useState<PanelState | null>(() => {
@@ -394,7 +393,7 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
             });
           }}
           onConnect={() => setConnect({})}
-          onSettings={() => setSettingsOpen(true)}
+          onSettings={() => openSettings("calendar")}
           onDropEvent={dropEventOnCalendar}
         />
 
@@ -548,7 +547,7 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
                   taskBars={data.taskBars}
                   freeSlots={find.open ? find.slots : []}
                   onSlotClick={(s) => openNew(s.start, s.end)}
-                  onSettings={() => setSettingsOpen(true)}
+                  onSettings={() => openSettings("calendar.work-hours")}
                   handlers={handlers}
                 />
               )}
@@ -610,19 +609,6 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
           </div>
         </section>
       </div>
-
-      {settingsOpen && (
-        <CalendarSettings
-          calendars={calendars}
-          targetRules={data.targetRules}
-          blockerRules={data.blockerRules}
-          prefs={data.prefs}
-          notify={notify}
-          onPatch={patchCalendar}
-          onSaved={refresh}
-          onClose={() => setSettingsOpen(false)}
-        />
-      )}
 
       {hover && !panel && (
         <HoverCard

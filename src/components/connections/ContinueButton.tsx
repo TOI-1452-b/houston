@@ -2,6 +2,7 @@
 // navigation to the provider), so it works in server components such as the overview widgets.
 // When the install's app registration is missing it links to the one-time setup instead.
 import { cn } from "@/lib/cn";
+import { settingsHref } from "@/lib/settings-sections";
 import { ProviderLogo, PROVIDER_TITLE } from "./ProviderLogo";
 
 export type ConnectReady = { google: boolean; microsoft: boolean };
@@ -25,7 +26,10 @@ export function ContinueButton({
   size = "md",
   variant = "outline",
   className,
+  onSetup,
 }: {
+  /** Not set up yet: called instead of following the link (Settings › Connections opens the guide in place). */
+  onSetup?: () => void;
   provider: "google" | "microsoft";
   ready: boolean;
   returnTo?: string;
@@ -37,10 +41,20 @@ export function ContinueButton({
   className?: string;
 }) {
   const name = PROVIDER_TITLE[provider];
-  const href = ready ? connectHref(provider, { returnTo, connectionId, modules }) : `/settings#setup-${provider}`;
+  const href = ready
+    ? connectHref(provider, { returnTo, connectionId, modules })
+    : settingsHref(`connections.setup-${provider}`);
   return (
     <a
       href={href}
+      onClick={
+        !ready && onSetup
+          ? (e) => {
+              e.preventDefault();
+              onSetup();
+            }
+          : undefined
+      }
       title={ready ? undefined : `${name} sign-in needs a one-time setup first`}
       className={cn(
         "inline-flex items-center justify-center gap-2.5 rounded-full font-medium whitespace-nowrap no-underline transition-colors duration-150",

@@ -28,6 +28,7 @@ import {
 import { PALETTE_EVENT } from "./palette-events";
 import { resultText, searchStatus } from "./palette-text";
 import { SETTINGS_SECTIONS } from "@/lib/settings-sections";
+import { openSettings, settingsNav, urlWithSettings } from "@/components/settings/settings-nav";
 import { PALETTE_ACTIONS, type PaletteAction } from "@/lib/palette-actions";
 import { DEFAULT_DATE_PREFS, type DatePrefs } from "@/lib/format-date";
 import type { SearchResult } from "@/lib/search/types";
@@ -154,7 +155,7 @@ export function CommandPalette({
     restoreFocus.current?.focus?.();
   }, []);
 
-  // Global shortcuts: ⌘K palette, ⌘, settings, ? shortcuts, / search (a page that handles "/" itself
+  // Global shortcuts: ⌘K palette, ? shortcuts, / search (⌘, settings: SettingsController) (a page that handles "/" itself
   // calls preventDefault and keeps it for its own search field).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -163,10 +164,16 @@ export function CommandPalette({
         e.preventDefault();
         if (open) close();
         else show();
-      } else if ((e.metaKey || e.ctrlKey) && e.key === ",") {
-        e.preventDefault();
-        router.push("/settings");
-      } else if (e.key === "/" && !e.defaultPrevented && !typing && !open && !help && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      } else if (
+        e.key === "/" &&
+        !e.defaultPrevented &&
+        !typing &&
+        !open &&
+        !help &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey
+      ) {
         e.preventDefault();
         show();
       } else if (e.key === "?" && !typing && !open) {
@@ -233,14 +240,35 @@ export function CommandPalette({
         out.push({ key: `a:${a.label}`, group: "Actions", label: a.label, href: a.href, kind: "action" });
       return out;
     }
-    const fits = (label: string, extra = "") => match(label, query) !== null || extra.toLowerCase().includes(query.toLowerCase());
-    const pageList = [{ label: "Overview", href: "/", module: "core" }, ...pages, { label: "Settings", href: "/settings", module: "core" }];
+    const fits = (label: string, extra = "") =>
+      match(label, query) !== null || extra.toLowerCase().includes(query.toLowerCase());
+    const pageList = [{ label: "Overview", href: "/", module: "core" }, ...pages];
     for (const p of pageList)
       if (fits(p.label, ("keywords" in p && p.keywords?.join(" ")) || ""))
-        out.push({ key: `p:${p.href}`, group: "Pages", label: p.label, href: p.href, kind: "page", icon: p.href === "/settings" ? "In settings" : undefined });
-    for (const s of SETTINGS_SECTIONS)
+        out.push({ key: `p:${p.href}`, group: "Pages", label: p.label, href: p.href, kind: "page" });
+    // Settings open as a modal over the current page (`settings:<section>.<row>`).
+    const shownSection = (s: (typeof SETTINGS_SECTIONS)[number]) => !s.module || activeModules.has(s.module);
+    for (const s of SETTINGS_SECTIONS.filter(shownSection)) {
       if (fits(`Settings ${s.name}`, s.hint))
-        out.push({ key: `s:${s.id}`, group: "In settings", label: `Settings › ${s.name}`, hint: s.hint, href: `/settings#${s.id}`, kind: "setting" });
+        out.push({
+          key: `s:${s.id}`,
+          group: "In settings",
+          label: `Settings › ${s.name}`,
+          hint: s.hint,
+          href: `${SETTINGS_HREF}${s.id}`,
+          kind: "setting",
+        });
+      for (const r of s.rows)
+        if (fits(`${r.label}`, `${r.hint ?? ""} ${s.name}`))
+          out.push({
+            key: `s:${s.id}.${r.id}`,
+            group: "In settings",
+            label: `Settings › ${s.name} › ${r.label}`,
+            hint: r.hint,
+            href: `${SETTINGS_HREF}${s.id}.${r.id}`,
+            kind: "setting",
+          });
+    }
     for (const a of PALETTE_ACTIONS)
       if (allowed(a) && fits(a.label, a.keywords)) out.push({ key: `a:${a.label}`, group: "Actions", label: a.label, href: a.href, kind: "action" });
     if (remote)
@@ -262,6 +290,17 @@ export function CommandPalette({
       return;
     }
     rememberRecent(it);
+    if (it.href.startsWith(SETTINGS_HREF)) {
+      const target = it.href.slice(SETTINGS_HREF.length);
+      if (newTab) window.open(urlWithSettings(location.pathname, location.search, target), "_blank", "noopener");
+      else {
+        // Focus goes back to what had it before the palette once the modal closes.
+        settingsNav.opener = restoreFocus.current;
+        setOpen(false);
+        openSettings(target);
+      }
+      return;
+    }
     if (newTab) window.open(it.href, "_blank", "noopener");
     else router.push(it.href);
     close();
@@ -425,6 +464,8 @@ function Row({ it, i, selected, q, onHover, onGo }: { it: Item; i: number; selec
 
 /** ⌘K action that opens the shortcut overview instead of navigating. */
 const SHORTCUTS_HREF = "#shortcuts";
+/** ⌘K items that open the settings modal over the current page (`settings:news.rules`). */
+const SETTINGS_HREF = "settings:";
 
 /** Locks page scroll while an overlay is open. The real scroller is #content (VITA-118). */
 function lockScroll() {

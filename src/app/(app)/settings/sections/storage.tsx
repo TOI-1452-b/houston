@@ -1,5 +1,6 @@
 // Owned by "5 · Reading". Settings › Storage: PDFs in RustFS (VITA-115).
-import { Card, CardHeader, Chip } from "@/components/ui/primitives";
+import { Chip } from "@/components/ui/primitives";
+import { SettingsBlock } from "@/components/settings/rows";
 import { storage, storageConfig } from "@/lib/storage";
 import { maxUploadBytes } from "@/server/reading/upload";
 import { isPaper, listBooks } from "@/server/reading/books";
@@ -39,69 +40,72 @@ export async function StorageSection() {
   ];
   const endpoint = cfg.endpoint.replace(/\/\/[^@/]*@/, "//");
   return (
-    <Card>
-      <CardHeader
-        title="Storage"
-        titleClassName="text-text"
-        right={
+    <>
+      <SettingsBlock
+        id="storage-usage"
+        title="Storage used"
+        action={
           <Chip tone={error ? "accent" : "ok"} dot>
             {error ? "Not reachable" : "Connected"}
           </Chip>
         }
-      />
-      <div className="flex flex-col gap-5">
-        <p className="text-muted m-0 text-sm">
-          PDFs, covers, page text and summaries live in RustFS (S3-compatible), not in Postgres. It is only reachable
-          inside the Docker network.
-        </p>
-        {error ? (
-          <p className="text-accent m-0 text-sm">{error}</p>
-        ) : (
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="font-display text-[32px] leading-none font-light">{mb(used)}</span>
-              <span className="text-muted text-xs">
-                {bookCount} book{bookCount === 1 ? "" : "s"} and {papers.length} paper{papers.length === 1 ? "" : "s"} ·{" "}
-                <span className="num font-mono">{objects.length}</span> file{objects.length === 1 ? "" : "s"}
-              </span>
+      >
+        <div className="flex flex-col gap-5">
+          <p className="text-muted m-0 text-sm">
+            PDFs, covers, page text and summaries live in RustFS (S3-compatible), not in Postgres. It is only reachable
+            inside the Docker network.
+          </p>
+          {error ? (
+            <p className="text-accent m-0 text-sm">{error}</p>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="font-display text-[32px] leading-none font-light">{mb(used)}</span>
+                <span className="text-muted text-xs">
+                  {bookCount} book{bookCount === 1 ? "" : "s"} and {papers.length} paper{papers.length === 1 ? "" : "s"}{" "}
+                  · <span className="num font-mono">{objects.length}</span> file{objects.length === 1 ? "" : "s"}
+                </span>
+              </div>
+              <div
+                className="bg-line flex h-1.5 overflow-hidden rounded-[3px]"
+                role="img"
+                aria-label={segments.map((g) => `${g.label} ${mb(g.bytes)}`).join(", ")}
+              >
+                {segments.map((g) => (
+                  <span
+                    key={g.label}
+                    className="block h-full"
+                    style={{ width: `${pct(g.bytes)}%`, background: g.color }}
+                  />
+                ))}
+              </div>
+              <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-xs">
+                {segments.map((g) => (
+                  <li key={g.label} className="text-muted flex items-center gap-1.5">
+                    <span className="inline-block size-2 rounded-full" style={{ background: g.color }} />
+                    {g.label} <span className="text-text-soft num font-mono text-[11px]">{mb(g.bytes)}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <div
-              className="bg-line flex h-1.5 overflow-hidden rounded-[3px]"
-              role="img"
-              aria-label={segments.map((g) => `${g.label} ${mb(g.bytes)}`).join(", ")}
-            >
-              {segments.map((g) => (
-                <span
-                  key={g.label}
-                  className="block h-full"
-                  style={{ width: `${pct(g.bytes)}%`, background: g.color }}
-                />
-              ))}
-            </div>
-            <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-xs">
-              {segments.map((g) => (
-                <li key={g.label} className="text-muted flex items-center gap-1.5">
-                  <span className="inline-block size-2 rounded-full" style={{ background: g.color }} />
-                  {g.label} <span className="text-text-soft num font-mono text-[11px]">{mb(g.bytes)}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-xs">
-          <dt className="text-muted">Endpoint</dt>
-          <dd className="m-0 font-mono break-all">{endpoint}</dd>
-          <dt className="text-muted">Bucket</dt>
-          <dd className="m-0 font-mono">{cfg.bucket}</dd>
-          <dt className="text-muted">Credentials</dt>
-          <dd className="m-0">{cfg.accessKeyId && cfg.secretAccessKey ? "Set" : "Not set"}</dd>
-        </dl>
+          )}
+          <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-xs">
+            <dt className="text-muted">Endpoint</dt>
+            <dd className="m-0 font-mono break-all">{endpoint}</dd>
+            <dt className="text-muted">Bucket</dt>
+            <dd className="m-0 font-mono">{cfg.bucket}</dd>
+            <dt className="text-muted">Credentials</dt>
+            <dd className="m-0">{cfg.accessKeyId && cfg.secretAccessKey ? "Set" : "Not set"}</dd>
+          </dl>
+          <p className="text-muted m-0 text-xs">
+            Other S3-compatible stores (AWS S3, Cloudflare R2, MinIO) work too: set their endpoint, keys and bucket in
+            the server configuration.
+          </p>
+        </div>
+      </SettingsBlock>
+      <SettingsBlock>
         <StorageMaxUpload initialMb={Math.round(max / 1024 / 1024)} />
-        <p className="text-muted m-0 text-xs">
-          Other S3-compatible stores (AWS S3, Cloudflare R2, MinIO) work too: set their endpoint, keys and bucket in the
-          server configuration.
-        </p>
-      </div>
-    </Card>
+      </SettingsBlock>
+    </>
   );
 }

@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { renderSVG } from "uqr";
 import { Notice } from "@/components/auth/AuthFrame";
+import { SettingRow } from "./rows";
 import { PasswordStrength } from "@/components/auth/PasswordStrength";
 import { DateText } from "@/components/ui/date";
 import { Chip, Field, PillButton, fieldClass } from "@/components/ui/primitives";
@@ -75,57 +76,89 @@ export function SecurityPanel({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-2">
-        <PillButton onClick={() => toggle("password")} aria-expanded={panel === "password"}>
-          Change password
-        </PillButton>
-        {twoFactorEnabled ? (
-          <PillButton onClick={() => toggle("2fa-off")} aria-expanded={panel === "2fa-off"}>
-            Disable two-factor
+      <div className="flex flex-col">
+        <SettingRow id="security-password" title="Password" description="Changing it signs out your other devices.">
+          <PillButton size="sm" onClick={() => toggle("password")} aria-expanded={panel === "password"}>
+            Change
           </PillButton>
-        ) : (
-          <PillButton onClick={() => toggle("2fa")} aria-expanded={panel === "2fa"}>
-            Enable two-factor (TOTP)
+        </SettingRow>
+        {panel === "password" && (
+          <div className="pb-3.5">
+            <ChangePassword onDone={() => done("Password changed. Other devices were signed out.")} />
+          </div>
+        )}
+        <SettingRow
+          id="security-two-factor"
+          title="Two-factor authentication"
+          description={
+            twoFactorEnabled
+              ? "On: sign-in asks for a code from your authenticator app."
+              : "Ask for a code from an authenticator app (TOTP) at sign-in."
+          }
+        >
+          {twoFactorEnabled && (
+            <Chip tone="ok" dot>
+              On
+            </Chip>
+          )}
+          {twoFactorEnabled ? (
+            <PillButton size="sm" onClick={() => toggle("2fa-off")} aria-expanded={panel === "2fa-off"}>
+              Turn off
+            </PillButton>
+          ) : (
+            <PillButton size="sm" onClick={() => toggle("2fa")} aria-expanded={panel === "2fa"}>
+              Set up
+            </PillButton>
+          )}
+        </SettingRow>
+        {panel === "2fa" && (
+          <div className="pb-3.5">
+            <EnableTotp onDone={() => done("Two-factor is on. Keep your backup codes safe.")} />
+          </div>
+        )}
+        {panel === "2fa-off" && (
+          <div className="pb-3.5">
+            <DisableTotp onDone={() => done("Two-factor is off.")} />
+          </div>
+        )}
+        <SettingRow
+          id="security-passkeys"
+          title="Passkeys"
+          description={
+            passkeys.length
+              ? `${passkeys.length} saved. Sign in with Touch ID, Face ID or a security key.`
+              : "Sign in with Touch ID, Face ID or a security key."
+          }
+        >
+          <PillButton size="sm" onClick={addPasskey}>
+            Add passkey
           </PillButton>
-        )}
-        <PillButton onClick={addPasskey}>Add passkey</PillButton>
-        {twoFactorEnabled && (
-          <Chip tone="ok" dot className="self-center">
-            Two-factor on
-          </Chip>
-        )}
+        </SettingRow>
+        {passkeys.map((k) => (
+          <div
+            key={k.id}
+            className="border-line flex items-center justify-between gap-3 border-t py-3 pl-4 text-[14px]"
+          >
+            <span className="min-w-0 truncate" title={k.name}>
+              {k.name}
+            </span>
+            <span className="flex items-center gap-3">
+              {k.createdAt && (
+                <span className="text-muted text-[12px]">
+                  Added <DateText value={k.createdAt} />
+                </span>
+              )}
+              <PillButton size="sm" variant="ghost" onClick={() => removePasskey(k.id)}>
+                Remove
+              </PillButton>
+            </span>
+          </div>
+        ))}
       </div>
-
-      {panel === "password" && (
-        <ChangePassword onDone={() => done("Password changed. Other devices were signed out.")} />
-      )}
-      {panel === "2fa" && <EnableTotp onDone={() => done("Two-factor is on. Keep your backup codes safe.")} />}
-      {panel === "2fa-off" && <DisableTotp onDone={() => done("Two-factor is off.")} />}
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
 
-      {passkeys.length > 0 && (
-        <div className="flex flex-col">
-          <span className="lbl pb-2">Passkeys</span>
-          {passkeys.map((k) => (
-            <div key={k.id} className="border-line flex items-center justify-between gap-3 border-t py-3">
-              <span>{k.name}</span>
-              <span className="flex items-center gap-3">
-                {k.createdAt && (
-                  <span className="text-muted text-[12px]">
-                    Added <DateText value={k.createdAt} />
-                  </span>
-                )}
-                <PillButton size="sm" variant="ghost" onClick={() => removePasskey(k.id)}>
-                  Remove
-                </PillButton>
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div className="flex flex-col">
-        <span className="lbl pb-2">Active sessions</span>
+      <div id="security-sessions" className="flex flex-col">
+        <span className="text-[14px] pb-2">Active sessions</span>
         {sessions.map((s) => (
           <div key={s.id} className="border-line flex flex-wrap items-center justify-between gap-3 border-t py-3">
             <span className="flex items-center gap-2">

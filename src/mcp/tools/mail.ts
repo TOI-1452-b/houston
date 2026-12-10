@@ -17,6 +17,7 @@ import { newText } from "@/server/mail/quotes";
 import { getMailSettings, updateMailSettings } from "@/server/mail/settings";
 import { mailStats } from "@/server/mail/stats";
 import type { ToolDef } from "../types";
+import { settingsHref } from "@/lib/settings-sections";
 
 const ACTOR = "claude_mcp" as const;
 const FOLDERS = ["inbox", "sent", "drafts", "archive", "spam", "trash"] as const;
@@ -411,7 +412,7 @@ export const mailTools: ToolDef[] = [
           promptBoxesEnabled: settings.promptBoxesEnabled,
           boxes: boxes.map((b) => ({ id: b.id, key: b.key, kind: b.kind, name: b.name, enabled: b.enabled, alsoShow: b.alsoShow, description: b.description, rules: b.kind === "smart" ? b.rules : undefined, accountIds: b.kind === "prompt" ? b.accountIds : undefined, last30Days: b.count30 })),
         },
-        link: "/mail/settings#smart",
+        link: settingsHref("mail.smart"),
       };
     },
   }),
@@ -441,7 +442,15 @@ export const mailTools: ToolDef[] = [
       if (f.box.kind !== "smart") return { error: "That is a prompt box; change it in Mail settings." };
       await updateSmartBox(f.box.id, { name: a.name, enabled: a.enabled, alsoShow: a.also_show, rules: a.rules });
       const updated = (await listBoxes()).find((b) => b.id === f.box!.id);
-      return { data: updated && { id: updated.id, name: updated.name, description: updated.description, last30Days: updated.count30 }, link: "/mail/settings#smart" };
+      return {
+        data: updated && {
+          id: updated.id,
+          name: updated.name,
+          description: updated.description,
+          last30Days: updated.count30,
+        },
+        link: settingsHref("mail.smart"),
+      };
     },
   }),
   tool({
@@ -452,7 +461,14 @@ export const mailTools: ToolDef[] = [
     handler: async (a) => {
       const accountIds = await resolveAccounts(a.accounts);
       const r = await ai.testPromptBox({ name: a.name, prompt: a.prompt, accountIds });
-      return { data: { tested: r.tested, matches: r.matches.slice(0, 50).map((m) => ({ ...m, link: threadLink(m.threadId) })), seconds: Math.round(r.ms / 100) / 10 }, link: "/mail/settings#ai" };
+      return {
+        data: {
+          tested: r.tested,
+          matches: r.matches.slice(0, 50).map((m) => ({ ...m, link: threadLink(m.threadId) })),
+          seconds: Math.round(r.ms / 100) / 10,
+        },
+        link: settingsHref("mail.ai"),
+      };
     },
   }),
   tool({
@@ -464,7 +480,14 @@ export const mailTools: ToolDef[] = [
       const b = await createPromptBox({ name: a.name, prompt: a.prompt, accountIds });
       const s = await getMailSettings();
       if (!s.promptBoxesEnabled) await updateMailSettings({ promptBoxesEnabled: true });
-      return { data: { id: b.id, name: b.name, note: "New mail from the last 30 days is classified by the worker within a few minutes." }, link: "/mail/settings#ai" };
+      return {
+        data: {
+          id: b.id,
+          name: b.name,
+          note: "New mail from the last 30 days is classified by the worker within a few minutes.",
+        },
+        link: settingsHref("mail.ai"),
+      };
     },
   }),
   tool({
@@ -472,14 +495,14 @@ export const mailTools: ToolDef[] = [
     description: "Mail settings: personal filter, prompt boxes switch, default sort and view, chat and sending options. Never includes credentials.",
     input: {},
     readOnly: true,
-    handler: async () => ({ data: await getMailSettings(), link: "/mail/settings" }),
+    handler: async () => ({ data: await getMailSettings(), link: settingsHref("mail") }),
   }),
   tool({
     name: "update_mail_settings",
     description:
       "Change mail settings with a partial object, e.g. {personalFilter: {enabled: false}}, {defaultView: 'chat'}, {chat: {hideQuotes: false}}, {sending: {undoSend: true}}. Returns the full settings.",
     input: { patch: z.record(z.string(), z.unknown()) },
-    handler: async ({ patch }) => ({ data: await updateMailSettings(patch), link: "/mail/settings" }),
+    handler: async ({ patch }) => ({ data: await updateMailSettings(patch), link: settingsHref("mail") }),
   }),
 ];
 
