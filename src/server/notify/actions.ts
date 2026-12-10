@@ -8,13 +8,14 @@ import { sendNow } from "./queue";
 import { clearChannelError, updatePrefs, type Channel, type NotifyPrefs } from "./prefs";
 import { saveBotToken, startLinking, unlinkChat } from "./telegram";
 import { logSettingsChange } from "@/server/auth/keys";
+import { settingsHref } from "@/lib/settings-sections";
 
 type Result<T = unknown> = { ok: true; data?: T } | { ok: false; error: string };
 
 async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
   try {
     const data = await fn();
-    revalidatePath("/settings");
+    revalidatePath("/", "layout"); // the settings modal can be open over any page
     revalidatePath("/reminders", "layout");
     return { ok: true, data };
   } catch (e) {
@@ -78,7 +79,7 @@ export async function sendTestAction(channel: Channel) {
       type: "test",
       title: "Test from your Command Center",
       body: "If you can read this, notifications work.",
-      link: "/settings#notifications",
+      link: settingsHref("notifications"),
     });
   });
 }

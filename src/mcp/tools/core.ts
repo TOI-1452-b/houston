@@ -6,6 +6,7 @@ import { getOverview } from "@/server/assistant/overview";
 import { DATE_FORMATS, getProfile, LANGUAGES, listEnv, secretStatuses, updateProfile, WEEK_STARTS } from "@/server/assistant/profile";
 import type { ToolDef } from "../types";
 import { dashboardTools } from "./analytics";
+import { settingsHref } from "@/lib/settings-sections";
 
 /** Keeps per-tool input inference while collecting into ToolDef[]. */
 const tool = <S extends z.ZodRawShape>(t: ToolDef<S>) => t as unknown as ToolDef;
@@ -38,7 +39,7 @@ export const coreTools: ToolDef[] = [
     readOnly: true,
     handler: async () => ({
       data: { profile: await getProfile(), keys: await secretStatuses() },
-      link: "/settings#profile",
+      link: settingsHref("profile"),
     }),
   }),
   tool({
@@ -59,7 +60,7 @@ export const coreTools: ToolDef[] = [
         "claude_mcp",
       );
       if (res.error) return { error: res.error };
-      return { data: { changed: res.changed, profile: await getProfile() }, link: "/settings#profile" };
+      return { data: { changed: res.changed, profile: await getProfile() }, link: settingsHref("profile") };
     },
   }),
   tool({

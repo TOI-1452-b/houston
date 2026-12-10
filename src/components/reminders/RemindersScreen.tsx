@@ -1,6 +1,6 @@
 // Reminders page (VITA-136, VITA-149): quick add in the title row, one summary line, at most one
 // channel banner above the list, grouped list on the left, detail panel on the right.
-import Link from "next/link";
+import { SettingsLink } from "@/components/settings/SettingsLink";
 import { Shell } from "@/components/shell/Shell";
 import { CardRow, Page, PageTitle } from "@/components/ui/layout";
 import { Card, EmptyState } from "@/components/ui/primitives";
@@ -85,12 +85,12 @@ export async function RemindersScreen({ selectedId, isNew }: { selectedId?: numb
             className="border-border bg-card flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border px-5 py-3 text-sm"
           >
             <span className="text-text-soft min-w-0 flex-1 text-pretty">{banner.text}</span>
-            <Link
-              href="/settings#notifications"
+            <SettingsLink
+              to="notifications.channels"
               className="text-text shrink-0 font-medium underline-offset-2 hover:underline"
             >
               {banner.action}
-            </Link>
+            </SettingsLink>
           </div>
         )}
         <CardRow>

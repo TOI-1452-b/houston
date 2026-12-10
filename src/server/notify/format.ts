@@ -140,7 +140,7 @@ ${actions ? `<div style="margin-top:14px">${actions}</div>` : ""}
 ${blocks}
 <tr><td style="padding:16px 22px;border-top:1px solid #232321;color:#6E6D68;font-size:12px">Sent by your Command Center · <a href="${escHtml(
     opts.appUrl,
-  )}/settings#notifications" style="color:#9B9890">Notification settings</a> · Mark-done links expire after 24 h.</td></tr>
+  )}/?settings=notifications" style="color:#9B9890">Notification settings</a> · Mark-done links expire after 24 h.</td></tr>
 </table></body></html>`;
   const text = items
     .map((i, n) => [`${heading(i.type)}: ${i.title}`, i.body ?? "", doneLinks[n] ? `Mark done: ${doneLinks[n]}` : "", i.link ? `Open: ${i.link}` : ""].filter(Boolean).join("\n"))

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { SettingsLink, useSettingsHref } from "@/components/settings/SettingsLink";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -144,6 +145,7 @@ export function ReminderDetail({
 }) {
   const r = detail.reminder;
   const router = useRouter();
+  const channelsHref = useSettingsHref("notifications.channels");
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -648,12 +650,12 @@ export function ReminderDetail({
         <Section
           title="Notify me via"
           right={
-            <Link
-              href="/settings#notifications"
+            <SettingsLink
+              to="notifications.channels"
               className="text-muted hover:text-text text-xs underline-offset-2 hover:underline"
             >
               Channel settings
-            </Link>
+            </SettingsLink>
           }
         >
           {CHANNELS.map((c) => {
@@ -679,7 +681,7 @@ export function ReminderDetail({
                   }
                   checked={f.channels.includes(c.id)}
                   onChange={() => toggleChannel(c.id)}
-                  setupHref={s.ready ? undefined : "/settings#notifications"}
+                  setupHref={s.ready ? undefined : channelsHref}
                 />
               </div>
             );

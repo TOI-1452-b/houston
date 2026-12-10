@@ -6,6 +6,7 @@ import { SmtpForm } from "@/components/auth/SmtpForm";
 import { Chip, PillButton, fieldClass } from "@/components/ui/primitives";
 import { saveAnthropic, saveSmtp } from "@/server/auth/actions";
 import type { SmtpPublic } from "@/server/auth/mail";
+import { SettingsBlock } from "./rows";
 import { useSectionSave } from "./save-context";
 
 export function EmailKeysForm({
@@ -19,10 +20,27 @@ export function EmailKeysForm({
 }) {
   const router = useRouter();
   return (
-    <div className="flex flex-col gap-5">
-      <SmtpForm initial={smtp} testTo={testTo} onTest={saveSmtp} onSaved={() => router.refresh()} saveId="email:smtp" />
-      <div className="bg-line h-px" />
-      <AnthropicKey initial={anthropic} onSaved={() => router.refresh()} />
+    <div className="flex flex-col gap-6">
+      <SettingsBlock
+        id="email-smtp"
+        title="Outgoing email (SMTP)"
+        description="Sends sign-in links, verification mail and notifications."
+      >
+        <SmtpForm
+          initial={smtp}
+          testTo={testTo}
+          onTest={saveSmtp}
+          onSaved={() => router.refresh()}
+          saveId="email:smtp"
+        />
+      </SettingsBlock>
+      <SettingsBlock
+        id="email-anthropic"
+        title="Anthropic API key"
+        description="Used for urgency scoring and summaries."
+      >
+        <AnthropicKey initial={anthropic} onSaved={() => router.refresh()} />
+      </SettingsBlock>
     </div>
   );
 }
@@ -53,9 +71,8 @@ function AnthropicKey({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor="anthropic-key" className="lbl flex justify-between gap-3">
+      <label htmlFor="anthropic-key" className="sr-only">
         Anthropic API key
-        <span>Used for urgency scoring and summaries</span>
       </label>
       <div className="flex items-center gap-2">
         <input

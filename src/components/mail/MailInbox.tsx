@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { SettingsLink } from "@/components/settings/SettingsLink";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setThreadsSeen } from "@/app/(app)/mail/actions";
@@ -307,15 +308,15 @@ export function MailInbox({
             </div>
           );
         })}
-        <Link
-          href="/mail/settings#mailboxes"
+        <SettingsLink
+          to="mail.mailboxes"
           className="text-muted hover:bg-card-hover hover:text-text flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm no-underline"
         >
           <span className="grid w-[18px] shrink-0 place-items-center" aria-hidden="true">
             +
           </span>
           Connect mailbox
-        </Link>
+        </SettingsLink>
         <span className="lbl px-2.5 pt-4 pb-1.5">Folders</span>
         {FOLDERS.map((f) => (
           <BoxLink

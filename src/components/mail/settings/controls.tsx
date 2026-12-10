@@ -9,7 +9,12 @@ export const fld =
 
 export function SettingsCard({ id, label, children, className }: { id: string; label: string; children: React.ReactNode; className?: string }) {
   return (
-    <section id={id} aria-label={label} className={cn("bg-card border-border flex scroll-mt-4 flex-col gap-4 rounded-3xl border px-7 py-6", className)}>
+    <section
+      id={id}
+      data-card=""
+      aria-label={label}
+      className={cn("bg-card border-border flex scroll-mt-4 flex-col gap-4 rounded-3xl border px-7 py-6", className)}
+    >
       {children}
     </section>
   );

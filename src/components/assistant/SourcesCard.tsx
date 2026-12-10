@@ -45,7 +45,7 @@ export function SourcesCard({ sources, className }: { sources: Source[]; classNa
     });
 
   return (
-    <Card id="sources" aria-label="Sources" className={cn("min-h-0 flex-1 scroll-mt-6", className)}>
+    <Card id="news-sources" aria-label="Sources" className={cn("min-h-0 flex-1 scroll-mt-6", className)}>
       <div className="flex shrink-0 items-center justify-between pb-2.5">
         <TileTitle>Sources</TileTitle>
         <PillButton size="sm" type="button" onClick={() => setAdding((a) => !a)} aria-expanded={adding}>

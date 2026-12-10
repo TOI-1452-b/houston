@@ -83,9 +83,8 @@ export function VoiceSettingsForm({
   return (
     <Card aria-label="Voice briefing" className="gap-[18px]">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="lbl text-text">Voice briefing</span>
+        <span className="text-muted text-[13px]">Plays from the microphone next to the search bar, or press V.</span>
         <span className="flex items-center gap-2">
-          <span className="text-muted font-mono text-[11px]">microphone next to the search bar · V</span>
           <PillButton
             size="sm"
             variant="soft"
@@ -98,12 +97,13 @@ export function VoiceSettingsForm({
       </div>
       {!anthropicKeySet && (
         <span className="text-accent text-xs">
-          Needs the Anthropic API key (Settings › Email & API keys). Claude writes the briefing; your browser or OpenAI TTS reads it.
+          Needs the Anthropic API key (Settings › Email and API keys). Claude writes the briefing; your browser or
+          OpenAI TTS reads it.
         </span>
       )}
       <BriefingCaption snap={snap} onStop={stop} inline />
 
-      <div className="flex flex-col gap-1.5">
+      <div id="voice-prompt" className="flex flex-col gap-1.5">
         <span className="lbl flex justify-between gap-3">
           Summary prompt <span className="tracking-normal normal-case">Sent to Claude with the data of the categories below</span>
         </span>
@@ -131,7 +131,7 @@ export function VoiceSettingsForm({
         </div>
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div id="voice-categories" className="flex flex-col gap-2">
         <span className="lbl flex justify-between gap-3">
           Categories <span className="tracking-normal normal-case">Only widgets on your dashboard can be used</span>
         </span>
@@ -176,7 +176,7 @@ export function VoiceSettingsForm({
         </span>
       </div>
 
-      <div className="flex flex-wrap gap-3.5">
+      <div id="voice-engine" className="flex flex-wrap gap-3.5">
         <div className="flex flex-[2_1_300px] flex-col gap-1.5">
           <span className="lbl">Voice engine</span>
           <Segmented
@@ -270,7 +270,7 @@ export function VoiceSettingsForm({
         </span>
       )}
 
-      <div className="flex flex-col">
+      <div id="voice-recent" className="flex flex-col">
         <span className="lbl pb-2">Recent briefings</span>
         {recent.length === 0 ? (
           <span className="text-muted border-line border-t py-3 text-sm">None yet. Press the microphone or ▶ Preview.</span>

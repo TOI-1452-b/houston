@@ -2,6 +2,7 @@
 // Design: docs/design/project/News.dc.html. UX rules: docs/design/ux-rules.md.
 import Link from "next/link";
 import { Shell } from "@/components/shell/Shell";
+import { SettingsLink } from "@/components/settings/SettingsLink";
 import { CardRow, Page, PageTitle, ScrollArea } from "@/components/ui/layout";
 import { Card, CardHeader, Chip, EmptyState, ProgressBar } from "@/components/ui/primitives";
 import { metaLine } from "@/components/ui/text";
@@ -108,9 +109,9 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
             title={urgentRows.length ? `Urgent · ${urgentRows.length}` : "Urgent"}
             titleClassName="text-accent"
             right={
-              <Link href="/assistant#urgency" className={link}>
+              <SettingsLink to="news.rules" className={link}>
                 Edit rules
-              </Link>
+              </SettingsLink>
             }
           />
           <p className="text-muted m-0 pb-4 text-[13px] leading-snug">
@@ -131,9 +132,9 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
               }
               action={
                 scoring.enabled ? undefined : (
-                  <Link href="/settings#email" className={link}>
+                  <SettingsLink to="email.anthropic" className={link}>
                     Add API key
-                  </Link>
+                  </SettingsLink>
                 )
               }
             />
@@ -150,9 +151,9 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
               className="border-line border-b pb-3"
               right={
                 stats.failingSources ? (
-                  <Link href="/assistant#sources" title="Open sources to see the errors">
+                  <SettingsLink to="news.sources" title="Open sources to see the errors">
                     <Chip tone="accent">{stats.failingSources} failing</Chip>
-                  </Link>
+                  </SettingsLink>
                 ) : undefined
               }
             />
@@ -160,9 +161,9 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
               <EmptyState
                 text="No sources yet."
                 action={
-                  <Link href="/assistant#sources" className={link}>
+                  <SettingsLink to="news.sources" className={link}>
                     Add a source
-                  </Link>
+                  </SettingsLink>
                 }
               />
             ) : (

@@ -11,6 +11,8 @@ import { disconnectAction, disconnectGuidedAction, saveAppClientAction, testSetu
 import type { ConnectionCard } from "@/server/connections";
 import type { ClientStatus } from "@/server/connections/client";
 import { ContinueButton } from "./ContinueButton";
+import { useSettingsHref } from "@/components/settings/SettingsLink";
+import { openSettings } from "@/components/settings/settings-nav";
 import { Dialog, ErrorNote, OkNote, Steps } from "./Dialog";
 import { IcloudModal, ProtonModal } from "./GuidedModals";
 import { ProviderLogo, PROVIDER_TITLE } from "./ProviderLogo";
@@ -23,7 +25,10 @@ export function ConnectionsPanel({ cards, setup, active, scopes }: { cards: Conn
   const router = useRouter();
   const params = useSearchParams();
   // Result of the OAuth round trip (?connected / ?connectError).
+  // Only when the round trip started here (Mail › Mailboxes reads its own result).
+  const mine = (params.get("settings") ?? "").startsWith("connections");
   const [flash, setFlash] = useState<Flash>(() => {
+    if (!mine) return null;
     const err = params.get("connectError");
     if (err) return { tone: "error", text: err };
     if (!params.get("connected")) return null;
@@ -36,25 +41,24 @@ export function ConnectionsPanel({ cards, setup, active, scopes }: { cards: Conn
   // Clean the URL once the result is shown, so a reload or refresh doesn't repeat it.
   useEffect(() => {
     const q = new URLSearchParams(location.search);
-    if (!q.has("connectError") && !q.has("connected")) return;
+    if (!mine || (!q.has("connectError") && !q.has("connected"))) return;
     ["connectError", "connected", "connection"].forEach((k) => q.delete(k));
     const qs = q.toString();
     router.replace(`${location.pathname}${qs ? `?${qs}` : ""}${location.hash}`, { scroll: false });
-  }, [router]);
+  }, [router, mine]);
 
-  // "Set up Google sign-in" links point at #setup-google: open that guide.
-  useEffect(() => {
-    const onHash = () => {
-      const m = /^#setup-(google|microsoft)$/.exec(location.hash);
-      if (m) {
-        setOpen((o) => ({ ...o, [m[1]]: true }));
-        setTimeout(() => document.getElementById(`setup-${m[1]}`)?.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
-      }
-    };
-    onHash();
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, []);
+  // "Set up Google sign-in" links open the modal at connections.setup-google: open that guide
+  // (the modal scrolls to it and highlights it).
+  const setupTarget = /^connections\.setup-(google|microsoft)$/.exec(params.get("settings") ?? "")?.[1] as
+    "google" | "microsoft" | undefined;
+  const [seenTarget, setSeenTarget] = useState<string | undefined>(undefined);
+  if (setupTarget !== seenTarget) {
+    setSeenTarget(setupTarget);
+    if (setupTarget) setOpen((o) => ({ ...o, [setupTarget]: true }));
+  }
+  const showSetup = (p: "google" | "microsoft") => openSettings(`connections.setup-${p}`);
+  // OAuth comes back to this page with the modal open at Connections.
+  const returnTo = useSettingsHref("connections");
 
   const done = useCallback(
     (f: Flash) => {
@@ -95,8 +99,18 @@ export function ConnectionsPanel({ cards, setup, active, scopes }: { cards: Conn
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap gap-2 max-sm:[&>*]:w-full">
-          <ContinueButton provider="google" ready={ready.google} returnTo="/settings#connections" />
-          <ContinueButton provider="microsoft" ready={ready.microsoft} returnTo="/settings#connections" />
+          <ContinueButton
+            provider="google"
+            ready={ready.google}
+            returnTo={returnTo}
+            onSetup={() => showSetup("google")}
+          />
+          <ContinueButton
+            provider="microsoft"
+            ready={ready.microsoft}
+            returnTo={returnTo}
+            onSetup={() => showSetup("microsoft")}
+          />
           <PillButton type="button" onClick={() => setModal({ kind: "icloud" })}>
             <ProviderLogo provider="icloud" size={16} />
             Connect iCloud
@@ -114,13 +128,16 @@ export function ConnectionsPanel({ cards, setup, active, scopes }: { cards: Conn
       </div>
 
       {cards.length ? (
-        <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label="Connected accounts">
+        <ul id="connections-accounts" className="m-0 flex list-none flex-col gap-3 p-0" aria-label="Connected accounts">
           {cards.map((c) => (
             <AccountCard key={c.key} c={c} ready={ready} onReconnectGuided={(email) => setModal(c.provider === "icloud" ? { kind: "icloud", email } : { kind: "proton" })} onDisconnect={() => setModal({ kind: "disconnect", card: c })} />
           ))}
         </ul>
       ) : (
-        <p className="text-muted bg-inner m-0 rounded-2xl px-4 py-3.5 text-[13px]">No accounts yet. Continue with Google or Microsoft, or connect iCloud or Proton, to bring in calendars and mail.</p>
+        <p id="connections-accounts" className="text-muted bg-inner m-0 rounded-2xl px-4 py-3.5 text-[13px]">
+          No accounts yet. Continue with Google or Microsoft, or connect iCloud or Proton, to bring in calendars and
+          mail.
+        </p>
       )}
 
       <div className="flex flex-col gap-2">
@@ -153,8 +170,17 @@ const STATUS_TONE = { connected: "ok", syncing: "neutral", reconnect: "accent", 
 function AccountCard({ c, ready, onDisconnect, onReconnectGuided }: { c: ConnectionCard; ready: { google: boolean; microsoft: boolean }; onDisconnect: () => void; onReconnectGuided: (email: string) => void }) {
   const oauth = c.kind === "oauth";
   const p = c.provider as "google" | "microsoft";
+  const returnTo = useSettingsHref("connections");
   const reconnect = oauth ? (
-    <ContinueButton provider={p} ready={ready[p]} connectionId={c.connectionId!} returnTo="/settings#connections" label="Reconnect" size="sm" variant={c.status === "reconnect" ? "primary" : "outline"} />
+    <ContinueButton
+      provider={p}
+      ready={ready[p]}
+      connectionId={c.connectionId!}
+      returnTo={returnTo}
+      label="Reconnect"
+      size="sm"
+      variant={c.status === "reconnect" ? "primary" : "outline"}
+    />
   ) : c.provider === "icloud" ? (
     <PillButton size="sm" variant={c.status === "reconnect" ? "primary" : "outline"} onClick={() => onReconnectGuided(c.email)}>
       Reconnect
@@ -187,8 +213,24 @@ function AccountCard({ c, ready, onDisconnect, onReconnectGuided }: { c: Connect
 
       {c.missing.length > 0 && oauth && c.status !== "reconnect" && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px]">
-          <span className="text-muted">{c.missing.includes("mail") && c.missing.includes("calendar") ? "Calendar and mail are" : c.missing[0] === "mail" ? "Mail is" : "Calendar is"} on your dashboard but not allowed for this account yet.</span>
-          <ContinueButton provider={p} ready={ready[p]} connectionId={c.connectionId!} modules={c.missing} returnTo="/settings#connections" label={`Allow ${c.missing.join(" and ")}`} size="sm" variant="primary" />
+          <span className="text-muted">
+            {c.missing.includes("mail") && c.missing.includes("calendar")
+              ? "Calendar and mail are"
+              : c.missing[0] === "mail"
+                ? "Mail is"
+                : "Calendar is"}{" "}
+            on your dashboard but not allowed for this account yet.
+          </span>
+          <ContinueButton
+            provider={p}
+            ready={ready[p]}
+            connectionId={c.connectionId!}
+            modules={c.missing}
+            returnTo={returnTo}
+            label={`Allow ${c.missing.join(" and ")}`}
+            size="sm"
+            variant="primary"
+          />
         </div>
       )}
 

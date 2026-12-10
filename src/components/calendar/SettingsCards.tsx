@@ -1,16 +1,24 @@
 "use client";
-// "Calendar settings" dialog (opened from the Calendars card and the work-hours marker): where new
-// events go (default + smart target rules), busy blockers, work hours and view. These were three
-// cards below the grid, which pushed the page past the screen (VITA-146 fit-the-viewport pass).
-import { useEffect, useState, useTransition } from "react";
+// Settings › Calendar (in the settings modal, opened from the Calendars card and the work-hours
+// marker): where new events go (default + smart target rules), busy blockers, work hours and view.
+// These were three cards below the grid, then a dialog of the calendar page (VITA-146).
+import { useState, useTransition } from "react";
 import { cn } from "@/lib/cn";
 import { PillButton, fieldClass } from "@/components/ui/primitives";
 import { Toggle } from "@/components/ui/controls";
-import { Dialog } from "@/components/connections/Dialog";
+import { SettingsLink } from "@/components/settings/SettingsLink";
+import { useSectionSave } from "@/components/settings/save-context";
 import { calendarLabel } from "./format";
 import type { TargetRule } from "@/server/calendar/pure";
 import type { CalendarPrefs } from "@/server/calendar/config";
-import { deleteBlockerRuleAction, savePrefsAction, saveTargetRulesAction, setBlockerRuleAction } from "@/app/(app)/calendar/actions";
+import {
+  deleteBlockerRuleAction,
+  savePrefsAction,
+  saveTargetRulesAction,
+  setBlockerRuleAction,
+  updateCalendarAction,
+} from "@/app/(app)/calendar/actions";
+import { useRouter } from "next/navigation";
 import type { BlockerRuleView, CalendarView } from "./types";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -23,7 +31,8 @@ type Notify = (msg: string, tone?: "ok" | "error") => void;
 
 type Patch = (id: number, patch: { isDefaultTarget?: boolean }) => void;
 
-export function CalendarSettings({
+/** The three blocks of Settings › Calendar (rendered in the settings modal). */
+export function CalendarSettingsBody({
   calendars,
   targetRules,
   blockerRules,
@@ -31,7 +40,6 @@ export function CalendarSettings({
   notify,
   onPatch,
   onSaved,
-  onClose,
 }: {
   calendars: CalendarView[];
   targetRules: TargetRule[];
@@ -40,33 +48,28 @@ export function CalendarSettings({
   notify: Notify;
   onPatch: Patch;
   onSaved: () => void;
-  onClose: () => void;
 }) {
-  // The dialog focuses its first input, which here is a rule's time field: start on the default
-  // calendar instead (runs after the dialog's own focus).
-  useEffect(() => {
-    const t = requestAnimationFrame(() => document.getElementById("default-calendar")?.focus());
-    return () => cancelAnimationFrame(t);
-  }, []);
   return (
-    <Dialog title="Calendar settings" onClose={onClose} wide>
-      <div className="flex flex-col gap-6">
-        <TargetRulesCard calendars={calendars} rules={targetRules} notify={notify} onSaved={onSaved} onPatch={onPatch} />
-        <PrefsCard prefs={prefs} notify={notify} onSaved={onSaved} />
-        <BlockersCard calendars={calendars} rules={blockerRules} notify={notify} onSaved={onSaved} />
-      </div>
-    </Dialog>
+    <div className="flex flex-col gap-6">
+      <TargetRulesCard calendars={calendars} rules={targetRules} notify={notify} onSaved={onSaved} onPatch={onPatch} />
+      <PrefsCard prefs={prefs} notify={notify} onSaved={onSaved} />
+      <BlockersCard calendars={calendars} rules={blockerRules} notify={notify} onSaved={onSaved} />
+    </div>
   );
 }
 
 function Section({ id, title, info, action, children }: { id: string; title: string; info?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="border-border flex flex-col gap-3 border-t pt-5 first:border-t-0 first:pt-0">
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className="border-line flex flex-col gap-3 border-t pt-6 first:border-t-0 first:pt-0"
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h3 id={`${id}-title`} className="m-0 text-[15px] font-medium">
+          <h4 id={`${id}-title`} className="m-0 text-[15px] font-medium">
             {title}
-          </h3>
+          </h4>
           {info && <p className="text-muted m-0 text-[13px] leading-snug text-pretty">{info}</p>}
         </div>
         {action}
@@ -85,20 +88,25 @@ function TargetRulesCard({ calendars, rules, notify, onSaved, onPatch }: { calen
   const hasReadOnly = calendars.some((c) => c.enabled && !c.canWrite);
   const [list, setList] = useState(rules);
   const [dirty, setDirty] = useState(false);
-  const [pending, start] = useTransition();
   const name = (id: number) => {
     const c = calendars.find((x) => x.id === id);
     return c ? calendarLabel(c) : "Removed calendar";
   };
-  const update = (i: number, patch: Partial<TargetRule>) => (setList((l) => l.map((r, j) => (j === i ? { ...r, ...patch } : r))), setDirty(true));
-  const save = () =>
-    start(async () => {
-      const r = await saveTargetRulesAction(list);
-      if (!r.ok) return notify(r.error, "error");
-      setDirty(false);
-      notify("Rules saved");
-      onSaved();
-    });
+  const update = (i: number, patch: Partial<TargetRule>) => (
+    setList((l) => l.map((r, j) => (j === i ? { ...r, ...patch } : r))),
+    setDirty(true)
+  );
+  // Saved with the settings modal's "Save changes" (⌘S); closing with unsaved rules asks first.
+  useSectionSave("calendar:targets", dirty, async () => {
+    const r = await saveTargetRulesAction(list);
+    if (!r.ok) {
+      notify(r.error, "error");
+      return r.error;
+    }
+    setDirty(false);
+    notify("Rules saved");
+    onSaved();
+  });
   return (
     <Section
       id="target-rules"
@@ -168,13 +176,6 @@ function TargetRulesCard({ calendars, rules, notify, onSaved, onPatch }: { calen
         ))}
         {!list.length && <p className="text-muted m-0 text-[13px]">No rules yet. Example: weekdays 09:00–18:00 go to your work calendar.</p>}
       </div>
-      {dirty && (
-        <div className="mt-3 flex justify-end">
-          <PillButton size="sm" variant="primary" disabled={pending} onClick={save}>
-            Save rules
-          </PillButton>
-        </div>
-      )}
     </Section>
   );
 }
@@ -294,6 +295,18 @@ function PrefsCard({ prefs, notify, onSaved }: { prefs: CalendarPrefs; notify: N
       notify("Saved");
       onSaved();
     });
+  // Work hours are saved with the modal's "Save changes" (the toggles save at once).
+  const [savedWh, setSavedWh] = useState(prefs.workHours);
+  useSectionSave("calendar:hours", JSON.stringify(wh) !== JSON.stringify(savedWh), async () => {
+    const r = await savePrefsAction({ workHours: wh });
+    if (!r.ok) {
+      notify(r.error, "error");
+      return r.error;
+    }
+    setSavedWh(wh);
+    notify("Work hours saved");
+    onSaved();
+  });
   return (
     <Section id="calendar-prefs" title="Work hours and view" info="Hours outside your work hours are shaded in the grid; “Find free time” and the summary count only work hours.">
       <div className="flex flex-col gap-3.5">
@@ -315,12 +328,14 @@ function PrefsCard({ prefs, notify, onSaved }: { prefs: CalendarPrefs; notify: N
           <div className="flex items-center gap-1.5">
             <input type="time" value={toTime(wh.start)} onChange={(e) => setWh((w) => ({ ...w, start: fromTime(e.target.value) }))} className={cn(fieldClass, "px-2 py-1.5")} style={{ width: 110 }} aria-label="Work starts" />
             <span className="text-muted">–</span>
-            <input type="time" value={toTime(wh.end)} onChange={(e) => setWh((w) => ({ ...w, end: fromTime(e.target.value) }))} className={cn(fieldClass, "px-2 py-1.5")} style={{ width: 110 }} aria-label="Work ends" />
-            {JSON.stringify(wh) !== JSON.stringify(prefs.workHours) && (
-              <PillButton size="sm" variant="primary" disabled={pending} onClick={() => save({ workHours: wh })}>
-                Save
-              </PillButton>
-            )}
+            <input
+              type="time"
+              value={toTime(wh.end)}
+              onChange={(e) => setWh((w) => ({ ...w, end: fromTime(e.target.value) }))}
+              className={cn(fieldClass, "px-2 py-1.5")}
+              style={{ width: 110 }}
+              aria-label="Work ends"
+            />
           </div>
         </div>
         <label className="flex flex-col gap-1.5">
@@ -339,9 +354,53 @@ function PrefsCard({ prefs, notify, onSaved }: { prefs: CalendarPrefs; notify: N
             ))}
           </datalist>
         </label>
-        <Toggle checked={prefs.weekNumbers} onChange={(on) => save({ weekNumbers: on })} label="Show the week number" description="In the corner of the week and day grid" />
-        <p className="text-faint m-0 text-[12px]">Times show in your time zone ({prefs.tz}); change it in Settings › Profile.</p>
+        <Toggle
+          checked={prefs.weekNumbers}
+          onChange={(on) => save({ weekNumbers: on })}
+          label="Show the week number"
+          description="In the corner of the week and day grid"
+        />
+        <p className="text-faint m-0 text-[12px]">
+          Times show in your time zone ({prefs.tz}); change it in{" "}
+          <SettingsLink to="profile.timezone" className="text-text-soft underline-offset-2 hover:underline">
+            Profile
+          </SettingsLink>
+          .
+        </p>
       </div>
     </Section>
+  );
+}
+
+/** Settings › Calendar inside the settings modal: saves refresh the page behind it too. */
+export function CalendarSettingsPanel(p: {
+  calendars: CalendarView[];
+  targetRules: TargetRule[];
+  blockerRules: BlockerRuleView[];
+  prefs: CalendarPrefs;
+}) {
+  const router = useRouter();
+  const [status, setStatus] = useState<{ msg: string; tone: "ok" | "error" } | null>(null);
+  const [, start] = useTransition();
+  const notify: Notify = (msg, tone = "ok") => setStatus({ msg, tone });
+  const onPatch: Patch = (id, patch) =>
+    start(async () => {
+      const r = await updateCalendarAction(id, patch);
+      if (!r.ok) return notify(r.error, "error");
+      notify("Default calendar changed");
+      router.refresh();
+    });
+  return (
+    <div className="flex flex-col gap-4">
+      {status && (
+        <p
+          role={status.tone === "error" ? "alert" : "status"}
+          className={cn("m-0 text-[13px]", status.tone === "error" ? "text-accent" : "text-ok")}
+        >
+          {status.msg}
+        </p>
+      )}
+      <CalendarSettingsBody {...p} notify={notify} onPatch={onPatch} onSaved={() => router.refresh()} />
+    </div>
   );
 }

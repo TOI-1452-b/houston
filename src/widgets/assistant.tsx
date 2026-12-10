@@ -3,6 +3,7 @@ import { Chip } from "@/components/ui/primitives";
 import { Tile } from "@/components/ui/tile";
 import { getAssistantStats, listMcpCalls } from "@/server/assistant/stats";
 import type { WidgetDef } from "./types";
+import { settingsHref } from "@/lib/settings-sections";
 
 function ago(iso: string) {
   const min = Math.round((Date.now() - Date.parse(iso)) / 60000);
@@ -21,7 +22,7 @@ async function AssistantTile({ size }: { size: "S" | "M" | "L" | "XL" }) {
   const last = stats.lastCall;
   return (
     <Tile
-      href="/assistant"
+      href={settingsHref("mcp")}
       className="h-full"
       title="Assistant"
       aria-label={`Assistant: ${stats.mcpCallsToday} calls from Claude today`}

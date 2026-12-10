@@ -113,6 +113,49 @@ a,
   mask-image: linear-gradient(to bottom, transparent, #000 28px, #000 calc(100% - 28px), transparent);
 }
 
+/* Settings modal (SettingsModal): the section components render cards on their own pages; inside
+   the modal they become plain blocks separated by a line, with a sentence-case block title. */
+.settings-pane [data-settings-pane] > [data-card] {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+  flex: none;
+  min-height: 0;
+}
+.settings-pane [data-settings-pane] > * + *,
+.settings-pane [data-settings-block] + [data-settings-block] {
+  border-top: 1px solid var(--color-line);
+  padding-top: 24px;
+}
+.settings-pane [data-settings-pane] > [data-card] .tile-title {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-text);
+}
+/* Deep-linked row: a short accent ring so the eye finds it. */
+[data-settings-highlight] {
+  border-radius: 12px;
+  animation: settings-flash 2.6s ease-out;
+}
+@keyframes settings-flash {
+  0%,
+  45% {
+    box-shadow:
+      0 0 0 6px var(--color-card),
+      0 0 0 8px var(--color-accent);
+  }
+  100% {
+    box-shadow:
+      0 0 0 6px transparent,
+      0 0 0 8px transparent;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

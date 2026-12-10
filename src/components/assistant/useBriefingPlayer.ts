@@ -4,6 +4,7 @@
 // OpenAI TTS audio streams from GET /api/voice/tts into an <audio> element (playback starts with
 // the first bytes), routed through createMediaElementSource → AnalyserNode for the level bars.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { settingsHref } from "@/lib/settings-sections";
 
 export type PlayerState = "idle" | "thinking" | "speaking" | "error";
 type Meta = { engine: "browser" | "openai"; voice: string; language: "en" | "de"; speed: number; caption: boolean };
@@ -165,7 +166,7 @@ export function useBriefingPlayer() {
         };
         u.onerror = (e) => {
           if (!alive() || e.error === "interrupted" || e.error === "canceled") return;
-          fail("The browser voice failed. Pick another voice in Settings.", "/settings#voice");
+          fail("The browser voice failed. Pick another voice in Settings.", settingsHref("voice"));
         };
         window.speechSynthesis.speak(u);
       };
@@ -223,7 +224,7 @@ export function useBriefingPlayer() {
           };
           el.onerror = async () => {
             if (!alive()) return;
-            fail(await ttsError(item.text), "/settings#voice");
+            fail(await ttsError(item.text), settingsHref("voice"));
           };
           el.onplaying = () => {
             if (!alive()) return;
@@ -240,7 +241,8 @@ export function useBriefingPlayer() {
           // A source that fails to load (e.g. the server answered 502) rejects play() with
           // NotSupportedError; el.onerror then shows the server's message, so don't race it.
           const name = (e as Error).name;
-          if (alive() && name !== "AbortError" && name !== "NotSupportedError") fail((e as Error).message, "/settings#voice");
+          if (alive() && name !== "AbortError" && name !== "NotSupportedError")
+            fail((e as Error).message, settingsHref("voice"));
         }
       };
 
@@ -294,7 +296,10 @@ export function useBriefingPlayer() {
             if (ev.t === "meta") {
               meta = ev.settings;
               if (meta.engine === "browser" && !("speechSynthesis" in window))
-                return fail("This browser has no speech voice. Use OpenAI TTS or another browser.", "/settings#voice");
+                return fail(
+                  "This browser has no speech voice. Use OpenAI TTS or another browser.",
+                  settingsHref("voice"),
+                );
               patch({ caption: meta.caption, engine: meta.engine, cached: ev.cached });
             } else if (ev.t === "text") {
               textBuf += ev.v;

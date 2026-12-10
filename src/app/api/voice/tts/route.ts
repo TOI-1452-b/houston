@@ -2,6 +2,7 @@
 // GET streams into an <audio> element so playback starts with the first bytes;
 // POST returns the same stream (and the error message as JSON when OpenAI fails).
 import { OpenAITtsError, ttsStream } from "@/server/assistant/openai-tts";
+import { settingsHref } from "@/lib/settings-sections";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ async function speak(body: Body, signal?: AbortSignal) {
     return new Response(audio, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" } });
   } catch (e) {
     const msg = e instanceof OpenAITtsError ? e.message : "Couldn't reach OpenAI.";
-    return Response.json({ error: msg, link: "/settings#voice" }, { status: 502 });
+    return Response.json({ error: msg, link: settingsHref("voice") }, { status: 502 });
   }
 }
 

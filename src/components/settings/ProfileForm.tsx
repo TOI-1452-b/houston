@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Notice } from "@/components/auth/AuthFrame";
-import { Field, PillButton, fieldClass } from "@/components/ui/primitives";
+import { PillButton, fieldClass } from "@/components/ui/primitives";
+import { SettingRow } from "./rows";
 import { changeEmail, saveProfile, type ProfileInput } from "@/server/auth/actions";
 import { cn } from "@/lib/cn";
 import { useSectionSave } from "./save-context";
@@ -46,97 +47,124 @@ export function ProfileForm({
     );
   }
 
+  const select = cn(fieldClass, "sm:w-[260px]");
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-3.5">
-        <Field label="Name" className="flex-[1_1_240px]" hint="Used in the greeting.">
-          <input
-            className={fieldClass}
-            value={v.name}
-            onChange={set("name")}
-            autoComplete="name"
-            placeholder="Your name"
-          />
-        </Field>
-        <Field
-          label="Email"
-          className="flex-[1_1_240px]"
-          hint={
-            email ? (
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className={cn("inline-flex items-center gap-1.5", verified ? "text-ok" : "text-accent")}>
-                  <span className="size-1.5 rounded-full bg-current" aria-hidden />
-                  {verified ? "Verified" : "Not verified"}
-                </span>
-                <span>Changing it needs a new verification by mail.</span>
+    <div className="flex flex-col">
+      <SettingRow id="profile-name" title="Name" description="Used in the greeting." htmlFor="profile-name-input">
+        <input
+          id="profile-name-input"
+          className={select}
+          value={v.name}
+          onChange={set("name")}
+          autoComplete="name"
+          placeholder="Your name"
+        />
+      </SettingRow>
+      <SettingRow
+        id="profile-email"
+        title="Email address"
+        htmlFor="profile-email-input"
+        description={
+          email ? (
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className={cn("inline-flex items-center gap-1.5", verified ? "text-ok" : "text-accent")}>
+                <span className="size-1.5 rounded-full bg-current" aria-hidden />
+                {verified ? "Verified" : "Not verified"}
               </span>
-            ) : (
-              <>
-                <Link href="/login?next=%2Fsettings" className="text-text underline-offset-2 hover:underline">
-                  Sign in
-                </Link>{" "}
-                to see and change your email address.
-              </>
-            )
-          }
-        >
-          <div className="flex gap-2">
-            <input
-              className={fieldClass}
-              type="email"
-              autoComplete="email"
-              spellCheck={false}
-              value={newEmail}
-              disabled={!email}
-              placeholder={email ? undefined : "Not signed in"}
-              onChange={(e) => {
-                setNewEmail(e.target.value);
-                setEmailMsg(null);
-              }}
-            />
-            {emailChanged && (
-              <PillButton
-                type="button"
-                size="sm"
-                className="h-auto self-stretch"
-                onClick={sendEmailChange}
-                disabled={busy}
+              <span>Changing it needs a new verification by mail.</span>
+            </span>
+          ) : (
+            <>
+              <Link
+                href="/login?next=%2F%3Fsettings%3Dprofile.email"
+                className="text-text underline-offset-2 hover:underline"
               >
-                {busy ? "Sending…" : "Verify"}
-              </PillButton>
-            )}
-          </div>
-        </Field>
-      </div>
-      {emailMsg && <Notice tone={emailMsg.tone}>{emailMsg.text}</Notice>}
-      <div className="flex flex-wrap gap-3.5">
-        <Field label="Time zone" className="flex-[1_1_200px]">
-          <select className={fieldClass} value={v.timezone} onChange={set("timezone")}>
-            {zones.map((z) => (
-              <option key={z}>{z}</option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Language" className="flex-[1_1_140px]">
-          <select className={fieldClass} value={v.language} onChange={set("language")}>
-            <option value="en">English</option>
-            <option value="de">Deutsch</option>
-          </select>
-        </Field>
-        <Field label="Date format" className="flex-[1_1_140px]">
-          <select className={fieldClass} value={v.dateFormat} onChange={set("dateFormat")}>
-            <option value="DD.MM.YYYY">08.12.2026</option>
-            <option value="YYYY-MM-DD">2026-12-08</option>
-            <option value="MM/DD/YYYY">12/08/2026</option>
-          </select>
-        </Field>
-        <Field label="Week starts" className="flex-[1_1_120px]">
-          <select className={fieldClass} value={v.weekStart} onChange={set("weekStart")}>
-            <option value="monday">Monday</option>
-            <option value="sunday">Sunday</option>
-          </select>
-        </Field>
-      </div>
+                Sign in
+              </Link>{" "}
+              to see and change your email address.
+            </>
+          )
+        }
+      >
+        <div className="flex w-full gap-2 sm:w-auto">
+          <input
+            id="profile-email-input"
+            className={select}
+            type="email"
+            autoComplete="email"
+            spellCheck={false}
+            value={newEmail}
+            disabled={!email}
+            placeholder={email ? undefined : "Not signed in"}
+            onChange={(e) => {
+              setNewEmail(e.target.value);
+              setEmailMsg(null);
+            }}
+          />
+          {emailChanged && (
+            <PillButton
+              type="button"
+              size="sm"
+              className="h-auto self-stretch"
+              onClick={sendEmailChange}
+              disabled={busy}
+            >
+              {busy ? "Sending…" : "Verify"}
+            </PillButton>
+          )}
+        </div>
+      </SettingRow>
+      {emailMsg && (
+        <div className="pb-3.5">
+          <Notice tone={emailMsg.tone}>{emailMsg.text}</Notice>
+        </div>
+      )}
+      <SettingRow
+        id="profile-timezone"
+        title="Time zone"
+        description="Times and reminders use it."
+        htmlFor="profile-tz"
+      >
+        <select id="profile-tz" className={select} value={v.timezone} onChange={set("timezone")}>
+          {zones.map((z) => (
+            <option key={z}>{z}</option>
+          ))}
+        </select>
+      </SettingRow>
+      <SettingRow
+        id="profile-language"
+        title="Language"
+        description="For summaries and the voice briefing."
+        htmlFor="profile-lang"
+      >
+        <select id="profile-lang" className={select} value={v.language} onChange={set("language")}>
+          <option value="en">English</option>
+          <option value="de">Deutsch</option>
+        </select>
+      </SettingRow>
+      <SettingRow
+        id="profile-date-format"
+        title="Date format"
+        description="How dates show everywhere."
+        htmlFor="profile-date"
+      >
+        <select id="profile-date" className={select} value={v.dateFormat} onChange={set("dateFormat")}>
+          <option value="DD.MM.YYYY">08.12.2026</option>
+          <option value="YYYY-MM-DD">2026-12-08</option>
+          <option value="MM/DD/YYYY">12/08/2026</option>
+        </select>
+      </SettingRow>
+      <SettingRow
+        id="profile-week-start"
+        title="Week starts on"
+        description="Calendar weeks and the week view."
+        htmlFor="profile-week"
+      >
+        <select id="profile-week" className={select} value={v.weekStart} onChange={set("weekStart")}>
+          <option value="monday">Monday</option>
+          <option value="sunday">Sunday</option>
+        </select>
+      </SettingRow>
     </div>
   );
 }

@@ -11,10 +11,8 @@ export function Card({
 }: React.HTMLAttributes<HTMLElement> & { as?: "section" | "div" | "aside" | "article" }) {
   return (
     <As
-      className={cn(
-        "bg-card border-border flex min-w-0 flex-col rounded-[24px] border px-7 py-6",
-        className,
-      )}
+      data-card=""
+      className={cn("bg-card border-border flex min-w-0 flex-col rounded-[24px] border px-7 py-6", className)}
       {...rest}
     >
       {children}

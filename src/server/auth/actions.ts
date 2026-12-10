@@ -9,6 +9,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { auth } from "./auth";
 import { logSettingsChange, saveAnthropicKey, testAndSaveSmtp, type ActionResult, type SmtpInput } from "./keys";
 import { assertOwner } from "./session";
+import { settingsHref } from "@/lib/settings-sections";
 
 async function run<T>(fn: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
   try {
@@ -81,7 +82,10 @@ export async function changeEmail(newEmail: string): Promise<ActionResult> {
     await assertOwner();
     const email = newEmail.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "Enter a valid email." };
-    await auth.api.changeEmail({ body: { newEmail: email, callbackURL: "/settings#profile" }, headers: await headers() });
+    await auth.api.changeEmail({
+      body: { newEmail: email, callbackURL: settingsHref("profile") },
+      headers: await headers(),
+    });
     await logSettingsChange(["email (verification sent)"]);
     return { ok: true };
   });
@@ -129,7 +133,7 @@ export async function revokeSession(id: string): Promise<ActionResult> {
     if (!row || row.userId !== s.user.id) return { ok: false, error: "Session not found." };
     await db.delete(sessionTable).where(eq(sessionTable.id, id));
     await logSettingsChange(["signed out a session"]);
-    revalidatePath("/settings");
+    revalidatePath("/", "layout"); // the settings modal can be open over any page
     return { ok: true };
   });
 }

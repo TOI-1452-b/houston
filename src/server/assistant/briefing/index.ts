@@ -21,6 +21,7 @@ import {
   type BriefingSettings,
 } from "./settings-core";
 import { renderSnapshot } from "./snapshot-core";
+import { settingsHref } from "@/lib/settings-sections";
 
 export * from "./settings-core";
 
@@ -122,9 +123,15 @@ export async function* streamBriefing(opts: { overrides?: Partial<BriefingSettin
   }
 
   if (!(await hasSetting("anthropic.apiKey")))
-    throw new BriefingError("No Anthropic API key yet. Add it in Settings › Email & API keys.", "/settings#email");
+    throw new BriefingError(
+      "No Anthropic API key yet. Add it in Settings › Email & API keys.",
+      settingsHref("email.anthropic"),
+    );
   if (!snap.categories.length)
-    throw new BriefingError("No briefing categories are on. Turn some on in Settings › Voice briefing.", "/settings#voice");
+    throw new BriefingError(
+      "No briefing categories are on. Turn some on in Settings › Voice briefing.",
+      settingsHref("voice"),
+    );
 
   const apiKey = await getSetting<string>("anthropic.apiKey");
   const client = new Anthropic({ apiKey, maxRetries: 1, timeout: 60_000 });
@@ -189,9 +196,14 @@ export async function* streamBriefing(opts: { overrides?: Partial<BriefingSettin
   } catch (e) {
     if (e instanceof BriefingError) throw e;
     if (e instanceof Anthropic.AuthenticationError)
-      throw new BriefingError("The Anthropic API key was rejected. Check it in Settings › Email & API keys.", "/settings#email");
-    if (e instanceof Anthropic.RateLimitError) throw new BriefingError("Claude is rate limited right now. Try again in a minute.");
-    if (e instanceof Anthropic.APIError) throw new BriefingError(`Claude error ${e.status ?? ""}: ${e.message.split("\n")[0].slice(0, 120)}`);
+      throw new BriefingError(
+        "The Anthropic API key was rejected. Check it in Settings › Email & API keys.",
+        settingsHref("email.anthropic"),
+      );
+    if (e instanceof Anthropic.RateLimitError)
+      throw new BriefingError("Claude is rate limited right now. Try again in a minute.");
+    if (e instanceof Anthropic.APIError)
+      throw new BriefingError(`Claude error ${e.status ?? ""}: ${e.message.split("\n")[0].slice(0, 120)}`);
     throw new BriefingError("Couldn't reach Claude. Check the connection and try again.");
   }
 

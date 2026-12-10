@@ -181,7 +181,7 @@ export function NotificationsForm(p: Props) {
       )}
 
       {/* WhatsApp via CallMeBot */}
-      <div className="flex flex-col gap-3">
+      <div id="notifications-channels" className="flex flex-col gap-3">
         {channelToggle("whatsapp", "WhatsApp", "Add your number and CallMeBot key below to turn it on")}
         <div className="flex flex-wrap items-end gap-4">
           <label className="flex flex-[1_1_200px] flex-col gap-1.5">
@@ -338,7 +338,7 @@ export function NotificationsForm(p: Props) {
               {testBtn("mail")}
             </span>
             <span className="text-muted text-xs">
-              Uses the SMTP setup from Settings › Email &amp; API keys.
+              Uses the SMTP setup from Settings › Email and API keys.
               {p.status.mail.ready ? ` Sending to ${p.status.mail.detail}.` : ""}
             </span>
           </label>
@@ -346,7 +346,7 @@ export function NotificationsForm(p: Props) {
       </div>
 
       {/* Matrix */}
-      <div className="border-border overflow-x-auto border-t pt-5">
+      <div id="notifications-matrix" className="border-border overflow-x-auto border-t pt-5">
         <table className="w-full min-w-[460px] border-collapse text-sm">
           <thead>
             <tr>
@@ -432,7 +432,7 @@ function PrefsTiming({
   timeZone: string;
 }) {
   return (
-    <div className="border-border flex flex-col gap-3 border-t pt-5">
+    <div id="notifications-timing" className="border-border flex flex-col gap-3 border-t pt-5">
       <div className="flex flex-wrap items-end gap-4">
         <label className="flex flex-[1_1_120px] flex-col gap-1.5">
           <span className="lbl">Morning digest</span>

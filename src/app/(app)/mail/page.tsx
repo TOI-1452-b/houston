@@ -29,7 +29,10 @@ export default async function MailPage({ searchParams }: { searchParams: Promise
             <EmptyState
               text="No mailbox connected yet."
               action={
-                <Link href="/mail/settings#mailboxes" className="bg-text text-ground rounded-full px-4 py-2 text-[13px] font-medium no-underline">
+                <Link
+                  href="/mail?settings=mail.mailboxes"
+                  className="bg-text text-ground rounded-full px-4 py-2 text-[13px] font-medium no-underline"
+                >
                   Connect your first mailbox
                 </Link>
               }

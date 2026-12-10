@@ -38,6 +38,7 @@ import {
   type FetchFn,
 } from "./providers";
 import { readTokens, sealTokens } from "./tokens";
+import { settingsHref } from "@/lib/settings-sections";
 
 export { ConnectError, PROVIDER_NAME, type ConnectModule, type ConnectProvider };
 export const isConnectProvider = (p: string): p is ConnectProvider => p === "google" || p === "microsoft";
@@ -51,9 +52,9 @@ const FLOW_TTL_MS = 10 * 60_000;
 /** What travels (encrypted) in the httpOnly cookie between start and callback. */
 type FlowState = { p: ConnectProvider; s: string; v: string; m: ConnectModule[]; c: number | null; r: string; t: number };
 
-/** Only same-origin paths ("/calendar", "/settings#connections"); anything else → Settings. */
+/** Only same-origin paths ("/calendar", "/mail?settings=connections"); anything else → Settings › Connections. */
 export function safeReturnTo(r: string | null | undefined): string {
-  return r && /^\/(?![/\\])[^\s]*$/.test(r) ? r : "/settings#connections";
+  return r && /^\/(?![/\\])[^\s]*$/.test(r) ? r : settingsHref("connections");
 }
 
 /** Adds query params to a path that may carry a #hash. */
@@ -389,7 +390,7 @@ export async function checkConnection(id: number, f: FetchFn = fetch): Promise<"
           title: `${PROVIDER_NAME[row.provider]} account needs reconnect`,
           body: `${row.email} stopped syncing: ${err.message}`,
           shortText: "An account needs reconnect",
-          link: "/settings#connections",
+          link: settingsHref("connections"),
           key: `connection_reconnect:${id}:${new Date().toISOString().slice(0, 10)}`,
         }).catch((x) => console.error("[connections] notify", x));
       }
@@ -425,7 +426,7 @@ export async function checkSecretExpiry(now = new Date()) {
     body: expired
       ? "Outlook calendars and mail stop syncing. Create a new client secret in Microsoft Entra and paste it in Settings › Connections."
       : `Create a new client secret in Microsoft Entra before ${s.secretExpiresAt} and paste it in Settings › Connections, or Outlook calendars and mail stop syncing.`,
-    link: "/settings#connections",
+    link: settingsHref("connections"),
     key: `ms_secret_expiry:${s.secretExpiresAt}:${expired ? "expired" : "30d"}`,
   });
   return s.secretDaysLeft;

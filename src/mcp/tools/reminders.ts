@@ -35,6 +35,7 @@ import {
   type NotifyPrefs,
 } from "@/server/notify/prefs";
 import { sendNow } from "@/server/notify/queue";
+import { settingsHref } from "@/lib/settings-sections";
 
 const channelEnum = z.enum(["mail", "whatsapp", "telegram"]);
 const linkSchema = z
@@ -347,7 +348,7 @@ export const remindersTools: ToolDef[] = [
         actions: r ? [{ kind: "reminder", id: r.reminder.id }] : undefined,
         reminderId: r?.reminder.id,
       });
-      return { data: { sent: true, channel }, link: r ? `/reminders/${r.reminder.id}` : "/settings#notifications" };
+      return { data: { sent: true, channel }, link: r ? `/reminders/${r.reminder.id}` : settingsHref("notifications") };
     },
   }),
   tool({
@@ -370,7 +371,7 @@ export const remindersTools: ToolDef[] = [
             (Object.keys(status) as Channel[]).map((c) => [c, { set_up: status[c].configured, enabled: status[c].enabled, ready: status[c].ready }]),
           ),
         },
-        link: "/settings#notifications",
+        link: settingsHref("notifications"),
       };
     },
   }),
@@ -398,7 +399,16 @@ export const remindersTools: ToolDef[] = [
       if (a.digest_time) patch.digestTime = a.digest_time;
       if (a.short_content !== undefined) patch.shortContent = a.short_content;
       const p = await updatePrefs(patch);
-      return { data: { matrix: p.matrix, quiet_hours: `${p.quietStart}–${p.quietEnd}`, lead_minutes: p.leadMinutes, digest_time: p.digestTime, short_content: p.shortContent }, link: "/settings#notifications" };
+      return {
+        data: {
+          matrix: p.matrix,
+          quiet_hours: `${p.quietStart}–${p.quietEnd}`,
+          lead_minutes: p.leadMinutes,
+          digest_time: p.digestTime,
+          short_content: p.shortContent,
+        },
+        link: settingsHref("notifications"),
+      };
     },
   }),
   tool({
@@ -428,7 +438,7 @@ export const remindersTools: ToolDef[] = [
         .where(and(...conds))
         .orderBy(desc(notifications.createdAt))
         .limit(100);
-      return { data: { count: rows.length, notifications: rows }, link: "/settings#notifications" };
+      return { data: { count: rows.length, notifications: rows }, link: settingsHref("notifications") };
     },
   }),
 ];
