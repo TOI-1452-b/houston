@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Plus } from "lucide-react";
 import { ClampText } from "@/components/ui/text";
 import { cn } from "@/lib/cn";
 import { STATUS_LABEL, TASK_STATUSES, dueInfo, type TaskStatus } from "@/server/projects/rules";
@@ -66,6 +67,24 @@ export function Board({
   const suppressClick = useRef(false);
   const colRefs = useRef<Partial<Record<TaskStatus, HTMLElement | null>>>({});
   const focusAfter = useRef<number | null>(null);
+  // Column that just got a card from the inline add: scroll it to the end once the card arrives.
+  const revealEnd = useRef<{ status: TaskStatus; count: number } | null>(null);
+  useEffect(() => {
+    const r = revealEnd.current;
+    if (!r) return;
+    const n = tasks.filter((t) => t.status === r.status).length;
+    if (n <= r.count) return;
+    revealEnd.current = null;
+    const ul = colRefs.current[r.status]?.querySelector("ul");
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    ul?.scrollTo({ top: ul.scrollHeight, behavior: reduce ? "auto" : "smooth" });
+  }, [tasks]);
+  const addAndReveal = async (status: TaskStatus, title: string) => {
+    revealEnd.current = { status, count: tasks.filter((t) => t.status === status).length };
+    const ok = await onAdd(status, title);
+    if (!ok) revealEnd.current = null;
+    return ok;
+  };
 
   const setD = useCallback((d: Drag | null) => {
     dragRef.current = d;
@@ -302,7 +321,7 @@ export function Board({
       <div className="sr-only" aria-live="assertive">
         {announce}
       </div>
-      <div className="grid grid-cols-[repeat(4,minmax(200px,1fr))] gap-2.5 overflow-x-auto pb-1">
+      <div className="grid grid-cols-[repeat(4,minmax(200px,1fr))] gap-2.5 overflow-x-auto overscroll-x-contain pb-1 md:min-h-0 md:flex-1 md:grid-rows-[minmax(0,1fr)]">
         {TASK_STATUSES.map((s) => {
           const cards = cardsFor(s);
           const isOver = (ptr && ptr.status === s) || (kb && kb.status === s);
@@ -316,26 +335,27 @@ export function Board({
                 colRefs.current[s] = el;
               }}
               className={cn(
-                "flex min-h-[300px] flex-col gap-2 rounded-[18px] border border-dashed p-2.5 transition-colors duration-150",
+                "@container flex min-h-[300px] min-w-0 flex-col gap-2 rounded-[18px] border border-dashed p-2.5 transition-colors duration-150 md:min-h-0",
                 isOver ? "border-[#5E5D59] bg-[#1C1C1B]" : "border-transparent bg-[#121211]",
               )}
             >
               <div className="flex min-h-8 items-center gap-2 pl-1">
-                <span className="text-[13px] font-medium text-[#C9C6BE]">{STATUS_LABEL[s]}</span>
-                <span className="text-muted num text-[12px]">{cards.filter((c) => !(ptr && c.id === ptr.id && ptr.status !== s)).length}</span>
+                <span className="truncate text-[13px] font-medium whitespace-nowrap text-[#C9C6BE]">{STATUS_LABEL[s]}</span>
+                <span className="text-muted num shrink-0 text-[12px]">{cards.filter((c) => !(ptr && c.id === ptr.id && ptr.status !== s)).length}</span>
                 <button
                   type="button"
                   onClick={() => setAdding(s)}
                   aria-label={`Add task to ${STATUS_LABEL[s]}`}
                   title={`Add task to ${STATUS_LABEL[s]}`}
-                  className="text-muted hover:text-text hover:bg-chip ml-auto flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[12px] transition-colors"
+                  className="text-muted hover:text-text hover:bg-chip focus-visible:outline-accent ml-auto flex h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-full px-2 text-[12px] transition-colors focus-visible:outline-2"
                 >
-                  <span aria-hidden className="text-[15px] leading-none">+</span>
-                  Add task
+                  <Plus size={14} aria-hidden />
+                  {/* Narrow columns (panel open) keep only the icon; the name is in aria-label. */}
+                  <span className="hidden whitespace-nowrap @[232px]:inline">Add task</span>
                 </button>
               </div>
-              {adding === s && <AddInline status={s} onAdd={onAdd} onClose={() => setAdding(null)} />}
-              <ul role="list" aria-label={`${STATUS_LABEL[s]}, ${cards.length} tasks`} className="-mx-1 my-0 flex max-h-[560px] list-none flex-col gap-2 overflow-y-auto overscroll-contain p-1">
+              {adding === s && <AddInline status={s} onAdd={addAndReveal} onClose={() => setAdding(null)} />}
+              <ul role="list" aria-label={`${STATUS_LABEL[s]}, ${cards.length} ${cards.length === 1 ? "task" : "tasks"}`} className="-mx-1 my-0 flex max-h-[560px] min-h-0 list-none flex-col gap-2 overflow-y-auto overscroll-contain p-1 md:max-h-none md:flex-1">
                 {cards.map((t) => {
                   const isDragged = drag?.id === t.id;
                   const showIndicator = ptr && !isDragged && nonDragIdx === indicatorAt;
@@ -505,7 +525,7 @@ function CardBody({
         )}
         {t.createdBy === "claude_mcp" && (
           <span className="text-faint ml-auto text-[11px]" title="Created by Claude">
-            ✦ Claude
+            By Claude
           </span>
         )}
       </span>

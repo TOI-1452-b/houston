@@ -4,6 +4,7 @@
 // checklist, links → one meta line and Delete at the bottom. Every change saves on its own.
 import { useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ChevronDown,
   Circle,
@@ -139,7 +140,7 @@ type PickKind = "date" | "time" | "datetime-local";
  * it. Empty values read as a quiet "Set …" button, never as "tt.mm.jjjj" placeholders. Browsers
  * without `showPicker()` for this type get a visible input instead.
  */
-function PickValue({
+export function PickValue({
   kind,
   value,
   text,
@@ -220,7 +221,7 @@ function PickValue({
   );
 }
 
-function ClearButton({ label, onClick }: { label: string; onClick: () => void }) {
+export function ClearButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -468,6 +469,7 @@ export function TaskPanel({
 }) {
   const save = useSaver();
   const toast = useToast();
+  const router = useRouter();
   const { tz } = prefs;
   const fmtTime = useFormatTime();
   const upd = (patch: Parameters<typeof updateTaskAction>[1]) => save(() => updateTaskAction(task.id, patch));
@@ -514,6 +516,22 @@ export function TaskPanel({
       return res;
     });
 
+  // Moving the task to another project takes it off this board: say where it went, one click away.
+  const moveToProject = (v: string) => {
+    const projectId = Number(v) || null;
+    const name = projects.find((p) => p.id === projectId)?.name;
+    save(
+      () => updateTaskAction(task.id, { projectId }),
+      () => {
+        onClose();
+        toast({
+          text: name ? `Moved to ${name}` : "Removed from the project",
+          action: { label: "Open", onClick: () => router.push(projectId ? `/projects/${projectId}?task=${task.id}` : `/projects?task=${task.id}`) },
+        });
+      },
+    );
+  };
+
   const id = (s: string) => `task-${task.id}-${s}`;
 
   return (
@@ -555,7 +573,7 @@ export function TaskPanel({
           </QuietSelect>
         </Prop>
         <Prop label="Project" htmlFor={id("project")}>
-          <QuietSelect id={id("project")} value={String(task.projectId ?? "")} onChange={(v) => upd({ projectId: Number(v) || null })}>
+          <QuietSelect id={id("project")} value={String(task.projectId ?? "")} onChange={moveToProject}>
             <option value="">No project</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>

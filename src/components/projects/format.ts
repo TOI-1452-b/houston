@@ -38,7 +38,8 @@ export function dueChipText(
 ): string {
   switch (due.kind) {
     case "done":
-      return t.completedAt ? `Done ${fmt(t.completedAt)}` : "Done";
+      // A bare "Done" would only repeat the column it sits in.
+      return t.completedAt ? `Done ${fmt(t.completedAt)}` : "";
     case "overdue": {
       const h = due.hours ?? 0;
       if (t.dueHasTime && h < 48) return `Overdue ${h} h`;

@@ -40,14 +40,14 @@ export function DueTodayList({ rows }: { rows: DueRow[] }) {
         });
     });
 
-  if (!rows.length) return <EmptyState text="Nothing due today." />;
+  if (!rows.length) return <EmptyState text="Nothing due today. Tasks with a due date show up here on their day." />;
   return (
-    <ScrollArea maxHeight={280} label="Tasks due today">
+    <ScrollArea label="Tasks due today" className="max-h-[280px] xl:max-h-none xl:flex-1">
       <ul className="m-0 list-none p-0">
         {rows.map((r) => {
           const isDone = done.has(r.id);
           return (
-            <li key={r.id} className="border-line flex items-center gap-4 border-t py-4">
+            <li key={r.id} className="border-line flex items-center gap-3 border-t py-3 first:border-t-0">
               <input
                 type="checkbox"
                 checked={isDone}
@@ -57,12 +57,19 @@ export function DueTodayList({ rows }: { rows: DueRow[] }) {
               />
               <Link
                 href={r.href}
-                className={cn("min-w-0 flex-1 truncate no-underline hover:underline", isDone ? "text-muted line-through" : "text-text")}
+                title={r.projectName ? `${r.title} (${r.projectName})` : r.title}
+                className={cn("flex min-w-0 flex-1 flex-col no-underline hover:underline", isDone ? "text-muted line-through" : "text-text")}
               >
-                {r.title}
+                <span className="truncate text-[14px]">{r.title}</span>
+                {r.projectName && <span className="text-muted truncate text-[12px]">{r.projectName}</span>}
               </Link>
-              {r.projectName && <span className="lbl hidden truncate sm:inline">{r.projectName}</span>}
-              <span className={cn("w-[72px] shrink-0 text-right font-mono text-[12px]", r.overdue ? "text-accent" : "text-muted")}>
+              <span
+                className={cn(
+                  "shrink-0 text-right text-[12px]",
+                  r.timeLabel !== "Today" && "num font-mono",
+                  r.overdue ? "text-accent" : "text-muted",
+                )}
+              >
                 {r.timeLabel}
               </span>
             </li>
