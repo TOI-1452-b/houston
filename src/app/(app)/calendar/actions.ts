@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { calendarTargetRules } from "@/db/schema";
-import { connectIcloud, connectProton, disconnectAccount } from "@/server/calendar/accounts";
+import { connectIcloud, connectProton } from "@/server/calendar/accounts";
 import {
   blockTimeForTask,
   createEvent,
@@ -105,10 +105,6 @@ export async function syncNowAction(accountId: number) {
     const r = await syncAccount(accountId, { refreshList: true });
     if ("error" in r && r.error) throw new Error(r.error);
   });
-}
-
-export async function disconnectAction(accountId: number) {
-  return run(() => disconnectAccount(accountId));
 }
 
 export async function connectIcloudAction(input: { label?: string; username: string; password: string }) {

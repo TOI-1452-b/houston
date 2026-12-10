@@ -5,7 +5,6 @@ import { projectsWidget } from "./projects";
 import { calendarWidget } from "./calendar";
 import { mailWidget } from "./mail";
 import { readingWidget } from "./reading";
-import { assistantWidget } from "./assistant";
 import { notesWidget } from "./notes";
 import { remindersWidget } from "./reminders";
 import { analyticsWidget } from "./analytics";
@@ -18,7 +17,6 @@ const list = (): WidgetDef[] => [
   calendarWidget,
   mailWidget,
   readingWidget,
-  assistantWidget,
   notesWidget,
   remindersWidget,
   analyticsWidget,

@@ -24,7 +24,7 @@ const SWITCHES_ON: Record<ModuleId, string> = {
   calendar: "Calendar sync and the Calendar page",
   mail: "Mail sync, inbox and chat view",
   reading: "Library, reader and covers",
-  assistant: "MCP stats (MCP itself is always on)",
+  assistant: "Nothing; MCP and the voice briefing are always on",
   notes: "Notes page and editor",
   reminders: "Reminders page, reminder sends and Telegram replies",
   analytics: "Nothing else, analytics only",

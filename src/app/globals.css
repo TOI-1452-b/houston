@@ -137,25 +137,6 @@ a,
   text-transform: none;
   color: var(--color-text);
 }
-/* Deep-linked row: a short accent ring so the eye finds it. */
-[data-settings-highlight] {
-  border-radius: 12px;
-  animation: settings-flash 2.6s ease-out;
-}
-@keyframes settings-flash {
-  0%,
-  45% {
-    box-shadow:
-      0 0 0 6px var(--color-card),
-      0 0 0 8px var(--color-accent);
-  }
-  100% {
-    box-shadow:
-      0 0 0 6px transparent,
-      0 0 0 8px transparent;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

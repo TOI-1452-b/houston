@@ -20,7 +20,6 @@ const W: WidgetMeta[] = [
   { id: "calendar", sizes: ["S", "M", "L", "XL"], heights: [1, 2] },
   { id: "mail", sizes: ["S", "M", "L"] },
   { id: "reading", sizes: ["S", "M"] },
-  { id: "assistant", sizes: ["S", "M"] },
   { id: "notes", sizes: ["S", "M", "L"] },
   { id: "reminders", sizes: ["S", "M", "L"] },
   { id: "analytics", sizes: ["M", "L", "XL"] },
@@ -37,7 +36,7 @@ describe("packRows", () => {
     const p = packRows(DEFAULT_DESKTOP);
     expect(rowsOf(p)).toEqual([
       ["news", "projects"],
-      ["calendar", "reading", "assistant", "reminders"],
+      ["calendar", "reading", "reminders"],
       ["mail", "notes", "analytics"],
     ]);
     for (let r = 0; r < 3; r++) expect(p.filter((e) => e.rowIndex === r).reduce((s, e) => s + e.span, 0)).toBe(12);
