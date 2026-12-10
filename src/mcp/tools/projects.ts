@@ -530,7 +530,7 @@ export const projectsTools: ToolDef[] = [
       });
       if (!r.queued.length) return { error: r.skipped ?? "Nothing was sent." };
       await processQueue(new Date());
-      return { data: { sent: true, channel: r.queued[0].channel }, link: "/settings#notifications" };
+      return { data: { sent: true, channel: r.queued[0].channel }, link: "/?settings=notifications" };
     },
   }),
 ];

@@ -2,13 +2,13 @@
 // channel banner above the list, grouped list on the left, detail panel on the right.
 import { SettingsLink } from "@/components/settings/SettingsLink";
 import { Shell } from "@/components/shell/Shell";
-import { CardRow, Page, PageTitle } from "@/components/ui/layout";
+import { Page, PageTitle } from "@/components/ui/layout";
 import { Card, EmptyState } from "@/components/ui/primitives";
 import { getReminder, listReminders, reminderKpis, type ReminderView } from "@/server/reminders/service";
 import { getChannelStatus, getPrefs, type Channel, type ChannelStatus } from "@/server/notify/prefs";
 import { QuickAdd } from "./QuickAdd";
 import { ReminderList } from "./ReminderList";
-import { ReminderDetail } from "./ReminderDetail";
+import { CHANNEL_SETTINGS, ReminderDetail } from "./ReminderDetail";
 import { LiveRefresh } from "./LiveRefresh";
 import { CHANNEL_NAME } from "./ChannelIcon";
 import { UndoToast } from "./undo-delete";
@@ -76,31 +76,32 @@ export async function RemindersScreen({ selectedId, isNew }: { selectedId?: numb
 
   return (
     <Shell crumbs={[{ label: "Reminders", href: "/reminders" }]}>
-      <Page>
+      <Page className="lg:h-full lg:min-h-0 lg:pb-6">
         <PageTitle title="Reminders" actions={<QuickAdd autoFocus={isNew} />} summary={summaryLine(kpis)} />
         <LiveRefresh />
         {banner && (
           <div
             role="status"
-            className="border-border bg-card flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border px-5 py-3 text-sm"
+            className="border-border bg-card flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border px-5 py-3 text-sm"
           >
             <span className="text-text-soft min-w-0 flex-1 text-pretty">{banner.text}</span>
             <SettingsLink
-              to="notifications.channels"
+              to={CHANNEL_SETTINGS}
               className="text-text shrink-0 font-medium underline-offset-2 hover:underline"
             >
               {banner.action}
             </SettingsLink>
           </div>
         )}
-        <CardRow>
-          <Card aria-label="Reminders" className="min-w-0 flex-[1_1_460px] px-5 py-5">
+        {/* Desktop: both cards fill the space under the title and scroll inside. Narrower: stacked. */}
+        <div className="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(320px,5fr)_minmax(0,7fr)]">
+          <Card aria-label="Reminders" className="min-h-0 px-5 py-5">
             <ReminderList items={list} selectedId={sel} />
           </Card>
-          <Card aria-label="Reminder detail" className="min-w-0 flex-[1_1_560px] p-0">
+          <Card aria-label="Reminder detail" className="min-h-0 overflow-hidden p-0">
             {detail ? (
               <ReminderDetail
-                key={`${detail.reminder.id}:${detail.reminder.updatedAt}:${detail.reminder.dueAt}`}
+                key={detail.reminder.id}
                 detail={detail}
                 status={status}
                 quiet={{ start: prefs.quietStart, end: prefs.quietEnd }}
@@ -112,13 +113,13 @@ export async function RemindersScreen({ selectedId, isNew }: { selectedId?: numb
                 className="px-7"
                 text={
                   selectedId
-                    ? "This reminder doesn't exist any more."
-                    : "Nothing selected yet. Type a reminder into the field at the top."
+                    ? "This reminder doesn't exist any more. Pick another one from the list."
+                    : "Nothing here yet. Type a reminder into the field at the top, for example \u201ctomorrow at 9 call the bank\u201d."
                 }
               />
             )}
           </Card>
-        </CardRow>
+        </div>
       </Page>
       <UndoToast />
     </Shell>
