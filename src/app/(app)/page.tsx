@@ -1,4 +1,5 @@
-// Level 1, Overview (VITA-105, VITA-132, VITA-141): greeting, a headline that names what needs you, widget grid with edit mode.
+// Level 1, Overview (VITA-105, VITA-132, VITA-141): greeting, a headline that names what needs you, widget grid.
+// The pen button next to the greeting opens the in-place edit mode (move, resize, add, remove).
 import { Suspense } from "react";
 import Link from "next/link";
 import { cookies, headers } from "next/headers";
@@ -8,7 +9,7 @@ import { Page } from "@/components/ui/layout";
 import { Skeleton } from "@/components/ui/primitives";
 import { getSetting } from "@/lib/settings";
 import { ensureDefaultLayout } from "@/server/dashboard";
-import { getDashboard, otherDeviceWith, removalMessage, widgetInfo } from "@/server/dashboard-ops";
+import { getDashboard, otherDeviceWith, removedMessage, sizeOn, widgetInfo } from "@/server/dashboard-ops";
 import { getAttention } from "@/server/overview";
 import { getDatePrefs } from "@/lib/date-prefs";
 import { formatDate } from "@/lib/format-date";
@@ -16,12 +17,13 @@ import { widgetList, widgetById } from "@/widgets/registry";
 import { Dashboard, type TileInfo } from "@/components/overview/Dashboard";
 import { TileBoundary } from "@/components/overview/TileBoundary";
 import {
-  COLS_FOR,
+  GRID_COLS,
   attentionPhrases,
   attentionVerb,
+  displaySize,
   listSeparator,
   type Device,
-  type LayoutEntry,
+  type GridItem,
   type Size,
 } from "@/components/overview/layout-model";
 
@@ -53,7 +55,9 @@ export default async function OverviewPage({
 }: {
   searchParams: Promise<Record<string, string | string[]>>;
 }) {
-  const edit = (await searchParams).edit === "1";
+  const sp = await searchParams;
+  const edit = sp.edit === "1";
+  const add = typeof sp.add === "string" ? sp.add : null;
   await ensureDefaultLayout();
   const device = await detectDevice();
   const [dash, name, prefs] = await Promise.all([
@@ -61,7 +65,7 @@ export default async function OverviewPage({
     getSetting<string>("profile.name", ""),
     getDatePrefs(),
   ]);
-  const layout: LayoutEntry[] = dash[device];
+  const layout: GridItem[] = dash[device];
   const attention = await getAttention(layout.map((e) => e.widget));
   const phrases = attentionPhrases(attention);
 
@@ -73,17 +77,20 @@ export default async function OverviewPage({
   );
 
   const tiles: Record<string, React.ReactNode> = {};
-  for (const e of layout) tiles[e.widget] = render(e.widget, e.size, e.cols, e.rows);
+  for (const e of layout)
+    tiles[e.widget] = render(e.widget, sizeOn(dash.desktop, device, e), device === "phone" ? GRID_COLS : e.w, e.h);
 
+  // Edit mode: every widget at every size it supports, so a resize shows the new content at once
+  // and an added widget appears without a round trip.
   let variants: Record<string, Partial<Record<Size, React.ReactNode>>> | null = null;
   if (edit) {
     variants = {};
     for (const w of widgetList()) {
       const cur = layout.find((e) => e.widget === w.id);
+      const curSize = cur ? displaySize(w.sizes, device, cur, dash.desktop) : null;
       variants[w.id] = {};
       for (const s of w.sizes)
-        variants[w.id][s] =
-          cur?.size === s ? tiles[w.id] : render(w.id, s, device === "phone" ? 12 : COLS_FOR[s], cur?.rows ?? 1);
+        variants[w.id][s] = curSize === s ? tiles[w.id] : render(w.id, s, cur?.w ?? GRID_COLS, cur?.h ?? 4);
     }
   }
 
@@ -95,10 +102,10 @@ export default async function OverviewPage({
         title: i.title,
         description: i.description,
         sizes: i.sizes,
-        heights: i.heights,
+        minW: i.minW,
         switchesOn: i.switchesOn,
         needs: i.needs,
-        removeMessage: removalMessage(i.id, edit ? await otherDeviceWith(i.id, device) : null),
+        removedMessage: removedMessage(i.id, edit ? await otherDeviceWith(i.id, device) : null),
       };
     }),
   );
@@ -106,32 +113,43 @@ export default async function OverviewPage({
   return (
     <Shell>
       <Page>
-        <div className="flex flex-col gap-2">
-          <time className="lbl num" dateTime={now.toISOString()}>
-            {dateLine}
-          </time>
-          <h1 className="font-display m-0 text-[clamp(28px,4.2vw,44px)] leading-[1.15] font-light tracking-[-0.02em] text-balance">
-            {greeting(hour)}
-            {name ? `, ${name.split(" ")[0]}` : ""}.{" "}
-            <span className="text-muted">
-              {phrases.length === 0
-                ? "Nothing needs you right now."
-                : phrases.map((p, i) => (
-                    <span key={p.key}>
-                      {listSeparator(i, phrases.length)}
-                      <Link
-                        href={p.href}
-                        className="text-text decoration-faint hover:decoration-text underline decoration-1 underline-offset-[6px] transition-colors"
-                      >
-                        {p.text}
-                      </Link>
-                    </span>
-                  ))}
-              {phrases.length > 0 && ` ${attentionVerb(attention)}`}
-            </span>
-          </h1>
-        </div>
-        <Dashboard device={device} layout={layout} edit={edit} tiles={tiles} variants={variants} infos={infos} />
+        <Dashboard
+          device={device}
+          layout={layout}
+          desktop={dash.desktop}
+          edit={edit}
+          add={add}
+          tiles={tiles}
+          variants={variants}
+          infos={infos}
+          intro={
+            <div className="flex min-w-0 flex-col gap-2">
+              <time className="lbl num" dateTime={now.toISOString()}>
+                {dateLine}
+              </time>
+              <h1 className="font-display m-0 text-[clamp(28px,4.2vw,44px)] leading-[1.15] font-light tracking-[-0.02em] text-balance">
+                {greeting(hour)}
+                {name ? `, ${name.split(" ")[0]}` : ""}.{" "}
+                <span className="text-muted">
+                  {phrases.length === 0
+                    ? "Nothing needs you right now."
+                    : phrases.map((p, i) => (
+                        <span key={p.key}>
+                          {listSeparator(i, phrases.length)}
+                          <Link
+                            href={p.href}
+                            className="text-text decoration-faint hover:decoration-text underline decoration-1 underline-offset-[6px] transition-colors"
+                          >
+                            {p.text}
+                          </Link>
+                        </span>
+                      ))}
+                  {phrases.length > 0 && ` ${attentionVerb(attention)}`}
+                </span>
+              </h1>
+            </div>
+          }
+        />
       </Page>
     </Shell>
   );

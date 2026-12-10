@@ -1,13 +1,14 @@
 // Friendly page for a deep link into an inactive module (VITA-132). requireModule() redirects here.
+// "Add to dashboard" opens the overview's edit mode with the widget placed (`/?edit=1&add=<id>`),
+// the one place widgets are added, so you see where it lands and can move or resize it.
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Shell } from "@/components/shell/Shell";
 import { Page, PageTitle } from "@/components/ui/layout";
-import { Card, PillButton } from "@/components/ui/primitives";
+import { Card, PillLink } from "@/components/ui/primitives";
 import { moduleById } from "@/lib/modules";
 import { isModuleActive } from "@/server/dashboard";
 import { widgetInfo } from "@/server/dashboard-ops";
-import { addModuleWidgetAction } from "@/components/overview/actions";
 
 export default async function NotOnDashboardPage({ params }: { params: Promise<{ module: string }> }) {
   const { module } = await params;
@@ -15,7 +16,6 @@ export default async function NotOnDashboardPage({ params }: { params: Promise<{
   const info = widgetInfo(module);
   if (!m || !info) notFound();
   if (await isModuleActive(m.id)) redirect(m.href ?? "/");
-  const add = addModuleWidgetAction.bind(null, m.id);
 
   return (
     <Shell crumbs={[{ label: m.label }]}>
@@ -29,11 +29,9 @@ export default async function NotOnDashboardPage({ params }: { params: Promise<{
           </p>
           {info.needs && <p className="text-muted m-0 text-sm">Needs {info.needs}.</p>}
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            <form action={add}>
-              <PillButton variant="primary" type="submit">
-                Add widget
-              </PillButton>
-            </form>
+            <PillLink href={`/?edit=1&add=${m.id}`} variant="primary">
+              Add to dashboard
+            </PillLink>
             <Link href="/" className="lbl hover:text-text rounded-full px-4 py-2.5 no-underline">
               Back to overview
             </Link>
