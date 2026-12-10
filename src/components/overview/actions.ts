@@ -1,28 +1,18 @@
 "use server";
-import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { cookies } from "next/headers";
-import { moduleById, type ModuleId } from "@/lib/modules";
-import { addWidget, replaceLayout, LayoutError } from "@/server/dashboard-ops";
-import type { Device, LayoutEntry } from "./layout-model";
+import type { ModuleId } from "@/lib/modules";
+import { replaceLayout } from "@/server/dashboard-ops";
+import type { Device, GridItem } from "./layout-model";
 
-/** "Done" in edit mode: saves the draft for this device. */
-export async function saveDashboardAction(device: Device, items: LayoutEntry[]) {
+/** Edit mode autosave (debounced in the client after each drop, resize, add or remove). */
+export async function saveDashboardAction(device: Device, items: GridItem[]) {
   if (device !== "desktop" && device !== "phone") throw new Error("bad device");
-  await replaceLayout(device, items);
-  refresh();
-}
-
-/** "Add widget" on the "X is not on your dashboard" page: adds it on desktop and phone, then opens the module. */
-export async function addModuleWidgetAction(module: ModuleId) {
-  const m = moduleById(module);
-  if (!m) throw new Error("unknown module");
-  try {
-    await addWidget({ widget: m.id, device: "both" });
-  } catch (e) {
-    if (!(e instanceof LayoutError)) throw e;
-  }
-  redirect(m.href ?? "/");
+  if (!Array.isArray(items)) throw new Error("bad layout");
+  await replaceLayout(
+    device,
+    items.map((i) => ({ widget: String(i.widget), x: Number(i.x), y: Number(i.y), w: Number(i.w), h: Number(i.h) })),
+  );
 }
 
 /** Remembers which layout this browser shows (set from the window width). */

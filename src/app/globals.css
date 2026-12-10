@@ -176,3 +176,33 @@ a,
   font-size: 1em;
   font-weight: 500;
 }
+
+/* Overview edit mode (src/components/overview/Dashboard.tsx). */
+@keyframes dash-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes dash-fresh {
+  0% {
+    box-shadow: 0 0 0 0 var(--color-text-soft);
+  }
+  100% {
+    box-shadow: 0 0 0 10px transparent;
+  }
+}
+.animate-in,
+.toast-in {
+  animation: dash-rise 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.fresh-tile {
+  animation: dash-fresh 900ms cubic-bezier(0.2, 0.8, 0.2, 1) 120ms 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-in,
+  .toast-in,
+  .fresh-tile {
+    animation: none;
+  }
+}

@@ -9,17 +9,27 @@ export const settings = pgTable("settings", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
-/** One row per widget instance on the overview. `device` = desktop | phone. */
+/**
+ * One row per widget instance on the overview. `device` = desktop | phone.
+ * The tile is the rectangle x / y / w / h on the 12-column grid (src/components/overview/grid.ts).
+ * size / cols / rows are the old S/M/L/XL picker columns: still written (derived from w and h) so an
+ * older build can read the table; rows that only have them (x is null) are converted on the next
+ * load by `upgradeLegacyLayout()` in src/server/dashboard.ts.
+ */
 export const dashboardWidgets = pgTable(
   "dashboard_widgets",
   {
     id: serial("id").primaryKey(),
     device: text("device").notNull().default("desktop"),
     widget: text("widget").notNull(), // widget id from src/widgets/registry.ts
-    size: text("size").notNull(), // S | M | L | XL
-    cols: integer("cols").notNull(), // 1..12
-    rows: integer("rows").notNull().default(1),
-    position: integer("position").notNull(),
+    x: integer("x"), // 0..11, column
+    y: integer("y"), // row (64 px each incl. gap)
+    w: integer("w"), // 1..12 columns
+    h: integer("h"), // rows
+    size: text("size").notNull(), // legacy: S | M | L | XL, derived from w/h
+    cols: integer("cols").notNull(), // legacy: = w
+    rows: integer("rows").notNull().default(1), // legacy: 1 | 2
+    position: integer("position").notNull(), // reading order
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [index("dashboard_widgets_device_idx").on(t.device, t.position)],

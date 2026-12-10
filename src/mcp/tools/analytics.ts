@@ -17,6 +17,7 @@ import {
   resizeWidget,
   widgetInfo,
   otherDeviceWith,
+  sizeOn,
 } from "@/server/dashboard-ops";
 import { widgetList } from "@/widgets/registry";
 
@@ -35,20 +36,40 @@ const tool = <S extends z.ZodRawShape>(t: ToolDef<S>) => t as unknown as ToolDef
 
 const size = z.enum(["S", "M", "L", "XL"]);
 const device = z.enum(["desktop", "phone", "both"]);
-const widgetId = z.string().describe(`Widget id: ${widgetList().map((w) => w.id).join(", ")}. One widget per module.`);
+const widgetId = z.string().describe(
+  `Widget id: ${widgetList()
+    .map((w) => w.id)
+    .join(", ")}. One widget per module.`,
+);
 
 async function snapshot() {
   const [d, active] = await Promise.all([getDashboard(), getActiveModules()]);
-  const fmt = (l: { widget: string; size: string; cols: number; rows: number }[]) =>
-    l.map((e, i) => ({ position: i, widget: e.widget, title: widgetInfo(e.widget)?.title, size: e.size, cols: e.cols, rows: e.rows }));
-  return { desktop: fmt(d.desktop), phone: fmt(d.phone), activeModules: [...active] };
+  const fmt = (device: "desktop" | "phone") =>
+    [...d[device]]
+      .sort((a, b) => a.y - b.y || a.x - b.x)
+      .map((e, i) => ({
+        position: i,
+        widget: e.widget,
+        title: widgetInfo(e.widget)?.title,
+        ...(device === "desktop" ? { x: e.x, y: e.y, w: e.w, h: e.h } : {}),
+        size: sizeOn(d.desktop, device, e),
+      }));
+  return { desktop: fmt("desktop"), phone: fmt("phone"), activeModules: [...active] };
 }
 
 /** Runs a layout change and turns layout errors into a readable tool error. */
 async function run(fn: () => Promise<unknown>, extra?: Record<string, unknown>) {
   try {
     const notes = await fn();
-    return { data: { ok: true, ...(Array.isArray(notes) && notes.length ? { notes } : {}), ...extra, layout: await snapshot() }, link: "/" };
+    return {
+      data: {
+        ok: true,
+        ...(Array.isArray(notes) && notes.length ? { notes } : {}),
+        ...extra,
+        layout: await snapshot(),
+      },
+      link: "/",
+    };
   } catch (e) {
     if (e instanceof LayoutError) return { error: e.message };
     throw e;
@@ -59,7 +80,7 @@ export const dashboardTools: ToolDef[] = [
   tool({
     name: "get_dashboard_layout",
     description:
-      "Get the overview layout for desktop and phone (order, size, columns) and which modules are active. A module is only active while its widget is on the dashboard. Also lists widgets that can be added.",
+      "Get the overview layout and which modules are active. Desktop tiles are rectangles on a 12-column grid (x, y, w, h in cells; one row is 48 px + 16 px gap); phone tiles are one full-width column in order. `size` is what the widget shows, derived from its area. A module is only active while its widget is on the dashboard. Also lists widgets that can be added.",
     input: {},
     readOnly: true,
     handler: async () => {
@@ -68,11 +89,13 @@ export const dashboardTools: ToolDef[] = [
       return {
         data: {
           ...layout,
-          available: widgetList().filter((w) => !placed.has(w.id)).map((w) => {
-            const i = widgetInfo(w.id)!;
-            return { widget: i.id, title: i.title, sizes: i.sizes, switchesOn: i.switchesOn, needs: i.needs };
-          }),
-          sizes: "S = 3 cols, M = 4, L = 6, XL = 8 of 12; phone is always full width",
+          available: widgetList()
+            .filter((w) => !placed.has(w.id))
+            .map((w) => {
+              const i = widgetInfo(w.id)!;
+              return { widget: i.id, title: i.title, sizes: i.sizes, switchesOn: i.switchesOn, needs: i.needs };
+            }),
+          grid: "12 columns. size follows width: S up to 3 columns, M 4, L 5-6, XL 7+; a tile 7+ rows tall shows one size more (S to M, M to L), capped to the sizes the widget supports. Phone tiles are full width and show their desktop size.",
         },
         link: "/",
       };
@@ -81,10 +104,14 @@ export const dashboardTools: ToolDef[] = [
   tool({
     name: "add_widget",
     description:
-      "Add a widget to the dashboard. This switches its module on (page, ⌘K, MCP tools, background jobs). Place it with `after` or `before` another widget id, or `index`. Example: add mail in size L after calendar.",
+      "Add a widget to the dashboard. This switches its module on (page, ⌘K, MCP tools, background jobs). Place it with `after` or `before` another widget id, or `index` in reading order; without them it takes the first free spot. Example: add mail in size L after calendar.",
     input: {
       widget: widgetId,
-      size: size.optional().describe("Defaults to the widget's default size."),
+      size: size
+        .optional()
+        .describe("Alias for a width: S = 3, M = 4, L = 6, XL = 8 columns. Defaults to the widget's default."),
+      w: z.number().int().min(1).max(12).optional().describe("Width in columns (desktop)."),
+      h: z.number().int().min(3).max(12).optional().describe("Height in rows (desktop)."),
       after: z.string().optional(),
       before: z.string().optional(),
       index: z.number().int().min(0).optional(),
@@ -118,28 +145,45 @@ export const dashboardTools: ToolDef[] = [
   }),
   tool({
     name: "resize_widget",
-    description: "Change a widget's size (S, M, L, XL; only sizes the widget supports) and optionally its height in rows (1 or 2).",
+    description:
+      "Resize a widget on the desktop grid: `w` (columns, 1-12) and/or `h` (rows, 3-12), or `size` (S, M, L, XL) as an alias for the width 3 / 4 / 6 / 8 columns. `rows` 1 or 2 is the old height alias (4 or 7 rows). Widgets below make room. The size the widget shows follows its area. Phone tiles are full width and cannot be resized.",
     input: {
       widget: widgetId,
-      size,
+      w: z.number().int().min(1).max(12).optional(),
+      h: z.number().int().min(3).max(12).optional(),
+      size: size.optional(),
       rows: z.number().int().min(1).max(2).optional(),
-      device: device.optional().describe("Default desktop."),
+      device: z.enum(["desktop"]).optional().describe("Only desktop."),
     },
-    handler: async (a) => run(() => resizeWidget(a.widget, a.size, a.device ?? "desktop", a.rows)),
+    handler: async (a) => {
+      if (a.w === undefined && a.h === undefined && !a.size && a.rows === undefined)
+        return { error: "Give w, h, size or rows." };
+      return run(() => resizeWidget(a.widget, { w: a.w, h: a.h, size: a.size, rows: a.rows }, a.device ?? "desktop"));
+    },
   }),
   tool({
     name: "move_widget",
-    description: "Move a widget to a new position: `index` (0 = first), or `after` / `before` another widget id.",
+    description:
+      "Move a widget. Desktop: to a grid cell `x` (column 0-11) / `y` (row), or in reading order with `index` (0 = first) or `after` / `before` another widget id; the widget it lands on trades places or moves down. Phone: `index`, `after` or `before`.",
     input: {
       widget: widgetId,
+      x: z.number().int().min(0).max(11).optional(),
+      y: z.number().int().min(0).optional(),
       index: z.number().int().min(0).optional(),
       after: z.string().optional(),
       before: z.string().optional(),
       device: device.optional().describe("Default desktop."),
     },
     handler: async (a) => {
-      if (a.index === undefined && !a.after && !a.before) return { error: "Give index, after or before." };
-      return run(() => moveWidget(a.widget, { index: a.index, after: a.after, before: a.before }, a.device ?? "desktop"));
+      if (a.index === undefined && !a.after && !a.before && a.x === undefined && a.y === undefined)
+        return { error: "Give x/y, index, after or before." };
+      return run(() =>
+        moveWidget(
+          a.widget,
+          { x: a.x, y: a.y, index: a.index, after: a.after, before: a.before },
+          a.device ?? "desktop",
+        ),
+      );
     },
   }),
   tool({
