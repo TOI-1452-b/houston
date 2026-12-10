@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { Shell } from "@/components/shell/Shell";
 import { Page } from "@/components/ui/layout";
 import { requireModule } from "@/server/guards";
-import { getSetting } from "@/lib/settings";
 import { ToastProvider } from "@/components/projects/Toast";
 import { NewTaskButton } from "@/components/projects/NewTaskButton";
 import { ProjectSettings } from "@/components/projects/ProjectSettings";
@@ -34,10 +33,9 @@ export default async function ProjectDetailPage({
   }
   const taskId = Number(sp.task) || null;
   const msId = Number(sp.ms) || null;
-  const [prefs, projects, activityOpen, task] = await Promise.all([
+  const [prefs, projects, task] = await Promise.all([
     getPrefs(),
     projectOptions(),
-    getSetting<boolean>("projects.activityOpen", false),
     taskId ? getTask(taskId).catch(() => null) : null,
   ]);
   const p = data.project;
@@ -59,8 +57,9 @@ export default async function ProjectDetailPage({
                     progress: p.progress,
                     archived: !!p.archivedAt,
                   }}
+                  taskCount={data.tasks.length}
                 />
-                <NewTaskButton projects={projects} defaultProjectId={p.id} label="+ Add task" />
+                <NewTaskButton projects={projects} defaultProjectId={p.id} />
               </>
             }
             data={plain(data) as ProjectDetail}
@@ -68,7 +67,6 @@ export default async function ProjectDetailPage({
             selectedMilestoneId={msId}
             projects={projects}
             prefs={prefs}
-            activityOpen={!!activityOpen}
             serverNow={now.toISOString()}
           />
         </Page>

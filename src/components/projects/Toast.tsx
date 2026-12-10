@@ -1,12 +1,13 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
 
 type ToastInput = { text: string; action?: { label: string; onClick: () => void }; tone?: "neutral" | "error"; duration?: number };
 type ToastItem = ToastInput & { id: number };
 
 const Ctx = createContext<(t: ToastInput) => void>(() => {});
 
-/** Undo toasts ("Moved to Done · Undo"). Bottom center, polite live region. */
+/** Toasts with an optional action ("Moved to Done", Undo). Bottom center, polite live region. */
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const seq = useRef(0);
@@ -51,6 +52,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <span className={t.tone === "error" ? "text-accent" : undefined}>{t.text}</span>
             {t.action && (
               <button
+                type="button"
                 className="text-text cursor-pointer text-[13px] font-medium underline underline-offset-4"
                 onClick={() => {
                   t.action!.onClick();
@@ -60,8 +62,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 {t.action.label}
               </button>
             )}
-            <button aria-label="Dismiss" className="text-muted hover:text-text cursor-pointer" onClick={() => dismiss(t.id)}>
-              ×
+            <button
+              type="button"
+              aria-label="Dismiss"
+              className="text-muted hover:text-text focus-visible:outline-accent -mr-2 inline-flex size-6 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2"
+              onClick={() => dismiss(t.id)}
+            >
+              <X size={14} aria-hidden />
             </button>
           </div>
         ))}

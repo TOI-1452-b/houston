@@ -1,7 +1,6 @@
 "use server";
 // Server actions for the Projects pages. Same service functions as the MCP tools, actor "user".
 import { refresh } from "next/cache";
-import { setSetting } from "@/lib/settings";
 import * as svc from "@/server/projects";
 
 const ctx = { actor: "user" as const };
@@ -106,15 +105,10 @@ export async function deleteProjectAction(id: number) {
   return run(() => svc.deleteProject(id, ctx));
 }
 
-/** Activity card open/closed, remembered per user (single-user app: one setting). */
 /** "Load more" for the activity list (VITA-118 §3): the next page of entries for one project. */
 export async function loadActivityAction(projectId: number, limit: number) {
   return run(async () => {
     const rows = await svc.getActivity({ projectId, limit: Math.min(limit, 500) });
     return rows.map((a) => ({ id: a.id, text: a.text, createdAt: a.createdAt, actorLabel: a.actorLabel }));
   }, false);
-}
-
-export async function setActivityOpenAction(open: boolean) {
-  return run(() => setSetting("projects.activityOpen", open), false);
 }

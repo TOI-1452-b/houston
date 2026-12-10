@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
+import { X } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 /**
@@ -29,6 +30,9 @@ export function Modal({
     if (open && !d.open) {
       opener.current = document.activeElement as HTMLElement | null;
       d.showModal();
+      // showModal() focuses the first focusable element (the close button), which would swallow
+      // typing right after opening: put the caret in the first field instead.
+      d.querySelector<HTMLElement>("input:not([type=hidden]):not([tabindex='-1']), textarea, select")?.focus();
       if (content) content.style.overflow = "hidden";
     } else if (!open && d.open) {
       d.close();
@@ -61,9 +65,15 @@ export function Modal({
       {open && (
         <div className="flex flex-col gap-5 px-7 py-6">
           <div className="flex items-center justify-between">
-            <span className="lbl text-text">{title}</span>
-            <button aria-label="Close" onClick={onClose} className="text-muted hover:text-text cursor-pointer px-1 text-lg leading-none">
-              ×
+            <h2 className="text-text m-0 text-[15px] font-medium">{title}</h2>
+            <button
+              type="button"
+              aria-label="Close"
+              title="Close (Esc)"
+              onClick={onClose}
+              className="text-muted hover:text-text hover:bg-chip focus-visible:outline-accent -mr-1.5 inline-flex size-8 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2"
+            >
+              <X size={16} aria-hidden />
             </button>
           </div>
           {children}
