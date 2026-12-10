@@ -3,7 +3,7 @@
 // and always inside the window (flips left / below / above as needed).
 import { useLayoutEffect, useRef, useState } from "react";
 import type { CalendarView, Occurrence } from "./types";
-import { formatRange } from "./format";
+import { calendarLabel, formatRange } from "./format";
 import { Lock } from "./TimeGrid";
 
 const W = 300;
@@ -55,7 +55,7 @@ export function HoverCard({ occ, anchor, calendars, tz, onEnter, onLeave }: { oc
         {sources.map((c) => (
           <span key={c.id} className="bg-chip inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] text-[#C9C6BE]">
             <span className="h-2 w-2 rounded-[2px]" style={{ background: c.color }} />
-            {c.fullName}
+            {calendarLabel(c)}
             {!c.canWrite && <Lock />}
           </span>
         ))}

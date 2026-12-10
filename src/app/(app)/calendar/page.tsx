@@ -19,8 +19,8 @@ import { CALENDAR_COLORS } from "@/server/calendar/accounts";
 import { addDays, parseYmd, startOfDay, startOfMonth, startOfWeek, ymd } from "@/server/calendar/time";
 import { CalendarApp } from "@/components/calendar/CalendarApp";
 import { CalendarToolbar } from "@/components/calendar/Toolbar";
-import { formatDuration, formatNextFree } from "@/components/calendar/format";
-import type { CalendarPageData, ViewMode } from "@/components/calendar/types";
+import { formatDuration } from "@/components/calendar/format";
+import { HIDDEN_KINDS, type CalendarPageData, type HiddenKind, type ViewMode } from "@/components/calendar/types";
 
 export const metadata = { title: "Calendar" };
 
@@ -99,6 +99,7 @@ export default async function CalendarPage({
     palette: CALENDAR_COLORS,
     openEventId: Number(str("event")) || null,
     findDuration: Number(str("find")) || null,
+    hidden: (str("hide") ?? "").split(",").filter((k): k is HiddenKind => (HIDDEN_KINDS as readonly string[]).includes(k)),
     openConnect: str("connect") === "1",
     openNew: str("new") === "1",
     flash: { connected: str("connected") ?? null, error: str("connectError") ?? null },
@@ -108,14 +109,10 @@ export default async function CalendarPage({
 
   return (
     <Shell crumbs={[{ label: "Calendar" }]}>
-      <Page>
+      <Page full>
         <PageTitle
           title="Calendar"
-          summary={summaryLine(
-            summary.eventsToday,
-            summary.freeTodayMin,
-            formatNextFree(summary.nextFree?.start ?? null, tz),
-          )}
+          summary={summaryLine(summary.eventsToday, summary.freeTodayMin)}
           actions={<CalendarToolbar view={view} date={data.date} today={data.today} hasViewParam={!!str("view")} />}
         />
         <CalendarApp data={data} />
@@ -124,10 +121,12 @@ export default async function CalendarPage({
   );
 }
 
-/** One line instead of a row of stat cards: what today looks like and when the next free hour is. */
-function summaryLine(eventsToday: number, freeMin: number, nextFree: string) {
-  const events =
-    eventsToday === 0 ? "No events today" : eventsToday === 1 ? "1 event today" : `${eventsToday} events today`;
-  const free = freeMin > 0 ? `, ${formatDuration(freeMin)} free` : ", no free time left";
-  return `${events}${free} · Next free hour: ${nextFree === "None this week" ? "none this week" : nextFree.replace(/^Today|^Tomorrow/, (m) => m.toLowerCase())}`;
+/**
+ * One line instead of a row of stat cards: what today looks like. "Next free hour" is gone: the
+ * "Find a free slot" tool answers that on the grid, and repeating it here made the line a "·"-chain.
+ */
+function summaryLine(eventsToday: number, freeMin: number) {
+  if (eventsToday === 0) return freeMin > 0 ? `Nothing scheduled today, ${formatDuration(freeMin)} of work time free` : "Nothing scheduled today";
+  const events = eventsToday === 1 ? "1 event today" : `${eventsToday} events today`;
+  return freeMin > 0 ? `${events}, ${formatDuration(freeMin)} of work time still free` : `${events}, no work time left today`;
 }

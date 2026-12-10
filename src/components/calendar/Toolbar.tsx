@@ -1,7 +1,7 @@
 "use client";
 // Title-row controls: view switch, ‹ Today ›, New event. Keyboard shortcuts live in CalendarApp.
 // One row at every width: on phones the view switch is a compact select and "New event" an icon.
-import { useEffect } from "react";
+import { useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
 import { Segmented } from "@/components/ui/controls";
@@ -32,12 +32,17 @@ export function CalendarToolbar({
       router.replace(calendarHref("day", date), { scroll: false });
   }, [hasViewParam, view, date, router]);
 
-  const go = (v: ViewMode, d: string) => router.push(calendarHref(v, d), { scroll: false });
+  // The next range loads on the server: show that within 100 ms (ux-rules 4.8) instead of a dead click.
+  const [pending, startNav] = useTransition();
+  const go = (v: ViewMode, d: string) => startNav(() => router.push(calendarHref(v, d), { scroll: false }));
   const unit = view === "day" ? "day" : view === "week" ? "week" : "month";
   const icon =
     "bg-chip hover:bg-[#2A2A28] text-text grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full transition-colors";
   return (
-    <div className="flex flex-nowrap items-center gap-2" role="toolbar" aria-label="Calendar view and dates">
+    <div className="flex flex-nowrap items-center gap-2" role="toolbar" aria-label="Calendar view and dates" aria-busy={pending}>
+      <span role="status" aria-live="polite" className={cn("text-muted text-[12px]", !pending && "sr-only")}>
+        {pending ? "Loading…" : ""}
+      </span>
       <span className="hidden sm:contents">
         <Segmented label="View" options={VIEWS} value={view} onChange={(v) => go(v, date)} />
       </span>
