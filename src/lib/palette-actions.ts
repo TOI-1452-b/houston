@@ -12,6 +12,7 @@ export const PALETTE_ACTIONS: PaletteAction[] = [
   { label: "Open settings", href: "settings:", keywords: "preferences options ⌘," },
   { label: "Change time zone", href: "settings:profile.timezone" },
   { label: "Rotate MCP token", href: "settings:mcp.token", keywords: "claude desktop" },
+  { label: "Recent MCP calls", href: "settings:mcp.activity", keywords: "claude activity assistant tools today" },
   { label: "Voice briefing settings", href: "settings:voice", keywords: "mic speak read aloud" },
   { label: "Edit urgency rules", href: "settings:news.rules", module: "news", keywords: "score threshold" },
   { label: "Mail settings", href: "settings:mail", module: "mail", keywords: "mailboxes signature smart boxes" },

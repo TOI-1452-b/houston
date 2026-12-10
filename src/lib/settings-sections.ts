@@ -107,13 +107,14 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
   {
     id: "mcp",
     name: "Claude and MCP",
-    hint: "token, config",
+    hint: "token, config, recent calls",
     group: "accounts",
     icon: "plug",
     rows: [
       row("mcp", "token", "Access token"),
       row("mcp", "config", "Client config", "Claude Desktop, Claude Code"),
       row("mcp", "tools", "MCP tools"),
+      row("mcp", "activity", "Recent calls", "What Claude did today"),
     ],
   },
   {

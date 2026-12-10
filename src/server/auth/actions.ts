@@ -8,7 +8,7 @@ import { session as sessionTable, user } from "@/db/schema";
 import { getSetting, setSetting } from "@/lib/settings";
 import { auth } from "./auth";
 import { logSettingsChange, saveAnthropicKey, testAndSaveSmtp, type ActionResult, type SmtpInput } from "./keys";
-import { assertOwner } from "./session";
+import { assertOwner, assertOwnerOrDevBypass } from "./session";
 import { settingsHref } from "@/lib/settings-sections";
 
 async function run<T>(fn: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
@@ -46,7 +46,7 @@ const PROFILE_LABELS: Record<keyof ProfileInput, string> = {
 
 export async function saveProfile(input: ProfileInput): Promise<ActionResult> {
   return run(async () => {
-    const s = await assertOwner();
+    const s = await assertOwnerOrDevBypass();
     const name = input.name.trim();
     if (!name) return { ok: false, error: "Name can't be empty." };
     try {
@@ -69,7 +69,7 @@ export async function saveProfile(input: ProfileInput): Promise<ActionResult> {
         changed.push(PROFILE_LABELS[k]);
       }
     }
-    if (changed.includes("name")) await db.update(user).set({ name, updatedAt: new Date() }).where(eq(user.id, s.user.id));
+    if (s && changed.includes("name")) await db.update(user).set({ name, updatedAt: new Date() }).where(eq(user.id, s.user.id));
     await logSettingsChange(changed);
     revalidatePath("/", "layout");
     return { ok: true };
@@ -102,7 +102,7 @@ export async function saveSmtp(input: SmtpInput): Promise<ActionResult> {
 
 export async function saveAnthropic(key: string): Promise<ActionResult> {
   return run(async () => {
-    await assertOwner();
+    await assertOwnerOrDevBypass();
     const r = await saveAnthropicKey(key);
     if (r.ok && key.trim()) await logSettingsChange(["Anthropic API key"]);
     return r;

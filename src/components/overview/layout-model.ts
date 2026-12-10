@@ -19,13 +19,19 @@ export const DEFAULT_DESKTOP: LayoutEntry[] = [
   { widget: "news", size: "XL", cols: 7, rows: 1 },
   { widget: "projects", size: "L", cols: 5, rows: 1 },
   { widget: "calendar", size: "L", cols: 6, rows: 1 },
-  { widget: "reading", size: "S", cols: 2, rows: 1 },
-  { widget: "assistant", size: "S", cols: 2, rows: 1 },
-  { widget: "reminders", size: "S", cols: 2, rows: 1 },
+  { widget: "reading", size: "S", cols: 3, rows: 1 },
+  { widget: "reminders", size: "S", cols: 3, rows: 1 },
   { widget: "mail", size: "L", cols: 5, rows: 1 },
   { widget: "notes", size: "S", cols: 3, rows: 1 },
   { widget: "analytics", size: "M", cols: 4, rows: 1 },
 ];
+
+/**
+ * Widgets that no longer exist. Stored layouts still holding them are cleaned up on the next
+ * overview load (`pruneRetiredWidgets` in src/server/dashboard.ts). "assistant" only showed MCP
+ * call counts and linked to settings; that list lives in Settings › Claude and MCP now.
+ */
+export const RETIRED_WIDGETS = ["assistant"];
 
 /** Phone: same order, full width. */
 export const defaultLayout = (device: Device): LayoutEntry[] =>

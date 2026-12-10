@@ -10,6 +10,7 @@ import { cn } from "@/lib/cn";
 import { SoftButton } from "../bits";
 import { since } from "../format";
 import { pauseText, syncLine } from "../sync-status";
+import { useNow } from "@/components/ui/now";
 import type { SyncProgress } from "@/server/mail/sync-progress";
 import { Check, fld, InfoTip, Inner, Modal, SettingsCard } from "./controls";
 import { ContinueButton } from "@/components/connections/ContinueButton";
@@ -95,7 +96,9 @@ function AccountItem({ a }: { a: AccountRow }) {
   const [aliases, setAliases] = useState(a.aliases.join(", "));
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const line = syncLine(a.progress, a.provider);
+  // Relative times only after hydration (the server's minute can differ from the browser's).
+  const now = useNow();
+  const line = syncLine(a.progress, a.provider, now ?? undefined);
   const paused = !!a.progress?.pausedUntil;
   const st = paused
     ? { text: "Paused", cls: STATUS.syncing.cls }
@@ -127,7 +130,7 @@ function AccountItem({ a }: { a: AccountRow }) {
           </span>
           <span className="text-muted truncate text-[12px]" title={`${a.label}, ${a.methodLabel}`}>
             {a.methodLabel.replaceAll(" · ", ", ")}
-            {a.lastSyncAt ? ` · synced ${since(a.lastSyncAt)} ago` : ""}
+            {a.lastSyncAt && now ? ` · synced ${since(a.lastSyncAt, new Date(now))} ago` : ""}
           </span>
         </span>
         <span className={cn("rounded-full px-2 py-0.5 text-[11px]", st.cls)} title={a.lastError ?? undefined}>

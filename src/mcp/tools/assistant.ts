@@ -25,7 +25,7 @@ export const assistantTools: ToolDef[] = [
     description: "Assistant KPIs: MCP calls today, last tool used, items scored today, urgency threshold, active rules.",
     input: {},
     readOnly: true,
-    handler: async () => ({ data: await getAssistantStats(), link: "/assistant" }),
+    handler: async () => ({ data: await getAssistantStats(), link: settingsHref("mcp.activity") }),
   }),
   tool({
     name: "list_mcp_calls",
@@ -35,7 +35,7 @@ export const assistantTools: ToolDef[] = [
       status: z.enum(["ok", "error", "denied"]).optional(),
     },
     readOnly: true,
-    handler: async (a) => ({ data: await listMcpCalls(a.limit ?? 20, a.status), link: "/assistant#mcp" }),
+    handler: async (a) => ({ data: await listMcpCalls(a.limit ?? 20, a.status), link: settingsHref("mcp.activity") }),
   }),
   tool({
     name: "list_mcp_tools",
@@ -44,7 +44,7 @@ export const assistantTools: ToolDef[] = [
     readOnly: true,
     handler: async () => ({
       data: (await (await import("../server")).exposedTools()).map(({ module, tool }) => ({ name: tool.name, module, destructive: !!tool.destructive, readOnly: !!tool.readOnly })),
-      link: "/assistant#mcp",
+      link: settingsHref("mcp.tools"),
     }),
   }),
   tool({

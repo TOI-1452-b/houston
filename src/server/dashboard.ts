@@ -1,9 +1,10 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { dashboardWidgets, settings } from "@/db/schema";
 import { MODULES, moduleById, type ModuleId } from "@/lib/modules";
 import {
   DEFAULT_DESKTOP,
+  RETIRED_WIDGETS,
   defaultLayout,
   type Device,
   type LayoutEntry,
@@ -63,6 +64,7 @@ async function markSeeded() {
  * re-seeds once seeded, so a dashboard the user emptied stays empty.
  */
 export async function ensureDefaultLayout() {
+  await pruneRetiredWidgets();
   const [flag] = await db.select({ k: settings.key }).from(settings).where(eq(settings.key, SEEDED_KEY));
   if (flag) return;
   const existing = await db.select({ id: dashboardWidgets.id }).from(dashboardWidgets).limit(1);
@@ -71,6 +73,15 @@ export async function ensureDefaultLayout() {
     await saveLayout("phone", defaultLayout("phone"));
   }
   await markSeeded();
+}
+
+/**
+ * Drops widgets that were removed from the registry (RETIRED_WIDGETS) from stored layouts, so
+ * they no longer count as "on the dashboard". Idempotent; a no-op once they are gone. The other
+ * widgets keep their order (positions only sort), and row packing fills the freed columns.
+ */
+export async function pruneRetiredWidgets() {
+  await db.delete(dashboardWidgets).where(inArray(dashboardWidgets.widget, RETIRED_WIDGETS));
 }
 
 /** Module on/off rule: active while its widget is on desktop or phone layout, or alwaysOn. */

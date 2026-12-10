@@ -4,15 +4,18 @@
 // tooltip) and ⋯ on hover (color, rename, solo, default, stop syncing). Read-only calendars
 // (holidays, week numbers, shared links) sit under a quiet "Read-only" label instead of a lock
 // on every row. Alt-click / long-press = solo. Hover dims other calendars' events. Drop an event
-// on a row to move it there. The list scrolls inside the card; "Calendar settings" stays at the
-// bottom. Collapses into a pill row at phone width.
+// on a row to move it there. The list scrolls inside the card; a quiet "Calendar settings" link
+// (the settings modal) stays at the bottom; "Manage account" opens Settings › Connections.
+// Collapses into a pill row at phone width.
 import { useRef, useState } from "react";
 import { Settings2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { ScrollArea } from "@/components/ui/layout";
+import { SettingsLink } from "@/components/settings/SettingsLink";
+import { openSettings } from "@/components/settings/settings-nav";
 import { Menu, menuItem } from "./Menu";
 import type { CalendarView } from "./types";
-import { calendarLabel, calendarName, syncFreshness } from "./format";
+import { calendarName, syncFreshness } from "./format";
 
 export type CalendarsCardProps = {
   calendars: CalendarView[];
@@ -27,9 +30,7 @@ export type CalendarsCardProps = {
   ) => void;
   onSyncNow: (accountId: number) => void;
   onReconnect: (c: CalendarView) => void;
-  onDisconnect: (c: CalendarView) => void;
   onConnect: () => void;
-  onSettings: () => void;
   onDropEvent: (eventId: number, calendarId: number) => void;
   syncing: number | null;
 };
@@ -116,21 +117,18 @@ export function CalendarsCard(p: CalendarsCardProps) {
             {accounts.length ? "Connect another calendar" : "Connect calendar"}
           </button>
         </ScrollArea>
-        <button
-          onClick={p.onSettings}
-          className="border-border hover:bg-inner flex w-full shrink-0 cursor-pointer items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left transition-colors"
+        <SettingsLink
+          to="calendar"
+          title={
+            target
+              ? `Work hours, rules, busy blockers. New events go to ${target.fullName} unless a rule says otherwise.`
+              : "Work hours, rules, busy blockers"
+          }
+          className="text-muted hover:text-text hover:bg-inner flex w-full shrink-0 items-center gap-2.5 rounded-xl px-1 py-2 text-[13px] no-underline transition-colors"
         >
-          <Settings2 size={16} className="text-muted shrink-0" aria-hidden />
-          <span className="flex min-w-0 flex-col">
-            <span className="text-[13px]">Calendar settings</span>
-            <span
-              className="text-muted truncate text-[12px]"
-              title={target ? `New events go to ${target.fullName} unless a rule says otherwise` : undefined}
-            >
-              {target ? `New events go to ${calendarLabel(target)}` : "Work hours, rules, time zone"}
-            </span>
-          </span>
-        </button>
+          <Settings2 size={14} className="shrink-0" aria-hidden />
+          Calendar settings
+        </SettingsLink>
       </aside>
     </>
   );
@@ -402,9 +400,13 @@ function AccountMenu({ account, ...p }: { account: CalendarView } & CalendarsCar
               Reconnect
             </button>
           )}
-          <button className={cn(menuItem, "text-accent")} onClick={() => (close(), p.onDisconnect(account))}>
-            Disconnect
-          </button>
+          {/* Disconnecting also affects this account's mail, so it lives in Settings › Connections
+              (sample accounts are not listed there; Settings › Dashboard and modules deletes them). */}
+          {!account.sample && (
+            <button className={menuItem} onClick={() => (close(), openSettings("connections.accounts"))}>
+              Manage account
+            </button>
+          )}
         </>
       )}
     </Menu>

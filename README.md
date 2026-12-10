@@ -113,7 +113,7 @@ Email uses the SMTP settings (`smtp.host`, `smtp.port`, `smtp.secure`, `smtp.use
 
 ## Claude Desktop (MCP)
 
-The MCP server lives at `https://<your-domain>/mcp` (Streamable HTTP, `Authorization: Bearer <token>`). Settings › Claude & MCP (or Assistant › MCP server) shows the endpoint, rotates the token (the old one stops at once; the new one is shown once) and copies a ready config. On the server you can also print a fresh token with `node dist/cli.mjs mcp-token` (`pnpm cli mcp-token` locally).
+The MCP server lives at `https://<your-domain>/mcp` (Streamable HTTP, `Authorization: Bearer <token>`). Settings › Claude and MCP (⌘, or `?settings=mcp`) shows the endpoint, rotates the token (the old one stops at once; the new one is shown once) and copies a ready config. On the server you can also print a fresh token with `node dist/cli.mjs mcp-token` (`pnpm cli mcp-token` locally).
 
 Claude Desktop (`Settings › Developer › Edit config` → `claude_desktop_config.json`, then restart; needs Node.js for `npx`):
 

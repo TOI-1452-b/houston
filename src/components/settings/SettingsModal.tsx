@@ -213,13 +213,14 @@ export function SettingsModal({ sections, children }: { sections: SettingsSectio
       }
       const top = el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - 16;
       main.scrollTo({ top: Math.max(0, top), behavior: tries ? "auto" : "smooth" });
-      el.removeAttribute("data-settings-highlight");
-      void el.offsetWidth; // restart the animation
-      el.setAttribute("data-settings-highlight", "");
-      timer = setTimeout(() => el.removeAttribute("data-settings-highlight"), 2600);
+      flash = highlight(el);
     };
+    let flash: Animation | null = null;
     find();
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      flash?.cancel();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rowKey, active]);
 
@@ -535,5 +536,28 @@ function SaveFooter() {
     <div className="border-line flex shrink-0 justify-end border-t px-5 py-3 md:px-8 [&:has(>[data-savebar]:empty)]:hidden">
       <SaveBar floating={false} />
     </div>
+  );
+}
+
+/**
+ * A short accent ring around a deep-linked row so the eye finds it. Web Animations instead of a
+ * data attribute: the row may still be hydrating (sections stream in), and an attribute React
+ * did not render would be reported as a hydration mismatch.
+ */
+function highlight(el: HTMLElement): Animation | null {
+  if (typeof el.animate !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+  const css = getComputedStyle(document.documentElement);
+  const card = css.getPropertyValue("--color-card").trim() || "transparent";
+  const accent = css.getPropertyValue("--color-accent").trim() || "currentColor";
+  const on = `0 0 0 6px ${card}, 0 0 0 8px ${accent}`;
+  const off = "0 0 0 6px transparent, 0 0 0 8px transparent";
+  const radius = getComputedStyle(el).borderRadius === "0px" ? "12px" : getComputedStyle(el).borderRadius;
+  return el.animate(
+    [
+      { boxShadow: on, borderRadius: radius, offset: 0 },
+      { boxShadow: on, borderRadius: radius, offset: 0.45 },
+      { boxShadow: off, borderRadius: radius, offset: 1 },
+    ],
+    { duration: 2600, easing: "ease-out" },
   );
 }

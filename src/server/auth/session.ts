@@ -37,9 +37,22 @@ export async function requireOwner(): Promise<AuthSession | null> {
 /** Like requireOwner but for server actions: throws instead of redirecting. */
 export async function assertOwner(): Promise<AuthSession> {
   const session = await getSession();
-  if (devBypass() && session) return session;
+  if (devBypass()) {
+    if (session) return session;
+    // Account changes (email, password, sessions) need a real user even in dev.
+    throw new Error("No account is signed in (DEV_AUTH_BYPASS). Sign in at /login to change this.");
+  }
   if (viewerOf(session) !== "owner" || !(await isSetupComplete())) throw new Error("Not signed in.");
   return session!;
+}
+
+/**
+ * For settings that live in the settings table, not on the user (profile, API keys): the owner,
+ * or null under the dev bypass without a session, so local dev can still save them.
+ */
+export async function assertOwnerOrDevBypass(): Promise<AuthSession | null> {
+  if (devBypass()) return getSession();
+  return assertOwner();
 }
 
 /** /setup only exists until setup is done. */

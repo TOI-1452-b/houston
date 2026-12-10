@@ -15,7 +15,6 @@ import * as ai from "@/server/mail/ai";
 import { applyTestResult, createPromptBox, createSmartBox, deleteBox, previewRules, reorderBoxes, updatePromptBox, updateSmartBox } from "@/server/mail/boxes";
 import { updateMailSettings } from "@/server/mail/settings";
 import { syncAccount } from "@/server/mail/sync";
-import { setSetting } from "@/lib/settings";
 import type { MailProvider } from "@/db/schema/mail";
 
 async function guard() {
@@ -218,18 +217,4 @@ export async function testPromptBoxAction(input: { name: string; prompt: string;
 
 export async function applyTestResultAction(boxId: number, matches: { id: number; reason: string }[]) {
   return run(() => applyTestResult(boxId, matches));
-}
-
-/* ---------- OAuth clients (Google Cloud / Entra app) ---------- */
-
-export async function saveOAuthClient(provider: "google" | "microsoft", input: { clientId: string; clientSecret?: string; tenant?: string }) {
-  return run(async () => {
-    const id = input.clientId.trim();
-    if (!id) throw new Error("Client id is required.");
-    await setSetting(`mail.${provider}.clientId`, id);
-    // Secrets are encrypted by setSetting (SECRET_SETTING_KEYS); empty = keep the stored one.
-    if (input.clientSecret?.trim()) await setSetting(`mail.${provider}.clientSecret`, input.clientSecret.trim());
-    if (provider === "microsoft") await setSetting("mail.microsoft.tenant", input.tenant?.trim() || "common");
-    return true;
-  });
 }

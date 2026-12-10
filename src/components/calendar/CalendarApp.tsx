@@ -15,7 +15,6 @@ import { parseYmd, ymd, zonedParts } from "@/server/calendar/time";
 import type { FreeSlot } from "@/server/calendar/pure";
 import {
   blockTaskAction,
-  disconnectAction,
   findTimeAction,
   moveEventAction,
   syncNowAction,
@@ -378,22 +377,7 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
           onReconnect={(c) =>
             setConnect({ reconnect: { accountId: c.accountId, provider: c.provider, label: c.accountLabel, accountName: c.accountName } })
           }
-          onDisconnect={(c) => {
-            if (
-              !confirm(
-                `Disconnect ${c.accountLabel}? Its calendars and events are removed from the dashboard (nothing is deleted at ${c.providerLabel}).`,
-              )
-            )
-              return;
-            startT(async () => {
-              const r = await disconnectAction(c.accountId);
-              if (!r.ok) return notify(r.error, "error");
-              notify("Disconnected");
-              refresh();
-            });
-          }}
           onConnect={() => setConnect({})}
-          onSettings={() => openSettings("calendar")}
           onDropEvent={dropEventOnCalendar}
         />
 
