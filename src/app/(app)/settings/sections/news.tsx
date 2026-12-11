@@ -1,23 +1,28 @@
-// Owned by milestone "3 · News & urgent" / "6 · Assistant & MCP". Settings › News and urgency:
-// urgency threshold, base prompt and rules, and the RSS sources (was the Assistant page, VITA-104).
-import { SourcesCard } from "@/components/assistant/SourcesCard";
-import { UrgencyCard } from "@/components/assistant/UrgencyCard";
-import { listSources } from "@/server/assistant/sources";
-import { getUrgencySettings, listRules } from "@/server/assistant/urgency";
+// Owned by milestone "3 · News & urgent". Settings › News: rules (boost / mute keywords),
+// AI scoring (prompt, threshold, model, budget, notify), a preview, and the RSS sources.
+import { NewsRulesForm } from "@/components/news/settings/NewsRulesForm";
+import { SourcesCard } from "@/components/news/settings/SourcesCard";
+import { getUrgencySettings, listRules, listSources } from "@/server/news/config";
+import { scoringStatus } from "@/server/news/scoring";
 
 export async function NewsSection() {
-  const [urgency, rules, sources] = await Promise.all([getUrgencySettings(), listRules(), listSources()]);
+  const [settings, rules, sources, status] = await Promise.all([getUrgencySettings(), listRules(), listSources(), scoringStatus()]);
   return (
     <>
-      <UrgencyCard
-        settings={urgency}
+      <NewsRulesForm
+        settings={settings}
         rules={rules.map((r) => ({
           id: r.id,
           name: r.name,
           matchTerms: r.matchTerms,
+          kind: r.kind,
           weight: r.weight,
           active: r.active,
+          scopeCategory: r.scopeCategory,
+          scopeSourceId: r.scopeSourceId,
         }))}
+        sources={sources.map((s) => ({ id: s.id, name: s.name }))}
+        status={status}
       />
       <SourcesCard
         sources={sources.map((s) => ({

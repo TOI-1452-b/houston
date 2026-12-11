@@ -9,6 +9,7 @@ const tool = <S extends z.ZodRawShape>(t: ToolDef<S>) => t as unknown as ToolDef
 import {
   CATEGORIES,
   NOTIFY_MODES,
+  RULE_KINDS,
   addRule,
   addSource,
   deleteRule,
@@ -34,9 +35,9 @@ import {
   type NewsRow,
 } from "@/server/news/queries";
 import { rescoreRecent, scoringStatus, testUrgencySettings } from "@/server/news/scoring";
-import { modelId } from "@/server/news/scoring-core";
+import { STRENGTHS, modelId, strengthFor } from "@/server/news/scoring-core";
 import { db } from "@/db";
-import { projects } from "@/db/schema";
+import { projects, sources } from "@/db/schema";
 import { requireRef } from "../guardrails";
 import { settingsHref } from "@/lib/settings-sections";
 
@@ -73,7 +74,7 @@ const item = (r: NewsRow) => ({
   link: newsLink(r.id),
 });
 
-const source = (s: Awaited<ReturnType<typeof listSources>>[number]) => ({
+const source = (s: typeof sources.$inferSelect) => ({
   id: s.id,
   name: s.name,
   url: s.url,
@@ -89,16 +90,29 @@ const source = (s: Awaited<ReturnType<typeof listSources>>[number]) => ({
 const ruleOut = (r: Awaited<ReturnType<typeof listRules>>[number]) => ({
   id: r.id,
   name: r.name,
+  kind: r.kind,
   matchTerms: r.matchTerms.split(",").map((t) => t.trim()).filter(Boolean),
+  strength: r.kind === "mute" ? null : strengthFor(r.weight),
   weight: r.weight,
   active: r.active,
+  scopeCategory: r.scopeCategory,
+  scopeSourceId: r.scopeSourceId,
 });
+
+const kind = z.enum(RULE_KINDS).describe('"boost" raises the AI score of matching items; "mute" keeps them out of urgent and skips the AI');
+const strength = z.enum(["low", "normal", "high"]).describe("Boost strength: low ×1.2, normal ×1.5, high ×2");
+const scopeCategory = category.nullable().describe("Only apply to this category; null = all");
+const scopeSource = ref("Source").nullable().describe("Only apply to this source; null = all");
 
 const ruleShape = z.object({
   name: z.string(),
   matchTerms: z.union([z.string(), z.array(z.string())]),
-  weight: z.number(),
+  kind: kind.optional(),
+  strength: strength.optional(),
+  weight: z.number().optional(),
   active: z.boolean().optional(),
+  scopeCategory: scopeCategory.optional(),
+  scopeSourceId: z.number().int().nullable().optional(),
 });
 
 export const newsTools: ToolDef[] = [
@@ -269,27 +283,29 @@ export const newsTools: ToolDef[] = [
   /* ---------- VITA-109: urgency engine & sources ---------- */
   tool({
     name: "get_urgency_settings",
-    description: "Urgency engine: base prompt, threshold (urgent ≥ threshold, important ≥ 60), model (haiku | sonnet), notify mode, and whether scoring is enabled.",
+    description:
+      "Urgency engine: base prompt, threshold (urgent ≥ threshold, important ≥ 60), model (haiku | sonnet), notify mode, daily AI budget (items per day), and scoring status (enabled, used today, queued).",
     input: {},
     readOnly: true,
     handler: async () => {
       const [s, status] = await Promise.all([getUrgencySettings(), scoringStatus()]);
-      return { data: { ...s, modelId: modelId(s.model), scoring: status }, link: settingsHref("news.rules") };
+      return { data: { ...s, modelId: modelId(s.model), scoring: status }, link: settingsHref("news.ai") };
     },
   }),
   tool({
     name: "update_urgency_settings",
     description:
-      "Edit the base prompt, threshold (50-100), model (haiku | sonnet) or notify mode. A threshold change re-tiers stored scores at once. API keys cannot be set here.",
+      "Edit the base prompt, threshold (50-100), model (haiku | sonnet), notify mode or daily AI budget. A threshold change re-tiers stored scores at once. API keys cannot be set here.",
     input: {
       basePrompt: z.string().min(10).optional(),
       threshold: z.number().int().min(50).max(100).optional(),
       model: z.enum(["haiku", "sonnet"]).optional(),
       notifyMode: z.enum(NOTIFY_MODES).optional(),
+      dailyLimit: z.number().int().min(0).max(10000).optional().describe("Max items the AI scores per day"),
     },
     handler: async (a) => ({
       data: await updateUrgencySettings(a),
-      link: settingsHref("news.rules"),
+      link: settingsHref("news.ai"),
       activity: `Urgency settings changed by Claude · MCP: ${
         Object.keys(a)
           .filter((k) => a[k as keyof typeof a] !== undefined)
@@ -299,22 +315,27 @@ export const newsTools: ToolDef[] = [
   }),
   tool({
     name: "list_urgency_rules",
-    description: "Urgency rules table: name, match terms, weight (score multiplier), on/off.",
+    description: "Rules: name, kind (boost | mute), keywords, boost strength (weight multiplier), scope (category / source) and on/off.",
     input: {},
     readOnly: true,
     handler: async () => ({ data: (await listRules()).map(ruleOut), link: settingsHref("news.rules") }),
   }),
   tool({
     name: "add_urgency_rule",
-    description: '+ Add rule. Example: "anything about Coolify security, weight 2" → name "Coolify security", matchTerms ["coolify", "security"], weight 2.',
+    description:
+      'Add a rule. Examples: "boost anything about Coolify security a lot" → name "Coolify security", matchTerms ["coolify", "security"], strength "high". "Never flag crypto news" → kind "mute", matchTerms ["bitcoin", "crypto"]. Saved rules are re-applied to stored scores at once.',
     input: {
       name: z.string().min(1),
-      matchTerms: z.union([z.string(), z.array(z.string())]).describe("Terms matched against title and summary"),
-      weight: z.number().min(0.1).max(5).optional().describe("Default 1"),
+      matchTerms: z.union([z.string(), z.array(z.string())]).describe("Keywords matched against title and summary"),
+      kind: kind.optional().describe("Default boost"),
+      strength: strength.optional().describe("Default normal"),
+      weight: z.number().min(0.1).max(5).optional().describe("Exact multiplier instead of strength"),
       active: z.boolean().optional(),
+      scopeCategory: scopeCategory.optional(),
+      scopeSource: scopeSource.optional(),
     },
-    handler: async (a) => {
-      const r = await addRule(a);
+    handler: async ({ scopeSource, ...a }) => {
+      const r = await addRule({ ...a, scopeSourceId: scopeSource == null ? scopeSource : await sourceRef(scopeSource) });
       return {
         data: ruleOut(r),
         link: settingsHref("news.rules"),
@@ -324,16 +345,23 @@ export const newsTools: ToolDef[] = [
   }),
   tool({
     name: "update_urgency_rule",
-    description: "Edit a rule's name, match terms or weight.",
+    description: "Edit a rule's name, kind, keywords, strength or scope.",
     input: {
       id: ref("Rule"),
       name: z.string().min(1).optional(),
       matchTerms: z.union([z.string(), z.array(z.string())]).optional(),
+      kind: kind.optional(),
+      strength: strength.optional(),
       weight: z.number().min(0.1).max(5).optional(),
+      scopeCategory: scopeCategory.optional(),
+      scopeSource: scopeSource.optional(),
     },
-    handler: async ({ id: rref, ...p }) => {
+    handler: async ({ id: rref, scopeSource, ...p }) => {
       const id = await ruleRef(rref);
-      const r = await updateRule(id, p);
+      const r = await updateRule(id, {
+        ...p,
+        ...(scopeSource !== undefined ? { scopeSourceId: scopeSource == null ? null : await sourceRef(scopeSource) } : {}),
+      });
       return r
         ? {
             data: ruleOut(r),
@@ -384,7 +412,7 @@ export const newsTools: ToolDef[] = [
   tool({
     name: "test_urgency_settings",
     description:
-      '"Test on last 24 h": counts per tier with proposed settings, WITHOUT saving anything or changing stored scores. Threshold/weight-only changes are free; a changed prompt, model or rule terms asks the model again.',
+      '"Preview on last 24 h": counts per tier with proposed settings next to the current counts, plus the top 5 items, WITHOUT saving anything. Threshold, strengths, mutes and scopes are free; a changed prompt, model or boost keywords asks the model again (counts against the daily budget).',
     input: {
       basePrompt: z.string().optional(),
       threshold: z.number().int().min(50).max(100).optional(),
@@ -398,8 +426,11 @@ export const newsTools: ToolDef[] = [
         id: r.id ?? -(i + 1),
         name: r.name,
         matchTerms: Array.isArray(r.matchTerms) ? r.matchTerms.join(", ") : r.matchTerms,
-        weight: r.weight,
+        kind: r.kind ?? "boost",
+        weight: r.strength ? STRENGTHS[r.strength] : (r.weight ?? 1),
         active: r.active ?? true,
+        scopeCategory: r.scopeCategory ?? null,
+        scopeSourceId: r.scopeSourceId ?? null,
       }));
       return {
         data: await testUrgencySettings({ ...s, rules: proposedRules }, hours ?? 24),

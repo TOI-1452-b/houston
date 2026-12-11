@@ -6,7 +6,7 @@ import { useLoadMore } from "@/components/ui/LoadMoreList";
 import { Card, EmptyState, PillButton, fieldClass } from "@/components/ui/primitives";
 import { TileTitle } from "@/components/ui/tile";
 import { cn } from "@/lib/cn";
-import { addSourceAction, deleteSourceAction, setSourceActiveAction } from "@/server/assistant/actions";
+import { addSourceAction, deleteSourceAction, setSourceActiveAction } from "@/server/news/settings-actions";
 
 type Source = {
   id: number;
@@ -18,6 +18,7 @@ type Source = {
   lastError: string | null;
 };
 
+type Category = "tech" | "yc" | "world" | "research";
 const CAT_LABEL: Record<string, string> = { tech: "Tech", yc: "Y Combinator", world: "World", research: "Research" };
 const INTERVALS = [
   { v: 15, l: "15 min" },
@@ -29,7 +30,7 @@ const INTERVALS = [
 
 export function SourcesCard({ sources, className }: { sources: Source[]; className?: string }) {
   const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({ url: "", category: "tech", intervalMinutes: 30 });
+  const [form, setForm] = useState<{ url: string; category: Category; intervalMinutes: number }>({ url: "", category: "tech", intervalMinutes: 30 });
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
   const [pending, start] = useTransition();
@@ -75,7 +76,7 @@ export function SourcesCard({ sources, className }: { sources: Source[]; classNa
             <select
               aria-label="Category"
               value={form.category}
-              onChange={(e) => setForm({ ...form, category: e.target.value })}
+              onChange={(e) => setForm({ ...form, category: e.target.value as Category })}
               className={fieldClass}
             >
               {Object.entries(CAT_LABEL).map(([v, l]) => (

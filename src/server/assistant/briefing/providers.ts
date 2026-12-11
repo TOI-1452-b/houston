@@ -19,7 +19,7 @@ import {
   tasks,
 } from "@/db/schema";
 import { mailBriefing } from "@/server/mail/stats";
-import { getUrgencySettings } from "../urgency";
+import { getUrgencySettings } from "@/server/news/config";
 import { zonedDateKey, zonedDayStart } from "../time";
 import type { BriefingCategory } from "./settings-core";
 import {
