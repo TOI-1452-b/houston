@@ -206,3 +206,10 @@ The session returned `null` from `/api/auth/get-session` about 10 minutes after 
 - Chat view: "Where you stand" is complete and useful; suggested short replies are relevant; "Waiting on you for 30 h" chip correct.
 - Compose: From picker with both accounts, ⌘B bold, ⌘↵ send, undo toast, sent copy appears in Sent immediately.
 - Settings: both mailboxes "Synced", rule summaries readable, no secrets shown.
+
+### MAIL-32 · minor · ⌘K mail/people search doesn't escape LIKE wildcards (reported by shell QA, SHELL-8)
+- Steps: ⌘K, type `%%`.
+- Expected: no people matched (nobody's name contains "%").
+- Actual: every person is returned. Typing `''` or `\\` returns 10 mail rows. I haven't re-checked these mail rows myself; they look like they come through the full-text search path.
+- Where: `src/server/mail/conversations.ts:60`, `:185`, `:254` build `%${q}%` without escaping; `src/server/mail/list.ts:59` already has `likeEsc`. Full-text search path: `list.ts:65-73`.
+- Fix: export `likeEsc` and use it in the three places; return nothing when the query has no letters or digits. Size S.
