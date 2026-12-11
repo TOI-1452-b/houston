@@ -152,6 +152,16 @@ export function MailInbox({
   }, [rows.length, list.total, listKey, setRows]);
 
   const selectedIndex = rows.findIndex((r) => r.threadId === threadId);
+  const openUnread = (rows[selectedIndex]?.unread ?? 0) > 0;
+
+  // U and the thread toolbar: flip the open thread between read and unread.
+  const toggleUnread = () => {
+    if (!threadId) return;
+    const unread = !openUnread;
+    setRows((rs) => rs.map((r) => (r.threadId === threadId ? { ...r, unread: unread ? 1 : 0 } : r)));
+    void setThreadsSeen([threadId], !unread).then((r) => !r.ok && toast({ text: r.error, error: true }));
+    toast({ text: unread ? "Marked unread" : "Marked read", ms: 1500 });
+  };
 
   // Keyboard (VITA-128): J/K, E, R, A, F, C, /, U, G then I/S/D.
   useEffect(() => {
@@ -203,13 +213,7 @@ export function MailInbox({
         threadRef.current?.focusReply();
       } else if (k === "a") threadRef.current?.reply(true);
       else if (k === "f") threadRef.current?.forward();
-      else if (k === "u") {
-        const row = rows.find((r) => r.threadId === threadId);
-        const unread = !(row && row.unread > 0);
-        setRows((rs) => rs.map((r) => (r.threadId === threadId ? { ...r, unread: unread ? 1 : 0 } : r)));
-        void setThreadsSeen([threadId], !unread).then((r) => !r.ok && toast({ text: r.error, error: true }));
-        toast({ text: unread ? "Marked unread" : "Marked read", ms: 1500 });
-      }
+      else if (k === "u") toggleUnread();
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -301,7 +305,12 @@ export function MailInbox({
                 warn={a.status === "error" || a.status === "needs_auth"}
               />
               {line && (
-                <span className="text-faint truncate pr-2.5 pb-1 pl-[38px] text-[12px]" role="status" title={line} suppressHydrationWarning>
+                <span
+                  className="text-faint truncate pr-2.5 pb-1 pl-[38px] text-[12px]"
+                  role="status"
+                  title={line}
+                  suppressHydrationWarning
+                >
                   {line}
                 </span>
               )}
@@ -437,6 +446,8 @@ export function MailInbox({
             undoSeconds={undoSeconds}
             replyFromReceiving={replyFromReceiving}
             onArchived={onArchived}
+            unread={openUnread}
+            onToggleUnread={toggleUnread}
             ai={ai}
           />
         </div>
@@ -612,12 +623,21 @@ function Waiting({
                 className="hover:bg-card-hover -mx-3 flex min-w-0 cursor-pointer items-baseline gap-3 rounded-xl px-3 py-2.5 text-left"
               >
                 <span
-                  className={cn("w-[140px] shrink-0 truncate text-sm", r.unread > 0 ? "font-medium" : "text-text-soft")}
+                  className={cn(
+                    "w-[140px] shrink-0 truncate text-sm",
+                    r.unread > 0 ? "font-semibold" : "text-text-soft",
+                  )}
                   title={r.fromName || r.fromAddress}
                 >
                   {r.fromMe ? `To ${r.to[0]?.name || r.to[0]?.address || "…"}` : r.fromName || r.fromAddress}
                 </span>
-                <span className="text-text-soft min-w-0 flex-1 truncate text-[13px]" title={r.subject}>
+                <span
+                  className={cn(
+                    "min-w-0 flex-1 truncate text-[13px]",
+                    r.unread > 0 ? "text-text font-medium" : "text-muted",
+                  )}
+                  title={r.subject}
+                >
                   {r.subject || "(no subject)"}
                 </span>
                 <span className="text-muted num shrink-0 text-[12px]">{shortTime(r.date, tz, now)}</span>
@@ -706,13 +726,15 @@ function VirtualRows({
               )}
               style={{ top: (start + i) * ROW, height: ROW - 4 }}
             >
-              <span className="w-2 shrink-0 pt-[7px]">
-                <span className={cn("block h-2 w-2 rounded-full", unread ? "bg-text" : "bg-transparent")} />
-                {unread && <span className="sr-only">Unread</span>}
-              </span>
+              {unread && <span className="sr-only">Unread</span>}
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className={cn("min-w-0 truncate", unread ? "font-medium" : "font-normal")}>
+                  <span
+                    className={cn(
+                      "min-w-0 truncate",
+                      unread ? "text-text font-semibold" : "text-text-soft font-normal",
+                    )}
+                  >
                     {r.fromMe ? `To: ${r.to[0]?.name || r.to[0]?.address || "…"}` : r.fromName || r.fromAddress}
                     {r.count > 1 && (
                       <span className="text-muted num ml-1.5 text-[12px] font-normal" title={`${r.count} messages`}>
@@ -742,11 +764,17 @@ function VirtualRows({
                         <span className="sr-only">Account: {acc.label}</span>
                       </span>
                     )}
-                    <span className="num text-[12px]">{shortTime(r.date, tz, now)}</span>
+                    <span className={cn("num text-[12px]", unread && "text-text")}>{shortTime(r.date, tz, now)}</span>
                   </span>
                 </div>
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="text-text min-w-0 flex-1 truncate text-[13px]" title={r.subject}>
+                  <span
+                    className={cn(
+                      "min-w-0 flex-1 truncate text-[13px]",
+                      unread ? "text-text font-medium" : "text-muted",
+                    )}
+                    title={r.subject}
+                  >
                     {r.subject || "(no subject)"}
                   </span>
                   {tag && (
@@ -755,7 +783,7 @@ function VirtualRows({
                     </Tag>
                   )}
                 </div>
-                <span className="text-muted truncate text-xs">{r.snippet}</span>
+                <span className={cn("truncate text-xs", unread ? "text-muted" : "text-faint")}>{r.snippet}</span>
               </div>
             </div>
           );

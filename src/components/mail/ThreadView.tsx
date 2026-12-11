@@ -43,9 +43,15 @@ export const ThreadView = forwardRef<
     undoSeconds: number;
     replyFromReceiving: boolean;
     onArchived: () => void;
+    /** The open thread's read state in the list, and the toggle shared with the U key. */
+    unread: boolean;
+    onToggleUnread: () => void;
     ai: boolean;
   }
->(function ThreadView({ data, accounts, mine, tz, undoSeconds, replyFromReceiving, onArchived, ai }, ref) {
+>(function ThreadView(
+  { data, accounts, mine, tz, undoSeconds, replyFromReceiving, onArchived, unread, onToggleUnread, ai },
+  ref,
+) {
   const { thread, messages, boxes, account } = data;
   const mineSet = useMemo(() => new Set(mine.map((m) => m.toLowerCase())), [mine]);
   const last = messages[messages.length - 1];
@@ -152,15 +158,41 @@ export const ThreadView = forwardRef<
             {thread.conversationId && (
               <Link
                 href={`/mail/chat/${thread.conversationId}`}
-                className="bg-chip text-text rounded-full px-3 py-[7px] text-[13px] no-underline hover:bg-[#2A2A28]"
+                aria-label="Open as chat"
+                className="bg-chip text-text rounded-full px-3 py-[7px] text-[13px] whitespace-nowrap no-underline hover:bg-[#2A2A28]"
               >
-                Open as chat
+                {/* Narrow pane: four actions must fit one row (ux-rules 4.6). */}
+                <span className="@md:hidden">Chat</span>
+                <span className="hidden @md:inline">Open as chat</span>
               </Link>
             )}
             <SoftButton onClick={() => void doArchive()} aria-keyshortcuts="e">
               Archive
             </SoftButton>
             <SoftButton onClick={() => void task()}>Make task</SoftButton>
+            <SoftButton
+              onClick={onToggleUnread}
+              aria-keyshortcuts="u"
+              aria-label={unread ? "Mark read" : "Mark unread"}
+              title={unread ? "Mark read (U)" : "Mark unread (U)"}
+              className="px-2.5"
+            >
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h8" />
+                <path d="M4 8l8 5 4-2.5" />
+                <circle cx="19" cy="5" r="2.5" fill={unread ? "none" : "currentColor"} />
+              </svg>
+            </SoftButton>
           </div>
         </div>
         <div className="flex flex-wrap gap-1.5">

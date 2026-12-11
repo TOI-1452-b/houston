@@ -117,7 +117,7 @@ export function ChatList({
               )}
               <div className="flex min-w-0 flex-1 flex-col">
                 <div className="flex justify-between gap-2">
-                  <span className={cn("truncate", c.unread > 0 ? "font-medium" : "font-normal")}>
+                  <span className={cn("truncate", c.unread > 0 ? "font-semibold" : "text-text-soft font-normal")}>
                     {c.pinned && (
                       <span className="text-muted mr-1.5 inline-block align-[-1px]" title="Pinned">
                         <svg
@@ -138,10 +138,14 @@ export function ChatList({
                     )}
                     {c.title}
                   </span>
-                  <span className="text-muted num shrink-0 text-[12px]">{shortTime(c.lastAt, tz, now)}</span>
+                  <span className={cn("num shrink-0 text-[12px]", c.unread > 0 ? "text-text" : "text-muted")}>
+                    {shortTime(c.lastAt, tz, now)}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted truncate text-[13px]">{c.lastText}</span>
+                  <span className={cn("truncate text-[13px]", c.unread > 0 ? "text-text" : "text-muted")}>
+                    {c.lastText}
+                  </span>
                   {c.unread > 0 && (
                     <span className="bg-text text-ground grid h-[18px] min-w-[18px] place-items-center rounded-full px-[5px] text-[11px] num">
                       {c.unread}
