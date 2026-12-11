@@ -7,6 +7,15 @@ Specs: VITA-97, VITA-98, VITA-99, VITA-110, `docs/design/project/ProjectDetail.d
 
 **Counts:** blocker 0 · major 5 · minor 9 · polish 8 (22 findings).
 
+**Fixed (approved: all major + minor):** PROJ-1 to PROJ-14, on this branch. Polish PROJ-15 to PROJ-22 are still open.
+Milestone status now offers only real changes (Start today / Mark done / Reopen) and never erases dates. Board columns fit their cards,
+with Add task at the bottom and a "No tasks match these filters" message. The milestone panel can add, link and remove tasks.
+Description checklists can be ticked. Task links show the subject or title, mail opens its thread, and missing targets are refused.
+Undo restores the completion time. The board refreshes on focus and every 30 s (not during a drag or while editing).
+"1h30" is read as 90 min, and text the parser can't read is rejected. Escape keeps the description and focus. Archived boards keep their project
+in New task. Toasts pause on hover/focus (10 s with Undo) and are announced once. Routines don't count as active projects.
+Focus goes back to the card or chip after a panel closes.
+
 ## Findings
 
 ### PROJ-1 · major · Milestone status "Planned" wipes the start and completion dates

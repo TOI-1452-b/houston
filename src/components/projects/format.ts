@@ -64,18 +64,33 @@ export function fmtEstimate(min: number | null | undefined): string {
   return m ? `${h} h ${m} min` : `${h} h`;
 }
 
-/** "6h", "6 h", "1.5h", "90m", "90 min", "1h 30m", "90" (minutes) -> minutes. */
+/** "6h", "6 h", "1.5h", "90m", "90 min", "1h 30m", "1h30", "90" (minutes) -> minutes. Throws on text it can't read (PROJ-9). */
 export function parseEstimate(s: string): number | null {
   const v = s.trim().toLowerCase();
   if (!v) return null;
   if (/^\d+$/.test(v)) return Number(v);
+  const unit = /(\d+(?:[.,]\d+)?)\s*(hours?|hrs?|h|std|minutes?|mins?|m|days?|d)(?![a-z])|(\d+)$/y;
   let total = 0;
-  let matched = false;
-  for (const m of v.matchAll(/(\d+(?:[.,]\d+)?)\s*(h|std|hours?|m|min|minutes?|d|days?)/g)) {
-    matched = true;
+  let afterHours = false;
+  let i = 0;
+  while (i < v.length) {
+    while (v[i] === " ") i++;
+    if (i >= v.length) break;
+    unit.lastIndex = i;
+    const m = unit.exec(v);
+    if (!m) throw new Error('Estimate like "6 h", "90 min" or "1h 30"');
+    i = unit.lastIndex;
+    if (m[3] !== undefined) {
+      // A bare number after hours means minutes ("1h30").
+      if (!afterHours) throw new Error('Estimate like "6 h", "90 min" or "1h 30"');
+      total += Number(m[3]);
+      afterHours = false;
+      continue;
+    }
     const n = Number(m[1].replace(",", "."));
-    total += m[2].startsWith("h") || m[2] === "std" ? n * 60 : m[2].startsWith("d") ? n * 480 : n;
+    const u = m[2];
+    afterHours = u.startsWith("h") || u === "std";
+    total += afterHours ? n * 60 : u.startsWith("d") ? n * 480 : n;
   }
-  if (!matched) throw new Error('Estimate like "6 h", "90 min" or "1h 30m"');
   return Math.round(total);
 }

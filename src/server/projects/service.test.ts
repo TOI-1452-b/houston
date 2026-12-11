@@ -97,10 +97,14 @@ describe.skipIf(!url)("projects service (db)", () => {
     await svc.addChecklistItem(t.id, "two", user);
     await svc.toggleChecklistItem(i1.id, true, user);
     expect(await svc.checklistProgress(t.id)).toEqual({ done: 1, total: 2 });
-    await svc.linkTask(t.id, "event", 42, user);
+    // A missing target is refused with a clear message (PROJ-6), an existing one is labelled by its title.
+    await expect(svc.linkTask(t.id, "event", 999_999, user)).rejects.toThrow("Calendar #999999 not found");
+    await expect(svc.linkTask(t.id, "book", 999_999, user)).rejects.toThrow("Book #999999 not found");
+    const [book] = await db.insert(schema.books).values({ title: "Linked book" }).returning();
+    await svc.linkTask(t.id, "book", book.id, user);
     const full = await svc.getTask(t.id);
     expect(full.updatedBy).toBe("user");
-    expect(full.links[0]).toMatchObject({ kind: "event", id: 42 });
+    expect(full.links[0]).toMatchObject({ kind: "book", id: book.id, label: "Book · Linked book" });
     expect(full.dueHasTime).toBe(true);
 
     const snap = await svc.deleteTask(t.id, user);
@@ -124,5 +128,39 @@ describe.skipIf(!url)("projects service (db)", () => {
     const t = await svc.createTask({ title: "Unique title xyz", projectId: p.id }, user);
     expect(await svc.resolveTaskId(`TASK-${t.id}`)).toBe(t.id);
     expect(await svc.resolveTaskId("unique title")).toBe(t.id);
+  });
+
+  it("milestone status keeps entered dates (PROJ-1)", async () => {
+    const p = await svc.createProject({ name: "Status test" }, user);
+    const m = await svc.createMilestone(p.id, { name: "Shipped", startDate: "2020-01-01", targetDate: "2099-01-01" }, user);
+    await svc.setMilestoneStatus(m.id, "done", user);
+    const reopened = await svc.setMilestoneStatus(m.id, "planned", user);
+    expect(reopened.completedAt).toBeNull();
+    expect(reopened.startDate).toBe("2020-01-01");
+    expect(reopened.targetDate).toBe("2099-01-01");
+  });
+
+  it("undo of a move restores the original completion time (PROJ-7)", async () => {
+    const p = await svc.createProject({ name: "Undo test" }, user);
+    const t = await svc.createTask({ title: "Done long ago", projectId: p.id }, user);
+    const done = await svc.moveTask(t.id, { status: "done" }, user);
+    const back = await svc.moveTask(t.id, { status: "in_progress" }, user);
+    expect(back.completedAt).toBeNull();
+    const undone = await svc.moveTask(
+      t.id,
+      { status: "done", restore: { startedAt: done.startedAt, completedAt: new Date("2026-12-08T10:00:00Z") } },
+      user,
+    );
+    expect(new Date(undone.completedAt!).toISOString()).toBe("2026-12-08T10:00:00.000Z");
+  });
+
+  it("archived project stays in its own project options; routines are not active projects", async () => {
+    const p = await svc.createProject({ name: "Archived opts" }, user);
+    await svc.archiveProject(p.id, true, user);
+    expect((await svc.projectOptions()).some((o) => o.id === p.id)).toBe(false);
+    expect((await svc.projectOptions(p.id)).some((o) => o.id === p.id)).toBe(true);
+    const before = (await svc.getProjectStats()).activeProjects;
+    await svc.createProject({ name: "Routine", status: "daily" }, user);
+    expect((await svc.getProjectStats()).activeProjects).toBe(before);
   });
 });

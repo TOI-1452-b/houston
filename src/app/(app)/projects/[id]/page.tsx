@@ -35,7 +35,7 @@ export default async function ProjectDetailPage({
   const msId = Number(sp.ms) || null;
   const [prefs, projects, task] = await Promise.all([
     getPrefs(),
-    projectOptions(),
+    projectOptions(projectId),
     taskId ? getTask(taskId).catch(() => null) : null,
   ]);
   const p = data.project;

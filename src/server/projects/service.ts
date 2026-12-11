@@ -2,7 +2,7 @@
 // these functions, so every write sets timestamps here and lands in `activity`.
 import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { activity, milestones, projects, taskChecklistItems, tasks, items, books } from "@/db/schema";
+import { activity, milestones, projects, taskChecklistItems, tasks, items, books, mailMessages, calendarEvents } from "@/db/schema";
 import { getSetting } from "@/lib/settings";
 import {
   ACTOR_LABEL,
@@ -575,6 +575,8 @@ export async function completeMilestone(id: number, done: boolean, ctx: Ctx) {
 /**
  * Sets a milestone's status from the panel. "late" is computed and can't be set.
  * planned/in progress clear the completed date; in progress also sets the start date to today if it lies in the future.
+ * Dates the user entered are never erased: "planned" on a milestone whose start has passed only reopens it
+ * (its state then follows the dates, see `milestoneState`).
  */
 export async function setMilestoneStatus(id: number, status: "planned" | "in_progress" | "done", ctx: Ctx) {
   const { tz } = await getPrefs();
@@ -585,7 +587,7 @@ export async function setMilestoneStatus(id: number, status: "planned" | "in_pro
   const patch: MilestoneInput = {};
   if (cur.completedAt) patch.completedAt = null;
   if (status === "in_progress" && (!cur.startDate || cur.startDate > today)) patch.startDate = today;
-  if (status === "planned" && cur.startDate && cur.startDate <= today) patch.startDate = null;
+  if (!Object.keys(patch).length) return cur;
   return updateMilestone(id, patch, ctx);
 }
 
@@ -820,7 +822,13 @@ async function writePositions(ex: Exec, ids: number[]) {
  */
 export async function moveTask(
   id: number,
-  to: { status: TaskStatus; position?: number | null; projectId?: number | null },
+  to: {
+    status: TaskStatus;
+    position?: number | null;
+    projectId?: number | null;
+    /** Undo: put back the start/completion times the task had (instead of stamping now, PROJ-7). */
+    restore?: { startedAt: string | Date | null; completedAt: string | Date | null };
+  },
   ctx: Ctx,
 ) {
   return db.transaction(async (tx) => {
@@ -843,7 +851,10 @@ export async function moveTask(
     const order = reorder([...ids, id], id, to.position ?? ids.length);
     const statusChanged = to.status !== cur.status;
     const projectChanged = projectId !== cur.projectId;
-    const ts = statusTimestamps(cur.status, to.status, cur, now);
+    const toDate = (v: string | Date | null) => (v ? new Date(v) : null);
+    const ts = to.restore
+      ? { startedAt: toDate(to.restore.startedAt), completedAt: toDate(to.restore.completedAt) }
+      : statusTimestamps(cur.status, to.status, cur, now);
     const [t] = await tx
       .update(tasks)
       .set({
@@ -1042,9 +1053,28 @@ const LINK_LABEL: Record<LinkKind, string> = { mail: "Mail", event: "Calendar", 
 
 export async function taskLinks(t: TaskRow) {
   const out: { kind: LinkKind; id: number; label: string; href: string | null }[] = [];
-  if (t.linkedMailId) out.push({ kind: "mail", id: t.linkedMailId, label: `Mail · #${t.linkedMailId}`, href: `/mail?id=${t.linkedMailId}` });
-  if (t.linkedEventId)
-    out.push({ kind: "event", id: t.linkedEventId, label: `Calendar · event #${t.linkedEventId}`, href: `/calendar?event=${t.linkedEventId}` });
+  // Labels name the target; mail opens its thread (the mail page reads `thread`, PROJ-6).
+  if (t.linkedMailId) {
+    const [m] = await db
+      .select({ subject: mailMessages.subject, threadId: mailMessages.threadId })
+      .from(mailMessages)
+      .where(eq(mailMessages.id, t.linkedMailId));
+    out.push({
+      kind: "mail",
+      id: t.linkedMailId,
+      label: m ? `Mail · ${m.subject.trim() || "(no subject)"}` : `Mail · #${t.linkedMailId} (deleted)`,
+      href: m?.threadId ? `/mail?thread=${m.threadId}` : null,
+    });
+  }
+  if (t.linkedEventId) {
+    const [e] = await db.select({ title: calendarEvents.title }).from(calendarEvents).where(eq(calendarEvents.id, t.linkedEventId));
+    out.push({
+      kind: "event",
+      id: t.linkedEventId,
+      label: e ? `Calendar · ${e.title.trim() || "(no title)"}` : `Calendar · event #${t.linkedEventId} (deleted)`,
+      href: e ? `/calendar?event=${t.linkedEventId}` : null,
+    });
+  }
   if (t.linkedItemId) {
     const [i] = await db.select({ title: items.title }).from(items).where(eq(items.id, t.linkedItemId));
     out.push({ kind: "news", id: t.linkedItemId, label: `News · ${i?.title ?? `#${t.linkedItemId}`}`, href: `/news?item=${t.linkedItemId}` });
@@ -1056,8 +1086,15 @@ export async function taskLinks(t: TaskRow) {
   return out;
 }
 
-/** Links a task to a mail, calendar event, news item or book (targetId null removes the link). */
+/** True when the link target exists (checked before saving so a typo gives a clear message, not a SQL error). */
+async function linkTargetExists(kind: LinkKind, targetId: number) {
+  const table = { mail: mailMessages, event: calendarEvents, news: items, book: books }[kind];
+  const [row] = await db.select({ id: table.id }).from(table).where(eq(table.id, targetId));
+  return !!row;
+}
 export async function linkTask(id: number, kind: LinkKind, targetId: number | null, ctx: Ctx) {
+  if (targetId && !(await linkTargetExists(kind, targetId)))
+    throw new NotFoundError(`${LINK_LABEL[kind]} #${targetId} not found`);
   return db.transaction(async (tx) => {
     const [cur] = await tx.select().from(tasks).where(eq(tasks.id, id));
     if (!cur) throw new NotFoundError(`Task not found: ${id}`);
@@ -1195,7 +1232,8 @@ export async function getProjectStats(now = new Date()): Promise<ProjectStats> {
   const [[ps], [ts]] = await Promise.all([
     db
       .select({
-        active: sql<number>`count(*) filter (where ${projects.status} <> 'done')::int`,
+        // Routines ("daily") are listed apart on /projects, so they don't count as active projects (PROJ-13).
+        active: sql<number>`count(*) filter (where ${projects.status} not in ('done', 'daily'))::int`,
         atRisk: sql<number>`count(*) filter (where ${projects.status} = 'at_risk')::int`,
       })
       .from(projects)
@@ -1228,10 +1266,11 @@ function toNaive(d: Date) {
 }
 
 /** Projects for pickers (id, name). */
-export async function projectOptions() {
+/** Projects to pick in a select. `include` keeps one archived project in the list (its own board, PROJ-11). */
+export async function projectOptions(include?: number | null) {
   return db
     .select({ id: projects.id, name: projects.name })
     .from(projects)
-    .where(isNull(projects.archivedAt))
+    .where(include ? or(isNull(projects.archivedAt), eq(projects.id, include)) : isNull(projects.archivedAt))
     .orderBy(asc(projects.sort), asc(projects.id));
 }

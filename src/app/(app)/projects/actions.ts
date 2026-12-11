@@ -26,8 +26,13 @@ export async function updateTaskAction(id: number, patch: svc.TaskInput) {
   return run(() => svc.updateTask(id, patch, ctx));
 }
 
-export async function moveTaskAction(id: number, status: svc.TaskStatus, position?: number) {
-  return run(() => svc.moveTask(id, { status, position }, ctx));
+export async function moveTaskAction(
+  id: number,
+  status: svc.TaskStatus,
+  position?: number,
+  restore?: { startedAt: string | null; completedAt: string | null },
+) {
+  return run(() => svc.moveTask(id, { status, position, restore }, ctx));
 }
 
 /**
