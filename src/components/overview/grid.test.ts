@@ -234,6 +234,32 @@ describe("keyboard nudge", () => {
   it("does nothing at the edge", () => {
     expect(nudge(DEFAULT_DESKTOP, "news", -1, 0)).toBe(DEFAULT_DESKTOP);
   });
+  it("trades places with the neighbour instead of pushing it a row down (QA SHELL-5)", () => {
+    const l = nudge(DEFAULT_DESKTOP, "reading", 1, 0);
+    expect(at(l, "reading")).toMatchObject({ x: 9, y: 7 });
+    expect(at(l, "reminders")).toMatchObject({ x: 6, y: 7 });
+    for (const id of ["news", "projects", "calendar", "mail", "notes", "analytics"])
+      expect(at(l, id)).toEqual(at(DEFAULT_DESKTOP, id));
+  });
+  it("always moves the focused widget itself, never only a neighbour (QA SHELL-4)", () => {
+    const dirs = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const;
+    for (const w of DEFAULT_DESKTOP)
+      for (const [dx, dy] of dirs) {
+        const l = nudge(DEFAULT_DESKTOP, w.widget, dx, dy);
+        if (l === DEFAULT_DESKTOP) continue;
+        const n = at(l, w.widget);
+        if (dx > 0) expect(n.x).toBeGreaterThan(w.x);
+        if (dx < 0) expect(n.x).toBeLessThan(w.x);
+        if (dy > 0) expect(n.y).toBeGreaterThan(w.y);
+        if (dy < 0) expect(n.y).toBeLessThan(w.y);
+        valid(l);
+      }
+  });
 });
 
 describe("add / remove", () => {
