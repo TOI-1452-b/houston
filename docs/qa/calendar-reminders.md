@@ -19,7 +19,7 @@ Severity: blocker / major / minor / polish. Size: S < 1 h, M ≈ half a day, L >
 | -- | -- | -- | -- | -- |
 | blocker | 0 | 0 | 0 | 0 |
 | major | 3 | 4 | 1 | 8 |
-| minor | 3 | 7 | 2 | 12 |
+| minor | 3 | 8 | 2 | 13 |
 | polish | 6 | 2 | 3 | 11 |
 
 **Top 5**
@@ -199,6 +199,16 @@ Not done (minor and polish, not approved yet): everything else below. REM-5 is o
 ### REM-13 · polish · The monthly chip shows a weekday
 - **Actual:** "pay rent on the 1st every month" shows the chip "Fri 09:00 · monthly on the 1st".
 - **Fix:** Leave out the weekday for monthly and yearly rules. **S**
+
+### SEARCH-1 · minor · Search doesn't escape LIKE wildcards (reported by shell QA as SHELL-8)
+- **Steps:** Type `%%` or `__` into ⌘K search, the calendar filter, or the reminders search.
+- **Expected:** Only items whose text contains those characters.
+- **Actual:** Every event and reminder matches.
+- **Where:**
+  - `src/server/calendar/events.ts:151` (`getRange` text filter)
+  - `src/server/calendar/events.ts:648` (search)
+  - `src/server/reminders/service.ts:343`
+- **Fix:** Escape `\ % _`, as `likeEsc` in `src/server/mail/list.ts:58` does. **S**
 
 ## Notifications
 
