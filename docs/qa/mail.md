@@ -1,0 +1,155 @@
+# QA · Mail
+
+Branch `claude/qa-mail-60e0e8`, tested 2026-12-11 on `next dev -p 3222` with DB `houston_qa_mail` (`pnpm db:seed --sample`, plus three extra test mails injected through `applyPull`: an HTML mail with a remote image, `<script>` and `onclick`; an HTML-only mail; a mail with a 190-character subject and a 150-character unbroken URL). Desktop 1440×900, phone 375×812 and 340×740. The app is dark-only, so "dark mode" is the default look. Specs: VITA-126…131, VITA-147, `docs/design/project/Mail*.dc.html`.
+
+Severity: **blocker** (feature unusable / data loss for everyone) · **major** (a main flow is broken or a spec feature is missing) · **minor** (wrong but has a workaround) · **polish** (looks or wording).
+
+## Summary
+
+| Severity | Count | IDs |
+| -- | -- | -- |
+| blocker | 0 | |
+| major | 6 | MAIL-1 … MAIL-6 |
+| minor | 10 | MAIL-7 … MAIL-16 |
+| polish | 9 | MAIL-17 … MAIL-25 |
+
+## Findings
+
+### MAIL-1 · major · A recipient typed in To is ignored when you click Send right away
+- **Steps:** Compose (C) → fill Subject and body → type `qa-test@example.com` in **To** (no Enter, no comma) → click **Send**.
+- **Expected:** the typed address is the recipient and the mail is queued.
+- **Actual:** toast "Add a recipient first." The chip appears a moment later, so you have to click Send again. If Cc already had someone, the mail would go out **without** the typed To address.
+- **Where:** `src/components/mail/RecipientInput.tsx:96` commits the text on blur after `setTimeout(…, 150)`; `ComposePanel.tsx:127` `send()` reads `to` state before that.
+- **Fix:** let `RecipientInput` expose a `commit()` (or `forwardRef` handle) and have `send()` / `saveDraft` flush pending text from all three fields first; or commit synchronously on blur and read the result. Also show an inline error for text that isn't a valid address. **S** (~30 lines).
+
+### MAIL-2 · major · Closing compose loses everything typed in the last 5 s
+- **Steps:** Compose → To, Subject → wait 6 s ("Draft saved") → type a body → press Esc (or ×) within 5 s → open Drafts.
+- **Expected:** the draft has the body (or closing asks / saves first).
+- **Actual:** the draft has only To and Subject; the body is gone. A message typed and closed within 5 s is lost entirely.
+- **Where:** `src/components/mail/ComposePanel.tsx:99-114` (interval only), close paths at `:119`, `:197`.
+- **Fix:** on close, if `dirty`, call `saveDraftMail(input())` once before `setOpen(false)` (and on `beforeunload`). **S**.
+
+### MAIL-3 · major · Undo send on a saved draft deletes the draft for good
+- **Steps:** Drafts → open a draft → **Continue editing** → Send → **Undo** → close compose → Drafts.
+- **Expected:** the draft is back in Drafts (Gmail behaviour).
+- **Actual:** Drafts is empty. `queueSend` discards the draft at queue time (`src/server/mail/compose.ts:154`), and Undo restores the editor without `draftId` (`ComposePanel.tsx:134-143`), and resets `dirty`, so nothing is saved again. Undo also drops **Bcc, attachments, rich-text formatting and the send-later time** (only `to/cc/subject/text/replyTo` are restored).
+- **Fix:** discard the draft only when the outbox row is actually sent (worker), or have `undoSend` recreate it; restore the full `ComposeInput` snapshot (bcc, html, uploads, draftId, sendAt) on undo and mark it dirty. **M**.
+
+### MAIL-4 · major · Reply-all / forward / undo sometimes open with an empty body
+- **Steps:** open a thread → press **A** or **F** (first time after page load), or open compose while it is already open with new prefill.
+- **Expected:** the quoted text ("On …, Lena Weber wrote: > …") or the forwarded message is in the editor.
+- **Actual:** intermittent: on first open both A and F showed an empty editor (screenshots), on a second try the text was there; dispatching a prefill while the panel is already open reliably leaves it empty. Forward also never carries the original **attachments** (Index_v2.xlsx is not attached).
+- **Where:** `src/components/mail/ComposePanel.tsx:65` sets `editor.current.innerText` in `requestAnimationFrame`, racing the React commit that mounts/updates the panel.
+- **Fix:** keep the prefill text in state and write it in a `useLayoutEffect` keyed on a compose session id (or remount the editor with `key={sessionId}` and set `innerText` in a ref callback). Forward: copy attachment keys into `uploads`. **S–M**.
+
+### MAIL-5 · major · No Delete, Move, Not-spam or Restore in the UI; trashed mail is invisible
+- **Steps:** open any thread; open Spam ("You have won …") or Archive.
+- **Expected (task scope "archive/delete/move", VITA-128 folders):** delete, move to Inbox/Spam, "Not spam", restore from Archive.
+- **Actual:** the thread toolbar only has Open as chat / Archive / Make task / Mark unread. There is no way to delete, un-archive or rescue spam. MCP `delete_mail` moves mail to `trash`, but the folder list has no **Trash**, so it disappears (only reachable by typing `?folder=trash`). Server actions `moveThreads`/`flagMessage` exist but nothing calls them.
+- **Where:** `src/components/mail/ThreadView.tsx:157-196`, `MailInbox.tsx:37-42` (FOLDERS), `src/app/(app)/mail/actions.ts` (`moveThreads`, `flagMessage` unused).
+- **Fix:** add a "More" menu (Delete → trash, Move to Inbox / Spam, Not spam in Spam, Flag), keys `#`/Del for delete, and a Trash folder. Archive in Archive/Sent should become "Move to Inbox". **M**.
+
+### MAIL-6 · major · Box counts are unread *messages*, the UI calls them unread *threads*
+- **Steps:** open a 4-message thread → press **U** (mark unread) → look at the sidebar and reading pane.
+- **Expected:** Focus goes up by 1; pane says "N unread threads" with N = bold rows.
+- **Actual:** Focus jumped 2 → 5, Everything 8 → 11; the pane said "5 unread threads" while 3 rows were unread. Same numbers feed the overview tile ("x unread in Focus") and the voice briefing. "Everything" has tooltip "Threads" but shows unread messages.
+- **Where:** `src/server/mail/list.ts:253` and `:264`, `:267` (`count(*)` over messages); `MailInbox.tsx:278`, `:459`.
+- **Fix:** `count(distinct m.thread_id)` in all three queries (and in `mailBriefing`, `stats.ts:86`). Also decide whether U marks the whole thread or only the latest message (currently all messages flip, `MailInbox.tsx:161`). **S**.
+
+### MAIL-7 · minor · Inbox shortcuts fire while the compose panel is open
+- **Steps:** open a thread → C → click an empty area of the compose panel (e.g. the signature) → press **U** (or E, J, K).
+- **Actual:** "Marked unread" toast; the thread behind is changed (E would archive it).
+- **Where:** `MailInbox.tsx:174` — `document.querySelector('[aria-label="Compose"]')` finds the phone **Compose button** first, not the `<aside aria-label="Compose">`; and clicks on non-focusable parts leave `document.body` as target anyway.
+- **Fix:** ignore all inbox keys while the compose panel is open (export an `isComposeOpen()` or check `document.querySelector('aside[aria-label="Compose"]')`). **XS**.
+
+### MAIL-8 · minor · Long unbroken text overflows the reading pane
+- **Steps:** open "This is an extremely long subject …" (plain text with a 150-char URL).
+- **Actual:** the body `<p>` is 1038 px wide in a 526 px column; the message area scrolls sideways.
+- **Where:** `ThreadView.tsx:371` (`whitespace-pre-wrap` without `break-words`).
+- **Fix:** add `break-words [overflow-wrap:anywhere]`. **XS**. (Chat bubbles already break correctly.)
+
+### MAIL-9 · minor · Boxes with only read mail are hidden as "empty" and jump in and out
+- **Steps:** open the only unread thread in "Deal-related".
+- **Actual:** Deal-related disappears from the sidebar into "Show empty (2)" although it has 2 threads; mark it unread and it comes back. The list jumps.
+- **Where:** `MailInbox.tsx:257-259` uses the unread count as "empty".
+- **Fix:** return a total thread count per box from `boxCounts()` and hide only boxes with 0 threads. **S**.
+
+### MAIL-10 · minor · Header search keeps the old query after leaving the search
+- **Steps:** search "data room" → click Focus in the sidebar.
+- **Actual:** URL is `/mail?box=focus` but the search field still shows "data room".
+- **Where:** `MailHeaderActions.tsx:45-46` initialises state from the URL once.
+- **Fix:** sync `q` when `params.get("q")` changes (`key={current}` on the form, or derive). Also add a clear (×) button on desktop. **XS**.
+
+### MAIL-11 · minor · Stale focus ring on the list after J/K
+- **Steps:** click a row → press J twice.
+- **Actual:** the orange focus outline stays on the clicked row while another row is selected; two rows look highlighted.
+- **Where:** `MailInbox.tsx:188-197` moves selection but not focus; rows are `tabIndex={-1}` and get focus on click.
+- **Fix:** move focus with the selection (`row.focus({preventScroll:true})`) or don't let rows take focus (`onMouseDown preventDefault`). **XS**. (Possibly related to the "doubled focus ring" fix in another session.)
+
+### MAIL-12 · minor · Thread view keeps removed box chips and our own new reply collapsed
+- **Steps:** click × on "Deal-related" in the thread header.
+- **Actual:** toast confirms, the list row loses the tag, but the chip stays until the thread is reopened. A just-sent reply shows only as a collapsed one-liner. The toast says "Similar mail will be sorted out too", also for rule boxes like Focus where that is not true.
+- **Where:** `ThreadView.tsx:207-231` (no local removal), `:61-63` (expanded set only at mount).
+- **Fix:** remove the chip locally on success; expand messages added after mount; only offer "Not this box" (or the learning sentence) for prompt boxes. **S**.
+
+### MAIL-13 · minor · No Reply / Reply all / Forward buttons (keyboard only)
+- **Actual:** A and F only exist as keys; on the phone there is no way to reply-all or forward. The quick reply always replies to the sender only.
+- **Fix:** add Reply all / Forward to the toolbar or a "More" menu (see MAIL-5). **S**.
+
+### MAIL-14 · minor · Drafts show "Sending…" and archive acts on non-inbox mail
+- Drafts carry `pending: true` (`compose.ts:124`, called for drafts at `:196`), so a draft shows both "Sending…" and "Draft" tags (`ThreadView.tsx:358`). Fix: pass `pending` only for sends. **XS**.
+- E / Archive in Sent or Archive moves nothing (`actions.ts:81` limits to inbox) but still says "Archived" and removes the row. Fix: hide Archive outside Inbox or return the count and toast "Nothing to archive". **XS**.
+
+### MAIL-15 · minor · Make task gives no link and creates duplicates
+- **Actual:** "Task created" toast without a way to open the task; clicking again creates a second identical task.
+- **Where:** `ThreadView.tsx:138-142`, `src/server/mail/actions.ts:94-113`.
+- **Fix:** toast with an "Open" action to the task, and reuse an existing task with the same `linkedMailId`. **S**.
+
+### MAIL-16 · minor · Phone: box picker truncates, accounts unreachable
+- At 340 px the Box select is 126 px for an 87 px label + padding + chevron; "Everything (12)" or 320 px widths cut it ("Everything (&" seen before). The Sort select is `shrink-0 max-w-[150px]` and wins the space (`MailInbox.tsx:245`).
+- The phone picker lists boxes and folders but not accounts, so per-account views are desktop-only.
+- **Fix:** let Sort shrink (or show a sort icon below `sm`), drop the count from the option label on narrow screens, add an "Accounts" optgroup. **S**.
+
+### MAIL-17 · polish · Collapsed messages show quoted text
+"You · Sure, which folders? Am Montag schrieb Lena Weber: > the two …" — `firstLine` (`ThreadView.tsx:332-335`) should cut at `quotedFrom`. **XS**.
+
+### MAIL-18 · polish · Empty states say "New mail shows up here" in Drafts, Sent, Archive
+`MailInbox.tsx:594`; the list also shows a second "No mail here." Use folder-specific text ("No drafts", "Nothing archived"). **XS**.
+
+### MAIL-19 · polish · Sent folder reading pane says "2 unread threads" / "Start with"
+Unread counts of incoming replies leak into Sent. Hide the unread headline outside inbox boxes. **XS**.
+
+### MAIL-20 · polish · Search results pane says "2 threads in this box"
+Wording for search: "2 results". `MailInbox.tsx:612-613`. **XS**.
+
+### MAIL-21 · polish · Connect error has a double period
+"Can't connect to 127.0.0.1.. Check the host…" — `src/app/(app)/mail/actions.ts:35` joins `${e.message}. ${e.hint}` and the message already ends with ".". **XS**.
+
+### MAIL-22 · polish · Rule builder AND/OR select shows "AN"
+`src/components/mail/settings/Boxes.tsx:213` `w-[58px]` is too narrow with padding + chevron. Use `w-[68px]`. Rule text also reads "Sender is VIP is true". **XS**.
+
+### MAIL-23 · polish · Long subjects take 7 lines of the reading pane
+`ThreadView.tsx:154` has no clamp; with a 190-char subject the header pushes the messages down by ~200 px. `line-clamp-3` + full title in `title`. **XS**.
+
+### MAIL-24 · polish · Phone: chat header name cut to "Jonas…", compose Send wraps left
+`ChatView.tsx` header: "Open as mail" leaves ~50 px for the name; use an icon button below `sm`. Compose footer wraps Send onto its own line at the left (`ComposePanel.tsx:307`); keep Send right-aligned (`ml-auto` on the button, hide "Send later" label on phones). **XS**.
+
+### MAIL-25 · polish · Blocked remote image reserves its full size; hard-coded colours
+The blocked 600×300 tracker leaves a big empty box until "Load images". Consider `img:not([src^="data:"]){display:none}` until loaded. 28 hard-coded hex colours in `src/components/mail/*` (`#C9C6BE`, `#2A2A28`, …) instead of the tokens in `globals.css`. **S**.
+
+## What works
+- Three-column inbox, box/folder/account switching, URL state (box, filters, sort, thread) and back button; virtualised list.
+- Filter pills, sort, search operators (`from:`, `has:attachment`, quotes, odd characters like `%'\`), ⌘K people + mail results deep-link into the thread.
+- Opening marks read; **U** toggles read/unread with a toast; J/K/E/R/A/F/C, `/` and G-then-I/S/D.
+- Quick reply with ⌘↵, undo send (10 s) restores the text; compose side panel with From, Cc/Bcc, autocomplete, rich text toolbar, attachments button, send later, signature preview; drafts autosave every 5 s; Continue editing.
+- Thread view: collapsed history, quoted text toggle, attachment chips download from RustFS with the right content type; HTML mail in a sandboxed iframe (scripts and event handlers stripped, CSP blocks remote images until "Load images", links open in a new tab).
+- Chat view: one chat per person across accounts (Jonas merged from Proton + Gmail), group chat, day and thread dividers, quote/signature hiding, Waiting-on-you chip, People only / Unread / Waiting on me filters, pin, mark read on open, Open as mail.
+- Settings: mailboxes list with sample note, connect dialogs (Google, Microsoft, Gmail/iCloud/Proton/Other), IMAP form validation and a readable connection error, personal filter chips, smart box rule editor with live "matches N mails" preview, prompt boxes with API-key hint, sorting/chat/sending/sync options.
+- Overview tile (unread in Focus, unanswered badge, other boxes, waiting longest) and MCP tools (`get_mail_stats`, `list_mail`, `get_thread`, `send_mail` preview without `confirm`, `list_boxes`, `get_mail_settings`, `list_conversations`; no secrets in output).
+- No console errors from the app in normal use (the only error is the CSP blocking the test tracker image, which is intended).
+
+## Not tested / could not test
+- Real Gmail API, Microsoft Graph, iCloud, Proton Bridge or any IMAP/SMTP server (no test accounts; the real ones belong to the user). Sample mailboxes don't sync. Not tested: sync, IDLE/push, OAuth connect flow end to end, sent-copy threading in the recipient's client, provider Drafts sync.
+- The worker was not run (it would try to send the queued test mails through the fake sample accounts), so actual sending, send-later delivery, outbox failure handling and the `mail-*` jobs are untested. Two test mails stay `pending` in the outbox of `houston_qa_mail`.
+- ✦ features (summary, draft reply, shorter, suggested replies, "Where you stand", prompt-box classification and "Test on last 30 days") need an Anthropic key; only the "needs a key" states were checked.
+- 2 000-row scrolling (would need `MAIL_SEED_BULK`), attachment upload in compose (native file picker), merge/split contacts (no merge candidates in sample data), drag-reorder of smart boxes.
