@@ -11,10 +11,12 @@ import { notesTools } from "./tools/notes";
 import { remindersTools } from "./tools/reminders";
 import { analyticsTools } from "./tools/analytics";
 import { connectionsTools } from "./tools/connections";
+import { shortcutsTools } from "./tools/shortcuts";
 
 export const TOOL_GROUPS: ToolGroup[] = [
   { module: "core", tools: coreTools },
   { module: "core", tools: connectionsTools },
+  { module: "core", tools: shortcutsTools },
   { module: "news", tools: newsTools },
   { module: "projects", tools: projectsTools },
   { module: "calendar", tools: calendarTools },
