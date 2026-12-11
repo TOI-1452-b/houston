@@ -84,6 +84,16 @@ body {
 :focus:not(:focus-visible) {
   outline: none;
 }
+/* Text fields draw their own border, so a ring 2 px outside it reads as a doubled line with a gap.
+   Lay a 1 px accent line on top of the border instead (borderless inline fields get the same line). */
+:is(
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"]),
+    textarea,
+    select
+  ):focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: -1px;
+}
 /* A field whose wrapper draws the border (search boxes, quick add): the wrapper shows the focus
    ring, so the bare input inside must not draw a second one. Mark the wrapper with data-field. */
 [data-field] :is(input, textarea):focus-visible {
