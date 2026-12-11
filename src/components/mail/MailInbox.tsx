@@ -15,7 +15,6 @@ import { syncLine } from "./sync-status";
 import type { SyncProgress } from "@/server/mail/sync-progress";
 import { ThreadView, type ThreadHandle } from "./ThreadView";
 import { toSearch, type InboxState } from "./inbox-params";
-import { rowLook, useUnreadVariant } from "./unread-variant";
 
 type Counts = {
   boxes: BoxCount[];
@@ -35,7 +34,6 @@ type Counts = {
 
 const ROW = 88;
 const PAGE = 60;
-const HEAD = 36;
 const FOLDERS = [
   { key: "sent", label: "Sent" },
   { key: "drafts", label: "Drafts" },
@@ -88,24 +86,7 @@ export function MailInbox({
         : [];
     setRowState({ key: listKey, src: list.rows, rows: [...list.rows, ...keep] });
   }
-  const allRows = rowState.rows;
-  // TEMP (?hl=c): unread threads on top. Membership is frozen for this list, so a thread opened
-  // (and marked read) stays where it was instead of jumping out from under the cursor.
-  const variant = useUnreadVariant();
-  const [frozen, setFrozen] = useState({ key: listKey, ids: new Set<number>() });
-  const frozenIds = frozen.key === listKey ? frozen.ids : null;
-  const missing = allRows.filter((r) => r.unread > 0 && !frozenIds?.has(r.threadId));
-  if (!frozenIds || missing.length)
-    setFrozen({ key: listKey, ids: new Set([...(frozenIds ?? []), ...missing.map((r) => r.threadId)]) });
-  const ids = useMemo(() => frozenIds ?? new Set<number>(), [frozenIds]);
-  const rows = useMemo(
-    () =>
-      variant === "c"
-        ? [...allRows.filter((r) => ids.has(r.threadId)), ...allRows.filter((r) => !ids.has(r.threadId))]
-        : allRows,
-    [variant, allRows, ids],
-  );
-  const split = variant === "c" ? allRows.filter((r) => ids.has(r.threadId)).length : null;
+  const rows = rowState.rows;
   const setRows = useCallback(
     (fn: (rs: MailRow[]) => MailRow[]) => setRowState((s) => ({ ...s, rows: fn(s.rows) })),
     [],
@@ -171,6 +152,16 @@ export function MailInbox({
   }, [rows.length, list.total, listKey, setRows]);
 
   const selectedIndex = rows.findIndex((r) => r.threadId === threadId);
+  const openUnread = (rows[selectedIndex]?.unread ?? 0) > 0;
+
+  // U and the thread toolbar: flip the open thread between read and unread.
+  const toggleUnread = () => {
+    if (!threadId) return;
+    const unread = !openUnread;
+    setRows((rs) => rs.map((r) => (r.threadId === threadId ? { ...r, unread: unread ? 1 : 0 } : r)));
+    void setThreadsSeen([threadId], !unread).then((r) => !r.ok && toast({ text: r.error, error: true }));
+    toast({ text: unread ? "Marked unread" : "Marked read", ms: 1500 });
+  };
 
   // Keyboard (VITA-128): J/K, E, R, A, F, C, /, U, G then I/S/D.
   useEffect(() => {
@@ -222,13 +213,7 @@ export function MailInbox({
         threadRef.current?.focusReply();
       } else if (k === "a") threadRef.current?.reply(true);
       else if (k === "f") threadRef.current?.forward();
-      else if (k === "u") {
-        const row = rows.find((r) => r.threadId === threadId);
-        const unread = !(row && row.unread > 0);
-        setRows((rs) => rs.map((r) => (r.threadId === threadId ? { ...r, unread: unread ? 1 : 0 } : r)));
-        void setThreadsSeen([threadId], !unread).then((r) => !r.ok && toast({ text: r.error, error: true }));
-        toast({ text: unread ? "Marked unread" : "Marked read", ms: 1500 });
-      }
+      else if (k === "u") toggleUnread();
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -320,7 +305,12 @@ export function MailInbox({
                 warn={a.status === "error" || a.status === "needs_auth"}
               />
               {line && (
-                <span className="text-faint truncate pr-2.5 pb-1 pl-[38px] text-[12px]" role="status" title={line} suppressHydrationWarning>
+                <span
+                  className="text-faint truncate pr-2.5 pb-1 pl-[38px] text-[12px]"
+                  role="status"
+                  title={line}
+                  suppressHydrationWarning
+                >
                   {line}
                 </span>
               )}
@@ -417,8 +407,6 @@ export function MailInbox({
           rows={rows}
           total={list.total}
           selected={threadId}
-          variant={variant}
-          split={split}
           accounts={counts.accounts}
           tz={tz}
           onOpen={open}
@@ -458,6 +446,8 @@ export function MailInbox({
             undoSeconds={undoSeconds}
             replyFromReceiving={replyFromReceiving}
             onArchived={onArchived}
+            unread={openUnread}
+            onToggleUnread={toggleUnread}
             ai={ai}
           />
         </div>
@@ -633,12 +623,21 @@ function Waiting({
                 className="hover:bg-card-hover -mx-3 flex min-w-0 cursor-pointer items-baseline gap-3 rounded-xl px-3 py-2.5 text-left"
               >
                 <span
-                  className={cn("w-[140px] shrink-0 truncate text-sm", r.unread > 0 ? "font-medium" : "text-text-soft")}
+                  className={cn(
+                    "w-[140px] shrink-0 truncate text-sm",
+                    r.unread > 0 ? "font-semibold" : "text-text-soft",
+                  )}
                   title={r.fromName || r.fromAddress}
                 >
                   {r.fromMe ? `To ${r.to[0]?.name || r.to[0]?.address || "…"}` : r.fromName || r.fromAddress}
                 </span>
-                <span className="text-text-soft min-w-0 flex-1 truncate text-[13px]" title={r.subject}>
+                <span
+                  className={cn(
+                    "min-w-0 flex-1 truncate text-[13px]",
+                    r.unread > 0 ? "text-text font-medium" : "text-muted",
+                  )}
+                  title={r.subject}
+                >
                   {r.subject || "(no subject)"}
                 </span>
                 <span className="text-muted num shrink-0 text-[12px]">{shortTime(r.date, tz, now)}</span>
@@ -665,14 +664,10 @@ function VirtualRows({
   tz,
   onOpen,
   onEnd,
-  variant,
-  split,
 }: {
   rows: MailRow[];
   total: number;
   selected: number | null;
-  variant: ReturnType<typeof useUnreadVariant>;
-  split: number | null;
   accounts: Counts["accounts"];
   tz: string;
   onOpen: (id: number) => void;
@@ -692,9 +687,6 @@ function VirtualRows({
     return () => ro.disconnect();
   }, []);
 
-  // TEMP (?hl=c): two group headings ("Unread", "Earlier") when both groups have rows.
-  const groups = split != null && split > 0 && split < rows.length;
-  const yOf = (i: number) => i * ROW + (groups ? HEAD + (i >= split! ? HEAD : 0) : 0);
   const start = Math.max(0, Math.floor(top / ROW) - 6);
   const end = Math.min(rows.length, Math.ceil((top + height) / ROW) + 6);
 
@@ -714,24 +706,12 @@ function VirtualRows({
       onScroll={(e) => setTop(e.currentTarget.scrollTop)}
       className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
     >
-      <div
-        style={{
-          height: rows.length * ROW + (groups ? 2 * HEAD : 0) + (rows.length < total ? ROW : 0),
-          position: "relative",
-        }}
-      >
-        {groups && (
-          <>
-            <GroupHead top={0} label="Unread" count={rows.filter((r) => r.unread > 0).length} />
-            <GroupHead top={HEAD + split! * ROW} label="Earlier" count={null} />
-          </>
-        )}
+      <div style={{ height: rows.length * ROW + (rows.length < total ? ROW : 0), position: "relative" }}>
         {rows.slice(start, end).map((r, i) => {
           const acc = accMap.get(r.accountId);
           const unread = r.unread > 0;
           const sel = r.threadId === selected;
           const tag = r.tag && !QUIET_TAGS.has(r.tag) ? r.tag.replace(/^✦\s*/, "") : null;
-          const look = rowLook(variant, unread);
           return (
             <div
               key={r.threadId}
@@ -744,19 +724,17 @@ function VirtualRows({
                 "absolute right-0 left-0 flex cursor-pointer gap-3 overflow-hidden rounded-2xl px-4 py-3",
                 sel ? "bg-chip" : "hover:bg-card-hover",
               )}
-              style={{ top: yOf(start + i), height: ROW - 4 }}
+              style={{ top: (start + i) * ROW, height: ROW - 4 }}
             >
-              {look.dot ? (
-                <span className="w-2 shrink-0 pt-[7px]">
-                  <span className={cn("block h-2 w-2 rounded-full", look.dot)} />
-                  {unread && <span className="sr-only">Unread</span>}
-                </span>
-              ) : (
-                unread && <span className="sr-only">Unread</span>
-              )}
+              {unread && <span className="sr-only">Unread</span>}
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className={cn("min-w-0 truncate", look.sender)}>
+                  <span
+                    className={cn(
+                      "min-w-0 truncate",
+                      unread ? "text-text font-semibold" : "text-text-soft font-normal",
+                    )}
+                  >
                     {r.fromMe ? `To: ${r.to[0]?.name || r.to[0]?.address || "…"}` : r.fromName || r.fromAddress}
                     {r.count > 1 && (
                       <span className="text-muted num ml-1.5 text-[12px] font-normal" title={`${r.count} messages`}>
@@ -786,11 +764,17 @@ function VirtualRows({
                         <span className="sr-only">Account: {acc.label}</span>
                       </span>
                     )}
-                    <span className={cn("num text-[12px]", look.time)}>{shortTime(r.date, tz, now)}</span>
+                    <span className={cn("num text-[12px]", unread && "text-text")}>{shortTime(r.date, tz, now)}</span>
                   </span>
                 </div>
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className={cn("min-w-0 flex-1 truncate text-[13px]", look.subject)} title={r.subject}>
+                  <span
+                    className={cn(
+                      "min-w-0 flex-1 truncate text-[13px]",
+                      unread ? "text-text font-medium" : "text-muted",
+                    )}
+                    title={r.subject}
+                  >
                     {r.subject || "(no subject)"}
                   </span>
                   {tag && (
@@ -799,7 +783,7 @@ function VirtualRows({
                     </Tag>
                   )}
                 </div>
-                <span className={cn("truncate text-xs", look.snippet)}>{r.snippet}</span>
+                <span className={cn("truncate text-xs", unread ? "text-muted" : "text-faint")}>{r.snippet}</span>
               </div>
             </div>
           );
@@ -807,26 +791,12 @@ function VirtualRows({
         {rows.length < total && (
           <div
             className="text-muted absolute right-0 left-0 text-center text-[12px]"
-            style={{ top: yOf(rows.length) + 30 }}
+            style={{ top: rows.length * ROW + 30 }}
           >
             Loading more…
           </div>
         )}
       </div>
-    </div>
-  );
-}
-
-/** TEMP (?hl=c): section heading inside the thread list. */
-function GroupHead({ top, label, count }: { top: number; label: string; count: number | null }) {
-  return (
-    <div
-      role="presentation"
-      className="absolute right-0 left-0 flex items-end gap-2 px-4 pb-1.5 text-[12px]"
-      style={{ top, height: HEAD }}
-    >
-      <span className="text-text-soft">{label}</span>
-      {count != null && <span className="text-muted num">{count}</span>}
     </div>
   );
 }
