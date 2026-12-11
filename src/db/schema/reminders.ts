@@ -56,7 +56,7 @@ export const notifications = pgTable(
   {
     id: serial("id").primaryKey(),
     key: text("key").notNull().unique(),
-    type: text("type").notNull(), // digest | due_soon | overdue | project_at_risk | task_by_claude | urgent_news | reminder | test | message
+    type: text("type").notNull(), // reminder | urgent_news | digest | test | message (older rows may hold removed types)
     channel: text("channel").notNull(), // mail | whatsapp | telegram
     title: text("title").notNull(),
     body: text("body"),

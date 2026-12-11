@@ -5,7 +5,9 @@ import { revalidatePath } from "next/cache";
 import { getSetting, setSetting } from "@/lib/settings";
 import { normalizePhone } from "./senders";
 import { sendNow } from "./queue";
-import { clearChannelError, updatePrefs, type Channel, type NotifyPrefs } from "./prefs";
+import { clearChannelError, getPrefs, getTimeZone, NOTIFY_TYPES, updatePrefs, type Channel, type NotifyPrefs, type NotifyType } from "./prefs";
+import { digestFor } from "./scheduled";
+import { sampleFor } from "./samples";
 import { saveBotToken, startLinking, unlinkChat } from "./telegram";
 import { logSettingsChange } from "@/server/auth/keys";
 import { settingsHref } from "@/lib/settings-sections";
@@ -81,5 +83,17 @@ export async function sendTestAction(channel: Channel) {
       body: "If you can read this, notifications work.",
       link: settingsHref("notifications"),
     });
+  });
+}
+
+/** Sends what one row of "What to send where" looks like, on that row's channel, right now. */
+export async function sendSampleAction(type: NotifyType) {
+  return run(async () => {
+    if (!NOTIFY_TYPES.some((t) => t.id === type)) throw new Error("Unknown notification type.");
+    const channel = (await getPrefs()).matrix[type];
+    if (channel === "off") throw new Error("This one is off. Pick a channel first.");
+    const digest = type === "digest" ? await digestFor(new Date(), await getTimeZone()) : null;
+    await sendNow(channel, { type, ...sampleFor(type, digest) });
+    return { channel };
   });
 }

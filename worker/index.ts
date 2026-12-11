@@ -16,7 +16,7 @@ import { mailJobs } from "./jobs/mail";
 import { readingJobs } from "./jobs/reading";
 import { assistantJobs } from "./jobs/assistant";
 import { notesJobs } from "./jobs/notes";
-import { remindersJobs } from "./jobs/reminders";
+import { notifyJobs, remindersJobs } from "./jobs/reminders";
 import { analyticsJobs } from "./jobs/analytics";
 import { connectionsJobs } from "./jobs/connections";
 
@@ -32,6 +32,8 @@ const GROUPS: { module: ModuleId | ModuleId[]; jobs: Job[] }[] = [
   { module: "reminders", jobs: remindersJobs },
   { module: "analytics", jobs: analyticsJobs },
   { module: ["calendar", "mail"], jobs: connectionsJobs },
+  // Digest, task reminders and urgent news: whichever of their modules is on.
+  { module: ["reminders", "projects", "news"], jobs: notifyJobs },
 ];
 
 const HEALTH_FILE = join(tmpdir(), "houston-worker-heartbeat");

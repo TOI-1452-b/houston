@@ -1,6 +1,6 @@
 // Shared notification service. Other modules call:
 //   await notify({ type: "urgent_news", title, body, link: "/news?item=3", key: "urgent_news:3" })
-// The channel comes from Settings › Notifications (matrix), quiet hours hold the send,
+// The channel comes from Settings › Notifications (one channel per type), quiet hours hold the send,
 // `key` makes it idempotent. Delivery happens in the worker (reminders module).
 import { createHash } from "node:crypto";
 import type { NotifyAction } from "@/db/schema";
@@ -21,7 +21,7 @@ export type NotifyInput = {
   link?: string;
   /** Idempotency key: the same key is never sent twice. */
   key?: string;
-  /** Overrides the matrix choice. */
+  /** Overrides the channel chosen in Settings › Notifications. */
   channel?: Channel;
   taskId?: number;
   projectId?: number;

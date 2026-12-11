@@ -1,6 +1,9 @@
 // Pure queue decisions (unit-tested): which rows go out together, and which queued
 // reminder rows are obsolete because the reminder changed after they were queued.
 
+/** Types removed from Settings › Notifications (Dec 2026); rows still queued are skipped. */
+export const REMOVED_TYPES: readonly string[] = ["due_soon", "overdue", "project_at_risk", "task_by_claude"];
+
 /** Rows older than this are not sent any more (e.g. the module was off for a while). */
 export const QUEUE_STALE_MS = 6 * 3600 * 1000;
 
@@ -33,6 +36,7 @@ type ReminderState = { id: number; status: string; paused: boolean; dueAt: Date 
  * was held for quiet hours.
  */
 export function obsoleteReason(row: PlanRow, reminder: ReminderState | null | undefined, now: Date): string | null {
+  if (REMOVED_TYPES.includes(row.type)) return "Not sent: this notification type was removed";
   if (now.getTime() - row.scheduledFor.getTime() > QUEUE_STALE_MS) return "Not sent: too old (worker or Reminders widget was off)";
   if (row.type !== "reminder" || !row.reminderId) return null;
   if (!reminder) return "Not sent: reminder was deleted";

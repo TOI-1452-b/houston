@@ -3,83 +3,31 @@
 import { asc } from "drizzle-orm";
 import { db } from "@/db";
 import { user } from "@/db/schema";
+import { getUrgencySettings } from "@/server/news/config";
 import { getSetting, hasSetting, setSetting } from "@/lib/settings";
-import { isValidTimeZone, parseHHMM } from "@/server/reminders/lib/time";
+import { isValidTimeZone } from "@/server/reminders/lib/time";
+import { CHANNEL_LABEL, mergePrefs, normalizePrefs, type Channel, type NotifyPrefs } from "./prefs-core";
 
-export type Channel = "mail" | "whatsapp" | "telegram";
-export type ChannelChoice = Channel | "off";
-export const CHANNELS: Channel[] = ["mail", "whatsapp", "telegram"];
-export const CHANNEL_LABEL: Record<Channel, string> = { mail: "Mail", whatsapp: "WhatsApp", telegram: "Telegram" };
-
-export const NOTIFY_TYPES = [
-  { id: "digest", label: "Morning digest" },
-  { id: "due_soon", label: "Due soon" },
-  { id: "overdue", label: "Overdue" },
-  { id: "project_at_risk", label: "Project at risk" },
-  { id: "task_by_claude", label: "Task added by Claude" },
-  { id: "urgent_news", label: "Urgent news" },
-  { id: "reminder", label: "Reminders (default)" },
-] as const;
-export type NotifyType = (typeof NOTIFY_TYPES)[number]["id"];
-
-export type NotifyPrefs = {
-  matrix: Record<NotifyType, ChannelChoice>;
-  /** Channel switches; a channel that is off is never used (sends fall back to mail). */
-  enabled: Record<Channel, boolean>;
-  digestTime: string;
-  leadMinutes: number;
-  quietStart: string;
-  quietEnd: string;
-  shortContent: boolean;
-};
-
-export const DEFAULT_PREFS: NotifyPrefs = {
-  matrix: {
-    digest: "mail",
-    due_soon: "mail",
-    overdue: "mail",
-    project_at_risk: "mail",
-    task_by_claude: "off",
-    urgent_news: "off",
-    reminder: "mail",
-  },
-  enabled: { mail: true, whatsapp: true, telegram: true },
-  digestTime: "07:30",
-  leadMinutes: 60,
-  quietStart: "22:00",
-  quietEnd: "07:00",
-  shortContent: true,
-};
+export * from "./prefs-core";
 
 export async function getPrefs(): Promise<NotifyPrefs> {
-  const p = await getSetting<Partial<NotifyPrefs> | null>("notify.prefs", null);
-  return {
-    ...DEFAULT_PREFS,
-    ...(p ?? {}),
-    matrix: { ...DEFAULT_PREFS.matrix, ...(p?.matrix ?? {}) },
-    enabled: { ...DEFAULT_PREFS.enabled, ...(p?.enabled ?? {}) },
-  };
+  return normalizePrefs(await getSetting<Partial<NotifyPrefs> | null>("notify.prefs", null));
 }
 
-/** Validates and merges a partial update. Throws with a readable message on bad input. */
+/** Validates and merges a partial update; the stored value is rewritten without old keys. */
 export async function updatePrefs(patch: Partial<NotifyPrefs>): Promise<NotifyPrefs> {
-  const cur = await getPrefs();
-  const next: NotifyPrefs = {
-    ...cur,
-    ...patch,
-    matrix: { ...cur.matrix, ...(patch.matrix ?? {}) },
-    enabled: { ...cur.enabled, ...(patch.enabled ?? {}) },
-  };
-  for (const t of ["digestTime", "quietStart", "quietEnd"] as const)
-    if (!parseHHMM(next[t])) throw new Error(`${t} must be HH:MM`);
-  if (!Number.isFinite(next.leadMinutes) || next.leadMinutes < 1 || next.leadMinutes > 1440)
-    throw new Error("leadMinutes must be 1..1440");
-  for (const [k, v] of Object.entries(next.matrix)) {
-    if (!NOTIFY_TYPES.some((t) => t.id === k)) throw new Error(`Unknown notification type ${k}`);
-    if (!["mail", "whatsapp", "telegram", "off"].includes(v)) throw new Error(`Bad channel ${v} for ${k}`);
-  }
+  const next = mergePrefs(await getPrefs(), patch);
   await setSetting("notify.prefs", next);
   return next;
+}
+
+/** When urgent news is sent (Settings › News, owned by the news module): push_90 | digest | off. */
+export async function getNewsNotifyMode(): Promise<string> {
+  try {
+    return (await getUrgencySettings()).notifyMode;
+  } catch {
+    return "push_90";
+  }
 }
 
 export async function getTimeZone(): Promise<string> {

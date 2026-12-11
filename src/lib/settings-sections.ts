@@ -52,9 +52,10 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
     group: "general",
     icon: "bell",
     rows: [
+      row("notifications", "matrix", "What to send where", "Reminders, urgent news, morning digest"),
+      row("notifications", "digest", "Morning digest time", "When the daily nudge is sent"),
       row("notifications", "channels", "Channels", "WhatsApp, Telegram, email"),
-      row("notifications", "matrix", "What to send where", "Reminders, tasks, mail, news"),
-      row("notifications", "timing", "Digest and quiet hours", "Morning digest, due soon, quiet hours"),
+      row("notifications", "timing", "Quiet hours", "Quiet hours, short messages"),
     ],
   },
   {
