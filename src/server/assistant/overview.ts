@@ -8,7 +8,7 @@ import { MODULES } from "@/lib/modules";
 import { getActiveModules, getLayout } from "@/server/dashboard";
 import { getProfile, getTimeZone } from "./profile";
 import { formatDay, formatTime, greetingFor, zonedDateKey, zonedDayStart, zonedHour } from "./time";
-import { getUrgencySettings } from "./urgency";
+import { getUrgencySettings } from "@/server/news/config";
 
 type Tile = { module: string; label: string; link: string | null; numbers: Record<string, number | string | null> };
 

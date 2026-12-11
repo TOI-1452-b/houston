@@ -133,12 +133,14 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
   {
     id: "news",
     name: "News and urgency",
-    hint: "urgency rules, sources",
+    hint: "rules, boost, mute, AI scoring, budget, sources",
     group: "modules",
     icon: "news",
     module: "news",
     rows: [
-      row("news", "rules", "Urgency rules", "Threshold, base prompt, rules", "news-rules"),
+      row("news", "rules", "Rules", "Boost and mute keywords", "news-rules"),
+      row("news", "ai", "AI scoring", "Prompt, threshold, model, budget", "news-ai"),
+      row("news", "preview", "Preview", "What would be urgent in the last 24 h", "news-preview"),
       row("news", "sources", "Sources", "RSS feeds and fetch interval", "news-sources"),
     ],
   },

@@ -79,6 +79,8 @@ export const itemScores = pgTable(
     /** Raw model score before the rule weight; lets threshold/weight changes be re-applied without the model. */
     modelScore: integer("model_score"),
     matchedRule: text("matched_rule"),
+    /** Name of the mute rule that caps this item (score 0, never urgent); null = not muted. */
+    mutedBy: text("muted_by"),
     oneLineSummary: text("one_line_summary"),
     reason: text("reason"),
     model: text("model"),
@@ -97,8 +99,13 @@ export const urgencyRules = pgTable("urgency_rules", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   matchTerms: text("match_terms").notNull(), // comma separated
+  /** "boost" multiplies the model score by weight; "mute" keeps matching items out of urgent (no model call). */
+  kind: text("kind").notNull().default("boost"),
   weight: real("weight").notNull().default(1),
   active: boolean("active").notNull().default(true),
+  /** Optional scope: the rule only applies to items of this category and/or source. */
+  scopeCategory: newsCategory("scope_category"),
+  scopeSourceId: integer("scope_source_id").references(() => sources.id, { onDelete: "cascade" }),
 });
 
 /** Single row (id = 1). */
@@ -108,4 +115,6 @@ export const urgencySettings = pgTable("urgency_settings", {
   threshold: integer("threshold").notNull().default(80),
   model: text("model").notNull().default("haiku"),
   notifyMode: text("notify_mode").notNull().default("push_90"),
+  /** Max items scored by the model per day (budget). null = env SCORING_DAILY_LIMIT, else 500. */
+  dailyLimit: integer("daily_limit"),
 });

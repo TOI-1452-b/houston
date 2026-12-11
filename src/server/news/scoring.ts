@@ -4,7 +4,7 @@ import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { itemScores, items, sources } from "@/db/schema";
 import { getSetting, setSetting } from "@/lib/settings";
-import { getUrgencySettings, listRules, type UrgencySettings } from "./config";
+import { getUrgencySettings, listRules, reapplyRules, type UrgencySettings } from "./config";
 import {
   BATCH_SIZE,
   NOT_SCORED_REASON,
@@ -15,6 +15,7 @@ import {
   chunk,
   finalScore,
   modelId,
+  muteFor,
   parseScoreResponse,
   prefilter,
   tierFor,
@@ -28,10 +29,8 @@ const DAY_COUNTER_KEY = "news.scoring.daily";
 /** Only items this recent are picked up from the queue. */
 const QUEUE_WINDOW_HOURS = 48;
 
-export const dailyLimit = () => {
-  const n = Number(process.env.SCORING_DAILY_LIMIT);
-  return Number.isFinite(n) && n > 0 ? n : 500;
-};
+/** Max items the model scores per day (Settings › News › AI). */
+export const dailyLimit = async () => (await getUrgencySettings()).dailyLimit;
 
 export async function getAnthropicKey(): Promise<string | null> {
   try {
@@ -44,14 +43,13 @@ export async function getAnthropicKey(): Promise<string | null> {
 }
 
 export async function scoringStatus() {
-  const key = await getAnthropicKey();
-  const used = await usedToday();
+  const [key, used, limit] = await Promise.all([getAnthropicKey(), usedToday(), dailyLimit()]);
   const [{ queued }] = await db
     .select({ queued: sql<number>`count(*)::int` })
     .from(items)
     .leftJoin(itemScores, eq(itemScores.itemId, items.id))
     .where(and(isNull(itemScores.id), gte(items.createdAt, new Date(Date.now() - QUEUE_WINDOW_HOURS * 3600_000))));
-  return { enabled: !!key, usedToday: used, dailyLimit: dailyLimit(), queued };
+  return { enabled: !!key, usedToday: used, dailyLimit: limit, queued };
 }
 
 async function usedToday(): Promise<number> {
@@ -61,11 +59,27 @@ async function usedToday(): Promise<number> {
 }
 
 async function addUsed(n: number) {
+  if (!n) return;
   const today = new Date().toISOString().slice(0, 10);
   await setSetting(DAY_COUNTER_KEY, { date: today, n: (await usedToday()) + n });
 }
 
-type Scored = { itemId: number; modelScore: number; score: number; tier: Tier; matchedRule: string | null; reason: string; oneLineSummary: string | null; model: string | null };
+type Scored = {
+  itemId: number;
+  modelScore: number | null;
+  score: number;
+  tier: Tier;
+  matchedRule: string | null;
+  mutedBy: string | null;
+  reason: string;
+  oneLineSummary: string | null;
+  model: string | null;
+};
+
+async function sourceNames() {
+  const rows = await db.select({ id: sources.id, name: sources.name }).from(sources);
+  return new Map(rows.map((r) => [r.id, r.name]));
+}
 
 /** One model call for up to 20 items. Throws ScoreParseError on unusable output. */
 async function callModel(client: Anthropic, model: string, system: string, batch: (ScoreInput & { hints: string[] })[], ruleNames: string[]) {
@@ -81,9 +95,33 @@ async function callModel(client: Anthropic, model: string, system: string, batch
   return parseScoreResponse(text, batch.map((b) => b.id), ruleNames);
 }
 
+const mutedScore = (itemId: number, rule: string): Scored => ({
+  itemId,
+  modelScore: null,
+  score: 0,
+  tier: "normal",
+  matchedRule: null,
+  mutedBy: rule,
+  reason: `Muted by rule "${rule}"`,
+  oneLineSummary: null,
+  model: null,
+});
+
+/** Items a mute rule catches get a muted score without a model call; the rest go to the model. */
+export function splitMuted<T extends ScoreInput>(inputs: T[], rules: Rule[]) {
+  const muted: Scored[] = [];
+  const rest: T[] = [];
+  for (const i of inputs) {
+    const m = muteFor(i, rules);
+    if (m) muted.push(mutedScore(i.id, m));
+    else rest.push(i);
+  }
+  return { muted, rest };
+}
+
 /**
  * Scores items in batches of 20. Invalid JSON (or missing items) is retried once;
- * after that the items are "normal" with reason "not scored".
+ * after that the items are "normal" with reason "not scored". Muted items must be split off first.
  */
 export async function scoreInputs(
   inputs: ScoreInput[],
@@ -91,19 +129,22 @@ export async function scoreInputs(
   rules: Rule[],
   apiKey: string,
 ): Promise<Scored[]> {
+  if (!inputs.length) return [];
   const client = new Anthropic({ apiKey, maxRetries: 2 });
   const model = modelId(settings.model);
-  const system = buildSystemPrompt(settings.basePrompt, rules);
-  const ruleNames = rules.filter((r) => r.active).map((r) => r.name);
+  const system = buildSystemPrompt(settings.basePrompt, rules, await sourceNames());
+  const ruleNames = rules.filter((r) => r.active && r.kind !== "mute").map((r) => r.name);
+  const byId = new Map(inputs.map((i) => [i.id, i]));
   const out: Scored[] = [];
   const toScored = (m: ModelScore): Scored => {
-    const score = finalScore(m.score, m.matchedRule, rules);
+    const score = finalScore(m.score, m.matchedRule, rules, byId.get(m.id));
     return {
       itemId: m.id,
       modelScore: m.score,
       score,
       tier: tierFor(score, settings.threshold),
       matchedRule: m.matchedRule,
+      mutedBy: null,
       reason: m.reason,
       oneLineSummary: m.oneLineSummary || null,
       model,
@@ -123,7 +164,7 @@ export async function scoreInputs(
       }
     }
     for (const p of pending)
-      out.push({ itemId: p.id, modelScore: 0, score: 0, tier: "normal", matchedRule: null, reason: NOT_SCORED_REASON, oneLineSummary: null, model: null });
+      out.push({ itemId: p.id, modelScore: 0, score: 0, tier: "normal", matchedRule: null, mutedBy: null, reason: NOT_SCORED_REASON, oneLineSummary: null, model: null });
   }
   return out;
 }
@@ -135,6 +176,7 @@ async function persist(scored: Scored[]) {
       modelScore: s.modelScore,
       tier: s.tier,
       matchedRule: s.matchedRule,
+      mutedBy: s.mutedBy,
       reason: s.reason,
       oneLineSummary: s.oneLineSummary,
       model: s.model,
@@ -152,18 +194,14 @@ const inputSelect = {
   title: items.title,
   summary: items.summary,
   source: sources.name,
+  sourceId: items.sourceId,
   category: items.category,
 };
 
-/** Worker job: scores queued items (no score row yet), rule matches first, within the daily limit. */
+/** Worker job: scores queued items (no score row yet), rule matches first, within the daily budget. */
 export async function scoreQueued(): Promise<{ status: "disabled" | "limit" | "ok"; scored: number }> {
   const key = await getAnthropicKey();
   if (!key) return { status: "disabled", scored: 0 };
-  const room = dailyLimit() - (await usedToday());
-  if (room <= 0) {
-    console.log(`[news] scoring daily limit reached (${dailyLimit()}), waiting for tomorrow`);
-    return { status: "limit", scored: 0 };
-  }
   const [settings, rules] = await Promise.all([getUrgencySettings(), listRules()]);
   const queued = await db
     .select(inputSelect)
@@ -174,19 +212,34 @@ export async function scoreQueued(): Promise<{ status: "disabled" | "limit" | "o
     .orderBy(desc(items.createdAt))
     .limit(200);
   if (!queued.length) return { status: "ok", scored: 0 };
-  // Pre-filter: items matching a rule are scored first.
-  const ranked = [...queued].sort((a, b) => prefilter(b, rules).length - prefilter(a, rules).length);
+  // Muted items need no model call and don't count against the budget.
+  const { muted, rest } = splitMuted(queued, rules);
+  await persist(muted);
+  const room = settings.dailyLimit - (await usedToday());
+  if (room <= 0) {
+    if (rest.length) console.log(`[news] scoring daily budget reached (${settings.dailyLimit}), waiting for tomorrow`);
+    return { status: rest.length ? "limit" : "ok", scored: muted.length };
+  }
+  // Pre-filter: items matching a boost rule are scored first.
+  const ranked = [...rest].sort((a, b) => prefilter(b, rules).length - prefilter(a, rules).length);
   const take = ranked.slice(0, Math.min(room, 100));
   const scored = await scoreInputs(take, settings, rules, key);
   await persist(scored);
   await addUsed(take.length);
-  console.log(`[news] scored ${take.length} items (${(await usedToday())}/${dailyLimit()} today)`);
-  return { status: "ok", scored: take.length };
+  if (take.length) console.log(`[news] scored ${take.length} items (${await usedToday()}/${settings.dailyLimit} today)`);
+  return { status: "ok", scored: take.length + muted.length };
 }
 
 async function recentInputs(hours: number) {
   return db
-    .select({ ...inputSelect, modelScore: itemScores.modelScore, matchedRule: itemScores.matchedRule, reason: itemScores.reason })
+    .select({
+      ...inputSelect,
+      modelScore: itemScores.modelScore,
+      matchedRule: itemScores.matchedRule,
+      reason: itemScores.reason,
+      tier: itemScores.tier,
+      mutedBy: itemScores.mutedBy,
+    })
     .from(items)
     .innerJoin(sources, eq(sources.id, items.sourceId))
     .leftJoin(itemScores, eq(itemScores.itemId, items.id))
@@ -195,84 +248,108 @@ async function recentInputs(hours: number) {
     .limit(5000);
 }
 
-type Proposal = Partial<UrgencySettings> & { rules?: Rule[] };
+export type Proposal = Partial<UrgencySettings> & { rules?: Rule[] };
 
-const sameRuleText = (a: Rule[], b: Rule[]) =>
-  JSON.stringify(a.filter((r) => r.active).map((r) => [r.name, r.matchTerms])) ===
-  JSON.stringify(b.filter((r) => r.active).map((r) => [r.name, r.matchTerms]));
+/** Text the model sees: base prompt, model and the active boost rules (names, terms, scopes). */
+const modelInputsKey = (s: UrgencySettings, rules: Rule[]) =>
+  JSON.stringify([
+    s.basePrompt.trim(),
+    s.model,
+    rules
+      .filter((r) => r.active && r.kind !== "mute")
+      .map((r) => [r.name, r.matchTerms, r.scopeCategory ?? null, r.scopeSourceId ?? null])
+      .sort(),
+  ]);
+
+export type TestResult = Awaited<ReturnType<typeof testUrgencySettings>>;
 
 /**
- * "Test on last 24 h": counts per tier with proposed settings, never writes scores.
- * If only threshold/weights change, re-applies them to the stored model scores (free).
- * Otherwise asks the model again (needs a key; costs tokens, counted against the daily limit).
+ * "Preview on last 24 h": tier counts with proposed settings next to today's counts, never writes scores.
+ * Threshold, strengths and mutes are applied to the stored model scores (free).
+ * A changed prompt, model or boost keywords asks the model again (needs a key; counts against the budget).
  */
-export async function testUrgencySettings(proposal: Proposal, hours = 24) {
+export async function testUrgencySettings(proposal: Proposal, hours = 24, opts: { allowModel?: boolean } = {}) {
   const [saved, savedRules] = await Promise.all([getUrgencySettings(), listRules()]);
   const settings: UrgencySettings = { ...saved, ...stripUndefined(proposal) };
   const rules = proposal.rules ?? (savedRules as Rule[]);
   const recent = await recentInputs(hours);
-  const needsModel =
-    settings.basePrompt !== saved.basePrompt || settings.model !== saved.model || !sameRuleText(rules, savedRules as Rule[]);
+  const needsModel = modelInputsKey(settings, rules) !== modelInputsKey(saved, savedRules as Rule[]);
   const counts: Record<Tier, number> = { urgent: 0, important: 0, normal: 0 };
-  let method: "reweighted" | "model";
-  const examples: { id: number; title: string; score: number; tier: Tier; matchedRule: string | null }[] = [];
-  if (!needsModel) {
-    method = "reweighted";
-    for (const r of recent) {
+  const current: Record<Tier, number> = { urgent: 0, important: 0, normal: 0 };
+  for (const r of recent) if (r.tier && r.reason !== NOT_SCORED_REASON) current[r.tier]++;
+  const examples: { id: number; title: string; source: string; score: number; tier: Tier; matchedRule: string | null }[] = [];
+  let unscored = 0;
+  let method: "reweighted" | "model" = "reweighted";
+
+  const { muted: mutedRows, rest } = splitMuted(recent, rules);
+  const muted = mutedRows.length;
+  counts.normal += muted;
+
+  if (!needsModel || opts.allowModel === false) {
+    for (const r of rest) {
       if (r.modelScore == null || r.reason === NOT_SCORED_REASON) {
-        counts.normal++;
+        unscored++;
         continue;
       }
-      const score = finalScore(r.modelScore, r.matchedRule, rules);
+      const score = finalScore(r.modelScore, r.matchedRule, rules, r);
       const tier = tierFor(score, settings.threshold);
       counts[tier]++;
-      examples.push({ id: r.id, title: r.title, score, tier, matchedRule: r.matchedRule });
+      examples.push({ id: r.id, title: r.title, source: r.source, score, tier, matchedRule: r.matchedRule });
     }
   } else {
     const key = await getAnthropicKey();
-    if (!key) throw new Error("Testing a changed prompt, model or rule terms needs an Anthropic API key (Settings).");
+    if (!key) throw new Error("Previewing a changed prompt, model or keywords needs an Anthropic API key (Settings › Email and keys).");
     method = "model";
-    // Cost guard (VITA-95): the test also counts against SCORING_DAILY_LIMIT.
-    const room = dailyLimit() - (await usedToday());
-    if (room <= 0) throw new Error(`Daily scoring limit reached (${dailyLimit()} items, SCORING_DAILY_LIMIT). Try again tomorrow.`);
-    const take = recent.slice(0, Math.max(0, Math.min(room, 200)));
-    if (take.length < recent.length) console.log(`[news] test limited to ${take.length} of ${recent.length} items by SCORING_DAILY_LIMIT`);
+    const room = settings.dailyLimit - (await usedToday());
+    if (room <= 0) throw new Error(`Today's AI budget is used up (${settings.dailyLimit} items). Try again tomorrow or raise the budget.`);
+    const take = rest.slice(0, Math.max(0, Math.min(room, 200)));
+    unscored += rest.length - take.length;
     const scored = await scoreInputs(take, settings, rules, key);
     await addUsed(take.length);
     for (const s of scored) {
+      const it = take.find((t) => t.id === s.itemId);
+      if (s.reason === NOT_SCORED_REASON) {
+        unscored++;
+        continue;
+      }
       counts[s.tier]++;
-      examples.push({ id: s.itemId, title: take.find((t) => t.id === s.itemId)?.title ?? "", score: s.score, tier: s.tier, matchedRule: s.matchedRule });
+      examples.push({ id: s.itemId, title: it?.title ?? "", source: it?.source ?? "", score: s.score, tier: s.tier, matchedRule: s.matchedRule });
     }
   }
   examples.sort((a, b) => b.score - a.score);
-  return { hours, items: recent.length, method, threshold: settings.threshold, counts, top: examples.slice(0, 5) };
+  return {
+    hours,
+    items: recent.length,
+    method,
+    needsModel,
+    threshold: settings.threshold,
+    counts,
+    current,
+    muted,
+    unscored,
+    top: examples.slice(0, 5),
+  };
 }
 
 /** Re-scores the last N hours with the saved settings and stores the result. */
 export async function rescoreRecent(hours = 24) {
   const [settings, rules] = await Promise.all([getUrgencySettings(), listRules()]);
-  const recent = await recentInputs(hours);
   const key = await getAnthropicKey();
   if (!key) {
-    // No key: re-apply weights and threshold to stored model scores only.
-    let n = 0;
-    for (const r of recent) {
-      if (r.modelScore == null || r.reason === NOT_SCORED_REASON) continue;
-      const score = finalScore(r.modelScore, r.matchedRule, rules as Rule[]);
-      await db.update(itemScores).set({ score, tier: tierFor(score, settings.threshold) }).where(eq(itemScores.itemId, r.id));
-      n++;
-    }
-    return { method: "reweighted" as const, rescored: n, note: "No Anthropic key: re-applied weights and threshold only." };
+    await reapplyRules();
+    return { method: "reweighted" as const, note: "No Anthropic key: re-applied rules and threshold to stored scores only." };
   }
-  const room = dailyLimit() - (await usedToday());
-  const take = recent.slice(0, Math.max(0, Math.min(room, 200)));
+  const recent = await recentInputs(hours);
+  const { muted, rest } = splitMuted(recent, rules as Rule[]);
+  await persist(muted);
+  const room = settings.dailyLimit - (await usedToday());
+  const take = rest.slice(0, Math.max(0, Math.min(room, 200)));
   const scored = await scoreInputs(take, settings, rules as Rule[], key);
   await persist(scored);
   await addUsed(take.length);
-  return { method: "model" as const, rescored: take.length, skipped: recent.length - take.length };
+  return { method: "model" as const, rescored: take.length, muted: muted.length, skipped: rest.length - take.length };
 }
 
 function stripUndefined<T extends object>(o: T): Partial<T> {
   return Object.fromEntries(Object.entries(o).filter(([k, v]) => v !== undefined && k !== "rules")) as Partial<T>;
 }
-
