@@ -104,7 +104,8 @@ export function parseReminderText(
     const days = [...m[1].matchAll(new RegExp(DAY_RE, "gi"))].map((x) => dayIndex(x[1]));
     spec = { kind: "weekly", days: [...new Set(days)] };
   } else if ((m = take(/\s(?:every|each)\s+week\b|\sweekly\b/i))) spec = { kind: "weekly" };
-  else if ((m = take(/\s(?:every|each)\s+month\b|\smonthly\b/i))) spec = { kind: "monthly", monthly: "day" };
+  // "of every month" as well, so "on the 1st of every month" doesn't leave "of" in the title.
+  else if ((m = take(/\s(?:of\s+)?(?:every|each)\s+month\b|\smonthly\b/i))) spec = { kind: "monthly", monthly: "day" };
   else if ((m = take(/\s(?:every|each)\s+year\b|\syearly\b|\sannually\b/i))) spec = { kind: "yearly" };
   if (spec?.kind === "monthly" && spec.monthly === "day" && (m = take(/\s(?:on\s+)?the\s+(\d{1,2})(?:st|nd|rd|th)?\b/i))) {
     monthDay = Math.min(31, Math.max(1, Number(m[1])));

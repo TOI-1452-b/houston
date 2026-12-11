@@ -9,11 +9,15 @@ import {
   deleteReminder,
   duplicateReminder,
   getReminder,
+  getReminderRow,
   remindersVersion,
+  restoreTiming,
   setPaused,
   snoozeReminder,
+  timingSnapshot,
   updateReminder,
   type SnoozeSpec,
+  type TimingSnapshot,
   type Via,
 } from "@/server/reminders/service";
 import { getTimeZone, sendNow, type Channel } from "@/server/notify";
@@ -79,14 +83,39 @@ export async function createBlankReminder(): Promise<Result<{ id: number }>> {
   });
 }
 
-export async function completeAction(id: number, via: Via = "page") {
-  return run(() => completeReminder(id, "user", via).then(() => undefined));
+/** What Done / Snooze hand back to the page: the state before (for Undo) and the new due time. */
+export type TimingResult = { before: TimingSnapshot; dueAt: string | null; done: boolean };
+
+async function before(id: number): Promise<TimingSnapshot> {
+  const r = await getReminderRow(id);
+  if (!r) throw new Error(`Reminder ${id} not found.`);
+  return timingSnapshot(r);
 }
 
-export async function snoozeAction(id: number, spec: { preset?: SnoozeSpec["preset"]; until?: string; minutes?: number }, via: Via = "page") {
-  return run(() =>
-    snoozeReminder(id, { preset: spec.preset, minutes: spec.minutes, until: spec.until ? new Date(spec.until) : undefined }, "user", via).then(() => undefined),
-  );
+export async function completeAction(id: number, via: Via = "page"): Promise<Result<TimingResult>> {
+  return run(async () => {
+    const prev = await before(id);
+    const row = await completeReminder(id, "user", via);
+    return { before: prev, dueAt: row.dueAt?.toISOString() ?? null, done: row.status === "done" };
+  });
+}
+
+export async function snoozeAction(
+  id: number,
+  spec: { preset?: SnoozeSpec["preset"]; until?: string; minutes?: number },
+  via: Via = "page",
+): Promise<Result<TimingResult>> {
+  return run(async () => {
+    const prev = await before(id);
+    const until = spec.until ? new Date(spec.until) : undefined;
+    const row = await snoozeReminder(id, { preset: spec.preset, minutes: spec.minutes, until }, "user", via);
+    return { before: prev, dueAt: row.dueAt?.toISOString() ?? null, done: false };
+  });
+}
+
+/** Undo of Done / Snooze from the page's toast. */
+export async function undoTimingAction(id: number, snapshot: TimingSnapshot) {
+  return run(() => restoreTiming(id, snapshot, "user", "page").then(() => undefined));
 }
 
 export async function pauseAction(id: number, paused: boolean) {

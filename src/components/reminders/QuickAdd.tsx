@@ -1,28 +1,36 @@
 "use client";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { parseQuickAdd, quickAdd, type QuickParse } from "@/app/(app)/reminders/actions";
+import { CHANNEL_NAME } from "./ChannelIcon";
+import { useWhenText } from "./timing-actions";
 
 /**
- * Quick-add in the page title row (VITA-136, VITA-149): natural language, parsed result shows as a chip
- * ("Mon 09:00 · weekly") before saving. Local parser first, AI only if unclear.
+ * Quick-add in the page title row (VITA-136, VITA-149): natural language. While you type, a small
+ * preview under the field shows what will be saved (title, time, repeat) so you can check it
+ * before pressing Enter. Local parser first, AI only if unclear.
  */
 export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
   const [text, setText] = useState("");
-  const [parsed, setParsed] = useState<QuickParse | null>(null);
+  // The parse and the text it belongs to, so an older answer never shows for newer text.
+  const [parsed, setParsed] = useState<{ for: string; p: QuickParse | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
   const [pending, start] = useTransition();
   const router = useRouter();
+  const when = useWhenText();
   const seq = useRef(0);
+  const previewId = useId();
 
   useEffect(() => {
-    if (!text.trim()) return;
+    const t0 = text.trim();
+    if (!t0) return;
     const n = ++seq.current;
     const t = setTimeout(async () => {
-      const p = await parseQuickAdd(text);
-      if (n === seq.current) setParsed(p);
-    }, 300);
+      const p = await parseQuickAdd(t0);
+      if (n === seq.current) setParsed({ for: t0, p });
+    }, 250);
     return () => clearTimeout(t);
   }, [text]);
 
@@ -41,50 +49,87 @@ export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
     });
   };
 
-  const chip = text.trim() ? (parsed ? parsed.chip : "No time found yet") : null;
+  const t = text.trim();
+  const current = parsed && parsed.for === t ? parsed : null;
+  const p = current?.p ?? null;
+  const repeat = p?.rrule ? p.chip.split(" · ").at(-1) : null;
+  const showPreview = !!t && (focused || !!error);
 
   return (
-    <form onSubmit={submit} className="flex w-[min(480px,calc(100vw-40px))] min-w-0 flex-col gap-1">
-      <label data-field="" className="bg-card border-line focus-within:border-border-strong flex items-center gap-2.5 rounded-full border py-1.5 pr-1.5 pl-4">
+    <form onSubmit={submit} className="relative flex w-[min(480px,calc(100vw-40px))] min-w-0 flex-col">
+      <label
+        data-field=""
+        className="bg-card border-line focus-within:border-border-strong flex items-center gap-2.5 rounded-full border py-1.5 pr-1.5 pl-4"
+      >
         <Plus size={16} className="text-muted shrink-0" aria-hidden />
         <input
           aria-label="Quick add reminder"
+          aria-describedby={showPreview ? previewId : undefined}
           value={text}
           autoFocus={autoFocus}
+          autoComplete="off"
+          enterKeyHint="done"
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           onChange={(e) => {
             setText(e.target.value);
             setError(null);
             if (!e.target.value.trim()) setParsed(null);
           }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && text) {
+              e.stopPropagation();
+              setText("");
+              setParsed(null);
+              setError(null);
+            }
+          }}
           placeholder="Remind me every Monday at 9 to send the report"
           className="text-text placeholder:text-faint min-w-0 flex-1 bg-transparent text-sm outline-none"
         />
-        {chip && (
-          <span
-            className={`hidden shrink-0 rounded-full px-2.5 py-1 num text-xs whitespace-nowrap sm:inline ${parsed ? "bg-chip text-text-soft" : "bg-inner text-muted"}`}
-            title={parsed ? `${parsed.title}${parsed.source === "ai" ? " (understood by Claude)" : ""}` : undefined}
-          >
-            {chip}
-          </span>
-        )}
         <button
           type="submit"
-          disabled={pending || !text.trim()}
-          className="bg-text text-ground hover:bg-white h-8 shrink-0 cursor-pointer rounded-full px-4 text-[13px] font-medium disabled:cursor-not-allowed disabled:opacity-40"
+          disabled={pending || !t}
+          className="bg-text text-ground h-8 shrink-0 cursor-pointer rounded-full px-4 text-[13px] font-medium hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
         >
-          Add
+          {pending ? "Adding…" : "Add"}
         </button>
       </label>
-      {chip && (
-        <span className="text-muted num px-4 text-xs sm:hidden" aria-live="polite">
-          {chip}
-        </span>
-      )}
-      {error && (
-        <span role="alert" className="text-accent px-4 text-xs">
-          {error}
-        </span>
+      {showPreview && (
+        <div
+          id={previewId}
+          role="status"
+          aria-live="polite"
+          className="bg-card border-border-strong absolute top-full right-0 left-0 z-30 mt-2 flex flex-col gap-1 rounded-2xl border px-4 py-3 text-[13px] shadow-xl"
+        >
+          {error ? (
+            <span className="text-accent text-pretty">{error}</span>
+          ) : !current ? (
+            <span className="text-muted">Reading…</span>
+          ) : p ? (
+            <>
+              <span className="text-text truncate" title={p.title}>
+                {p.title}
+              </span>
+              <span className="text-text-soft num flex flex-wrap gap-x-2">
+                <span>{capitalise(when(p.startAt))}</span>
+                {repeat && <span className="text-muted">{repeat}</span>}
+                {p.channels?.length ? (
+                  <span className="text-muted">via {p.channels.map((c) => CHANNEL_NAME[c]).join(", ")}</span>
+                ) : null}
+                {p.source === "ai" && <span className="text-faint">understood by Claude</span>}
+              </span>
+              <span className="text-faint pt-1 text-[12px]">Press Enter to add, Esc to clear</span>
+            </>
+          ) : (
+            <span className="text-muted text-pretty">
+              No time found yet. Add one, for example &ldquo;tomorrow at 9&rdquo; or &ldquo;every Monday at 8&rdquo;.
+            </span>
+          )}
+        </div>
       )}
     </form>
   );
 }
+
+const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

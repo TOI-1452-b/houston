@@ -172,6 +172,9 @@ describe("natural language", () => {
     const tax = p("VAT return every month on the 10th at 9")!;
     expect(tax.rrule).toBe("FREQ=MONTHLY;BYMONTHDAY=10");
     expect(iso(tax.startAt)).toBe(iso(berlin(2026, 12, 10, 9)));
+    const rent = p("pay rent on the 1st of every month")!;
+    expect(rent.title).toBe("Pay rent");
+    expect(rent.rrule).toBe("FREQ=MONTHLY;BYMONTHDAY=1");
     const tue = p("team sync every 2nd tuesday at 11")!;
     expect(tue.rrule).toBe("FREQ=MONTHLY;BYDAY=2TU");
     expect(iso(tue.startAt)).toBe(iso(berlin(2027, 1, 12, 11)));

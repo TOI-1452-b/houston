@@ -19,16 +19,16 @@ import { describeRRule, rruleToSpec, specToRRule, type CustomUnit, type RepeatKi
 import { alertLabel } from "@/server/reminders/schedule";
 import { fmtDateInput, fmtTime, isValidTimeZone, WEEKDAYS, zonedParts, zonedToUtc } from "@/server/reminders/lib/time";
 import {
-  completeAction,
+  deleteAction,
   duplicateAction,
   pauseAction,
   saveReminder,
-  snoozeAction,
   testSendAction,
   type ReminderForm,
 } from "@/app/(app)/reminders/actions";
 import { ChannelGlyph } from "./ChannelIcon";
-import { scheduleDelete, usePendingDeletes } from "./undo-delete";
+import { scheduleDelete, showNotice, usePendingDeletes } from "./undo-delete";
+import { useTimingActions } from "./timing-actions";
 import { takeDetailScroll, takeTitleFocus } from "./detail-scroll";
 import {
   AutoTextarea,
@@ -402,6 +402,17 @@ export function ReminderDetail({
       }
     });
 
+  // Done and Snooze: the toast at the bottom confirms them and offers Undo.
+  const timing = useTimingActions();
+  const runTiming = (fn: () => Promise<string | null>) =>
+    start(async () => {
+      setError(null);
+      setNotice(null);
+      if (!(await saveNow())) return;
+      const err = await fn();
+      if (err) setError(err);
+    });
+
   useEffect(() => {
     if (!notice) return;
     const t = setTimeout(() => setNotice(null), 4000);
@@ -483,7 +494,7 @@ export function ReminderDetail({
               variant="primary"
               size="sm"
               disabled={pending}
-              onClick={() => act(() => completeAction(r.id), r.rrule ? "Done. Moved to the next time." : "Marked as done")}
+              onClick={() => runTiming(() => timing.complete(r.id, f.title.trim() || r.title))}
             >
               Done
             </PillButton>
@@ -497,24 +508,24 @@ export function ReminderDetail({
               disabled={pending}
               onClick={() => setSnoozeOpen((o) => !o)}
             >
-              Snooze
+              {done ? "Remind again" : "Snooze"}
             </PillButton>
             {snoozeOpen && (
-              <div role="menu" aria-label="Snooze" className={cn(menu, "w-60")}>
+              <div role="menu" aria-label={done ? "Remind again" : "Snooze"} className={cn(menu, "w-60")}>
                 {(
                   [
-                    ["10m", "For 10 minutes", "Snoozed for 10 minutes"],
-                    ["1h", "For 1 hour", "Snoozed for 1 hour"],
-                    ["tomorrow", "Until tomorrow 09:00", "Snoozed until tomorrow 09:00"],
+                    ["10m", done ? "In 10 minutes" : "For 10 minutes"],
+                    ["1h", done ? "In 1 hour" : "For 1 hour"],
+                    ["tomorrow", "Tomorrow 09:00"],
                   ] as const
-                ).map(([p, l, msg]) => (
+                ).map(([p, l]) => (
                   <button
                     key={p}
                     role="menuitem"
                     className={menuItem}
                     onClick={() => {
                       setSnoozeOpen(false);
-                      act(() => snoozeAction(r.id, { preset: p }), msg);
+                      runTiming(() => timing.snooze(r.id, { preset: p }));
                     }}
                   >
                     {l}
@@ -526,16 +537,13 @@ export function ReminderDetail({
                     label="Snooze until"
                     value=""
                     text=""
-                    empty="Until a date and time…"
+                    empty={done ? "At a date and time…" : "Until a date and time…"}
                     onPick={(v) => {
                       const [d, t] = v.split("T");
                       const [y, m, dd] = d.split("-").map(Number);
                       const [h, mi] = (t ?? "09:00").split(":").map(Number);
                       setSnoozeOpen(false);
-                      act(
-                        () => snoozeAction(r.id, { until: zonedToUtc(y, m, dd, h, mi, tz).toISOString() }),
-                        `Snoozed until ${fmt(d, { weekday: true })} ${t}`,
-                      );
+                      runTiming(() => timing.snooze(r.id, { until: zonedToUtc(y, m, dd, h, mi, tz).toISOString() }));
                     }}
                   />
                 </div>
@@ -572,8 +580,20 @@ export function ReminderDetail({
                   disabled={pending}
                   onClick={() => {
                     setActionsOpen(false);
-                    act(() => duplicateAction(r.id), "Duplicated", (d) =>
-                      router.push(`/reminders/${(d as { id: number }).id}`, { scroll: false }),
+                    act(
+                      () => duplicateAction(r.id),
+                      undefined,
+                      (d) => {
+                        const copyId = (d as { id: number }).id;
+                        const originalId = r.id;
+                        showNotice("Duplicated. You're now editing the copy.", async () => {
+                          const res = await deleteAction(copyId);
+                          if (!res.ok) showNotice(`Couldn't remove the copy: ${res.error}`);
+                          router.push(`/reminders/${originalId}`, { scroll: false });
+                          router.refresh();
+                        });
+                        router.push(`/reminders/${copyId}`, { scroll: false });
+                      },
                     );
                   }}
                 >
