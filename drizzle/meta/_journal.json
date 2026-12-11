@@ -36,6 +36,13 @@
       "when": 1797005267034,
       "tag": "0004_demonic_celestials",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797009474437,
+      "tag": "0005_majestic_shadowcat",
+      "breakpoints": true
     }
   ]
 }
