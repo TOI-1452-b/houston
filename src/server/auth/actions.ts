@@ -9,6 +9,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { auth } from "./auth";
 import { logSettingsChange, saveAnthropicKey, testAndSaveSmtp, type ActionResult, type SmtpInput } from "./keys";
 import { assertOwner, assertOwnerOrDevBypass } from "./session";
+import { getOwner } from "./state";
 import { settingsHref } from "@/lib/settings-sections";
 
 async function run<T>(fn: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
@@ -93,8 +94,12 @@ export async function changeEmail(newEmail: string): Promise<ActionResult> {
 
 export async function saveSmtp(input: SmtpInput): Promise<ActionResult> {
   return run(async () => {
-    const s = await assertOwner();
-    const r = await testAndSaveSmtp(input, s.user.email);
+    // Not an account change: the dev bypass may save it too (QA SET-4). The test mail goes to the
+    // signed-in owner, else the owner on file, else the sender address itself.
+    const s = await assertOwnerOrDevBypass();
+    const to = s?.user.email ?? (await getOwner())?.email ?? input.from?.trim() ?? "";
+    if (!to) return { ok: false, error: "Enter a sender address first; the test email goes there." };
+    const r = await testAndSaveSmtp(input, to);
     if (r.ok) await logSettingsChange(["email delivery"]);
     return r;
   });

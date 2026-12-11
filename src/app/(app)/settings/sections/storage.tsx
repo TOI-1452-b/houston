@@ -1,4 +1,5 @@
-// Owned by "5 · Reading". Settings › Storage: PDFs in RustFS (VITA-115).
+// Owned by "5 · Reading". Settings › Storage: PDFs in RustFS (VITA-115), plus note and mail attachments
+// that live in the same bucket (QA SET-3).
 import { Chip } from "@/components/ui/primitives";
 import { SettingsBlock } from "@/components/settings/rows";
 import { storage, storageConfig } from "@/lib/storage";
@@ -14,13 +15,21 @@ export async function StorageSection() {
   const cfg = storageConfig();
   const max = await maxUploadBytes();
   let objects: { key: string; size: number }[] = [];
+  let noteFiles: { key: string; size: number }[] = [];
+  let mailFiles: { key: string; size: number }[] = [];
   let error: string | null = null;
   try {
-    objects = await storage().list("books/");
+    const store = storage();
+    [objects, noteFiles, mailFiles] = await Promise.all([store.list("books/"), store.list("notes/"), store.list("mail/")]);
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
   }
-  const used = objects.reduce((n, o) => n + o.size, 0);
+  const sum = (list: { size: number }[]) => list.reduce((n, o) => n + o.size, 0);
+  const readingBytes = sum(objects);
+  const noteBytes = sum(noteFiles);
+  const mailBytes = sum(mailFiles);
+  const used = readingBytes + noteBytes + mailBytes;
+  const fileCount = objects.length + noteFiles.length + mailFiles.length;
   // Usage bar: book PDFs, paper PDFs, and everything else (covers, page text, summaries).
   const pdfSize = new Map(
     objects.filter((o) => o.key.endsWith("/original.pdf")).map((o) => [Number(o.key.split("/")[1]), o.size]),
@@ -31,12 +40,14 @@ export async function StorageSection() {
   const bytesOf = (list: typeof all) => list.reduce((n, b) => n + (pdfSize.get(b.id) ?? 0), 0);
   const paperBytes = bytesOf(papers);
   const bookBytes = bytesOf(all.filter((b) => !isPaper(b)));
-  const otherBytes = Math.max(0, used - paperBytes - bookBytes);
+  const otherBytes = Math.max(0, readingBytes - paperBytes - bookBytes);
   const pct = (n: number) => (used ? (n / used) * 100 : 0);
   const segments = [
     { label: "Books", bytes: bookBytes, color: "var(--color-text)" },
     { label: "Papers", bytes: paperBytes, color: "var(--color-ok)" },
     { label: "Covers, text, summaries", bytes: otherBytes, color: "var(--color-muted)" },
+    { label: "Note attachments", bytes: noteBytes, color: "var(--color-blue)" },
+    { label: "Mail attachments", bytes: mailBytes, color: "var(--color-violet)" },
   ];
   const endpoint = cfg.endpoint.replace(/\/\/[^@/]*@/, "//");
   return (
@@ -52,8 +63,8 @@ export async function StorageSection() {
       >
         <div className="flex flex-col gap-5">
           <p className="text-muted m-0 text-sm">
-            PDFs, covers, page text and summaries live in RustFS (S3-compatible), not in Postgres. It is only reachable
-            inside the Docker network.
+            PDFs, covers, page text, summaries and note and mail attachments live in RustFS (S3-compatible), not in
+            Postgres. It is only reachable inside the Docker network.
           </p>
           {error ? (
             <p className="text-accent m-0 text-sm">{error}</p>
@@ -63,7 +74,7 @@ export async function StorageSection() {
                 <span className="font-display text-[32px] leading-none font-light">{mb(used)}</span>
                 <span className="text-muted text-xs">
                   {bookCount} book{bookCount === 1 ? "" : "s"} and {papers.length} paper{papers.length === 1 ? "" : "s"}{" "}
-                  · <span className="num font-mono">{objects.length}</span> file{objects.length === 1 ? "" : "s"}
+                  · <span className="num font-mono">{fileCount}</span> file{fileCount === 1 ? "" : "s"}
                 </span>
               </div>
               <div

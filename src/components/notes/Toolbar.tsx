@@ -264,7 +264,8 @@ export function Toolbar({
   };
   if (Number.isFinite(room)) {
     // `room` already excludes the right-hand part (Pin, ⋯), which is measured as rendered.
-    const order = [...items].sort((a, b) => b.prio - a.prio);
+    // Same priority: drop from the end of the row, so Bold outlasts Italic (QA NOTES-6).
+    const order = items.map((it, i) => ({ it, i })).sort((a, b) => b.it.prio - a.it.prio || b.i - a.i).map((x) => x.it);
     for (const it of order) {
       if (widthOf(shown) <= room) break;
       shown.delete(it.key);

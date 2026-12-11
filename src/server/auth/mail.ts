@@ -133,7 +133,7 @@ export async function sendMailWith(c: SmtpConfig, mail: Mail) {
 /** Sends with the stored config. Throws when email delivery isn't configured. */
 export async function sendMail(mail: Mail) {
   const c = await getSmtpConfig();
-  if (!c) throw new Error("Email delivery is not configured. Open Settings › Email & API keys.");
+  if (!c) throw new Error("Email delivery is not configured. Open Settings › Email and API keys.");
   await sendMailWith(c, mail);
 }
 

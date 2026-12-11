@@ -1,5 +1,5 @@
 // MCP endpoint (streamable HTTP, stateless, bearer token). Not session-authenticated.
-// Claude Desktop config: see README "Claude Desktop" and Settings › Claude & MCP.
+// Claude Desktop config: see README "Claude Desktop" and Settings › Claude and MCP.
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { buildMcpServer, verifyMcpToken } from "@/mcp/server";
 import { recordMcpClient } from "@/server/assistant/mcp";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 async function handle(req: Request) {
   if (!(await verifyMcpToken(req.headers.get("authorization")))) {
     return Response.json(
-      { error: "Invalid or missing MCP token. Send 'Authorization: Bearer <token>' (Settings › Claude & MCP)." },
+      { error: "Invalid or missing MCP token. Send 'Authorization: Bearer <token>' (Settings › Claude and MCP)." },
       { status: 401 },
     );
   }

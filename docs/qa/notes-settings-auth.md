@@ -172,3 +172,20 @@ Counts: **1 blocker, 2 major, 5 minor, 9 polish.**
 Passkeys and TOTP (no authenticator), a real Anthropic key, real Google/Microsoft OAuth, diagram/sketch drawing and
 keyboard editing, export to PDF/image, version restore, worker purge job, MCP notes tools end to end, light mode (the app
 is dark-only by design: `color-scheme: dark`).
+
+## Fix status (2026-12-11)
+All findings fixed on `claude/qa-notes-settings-ddadc1`:
+- **AUTH-1:** every exported server action now starts with `await assertOwnerOrDevBypass()` (auth and setup keep
+  their own stricter checks). `src/server/auth/action-guards.test.ts` fails if a new action skips it. As a second
+  layer, the proxy refuses `Next-Action` POSTs on public pages and wherever the page itself isn't allowed
+  (`allowsServerAction` in `rules.ts`). Re-test: unauthenticated `rotateTokenAction` on `/login`, `/`, `/notes` and `/setup` → 403.
+- **AUTH-2/3:** `safeNext` refuses control characters and backslashes and checks the resolved origin. The redirect
+  from `/` keeps its query. Unit tests added.
+- **AUTH-4:** Better Auth `customRules`: sign-in, 2FA and email OTP get 10 per 15 min; reset-password requests get
+  5 per hour. The login countdown shows minutes for long lockouts. Storage stays in memory per process (DB storage
+  would need a new table).
+- **NOTES-1:** attachments render inline only for raster images, PDF, plain text, audio and video. Everything else
+  downloads as `application/octet-stream`, with a `sandbox` CSP on every response. SVG uploads become file chips.
+- **NOTES-2..8, SET-1..4, AUTH-5:** fixed as suggested. Delete moves the note to Recently deleted and shows an Undo
+  toast instead of `confirm()`.
+- **Also fixed:** adding several files at once kept only the last one (each insert replaced the selected node before it).

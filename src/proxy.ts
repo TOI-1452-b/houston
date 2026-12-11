@@ -2,7 +2,7 @@
 // Pages get redirects, APIs get 401/403. Pages re-check in server code (requireOwner) as well.
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
-import { decide, devBypass, isBootstrapBlockedAuthPath, isPublicPath } from "@/server/auth/rules";
+import { allowsServerAction, decide, devBypass, isBootstrapBlockedAuthPath, isPublicPath } from "@/server/auth/rules";
 import { getViewer } from "@/server/auth/session";
 import { isSetupComplete } from "@/server/auth/state";
 
@@ -13,6 +13,8 @@ export async function proxy(req: NextRequest) {
     const { viewer } = await getViewer(req.headers);
     if (viewer === "bootstrap") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  const isAction = req.method === "POST" && req.headers.has("next-action");
+  if (isAction && isPublicPath(pathname)) return actionDenied();
   if (isPublicPath(pathname) && pathname !== "/login") return NextResponse.next();
 
   // Optimistic fast path: without a session cookie there is nothing to look up.
@@ -23,6 +25,7 @@ export async function proxy(req: NextRequest) {
   ]);
 
   const d = decide(pathname, viewer, done, search);
+  if (isAction && !allowsServerAction(pathname, d)) return actionDenied();
   if (d.action === "allow") return NextResponse.next();
   if (d.action === "redirect") return NextResponse.redirect(new URL(d.to, req.url));
   if (pathname.startsWith("/api/")) {
@@ -32,6 +35,10 @@ export async function proxy(req: NextRequest) {
   // Pages: /setup renders its own 404 (notFound()) once setup is done.
   if (d.status === 404) return NextResponse.next();
   return new NextResponse("Forbidden", { status: 403 });
+}
+
+function actionDenied() {
+  return NextResponse.json({ error: "Not signed in" }, { status: 403 });
 }
 
 export const config = {

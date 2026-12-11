@@ -1,4 +1,4 @@
-// Shared logic for the setup wizard and Settings › Email & API keys.
+// Shared logic for the setup wizard and Settings › Email and API keys.
 import Anthropic from "@anthropic-ai/sdk";
 import { db } from "@/db";
 import { activity } from "@/db/schema";

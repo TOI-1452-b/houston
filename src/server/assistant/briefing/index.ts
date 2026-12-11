@@ -124,7 +124,7 @@ export async function* streamBriefing(opts: { overrides?: Partial<BriefingSettin
 
   if (!(await hasSetting("anthropic.apiKey")))
     throw new BriefingError(
-      "No Anthropic API key yet. Add it in Settings › Email & API keys.",
+      "No Anthropic API key yet. Add it in Settings › Email and API keys.",
       settingsHref("email.anthropic"),
     );
   if (!snap.categories.length)
@@ -197,7 +197,7 @@ export async function* streamBriefing(opts: { overrides?: Partial<BriefingSettin
     if (e instanceof BriefingError) throw e;
     if (e instanceof Anthropic.AuthenticationError)
       throw new BriefingError(
-        "The Anthropic API key was rejected. Check it in Settings › Email & API keys.",
+        "The Anthropic API key was rejected. Check it in Settings › Email and API keys.",
         settingsHref("email.anthropic"),
       );
     if (e instanceof Anthropic.RateLimitError)

@@ -54,7 +54,9 @@ export function LoginForm({ next, setupDone }: { next: string; setupDone: boolea
     if (e?.status === 429) {
       // The button counts down; the message doesn't repeat the number (it would go stale).
       setWaitUntil(Date.now() + (retry ?? 10) * 1000);
-      return setError("Too many attempts. Sign-in unlocks in a few seconds.");
+      const s = retry ?? 10;
+      const when = s <= 90 ? "in a few seconds" : `in about ${Math.ceil(s / 60)} minutes`;
+      return setError(`Too many attempts. Sign-in unlocks ${when}.`);
     }
     setError(explainAuthError(e));
   }
@@ -182,7 +184,7 @@ export function LoginForm({ next, setupDone }: { next: string; setupDone: boolea
       {error && <Notice tone="error">{error}</Notice>}
       <div className="flex flex-col gap-3 pt-1">
         <SubmitButton busy={busy} busyLabel={step === "totp" ? "Checking…" : "Signing in…"} disabled={blocked}>
-          {blocked ? `Try again in ${wait} s` : step === "totp" ? "Verify" : "Sign in"}
+          {blocked ? `Try again in ${wait > 90 ? `${Math.ceil(wait / 60)} min` : `${wait} s`}` : step === "totp" ? "Verify" : "Sign in"}
         </SubmitButton>
         {setupDone && step === "password" && (
           <PillButton type="button" variant="outline" onClick={passkey}>
