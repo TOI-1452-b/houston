@@ -19,7 +19,7 @@ describe("planBatches", () => {
       { id: 1, type: "reminder" },
       { id: 2, type: "test" },
       { id: 3, type: "reminder" },
-      { id: 4, type: "due_soon" },
+      { id: 4, type: "urgent_news" },
     ];
     expect(planBatches(rows).map((b) => b.map((r) => r.id))).toEqual([[2], [1, 3, 4]]);
   });
@@ -39,6 +39,10 @@ describe("obsoleteReason", () => {
     expect(obsoleteReason(row(), { ...rem, status: "done" }, now)).toMatch(/done/);
     expect(obsoleteReason(row(), { ...rem, paused: true }, now)).toMatch(/paused/);
     expect(obsoleteReason(row(), { ...rem, dueAt: new Date(now.getTime() + 3600000) }, now)).toMatch(/snoozed/);
+  });
+  it("drops queued rows of removed notification types", () => {
+    for (const type of ["due_soon", "overdue", "project_at_risk", "task_by_claude"])
+      expect(obsoleteReason(row({ type, reminderId: null, actions: null }), null, now)).toMatch(/removed/);
   });
   it("drops rows that waited too long (widget removed, worker off)", () => {
     expect(obsoleteReason(row({ scheduledFor: new Date(now.getTime() - QUEUE_STALE_MS - 1) }), rem, now)).toMatch(/too old/);

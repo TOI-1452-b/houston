@@ -99,7 +99,13 @@ The Calendar page (**+ Connect calendar**) brings Google, Microsoft, iCloud and 
 
 ## Notifications & reminders
 
-Settings › Notifications chooses per notification type (morning digest, due soon, overdue, project at risk, task added by Claude, urgent news, reminders) whether it goes by **email**, **WhatsApp**, **Telegram** or nowhere. Everything is free. The worker (`pnpm worker`) sends; removing the Reminders widget from the dashboard stops all sends.
+Settings › Notifications picks one channel, **email**, **WhatsApp** or **Telegram**, for each of three things, or turns it off:
+
+- **Reminders**: the default for new reminders (each reminder can choose its own) and reminders set on tasks and milestones.
+- **Urgent news**: when it is sent (each item at 90+, a daily list, or never) is set in Settings › News.
+- **Morning digest**: a one-line nudge at the time you pick ("Today: 3 events, 2 tasks, 1 overdue · First up: 09:30 Standup"). Nothing is sent on days with nothing on.
+
+Only channels that are set up can be picked. Everything is free. The worker (`pnpm worker`) sends: reminder alerts while the Reminders widget is on the dashboard, the digest, task reminders and urgent news while Reminders, Projects or News is on.
 
 **WhatsApp via CallMeBot** (free, personal use; messages pass through CallMeBot):
 

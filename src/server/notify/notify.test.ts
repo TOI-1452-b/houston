@@ -81,7 +81,7 @@ describe("formatting", () => {
         { text: "Tomorrow 09:00", callback_data: `r:tmrw:1${o}` },
       ],
     ]);
-    const task = telegramButtons([{ type: "due_soon", title: "T", link: "https://cc.example/projects?task=3", actions: [{ kind: "task", id: 3 }] }], { short: false, httpsLinks: true });
+    const task = telegramButtons([{ type: "reminder", title: "T", link: "https://cc.example/projects?task=3", actions: [{ kind: "task", id: 3 }] }], { short: false, httpsLinks: true });
     expect(task[0].map((x) => x.text)).toEqual(["Done", "Open"]);
   });
   it("mail has Mark done and Open links", () => {

@@ -28,6 +28,7 @@ import {
   NOTIFY_TYPES,
   channelNotReadyMessage,
   getChannelStatus,
+  getNewsNotifyMode,
   getPrefs,
   getTimeZone,
   updatePrefs,
@@ -353,19 +354,20 @@ export const remindersTools: ToolDef[] = [
   }),
   tool({
     name: "get_notification_settings",
-    description: "Notification matrix (type → channel), quiet hours, due-soon lead time, digest time, short content, and which channels are set up. Never returns keys or tokens.",
+    description:
+      "Channel per notification type (reminder, urgent_news, digest → mail | whatsapp | telegram | off), morning digest time, quiet hours, short content, and which channels are set up. Never returns keys or tokens.",
     readOnly: true,
     input: {},
     handler: async () => {
-      const [prefs, status, tz] = await Promise.all([getPrefs(), getChannelStatus(), getTimeZone()]);
+      const [prefs, status, tz, newsMode] = await Promise.all([getPrefs(), getChannelStatus(), getTimeZone(), getNewsNotifyMode()]);
       return {
         data: {
           time_zone: tz,
           matrix: prefs.matrix,
           types: NOTIFY_TYPES,
           quiet_hours: `${prefs.quietStart}–${prefs.quietEnd}`,
-          lead_minutes: prefs.leadMinutes,
           digest_time: prefs.digestTime,
+          urgent_news_mode: newsMode,
           short_content: prefs.shortContent,
           channels: Object.fromEntries(
             (Object.keys(status) as Channel[]).map((c) => [c, { set_up: status[c].configured, enabled: status[c].enabled, ready: status[c].ready }]),
@@ -377,12 +379,12 @@ export const remindersTools: ToolDef[] = [
   }),
   tool({
     name: "update_notification_settings",
-    description: "Change the matrix (e.g. {due_soon:'telegram', urgent_news:'off'}), quiet hours (start/end HH:MM), lead time, digest time or short content.",
+    description:
+      "Change the channel per type (matrix, e.g. {reminder:'telegram', urgent_news:'off', digest:'mail'}), quiet hours (start/end HH:MM), morning digest time (HH:MM) or short content. When urgent news is sent is set in News settings (update_urgency_settings notifyMode).",
     input: {
       matrix: z.record(z.string(), z.enum(["mail", "whatsapp", "telegram", "off"])).optional(),
       quiet_start: z.string().optional(),
       quiet_end: z.string().optional(),
-      lead_minutes: z.number().int().optional(),
       digest_time: z.string().optional(),
       short_content: z.boolean().optional(),
     },
@@ -395,15 +397,18 @@ export const remindersTools: ToolDef[] = [
       if (a.matrix) patch.matrix = a.matrix as NotifyPrefs["matrix"];
       if (a.quiet_start) patch.quietStart = a.quiet_start;
       if (a.quiet_end) patch.quietEnd = a.quiet_end;
-      if (a.lead_minutes) patch.leadMinutes = a.lead_minutes;
       if (a.digest_time) patch.digestTime = a.digest_time;
       if (a.short_content !== undefined) patch.shortContent = a.short_content;
-      const p = await updatePrefs(patch);
+      let p: NotifyPrefs;
+      try {
+        p = await updatePrefs(patch);
+      } catch (e) {
+        return { error: e instanceof Error ? e.message : String(e) };
+      }
       return {
         data: {
           matrix: p.matrix,
           quiet_hours: `${p.quietStart}–${p.quietEnd}`,
-          lead_minutes: p.leadMinutes,
           digest_time: p.digestTime,
           short_content: p.shortContent,
         },

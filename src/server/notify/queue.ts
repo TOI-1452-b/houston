@@ -178,14 +178,15 @@ async function release(rows: Row[]) {
     .where(and(inArray(notifications.id, rows.map((r) => r.id)), eq(notifications.status, "sending")));
 }
 
-/** Link for a short multi-item message: tasks → /projects, news → /news, otherwise /reminders. */
+/** Link for a short multi-item message: news → /news, task reminders → /projects, otherwise /reminders. */
 function fallbackFor(rows: { type: string; taskId?: number | null; projectId?: number | null }[]): string {
   if (rows.every((r) => r.type === "urgent_news")) return "/news";
   if (rows.every((r) => r.type !== "reminder" && (r.taskId != null || r.projectId != null))) return "/projects";
   return "/reminders";
 }
 
-const TASK_BATCH_TYPES = ["digest", "due_soon", "overdue", "project_at_risk", "task_by_claude", "urgent_news"] as const;
+/** Types that may join a message a few minutes early (reminders keep their exact time). */
+const BATCH_AHEAD_TYPES = ["digest", "urgent_news"] as const;
 
 /**
  * Processes due queue rows. Rows are claimed first (pending → sending) so a row is never
@@ -250,8 +251,8 @@ export async function processQueue(now = new Date(), onlyIds?: number[]): Promis
       failed += mine.length;
       continue;
     }
-    // VITA-117: task notifications due within the next 5 minutes join this message instead of
-    // arriving one by one. Reminders keep their exact time. Look-ahead rows are claimed too.
+    // VITA-117: digest / urgent news rows due within the next 5 minutes join this message instead
+    // of arriving one by one. Reminders keep their exact time. Look-ahead rows are claimed too.
     if (!onlyIds && mine.some((r) => r.type !== "test" && r.type !== "message")) {
       const ahead = await db
         .select({ id: notifications.id })
@@ -260,7 +261,7 @@ export async function processQueue(now = new Date(), onlyIds?: number[]): Promis
           and(
             eq(notifications.status, "pending"),
             eq(notifications.channel, channel),
-            inArray(notifications.type, [...TASK_BATCH_TYPES]),
+            inArray(notifications.type, [...BATCH_AHEAD_TYPES]),
             gt(notifications.scheduledFor, now),
             lte(notifications.scheduledFor, new Date(now.getTime() + 5 * 60000)),
             lte(notifications.nextAttemptAt, now),

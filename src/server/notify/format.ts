@@ -16,10 +16,6 @@ export type OutItem = {
 export const TYPE_HEADING: Record<string, string> = {
   reminder: "Reminder",
   digest: "Morning digest",
-  due_soon: "Due soon",
-  overdue: "Overdue",
-  project_at_risk: "Project at risk",
-  task_by_claude: "Task added by Claude",
   urgent_news: "Urgent news",
   test: "Test",
   message: "Message",
@@ -73,7 +69,8 @@ export function renderChat(items: OutItem[], opts: { short: boolean; style: "wha
       if (i.link) lines.push(i.link);
     });
   }
-  if (tg && lines.length) {
+  // The reply hint only makes sense when there is a reminder or task to act on.
+  if (tg && lines.length && items.some((i) => i.actions?.length)) {
     lines.push("");
     lines.push(escHtml("Reply done, snooze 1h or tomorrow."));
   }
@@ -115,7 +112,8 @@ export function telegramButtons(items: OutItem[], opts: { short: boolean; httpsL
 
 /** Mail in the dashboard style. `doneLinks[i]` is the signed Mark-done URL for item i (if any). */
 export function renderMail(items: OutItem[], doneLinks: (string | null)[], opts: { appUrl: string }) {
-  const subject = items.length === 1 ? `${heading(items[0].type)}: ${items[0].title}` : headingFor(items);
+  // The digest title already reads as a subject ("Today: 2 events, 3 tasks").
+  const subject = items.length === 1 ? (items[0].type === "digest" ? items[0].title : `${heading(items[0].type)}: ${items[0].title}`) : headingFor(items);
   const btn = (href: string, label: string, primary = false) =>
     `<a href="${escHtml(href)}" style="display:inline-block;padding:8px 14px;border-radius:999px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;text-decoration:none;${
       primary ? "background:#EDEBE6;color:#0F0F0E" : "border:1px solid #34342F;color:#EDEBE6"
