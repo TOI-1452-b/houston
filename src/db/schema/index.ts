@@ -11,3 +11,4 @@ export * from "./notes";
 export * from "./reminders";
 export * from "./assistant";
 export * from "./connections";
+export * from "./shortcuts";

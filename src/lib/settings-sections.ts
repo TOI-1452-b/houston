@@ -72,6 +72,17 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
     ],
   },
   {
+    id: "shortcuts",
+    name: "Keyboard shortcuts",
+    hint: "keys, ⌘K launcher",
+    group: "general",
+    icon: "keyboard",
+    rows: [
+      row("shortcuts", "list", "All shortcuts", "Change, reset or turn off"),
+      row("shortcuts", "reset", "Reset all shortcuts"),
+    ],
+  },
+  {
     id: "modules",
     name: "Dashboard and modules",
     hint: "dashboard, delete data",

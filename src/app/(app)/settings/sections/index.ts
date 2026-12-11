@@ -12,6 +12,7 @@ import { ConnectionsSection } from "./connections";
 import { NewsSection } from "./news";
 import { MailSection } from "./mail";
 import { CalendarSection } from "./calendar";
+import { ShortcutsSection } from "./shortcuts";
 
 /** The page's search params (the mail section reads OAuth results from them). */
 export type SectionParams = Record<string, string | string[] | undefined>;
@@ -30,4 +31,5 @@ export const SECTION_COMPONENTS: Record<string, SectionComponent> = {
   news: NewsSection,
   mail: MailSection,
   calendar: CalendarSection,
+  shortcuts: ShortcutsSection,
 };
