@@ -48,6 +48,22 @@ export function dueAlerts(
   return out;
 }
 
+/**
+ * Advance alerts ("10 min before") of a repeating reminder's NEXT occurrence. The scheduler only
+ * moves a reminder to an occurrence once it has passed, which is too late for them. The key is
+ * the same as after the move, so each alert is sent once.
+ */
+export function nextOccurrenceAlerts(
+  r: SchedInput,
+  nextAt: Date,
+  now: Date,
+  q: { tz: string; quietStart: string; quietEnd: string },
+): DueAlert[] {
+  const early = r.alerts.filter((o) => o > 0);
+  if (!early.length) return [];
+  return dueAlerts({ ...r, dueAt: nextAt, occurrenceAt: nextAt, alerts: early, nagEveryMinutes: null, nagMax: null, reactedAt: null }, now, q);
+}
+
 /** "10 min before", "1 h before", "1 day before", "At time". */
 export function alertLabel(min: number): string {
   if (min === 0) return "At time";

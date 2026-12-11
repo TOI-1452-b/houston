@@ -378,7 +378,10 @@ function EventForm({
   notify: (msg: string, tone?: "ok" | "error") => void;
 }) {
   const [start, setStart] = useState(toLocalInput(initial.start, initial.allDay ? "UTC" : tz));
-  const [end, setEnd] = useState(toLocalInput(initial.end, initial.allDay ? "UTC" : tz));
+  // All-day: the End field is inclusive (last day shown), the stored end is exclusive.
+  const [end, setEnd] = useState(
+    initial.allDay ? toLocalInput(new Date(Date.parse(initial.end) - 86400000).toISOString(), "UTC") : toLocalInput(initial.end, tz),
+  );
   const [allDay, setAllDay] = useState(initial.allDay);
   const [error, setError] = useState<string | null>(null);
   const [pending, run] = useTransition();
@@ -394,9 +397,9 @@ function EventForm({
     const fd = new FormData(e.currentTarget);
     const s = (k: string) => String(fd.get(k) ?? "").trim();
     const sIso = allDay ? new Date(`${start.slice(0, 10)}T00:00:00Z`).toISOString() : fromLocalInput(start, tz);
-    let eIso = allDay ? new Date(`${end.slice(0, 10)}T00:00:00Z`).toISOString() : fromLocalInput(end, tz);
+    const eIso = allDay ? new Date(Date.parse(`${end.slice(0, 10)}T00:00:00Z`) + 86400000).toISOString() : fromLocalInput(end, tz);
     if (!sIso || !eIso) return setError("Pick a start and end.");
-    if (allDay && eIso <= sIso) eIso = new Date(Date.parse(sIso) + 86400000).toISOString();
+    if (allDay && eIso <= sIso) return setError("The last day can't be before the first day.");
     const attendees = s("attendees")
       .split(/[,;\s]+/)
       .filter((x) => x.includes("@"))

@@ -177,7 +177,13 @@ export async function getRange(q: RangeQuery, cals?: CalendarView[]): Promise<Ra
       out.push(toOcc(m, s, new Date(s.getTime() + dur), calMap));
     }
   }
-  const occurrences = mergeDuplicates(out).sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || Number(b.allDay) - Number(a.allDay));
+  // All-day events are stored as UTC midnights (end exclusive), not instants: compare their dates
+  // with the local dates of the range, or yesterday's all-day event overlaps today east of UTC.
+  const tz = await getUserTz();
+  const firstDay = ymd(q.from, tz);
+  const lastDay = ymd(new Date(q.to.getTime() - 1), tz);
+  const inRange = (o: Occurrence) => !o.allDay || (o.start.slice(0, 10) <= lastDay && o.end.slice(0, 10) > firstDay);
+  const occurrences = mergeDuplicates(out.filter(inRange)).sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || Number(b.allDay) - Number(a.allDay));
   const conflicts = detectConflicts(occurrences);
   return { occurrences, conflicts };
 }
@@ -535,7 +541,10 @@ export async function getSummary(now = new Date()): Promise<DaySummary> {
   const weekEnd = addDays(weekStart, 7, tz);
   const week = await getRange({ from: weekStart, to: weekEnd }, cals);
   const real = week.occurrences.filter((o) => o.busyBlockerOf == null);
-  const today = real.filter((o) => Date.parse(o.start) < dayEnd.getTime() && Date.parse(o.end) > dayStart.getTime());
+  const todayYmd = ymd(now, tz);
+  const today = real.filter((o) =>
+    o.allDay ? o.start.slice(0, 10) <= todayYmd && o.end.slice(0, 10) > todayYmd : Date.parse(o.start) < dayEnd.getTime() && Date.parse(o.end) > dayStart.getTime(),
+  );
   const p = zonedParts(now, tz);
   const whStart = zonedToUtc(p.y, p.m, p.d, 0, prefs.workHours.start, 0, tz);
   const whEnd = zonedToUtc(p.y, p.m, p.d, 0, prefs.workHours.end, 0, tz);

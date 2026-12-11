@@ -22,7 +22,7 @@ import {
 } from "@/server/calendar/events";
 import { createBlocker, listBlockerRules, setBlockerRule } from "@/server/calendar/blockers";
 import { getUserTz } from "@/server/calendar/config";
-import { addDays, isoInZone, isValidTimeZone, parseUserTime, startOfDay, ymd } from "@/server/calendar/time";
+import { addDays, isoInZone, isValidTimeZone, parseUserTime, startOfDay, ymd, zonedParts, zonedToUtc } from "@/server/calendar/time";
 import { CALENDAR_COLORS } from "@/server/calendar/accounts";
 import { db } from "@/db";
 import { calendarEvents } from "@/db/schema";
@@ -281,7 +281,8 @@ export const calendarTools: ToolDef[] = [
 
   tool({
     name: "update_event",
-    description: "Change time, title, location, notes or attendees of an event. For recurring events the whole series changes.",
+    description:
+      "Change time, title, location, notes or attendees of an event. For recurring events the whole series changes: a new start shifts every occurrence by the same amount. Pass occurrence_start (the start of the occurrence you mean, from list_events) to say which occurrence the new start refers to; without it only the time of day changes and the series keeps its dates.",
     input: {
       id: z.number(),
       title: z.string().optional(),
@@ -295,6 +296,10 @@ export const calendarTools: ToolDef[] = [
       calendar: calRef.optional().describe("Move to this calendar (same as move_event)."),
       notify_attendees: z.boolean().optional().describe("Send updates to attendees. Default true."),
       time_zone: tzArg,
+      occurrence_start: z
+        .string()
+        .optional()
+        .describe("Recurring events only: start of the occurrence that `start` refers to (ISO, from list_events)."),
     },
     handler: async (a) => {
       const tz = await zone(a.time_zone);
@@ -305,6 +310,22 @@ export const calendarTools: ToolDef[] = [
       let end = a.end ? time(a.end, tz, "end") : undefined;
       if (!end && a.duration_minutes) end = new Date((start ?? new Date(cur.start)).getTime() + a.duration_minutes * 60000);
       if (start && !end) end = new Date(start.getTime() + (Date.parse(cur.end) - Date.parse(cur.start)));
+      // A series master: never set its first date to the requested day (that would drop every
+      // earlier occurrence). Shift relative to the given occurrence, or by time of day only.
+      let occurrenceStart: Date | undefined;
+      if (cur.rrule && (start || end)) {
+        // The occurrence the new times refer to: given, or the one on the same local day.
+        let occ: Date;
+        if (a.occurrence_start) occ = time(a.occurrence_start, tz, "occurrence_start");
+        else {
+          const day = zonedParts(start ?? end!, tz);
+          const first = zonedParts(new Date(cur.start), tz);
+          occ = zonedToUtc(day.y, day.m, day.d, first.h, first.mi, 0, tz);
+        }
+        if (start) occurrenceStart = occ;
+        // Only the end moved: keep the series start, change the length.
+        else end = new Date(Date.parse(cur.start) + (end!.getTime() - occ.getTime()));
+      }
       await updateEvent(
         a.id,
         {
@@ -316,6 +337,7 @@ export const calendarTools: ToolDef[] = [
           videoLink: a.video_link,
           attendees: a.attendees?.map((x) => ({ email: x.email, name: x.name, response: "needsAction" as const })),
           notifyAttendees: a.notify_attendees,
+          occurrenceStart,
         },
         "claude_mcp",
       );

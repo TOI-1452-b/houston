@@ -1,8 +1,6 @@
 // Notification preferences and channel setup state (VITA-117/137).
 // Non-secret prefs live in settings `notify.prefs`; secrets via setSetting (encrypted).
-import { asc } from "drizzle-orm";
-import { db } from "@/db";
-import { user } from "@/db/schema";
+import { getOwner } from "@/server/auth/state";
 import { getUrgencySettings } from "@/server/news/config";
 import { getSetting, hasSetting, setSetting } from "@/lib/settings";
 import { isValidTimeZone } from "@/server/reminders/lib/time";
@@ -50,8 +48,9 @@ export async function getRecipientEmail(): Promise<string | null> {
   const profile = await getSetting<string | null>("profile.email", null);
   if (profile) return profile;
   try {
-    const [u] = await db.select({ email: user.email }).from(user).orderBy(asc(user.createdAt)).limit(1);
-    return u?.email ?? null;
+    // The owner, never the temporary setup login (admin@bootstrap.invalid) that exists until
+    // setup is finished: mail to it would go nowhere.
+    return (await getOwner())?.email ?? null;
   } catch {
     return null;
   }

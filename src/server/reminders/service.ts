@@ -8,7 +8,7 @@ import { CHANNEL_LABEL, getChannelStatus, getPrefs, getTimeZone, type Channel, t
 import { expand, nextOccurrence, parseRRule } from "./lib/rrule";
 import { describeRRule } from "./lib/repeat";
 import { fmtLate, fmtTime, fmtWhen, isValidTimeZone, startOfLocalDay, zonedParts, zonedToUtc, addDays } from "./lib/time";
-import { alertLabel, dueAlerts } from "./schedule";
+import { alertLabel, dueAlerts, nextOccurrenceAlerts } from "./schedule";
 
 export type Actor = "user" | "claude_mcp" | "system";
 export type Via = "page" | "telegram" | "mail" | "mcp" | "widget";
@@ -509,14 +509,15 @@ export async function runReminderScheduler(now = new Date()): Promise<{ queued: 
         r = u;
       }
     }
-    const alerts = dueAlerts(
-      { ...r, dueAt: r.dueAt! },
-      now,
-      { tz: r.timeZone || tzDefault, quietStart: prefs.quietStart, quietEnd: prefs.quietEnd },
-    );
+    const q = { tz: r.timeZone || tzDefault, quietStart: prefs.quietStart, quietEnd: prefs.quietEnd };
+    const current = r.occurrenceAt ?? r.dueAt!;
+    const alerts = dueAlerts({ ...r, dueAt: r.dueAt! }, now, q).map((a) => ({ a, due: r.dueAt!, occ: current }));
+    // Advance alerts of the next occurrence (see nextOccurrenceAlerts).
+    const next = r.rrule && r.alerts.some((o) => o > 0) ? nextOccurrence(r.rrule, r.startAt, r.timeZone, current) : null;
+    if (next) for (const a of nextOccurrenceAlerts({ ...r, dueAt: r.dueAt! }, next.at, now, q)) alerts.push({ a, due: next.at, occ: next.at });
     if (!alerts.length) continue;
     const wanted: Channel[] = r.channels.length ? r.channels : [];
-    for (const a of alerts) {
+    for (const { a, due, occ } of alerts) {
       // Nagging only on channels with a reply (Telegram).
       const chans = a.kind === "nag" ? wanted.filter((c) => c === "telegram") : wanted;
       const targets = new Map<Channel, string | null>();
@@ -546,7 +547,7 @@ export async function runReminderScheduler(now = new Date()): Promise<{ queued: 
           await db.insert(reminderDeliveries).values({
             reminderId: r.id,
             notificationId: skip.id,
-            occurrenceAt: r.dueAt,
+            occurrenceAt: due,
             kind: a.kind,
             offset: a.offset,
             channel: first,
@@ -555,7 +556,6 @@ export async function runReminderScheduler(now = new Date()): Promise<{ queued: 
           });
       }
       for (const [channel, note] of targets) {
-        const due = r.dueAt!;
         const body = [
           a.kind === "nag" ? `Still open · ${fmtWhen(due, r.timeZone, now)}` : a.offset > 0 ? `${alertLabel(a.offset).replace(" before", "")} left · due ${fmtWhen(due, r.timeZone, now)}` : `Due ${fmtWhen(due, r.timeZone, now)}`,
           r.message,
@@ -572,7 +572,7 @@ export async function runReminderScheduler(now = new Date()): Promise<{ queued: 
           shortText: `Reminder due ${fmtTime(due, r.timeZone)}`,
           link: `/reminders/${r.id}`,
           reminderId: r.id,
-          actions: [{ kind: "reminder", id: r.id, occ: (r.occurrenceAt ?? due).toISOString(), due: due.toISOString() }],
+          actions: [{ kind: "reminder", id: r.id, occ: occ.toISOString(), due: due.toISOString() }],
           scheduledFor: a.sendAt,
         });
         if (!id) continue;

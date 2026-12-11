@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dueAlerts, type SchedInput } from "./schedule";
-import { expand } from "./lib/rrule";
+import { dueAlerts, nextOccurrenceAlerts, type SchedInput } from "./schedule";
+import { expand, nextOccurrence } from "./lib/rrule";
 import { fmtTime, zonedToUtc } from "./lib/time";
 import { resolveAt } from "./lib/resolve";
 
@@ -42,6 +42,42 @@ describe("acceptance: every Monday 09:00, 10 min before", () => {
       const fired = simulate(base(due), new Date(due.getTime() - 3600000), new Date(due.getTime() + 600000));
       expect(fired).toEqual(["08:50 alert10", "09:00 alert0"]);
     }
+  });
+});
+
+describe("acceptance: repeating reminder over several weeks (QA REM-3)", () => {
+  it("sends the advance alert for every occurrence, not just the first", () => {
+    // Mirrors runReminderScheduler: the reminder moves to an occurrence only once it has passed.
+    const rule = "FREQ=WEEKLY;BYDAY=MO";
+    const start = at(2026, 12, 7, 9);
+    let r = base(start);
+    const seen = new Set<string>();
+    const fired: string[] = [];
+    for (let t = start.getTime() - 3600000; t <= at(2026, 12, 21, 9, 5).getTime(); t += 60000) {
+      const now = new Date(t);
+      const passed = expand(rule, start, TZ, { after: r.occurrenceAt!, before: now, limit: 50 }).at(-1);
+      if (passed && r.occurrenceAt!.getTime() < now.getTime()) r = { ...r, dueAt: passed.at, occurrenceAt: passed.at };
+      const next = nextOccurrence(rule, start, TZ, r.occurrenceAt!);
+      const all = [...dueAlerts(r, now, q), ...(next ? nextOccurrenceAlerts(r, next.at, now, q) : [])];
+      for (const a of all) {
+        if (seen.has(a.key)) continue;
+        seen.add(a.key);
+        fired.push(`${now.toISOString().slice(5, 10)} ${fmtTime(now, TZ)} ${a.kind}${a.offset}`);
+      }
+    }
+    expect(fired).toEqual([
+      "12-07 08:50 alert10",
+      "12-07 09:00 alert0",
+      "12-14 08:50 alert10",
+      "12-14 09:00 alert0",
+      "12-21 08:50 alert10",
+      "12-21 09:00 alert0",
+    ]);
+  });
+
+  it("adds nothing when the reminder has no advance alert", () => {
+    const due = at(2026, 12, 7, 9);
+    expect(nextOccurrenceAlerts(base(due, { alerts: [0] }), at(2026, 12, 14, 9), at(2026, 12, 14, 8, 55), q)).toEqual([]);
   });
 });
 
