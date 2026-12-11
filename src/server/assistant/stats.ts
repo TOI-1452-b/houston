@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { itemScores, mcpCalls, urgencyRules } from "@/db/schema";
 import { getTimeZone } from "./profile";
 import { zonedDayStart } from "./time";
-import { getUrgencySettings } from "./urgency";
+import { getUrgencySettings } from "@/server/news/config";
 
 export async function getAssistantStats() {
   const tz = await getTimeZone();

@@ -3,13 +3,33 @@
 import { z } from "zod";
 
 export type Tier = "urgent" | "important" | "normal";
-export type Rule = { id: number; name: string; matchTerms: string; weight: number; active: boolean };
-export type ScoreInput = { id: number; title: string; summary: string | null; source: string; category: string };
+export type RuleKind = "boost" | "mute";
+export type Rule = {
+  id: number;
+  name: string;
+  matchTerms: string;
+  weight: number;
+  active: boolean;
+  kind?: string;
+  scopeCategory?: string | null;
+  scopeSourceId?: number | null;
+};
+export type ScoreInput = { id: number; title: string; summary: string | null; source: string; category: string; sourceId?: number };
 export type ModelScore = { id: number; score: number; matchedRule: string | null; reason: string; oneLineSummary: string };
 
 export const IMPORTANT_MIN = 60;
 export const BATCH_SIZE = 20;
 export const NOT_SCORED_REASON = "not scored";
+
+/** Boost strengths shown in the UI; stored as the rule weight. */
+export const STRENGTHS = { low: 1.2, normal: 1.5, high: 2 } as const;
+export type Strength = keyof typeof STRENGTHS;
+/** Nearest strength for a stored weight (older rules may have any weight from 0.1 to 5). */
+export function strengthFor(weight: number): Strength {
+  return (Object.entries(STRENGTHS) as [Strength, number][]).reduce((best, [k, w]) =>
+    Math.abs(w - weight) < Math.abs(STRENGTHS[best[0]] - weight) ? [k, w] : best,
+  )[0];
+}
 
 export const MODEL_IDS = { haiku: "claude-haiku-5-5", sonnet: "claude-sonnet-5-5" } as const;
 export type ModelChoice = keyof typeof MODEL_IDS;
@@ -21,6 +41,8 @@ export const ruleTerms = (r: Pick<Rule, "matchTerms">) =>
     .map((t) => t.trim().toLowerCase())
     .filter(Boolean);
 
+const isMute = (r: Pick<Rule, "kind">) => r.kind === "mute";
+
 function termMatches(haystack: string, term: string) {
   // Word-ish boundary so "EU" doesn't match "neural"; terms with symbols (next.js) match as substrings.
   if (/^[\p{L}\p{N} ]+$/u.test(term)) {
@@ -30,15 +52,44 @@ function termMatches(haystack: string, term: string) {
   return haystack.includes(term);
 }
 
-/** Cheap pre-filter: names of active rules whose terms appear in title or summary. */
-export function prefilter(item: Pick<ScoreInput, "title" | "summary">, rules: Rule[]): string[] {
-  const hay = `${item.title} ${item.summary ?? ""}`.toLowerCase();
-  return rules.filter((r) => r.active && ruleTerms(r).some((t) => termMatches(hay, t))).map((r) => r.name);
+/** What a rule looks at: text, plus category and source for scoped rules. */
+export type ItemRef = Pick<ScoreInput, "title" | "summary"> & Partial<Pick<ScoreInput, "category" | "sourceId">>;
+
+/** True if the rule applies to this item (no scope = every item). */
+export function inScope(r: Pick<Rule, "scopeCategory" | "scopeSourceId">, item: Partial<Pick<ScoreInput, "category" | "sourceId">>) {
+  if (r.scopeCategory && r.scopeCategory !== item.category) return false;
+  if (r.scopeSourceId != null && r.scopeSourceId !== item.sourceId) return false;
+  return true;
 }
 
-/** Final score = model score × weight of the matched rule, capped at 100. */
-export function finalScore(modelScore: number, matchedRule: string | null, rules: Pick<Rule, "name" | "weight" | "active">[]): number {
-  const rule = matchedRule ? rules.find((r) => r.active && r.name.toLowerCase() === matchedRule.toLowerCase()) : undefined;
+function termsHit(item: Pick<ScoreInput, "title" | "summary">, r: Rule) {
+  const hay = `${item.title} ${item.summary ?? ""}`.toLowerCase();
+  return ruleTerms(r).some((t) => termMatches(hay, t));
+}
+
+/** Cheap pre-filter: names of active boost rules in scope whose terms appear in title or summary. */
+export function prefilter(item: ItemRef, rules: Rule[]): string[] {
+  return rules.filter((r) => r.active && !isMute(r) && inScope(r, item) && termsHit(item, r)).map((r) => r.name);
+}
+
+/** Name of the first active mute rule in scope that matches, or null. Muted items skip the model. */
+export function muteFor(item: ItemRef, rules: Rule[]): string | null {
+  return rules.find((r) => r.active && isMute(r) && inScope(r, item) && termsHit(item, r))?.name ?? null;
+}
+
+/**
+ * Final score = model score × weight of the matched boost rule, capped at 100.
+ * The weight only counts if the rule is active and (when an item is given) in scope.
+ */
+export function finalScore(
+  modelScore: number,
+  matchedRule: string | null,
+  rules: Pick<Rule, "name" | "weight" | "active" | "kind" | "scopeCategory" | "scopeSourceId">[],
+  item?: Partial<Pick<ScoreInput, "category" | "sourceId">>,
+): number {
+  const rule = matchedRule
+    ? rules.find((r) => r.active && !isMute(r) && r.name.toLowerCase() === matchedRule.toLowerCase() && (!item || inScope(r, item)))
+    : undefined;
   return Math.max(0, Math.min(100, Math.round(modelScore * (rule?.weight ?? 1))));
 }
 
@@ -48,10 +99,15 @@ export function tierFor(score: number, threshold: number): Tier {
   return "normal";
 }
 
-export function buildSystemPrompt(basePrompt: string, rules: Rule[]): string {
-  const active = rules.filter((r) => r.active);
+const scopeText = (r: Rule, sourceNames: Map<number, string>) => {
+  const parts = [r.scopeCategory ? `category ${r.scopeCategory}` : null, r.scopeSourceId != null ? `source ${sourceNames.get(r.scopeSourceId) ?? r.scopeSourceId}` : null].filter(Boolean);
+  return parts.length ? ` [only for ${parts.join(", ")}]` : "";
+};
+
+export function buildSystemPrompt(basePrompt: string, rules: Rule[], sourceNames = new Map<number, string>()): string {
+  const active = rules.filter((r) => r.active && !isMute(r));
   const ruleLines = active.length
-    ? active.map((r) => `- "${r.name}" (weight ×${r.weight}): ${ruleTerms(r).join(", ")}`).join("\n")
+    ? active.map((r) => `- "${r.name}" (weight ×${r.weight}): ${ruleTerms(r).join(", ")}${scopeText(r, sourceNames)}`).join("\n")
     : "- (no rules)";
   return [
     "You rate news items for one person's dashboard.",
@@ -59,7 +115,7 @@ export function buildSystemPrompt(basePrompt: string, rules: Rule[]): string {
     "About the person and what counts as urgent:",
     basePrompt.trim(),
     "",
-    "Rules (the app multiplies your score by the weight of the rule you name):",
+    "Rules (the app multiplies your score by the weight of the rule you name; a rule only counts for items in its scope):",
     ruleLines,
     "",
     "For every item return:",

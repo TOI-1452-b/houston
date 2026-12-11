@@ -5,9 +5,11 @@ import {
   chunk,
   finalScore,
   modelId,
+  muteFor,
   parseScoreResponse,
   prefilter,
   startOfDay,
+  strengthFor,
   tierFor,
   type Rule,
 } from "./scoring-core";
@@ -118,5 +120,49 @@ describe("misc", () => {
     const now = new Date("2026-12-08T23:30:00Z"); // 00:30 on Dec 9 in Berlin (UTC+1)
     expect(startOfDay(now, "Europe/Berlin").toISOString()).toBe("2026-12-08T23:00:00.000Z");
     expect(startOfDay(now, "UTC").toISOString()).toBe("2026-12-08T00:00:00.000Z");
+  });
+});
+
+describe("mute and scope rules", () => {
+  const scoped: Rule[] = [
+    { id: 10, name: "Crypto", matchTerms: "bitcoin, crypto", weight: 1, active: true, kind: "mute" },
+    { id: 11, name: "Tech stack", matchTerms: "postgres", weight: 2, active: true, kind: "boost", scopeCategory: "tech" },
+    { id: 12, name: "HN only", matchTerms: "launch", weight: 1.5, active: true, kind: "boost", scopeSourceId: 7 },
+    { id: 13, name: "Old mute", matchTerms: "sports", weight: 1, active: false, kind: "mute" },
+  ];
+
+  it("mutes matching items and ignores inactive mutes", () => {
+    expect(muteFor({ title: "Bitcoin hits a record", summary: null }, scoped)).toBe("Crypto");
+    expect(muteFor({ title: "Sports results", summary: null }, scoped)).toBeNull();
+    expect(muteFor({ title: "Postgres 18", summary: null }, scoped)).toBeNull();
+  });
+
+  it("keeps mute rules out of the boost pre-filter and the prompt", () => {
+    expect(prefilter({ title: "Crypto and Postgres", summary: null, category: "tech" }, scoped)).toEqual(["Tech stack"]);
+    const prompt = buildSystemPrompt("base", scoped, new Map([[7, "Hacker News"]]));
+    expect(prompt).not.toContain("Crypto");
+    expect(prompt).toContain('"Tech stack" (weight ×2): postgres [only for category tech]');
+    expect(prompt).toContain("[only for source Hacker News]");
+  });
+
+  it("applies a scoped boost only to items in scope", () => {
+    expect(prefilter({ title: "Postgres 18", summary: null, category: "world" }, scoped)).toEqual([]);
+    expect(finalScore(40, "Tech stack", scoped, { category: "tech", sourceId: 1 })).toBe(80);
+    expect(finalScore(40, "Tech stack", scoped, { category: "world", sourceId: 1 })).toBe(40);
+    expect(finalScore(40, "HN only", scoped, { category: "tech", sourceId: 7 })).toBe(60);
+    expect(finalScore(40, "HN only", scoped, { category: "tech", sourceId: 8 })).toBe(40);
+  });
+
+  it("never applies a mute rule as a weight", () => {
+    expect(finalScore(50, "Crypto", scoped)).toBe(50);
+  });
+
+  it("maps stored weights to the nearest strength", () => {
+    expect(strengthFor(1)).toBe("low");
+    expect(strengthFor(1.3)).toBe("low");
+    expect(strengthFor(1.5)).toBe("normal");
+    expect(strengthFor(1.6)).toBe("normal");
+    expect(strengthFor(2)).toBe("high");
+    expect(strengthFor(5)).toBe("high");
   });
 });
