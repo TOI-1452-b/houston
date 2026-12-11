@@ -7,6 +7,16 @@ every "no key" path was tested and no real AI call was made.
 Severity: **blocker** (unusable) · **major** (main flow broken or misleading) · **minor** (works, but wrong or confusing) · **polish**.
 Fix size: XS < 15 min · S < 1 h · M < half a day.
 
+## Status
+
+**Fixed on this branch** (approved: major + minor): NEWS-1, NEWS-2, NEWS-3, NEWS-5, NEWS-6, NEWS-7, READ-1, READ-2,
+READ-3, ASST-1. Each one was checked again in the browser; lint, typecheck, test and build pass.
+Open: all polish items and X-1 / X-3.
+
+- READ-1: `pnpm setup:env` now writes `S3_BUCKET=<DB_NAME with - instead of _>`. **Existing worktrees keep
+  `S3_BUCKET=houston` in their `.env` until someone changes that line.**
+- READ-3: also gives the "add by URL" field an accessible name (part of READ-4).
+
 ## Summary
 
 | Severity | Count | IDs |

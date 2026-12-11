@@ -27,6 +27,7 @@ Shared files (`src/server/dashboard.ts`, `src/mcp/server.ts`, `src/components/sh
 
 ## Database & migrations
 - Local DB per worktree: `DB_NAME=houston_<module> pnpm setup:env` then `pnpm db:migrate && pnpm db:seed --sample`.
+  `setup:env` also sets `S3_BUCKET=houston-<module>`. Worktrees must never share a bucket: book files live at `books/{id}/` and ids start at 1 in every DB. Older `.env` files still say `S3_BUCKET=houston`; change that line.
 - Iterate with `pnpm db:push`. **Do not commit files in `drizzle/`** from module branches — migrations are regenerated once at integration (`pnpm db:generate`).
 - Secrets (API keys, passwords, tokens) are stored via `setSetting` (encrypted) or encrypted columns (`encrypt()` from `src/lib/crypto.ts`) and are never returned by MCP tools.
 

@@ -68,7 +68,7 @@ export async function rescoreAction() {
   try {
     const r = await rescoreRecent(24);
     refresh();
-    return { ok: true as const, rescored: r.rescored, method: r.method };
+    return { ok: true as const, rescored: r.rescored, method: r.method, note: "note" in r ? r.note : undefined };
   } catch (e) {
     return { ok: false as const, error: e instanceof Error ? e.message : String(e) };
   }

@@ -21,7 +21,11 @@ export type FeedRow = {
   reason: string | null;
   readingCandidate: boolean;
   saved: boolean;
+  /** Reading book this item was saved as (Save to Reading). */
+  bookId: number | null;
   sample: boolean;
+  /** Tasks already made from this item. */
+  tasks: number;
 };
 
 let prefsCache: { prefs: DatePrefs; at: number } | null = null;
@@ -67,6 +71,8 @@ export async function toFeedRow(r: NewsRow): Promise<FeedRow> {
     reason: r.reason === "not scored" ? null : r.reason,
     readingCandidate: isReadingCandidate(r),
     saved: r.savedBookId != null,
+    bookId: r.savedBookId,
     sample: r.sample,
+    tasks: r.taskCount ?? 0,
   };
 }

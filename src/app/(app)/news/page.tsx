@@ -8,6 +8,8 @@ import { Card, CardHeader, Chip, EmptyState, ProgressBar } from "@/components/ui
 import { metaLine } from "@/components/ui/text";
 import { Feed } from "@/components/news/Feed";
 import { UrgentList } from "@/components/news/UrgentList";
+import { taskHref } from "@/components/news/links";
+import { LinkedItemActions } from "@/components/news/LinkedItemActions";
 import { RefreshButton, RescoreButton } from "@/components/news/RefreshButton";
 import { requireModule } from "@/server/guards";
 import { CATEGORY_LABEL, getNewsItem, getNewsStats, getUrgent, listNews, listProjectsForPicker } from "@/server/news/queries";
@@ -32,7 +34,13 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
     Number(itemParam) ? getNewsItem(Number(itemParam)) : Promise.resolve(null),
     getUrgencySettings(),
   ]);
-  const [urgentRows, feedRows] = await Promise.all([Promise.all(urgent.map(toFeedRow)), Promise.all(feed.items.map(toFeedRow))]);
+  const [urgentRows, feedRows, linkedRow] = await Promise.all([
+    Promise.all(urgent.map(toFeedRow)),
+    Promise.all(feed.items.map(toFeedRow)),
+    linked ? toFeedRow(linked) : Promise.resolve(null),
+  ]);
+  // `?item=` for an item that is gone (deleted after 30 days, or a wrong id).
+  const missingItem = !!itemParam && !linked;
   const threshold = urgency.threshold;
   const hasSample = urgentRows.some((r) => r.sample) || feedRows.some((r) => r.sample);
 
@@ -93,13 +101,30 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
               {metaLine(linked.source, linked.score != null && linked.reason !== "not scored" ? `Score ${linked.score}, ${linked.tier}` : "Not scored yet")}
             </span>
             {(linked.dismissedAt || linked.tasks.length > 0) && (
-              <span className="text-muted text-xs">
-                {metaLine(
-                  linked.dismissedAt ? "Dismissed" : null,
-                  linked.tasks.length ? `${linked.tasks.length} linked task${linked.tasks.length > 1 ? "s" : ""}` : null,
-                )}
+              <span className="text-muted flex flex-wrap gap-x-1 text-xs">
+                {linked.dismissedAt && <span>Dismissed{linked.tasks.length ? " ·" : ""}</span>}
+                {linked.tasks.map((t, i) => (
+                  <Link key={t.id} href={taskHref(t.id, t.projectId)} className="text-text-soft underline-offset-2 hover:underline">
+                    Task “{t.title}”{i < linked.tasks.length - 1 ? "," : ""}
+                  </Link>
+                ))}
               </span>
             )}
+            {linkedRow && <LinkedItemActions item={linkedRow} dismissed={!!linked.dismissedAt} projects={projects} />}
+          </Card>
+        )}
+
+        {missingItem && (
+          <Card aria-label="Linked item" className="gap-2">
+            <CardHeader
+              title="Linked item"
+              right={
+                <Link href="/news" className={link}>
+                  Close
+                </Link>
+              }
+            />
+            <span className="text-muted text-[13px]">This item no longer exists. News items are deleted after 30 days.</span>
           </Card>
         )}
 
@@ -117,6 +142,17 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
           <p className="text-muted m-0 pb-4 text-[13px] leading-snug">
             Score {threshold} or more in the last 48 hours: needs you soon.
             {threshold > IMPORTANT_MIN && ` Items scoring ${IMPORTANT_MIN}–${threshold - 1} are marked important in the feed.`}
+            {!scoring.enabled && urgentRows.length > 0 && (
+              <>
+                {" "}
+                <span className="text-text-soft">
+                  AI scoring is off, so new items aren&apos;t scored{scoring.queued ? ` (${scoring.queued} waiting)` : ""}.
+                </span>{" "}
+                <SettingsLink to="email.anthropic" className={link}>
+                  Add API key
+                </SettingsLink>
+              </>
+            )}
           </p>
           {urgentRows.length ? (
             <UrgentList items={urgentRows} projects={projects} />

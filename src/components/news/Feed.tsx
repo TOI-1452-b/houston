@@ -2,6 +2,7 @@
 // Feed card body (VITA-144): category chips stay on top (state in `?cat=`), the list scrolls inside
 // (max 560 px), grouped by day with the clock time per row, loads more at the end.
 import { useCallback, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { BookmarkCheck, BookmarkPlus } from "lucide-react";
 import { ScrollArea } from "@/components/ui/layout";
 import { FilterChips } from "@/components/ui/controls";
@@ -128,9 +129,6 @@ function TierBadge({ n }: { n: FeedRow }) {
 }
 
 function FeedItem({ n }: { n: FeedRow }) {
-  const [saved, setSaved] = useState(n.saved);
-  const [error, setError] = useState(false);
-  const [pending, start] = useTransition();
   return (
     <article className="border-line grid grid-cols-[44px_minmax(0,1fr)] gap-x-4 border-b py-4 last:border-b-0">
       <span className="text-muted num pt-[3px] font-mono text-xs">{n.time}</span>
@@ -158,28 +156,40 @@ function FeedItem({ n }: { n: FeedRow }) {
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span className="text-muted text-xs">{n.source}</span>
           <TierBadge n={n} />
-          {n.readingCandidate && (
-            <button
-              type="button"
-              className={cn(
-                "inline-flex items-center gap-1 text-xs",
-                saved ? "text-ok cursor-default" : "text-muted hover:text-text cursor-pointer",
-              )}
-              disabled={saved || pending}
-              onClick={() =>
-                start(async () => {
-                  const r = await saveToReadingAction(n.id);
-                  setError(!r.ok);
-                  if (r.ok) setSaved(true);
-                })
-              }
-            >
-              {saved ? <BookmarkCheck size={14} aria-hidden /> : <BookmarkPlus size={14} aria-hidden />}
-              {saved ? "Saved to Reading" : pending ? "Saving…" : error ? "Could not save, try again" : "Save to Reading"}
-            </button>
-          )}
+          {n.readingCandidate && <SaveToReading itemId={n.id} bookId={n.bookId} />}
         </span>
       </div>
     </article>
+  );
+}
+
+/** "Save to Reading" for arXiv/PDF items; once saved it links to the book (VITA-100). */
+export function SaveToReading({ itemId, bookId: initial }: { itemId: number; bookId: number | null }) {
+  const [bookId, setBookId] = useState(initial);
+  const [error, setError] = useState(false);
+  const [pending, start] = useTransition();
+  if (bookId)
+    return (
+      <Link href={`/reading?book=${bookId}`} className="text-ok inline-flex items-center gap-1 text-xs no-underline hover:underline">
+        <BookmarkCheck size={14} aria-hidden />
+        Saved, open in Reading
+      </Link>
+    );
+  return (
+    <button
+      type="button"
+      className="text-muted hover:text-text inline-flex cursor-pointer items-center gap-1 text-xs"
+      disabled={pending}
+      onClick={() =>
+        start(async () => {
+          const r = await saveToReadingAction(itemId);
+          setError(!r.ok);
+          if (r.ok) setBookId(r.bookId);
+        })
+      }
+    >
+      <BookmarkPlus size={14} aria-hidden />
+      {pending ? "Saving…" : error ? "Could not save, try again" : "Save to Reading"}
+    </button>
   );
 }

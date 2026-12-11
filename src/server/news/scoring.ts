@@ -337,7 +337,11 @@ export async function rescoreRecent(hours = 24) {
   const key = await getAnthropicKey();
   if (!key) {
     await reapplyRules();
-    return { method: "reweighted" as const, note: "No Anthropic key: re-applied rules and threshold to stored scores only." };
+    return {
+      method: "reweighted" as const,
+      rescored: 0,
+      note: "No Anthropic key: re-applied rules and threshold to stored scores only.",
+    };
   }
   const recent = await recentInputs(hours);
   const { muted, rest } = splitMuted(recent, rules as Rule[]);

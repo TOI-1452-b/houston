@@ -253,9 +253,12 @@ export async function saveRuleSet(
   // Deletes and renames first so a new rule can take a freed name.
   for (const r of rules.filter((x) => x.deleted && x.id)) await deleteRule(r.id!, { actor, reapply: false });
   for (const r of rules.filter((x) => !x.deleted && x.id)) await updateRule(r.id!, r, { actor, reapply: false });
-  for (const r of rules.filter((x) => !x.deleted && !x.id)) await addRule(r, { actor, reapply: false });
+  /** Ids of the new rules, in the order they were passed (the form keeps editing them after a save). */
+  const addedIds: number[] = [];
+  for (const r of rules.filter((x) => !x.deleted && !x.id)) addedIds.push((await addRule(r, { actor, reapply: false })).id);
   await updateUrgencySettings(settings, actor);
   await reapplyRules();
+  return { addedIds };
 }
 
 /* ---------- Sources ---------- */

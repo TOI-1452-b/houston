@@ -10,6 +10,7 @@ import { metaLine } from "@/components/ui/text";
 import { cn } from "@/lib/cn";
 import { dismissAction, makeTaskAction, restoreAction } from "@/app/(app)/news/actions";
 import type { FeedRow } from "@/app/(app)/news/format";
+import { taskHref } from "./links";
 
 type Notice = { text: string; undo?: FeedRow; href?: string };
 
@@ -111,7 +112,10 @@ function UrgentRow({ u, onTask, onDismiss }: { u: FeedRow; onTask: () => void; o
           </span>
         )}
         {u.reason && <span className="text-text-soft text-[13px] leading-snug">{u.reason}</span>}
-        <span className="text-muted text-xs">{metaLine(u.source, u.matchedRule ? `Rule “${u.matchedRule}”` : null)}</span>
+        <span className="text-muted text-xs">
+          {metaLine(u.source, u.matchedRule ? `Rule “${u.matchedRule}”` : null)}
+          {u.tasks > 0 && <span className="text-text-soft"> · {u.tasks > 1 ? `${u.tasks} tasks linked` : "Task linked"}</span>}
+        </span>
       </div>
       <div className="col-start-2 -ml-2 flex gap-1 sm:col-start-3 sm:row-start-1 sm:ml-0">
         <RowAction label="Make task" onClick={onTask}>
@@ -140,7 +144,7 @@ function RowAction({ label, onClick, children }: { label: string; onClick: () =>
   );
 }
 
-function MakeTaskDialog({
+export function MakeTaskDialog({
   item,
   projects,
   onClose,
@@ -178,7 +182,7 @@ function MakeTaskDialog({
           start(async () => {
             const r = await makeTaskAction(item.id, projectId ? Number(projectId) : null, title);
             if (!r.ok) return setError(r.error);
-            onDone(r.projectId ? `/projects/${r.projectId}` : "/projects");
+            onDone(taskHref(r.taskId, r.projectId));
           });
         }}
       >
@@ -198,7 +202,11 @@ function MakeTaskDialog({
             <option value="">No project (inbox)</option>
           </select>
         </Field>
-        <p className="text-muted m-0 text-[13px]">The task links back to this item and gets high priority.</p>
+        <p className="text-muted m-0 text-[13px]">
+          {item.tasks
+            ? `This item already has ${item.tasks > 1 ? `${item.tasks} tasks` : "a task"}. A new one is added next to it.`
+            : "The task links back to this item and gets high priority."}
+        </p>
         {error && <p className="text-accent m-0 text-[13px]">{error}</p>}
         <div className="flex justify-end gap-3">
           <PillButton type="button" variant="ghost" onClick={() => ref.current?.close()}>
