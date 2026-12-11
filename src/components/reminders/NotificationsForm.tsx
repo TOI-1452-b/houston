@@ -170,14 +170,14 @@ export function NotificationsForm(p: Props) {
       if (choice === "off") return "Off: urgent news is never sent.";
       const when =
         p.newsMode === "push_90"
-          ? "Each new item scoring 90 or more, as it comes in."
+          ? "Each new urgent item scoring 90 or more, as it comes in."
           : p.newsMode === "digest"
-            ? "One list a day at the digest time, with the items above your threshold."
+            ? "One list a day at the digest time with that day\u2019s urgent items."
             : "Nothing right now: News settings are set to never notify.";
       return (
         <>
           {when}{" "}
-          <SettingsLink to="news.rules" className="text-text-soft hover:text-text underline underline-offset-2">
+          <SettingsLink to="news.ai" className="text-text-soft hover:text-text underline underline-offset-2">
             Change when
           </SettingsLink>
         </>

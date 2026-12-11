@@ -1,18 +1,18 @@
 // Scheduled notifications (VITA-117, trimmed Dec 2026): the morning digest nudge, reminders set
 // on tasks and milestones, and urgent news. Runs in the worker every 20 s; the per-item `key`
-// makes every send happen once. Reads tasks, milestones, news scores read-only.
-import { and, desc, eq, gt, gte, inArray, isNotNull, like, lte, ne, sql } from "drizzle-orm";
+// makes every send happen once. Reads tasks, milestones and news urgency read-only.
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lte, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { itemScores, items, milestones, notifications, settings, tasks, urgencySettings } from "@/db/schema";
+import { itemScores, items, milestones, notifications, settings, tasks } from "@/db/schema";
 import { getSetting, setSetting } from "@/lib/settings";
 import { fmtDateInput } from "@/server/reminders/lib/time";
 import { buildDigest, inDigestWindow, readDayCounts } from "./digest";
 import { notify } from "./index";
-import { DEAD_SETTING_KEYS, getPrefs, getTimeZone } from "./prefs";
+import { DEAD_SETTING_KEYS, getNewsNotifyMode, getPrefs, getTimeZone } from "./prefs";
 
 const taskLink = (t: { id: number; projectId: number | null }) => (t.projectId ? `/projects/${t.projectId}?task=${t.id}` : `/projects?task=${t.id}`);
 
-/** Lowest urgency score that is pushed one by one for an Assistant notify mode; null = no pushes. */
+/** Settings › News "Push for scores of 90 and up": lowest score pushed one by one; null = no pushes. */
 export function newsPushMin(mode: string): number | null {
   return mode === "push_90" ? 90 : null;
 }
@@ -87,26 +87,33 @@ export async function runScheduledNotifications(now = new Date()) {
       });
   }
 
-  // Urgent news (reuses the urgency engine's scores). Settings › News › Notify (VITA-104):
-  // "push_90" pushes each new item scoring 90+, "digest" sends one list a day at the digest time
-  // (items at or above the threshold in the last 24 h), "off" sends nothing.
+  // Urgent news: the news module decides what is urgent (item_scores.tier, mute rules, dismissals)
+  // and when to tell (Settings › News › Notify). This only reads its decisions:
+  // "push_90" pushes each new urgent item scoring 90+, "digest" sends one list a day at the
+  // digest time with the urgent items of the last 24 h, "off" sends nothing.
   const nwKey = "notify.newsWatermark";
   const nw = await getSetting<string | null>(nwKey, null);
   if (prefs.matrix.urgent_news !== "off") {
-    const [s] = await db.select({ threshold: urgencySettings.threshold, notifyMode: urgencySettings.notifyMode }).from(urgencySettings).limit(1);
-    const mode = s?.notifyMode ?? "push_90";
-    const threshold = s?.threshold ?? 80;
-    const scored = (min: number, since: Date) =>
+    const mode = await getNewsNotifyMode();
+    const urgent = (since: Date, minScore = 0) =>
       db
         .select({ id: items.id, title: items.title, score: itemScores.score })
         .from(itemScores)
         .innerJoin(items, eq(items.id, itemScores.itemId))
-        .where(and(gte(itemScores.score, min), gt(itemScores.createdAt, since), sql`${itemScores.dismissedAt} is null`))
+        .where(
+          and(
+            eq(itemScores.tier, "urgent"),
+            isNull(itemScores.mutedBy),
+            isNull(itemScores.dismissedAt),
+            gt(itemScores.createdAt, since),
+            gte(itemScores.score, minScore),
+          ),
+        )
         .orderBy(desc(itemScores.score))
         .limit(10);
     const pushMin = newsPushMin(mode);
     if (nw && pushMin !== null) {
-      for (const h of await scored(pushMin, new Date(nw)))
+      for (const h of await urgent(new Date(nw), pushMin))
         await notify({
           type: "urgent_news",
           key: `urgent_news:${h.id}`,
@@ -117,7 +124,7 @@ export async function runScheduledNotifications(now = new Date()) {
         });
     }
     if (mode === "digest" && inDigestWindow(now, tz, prefs.digestTime)) {
-      const hits = await scored(threshold, new Date(now.getTime() - 24 * 3600_000));
+      const hits = await urgent(new Date(now.getTime() - 24 * 3600_000));
       if (hits.length) {
         const summary = `${hits.length} urgent news item${hits.length === 1 ? "" : "s"}`;
         await notify({

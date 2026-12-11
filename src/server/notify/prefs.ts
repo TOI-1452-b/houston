@@ -2,7 +2,8 @@
 // Non-secret prefs live in settings `notify.prefs`; secrets via setSetting (encrypted).
 import { asc } from "drizzle-orm";
 import { db } from "@/db";
-import { urgencySettings, user } from "@/db/schema";
+import { user } from "@/db/schema";
+import { getUrgencySettings } from "@/server/news/config";
 import { getSetting, hasSetting, setSetting } from "@/lib/settings";
 import { isValidTimeZone } from "@/server/reminders/lib/time";
 import { CHANNEL_LABEL, mergePrefs, normalizePrefs, type Channel, type NotifyPrefs } from "./prefs-core";
@@ -20,11 +21,10 @@ export async function updatePrefs(patch: Partial<NotifyPrefs>): Promise<NotifyPr
   return next;
 }
 
-/** Assistant › Urgency "Notify" mode (configured in Settings › News): push_90 | digest | off. */
+/** When urgent news is sent (Settings › News, owned by the news module): push_90 | digest | off. */
 export async function getNewsNotifyMode(): Promise<string> {
   try {
-    const [s] = await db.select({ mode: urgencySettings.notifyMode }).from(urgencySettings).limit(1);
-    return s?.mode ?? "push_90";
+    return (await getUrgencySettings()).notifyMode;
   } catch {
     return "push_90";
   }
