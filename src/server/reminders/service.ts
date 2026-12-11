@@ -236,6 +236,49 @@ export async function duplicateReminder(id: number, actor: Actor = "user"): Prom
   );
 }
 
+/** The timing state that Done and Snooze change. The page keeps it so "Undo" can put it back. */
+export type TimingSnapshot = {
+  status: ReminderRow["status"];
+  dueAt: string | null;
+  occurrenceAt: string | null;
+  occurrenceIndex: number;
+  lastDoneAt: string | null;
+  reactedAt: string | null;
+};
+
+export function timingSnapshot(r: ReminderRow): TimingSnapshot {
+  return {
+    status: r.status,
+    dueAt: r.dueAt?.toISOString() ?? null,
+    occurrenceAt: r.occurrenceAt?.toISOString() ?? null,
+    occurrenceIndex: r.occurrenceIndex,
+    lastDoneAt: r.lastDoneAt?.toISOString() ?? null,
+    reactedAt: r.reactedAt?.toISOString() ?? null,
+  };
+}
+
+/** Undo of Done / Snooze: restores the timing from before the action. */
+export async function restoreTiming(id: number, s: TimingSnapshot, actor: Actor = "user", via: Via = "page"): Promise<ReminderRow> {
+  const d = (v: string | null) => (v ? new Date(v) : null);
+  const [row] = await db
+    .update(reminders)
+    .set({
+      status: s.status,
+      dueAt: d(s.dueAt),
+      occurrenceAt: d(s.occurrenceAt),
+      occurrenceIndex: s.occurrenceIndex,
+      lastDoneAt: d(s.lastDoneAt),
+      reactedAt: d(s.reactedAt),
+      updatedAt: new Date(),
+      updatedBy: actor,
+    })
+    .where(eq(reminders.id, id))
+    .returning();
+  if (!row) throw new Error(`Reminder ${id} not found.`);
+  await logAction(id, `Undone ${VIA_TEXT[via]}`, row.occurrenceAt, "undone");
+  return row;
+}
+
 export async function deleteReminder(id: number): Promise<boolean> {
   const rows = await db.delete(reminders).where(eq(reminders.id, id)).returning({ id: reminders.id });
   return rows.length > 0;

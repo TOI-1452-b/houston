@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useTransition } from "react";
-import { Plus } from "lucide-react";
+import { useState, useTransition } from "react";
+import { Check, Plus } from "lucide-react";
 import { ScrollArea } from "@/components/ui/layout";
 import { EmptyState } from "@/components/ui/primitives";
 import { FilterChips } from "@/components/ui/controls";
@@ -13,6 +13,8 @@ import { ChannelIcons } from "./ChannelIcon";
 import { CHANNEL_FILTERS, readFilters, WHEN_FILTERS, type WhenFilter } from "./filters";
 import { usePendingDeletes } from "./undo-delete";
 import { requestDetailScroll, requestTitleFocus } from "./detail-scroll";
+import { useTimingActions } from "./timing-actions";
+import { showNotice } from "./undo-delete";
 
 const GROUPS = [
   { id: "overdue", name: "Overdue" },
@@ -44,6 +46,26 @@ export function ReminderList({ items, selectedId }: { items: ReminderView[]; sel
   if (when !== "all") keep.set("f", when);
   if (channel) keep.set("ch", channel);
   const q = keep.size ? `?${keep}` : "";
+  const timing = useTimingActions();
+  // Rows ticked off here show as done until the refreshed list arrives.
+  const [ticking, setTicking] = useState<number[]>([]);
+  const tick = async (r: ReminderView) => {
+    setTicking((t) => [...t, r.id]);
+    const err = await timing.complete(r.id, r.title || "Untitled reminder");
+    if (err) showNotice(`Couldn't mark it as done: ${err}`);
+    setTicking((t) => t.filter((x) => x !== r.id));
+  };
+
+  // Up/Down moves between rows, like a list (Tab still works).
+  const onListKey = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const rows = [...e.currentTarget.querySelectorAll<HTMLAnchorElement>("a[data-row]")];
+    const i = rows.indexOf(document.activeElement as HTMLAnchorElement);
+    if (i < 0) return;
+    e.preventDefault();
+    rows[Math.min(rows.length - 1, Math.max(0, i + (e.key === "ArrowDown" ? 1 : -1)))]?.focus();
+  };
+
   const visible = items.filter((r) => !removed.includes(r.id) && matches(r, when, channel));
 
   const newReminder = () =>
@@ -101,6 +123,7 @@ export function ReminderList({ items, selectedId }: { items: ReminderView[]; sel
         </span>
       </div>
       <ScrollArea label="Reminders list" className="-mx-3 flex flex-col max-lg:max-h-[480px] lg:flex-1">
+        <div className="flex flex-col" onKeyDown={onListKey}>
         {visible.length === 0 && (
           <EmptyState
             className="px-3"
@@ -119,54 +142,83 @@ export function ReminderList({ items, selectedId }: { items: ReminderView[]; sel
           return (
             <div key={g.id} className="flex flex-col">
               <span className={cn("lbl px-3 pt-3 pb-1", g.id === "overdue" && "text-accent")}>{g.name}</span>
-              {rows.map((r) => (
-                <Link
-                  key={r.id}
-                  href={`/reminders/${r.id}${q}`}
-                  scroll={false}
-                  onClick={requestDetailScroll}
-                  aria-current={r.id === selectedId ? "true" : undefined}
-                  className={cn(
-                    "text-text flex items-start gap-3 rounded-2xl p-3 no-underline transition-colors",
-                    r.id === selectedId ? "bg-chip" : "hover:bg-[#1C1C1B]",
-                  )}
-                >
-                  <span
-                    aria-hidden
+              {rows.map((r) => {
+                const isDone = r.group === "done" || ticking.includes(r.id);
+                const selected = r.id === selectedId;
+                return (
+                  <div
+                    key={r.id}
                     className={cn(
-                      "mt-1.5 h-3 w-3 shrink-0 rounded-full border-2",
-                      r.group === "overdue" ? "border-accent" : r.group === "done" ? "border-ok bg-ok" : "border-faint",
+                      "group/row flex items-start rounded-2xl transition-colors",
+                      selected ? "bg-chip" : "hover:bg-card-hover",
                     )}
-                  />
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span
-                      title={r.title}
-                      className={cn(
-                        "line-clamp-2 text-sm break-words",
-                        r.group === "done" && "text-muted line-through",
-                      )}
-                    >
-                      {r.title || "Untitled reminder"}
-                    </span>
-                    <span className="text-muted flex flex-wrap gap-x-2.5 text-xs">
-                      <span className={cn("num", r.group === "overdue" && "text-accent")}>{r.whenText}</span>
-                      {r.late && <span className="text-accent">{r.late}</span>}
-                      {r.rrule && <span>{r.repeatText}</span>}
-                      {r.link && (
-                        <span className="max-w-[16ch] truncate" title={r.link.label}>
-                          {r.link.label}
+                  >
+                    {r.group === "done" ? (
+                      <span aria-hidden className="grid h-11 w-9 shrink-0 place-items-center pl-1">
+                        <span className="border-ok bg-ok text-ground grid h-3.5 w-3.5 place-items-center rounded-full border-2">
+                          <Check size={9} strokeWidth={3} />
                         </span>
-                      )}
-                      {r.paused && <span className="text-accent">Paused</span>}
-                      {r.snoozed && <span>Snoozed</span>}
-                    </span>
-                  </span>
-                  <ChannelIcons channels={r.channels} className="text-faint shrink-0 pt-1" size={13} />
-                </Link>
-              ))}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-label={`Mark “${r.title || "Untitled reminder"}” as done`}
+                        title={r.rrule ? "Done, move to the next time" : "Mark as done"}
+                        disabled={ticking.includes(r.id)}
+                        onClick={() => void tick(r)}
+                        className="group/tick grid h-11 w-9 shrink-0 cursor-pointer place-items-center rounded-xl pl-1 focus-visible:outline-2 focus-visible:outline-accent"
+                      >
+                        <span
+                          className={cn(
+                            "grid h-3.5 w-3.5 place-items-center rounded-full border-2 transition-colors",
+                            isDone
+                              ? "border-ok bg-ok text-ground"
+                              : r.group === "overdue"
+                                ? "border-accent text-transparent group-hover/tick:text-accent"
+                                : "border-faint text-transparent group-hover/tick:border-ok group-hover/tick:text-ok",
+                          )}
+                        >
+                          <Check size={9} strokeWidth={3} />
+                        </span>
+                      </button>
+                    )}
+                    <Link
+                      data-row=""
+                      href={`/reminders/${r.id}${q}`}
+                      scroll={false}
+                      onClick={requestDetailScroll}
+                      aria-current={selected ? "true" : undefined}
+                      className="text-text flex min-w-0 flex-1 items-start gap-3 rounded-2xl py-3 pr-3 pl-1 no-underline focus-visible:outline-2 focus-visible:outline-accent"
+                    >
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span
+                          title={r.title}
+                          className={cn("line-clamp-2 text-sm break-words", isDone && "text-muted line-through")}
+                        >
+                          {r.title || "Untitled reminder"}
+                        </span>
+                        <span className="text-muted flex flex-wrap gap-x-2.5 text-xs">
+                          <span className={cn("num", r.group === "overdue" && "text-accent")}>{r.whenText}</span>
+                          {r.late && <span className="text-accent">{r.late}</span>}
+                          {r.rrule && <span>{r.repeatText}</span>}
+                          {r.link && (
+                            <span className="max-w-[16ch] truncate" title={r.link.label}>
+                              {r.link.label}
+                            </span>
+                          )}
+                          {r.paused && <span className="text-accent">Paused</span>}
+                          {r.snoozed && <span>Snoozed</span>}
+                        </span>
+                      </span>
+                      <ChannelIcons channels={r.channels} className="text-faint shrink-0 pt-1" size={13} />
+                    </Link>
+                  </div>
+                );
+              })}
             </div>
           );
         })}
+        </div>
       </ScrollArea>
     </>
   );
