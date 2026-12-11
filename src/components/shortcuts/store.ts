@@ -49,6 +49,12 @@ export function useBindings(): Binding[] {
   return useMemo(() => effectiveBindings(DEFAULTS, o), [o]);
 }
 
+/**
+ * Another app dialog is open (settings modal, a native <dialog> in the top layer). Global keys stay
+ * away then: the launcher would open behind it (QA SHELL-1). Our own overlays carry data-cc-overlay.
+ */
+export const foreignModalOpen = () => !!document.querySelector('[aria-modal="true"]:not([data-cc-overlay]), dialog[open]');
+
 const noop = () => () => {};
 /** ⌘ vs Ctrl labels. The server renders Apple caps; other platforms correct it after hydration. */
 export function useApple(): boolean {

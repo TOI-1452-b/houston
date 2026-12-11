@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { resultText, searchStatus } from "./palette-text";
 import { SETTINGS_SECTIONS } from "@/lib/settings-sections";
+import { moduleByPath } from "@/lib/modules";
 import { openSettings, settingsNav, urlWithSettings } from "@/components/settings/settings-nav";
 import { DEFAULT_DATE_PREFS, type DatePrefs } from "@/lib/format-date";
 import type { SearchResult } from "@/lib/search/types";
@@ -46,7 +47,7 @@ import { Keys, KeyCap } from "@/components/ui/kbd";
 import { ShortcutEngine, isTypingTarget } from "@/components/shortcuts/ShortcutEngine";
 import { ShortcutRecorder } from "@/components/shortcuts/ShortcutRecorder";
 import { CheatSheet } from "@/components/shortcuts/CheatSheet";
-import { HELP_EVENT, LAUNCHER_EVENT, seedOverrides, setOverrides, useKeysById, useOverrides, type LauncherRequest } from "@/components/shortcuts/store";
+import { foreignModalOpen, HELP_EVENT, LAUNCHER_EVENT, seedOverrides, setOverrides, useKeysById, useOverrides, type LauncherRequest } from "@/components/shortcuts/store";
 
 type Kind = "action" | "setting" | "result" | "option";
 type Item = {
@@ -283,11 +284,11 @@ export function CommandPalette({
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
       if (isTypingTarget(e.target)) return;
       const step = eventToStep(e);
-      const modal = document.querySelector('[aria-modal="true"]');
+      const modal = foreignModalOpen();
       if (step === "/" && !open && !help && !modal) {
         e.preventDefault();
         show();
-      } else if (step === "?" && !open && (!modal || help)) {
+      } else if (step === "?" && !open && !modal) {
         e.preventDefault();
         setHelp((h) => !h);
       } else if (e.key === "Escape" && help) setHelp(false);
@@ -375,8 +376,11 @@ export function CommandPalette({
     }
     if (view.kind === "record") return [];
     if (!query) {
-      const out: Item[] = recent.map((r) => ({ ...r, kind: r.kind ?? "action" }));
-      for (const g of EMPTY_ORDER.slice(1)) for (const a of actions) if (a.group === g) out.push(actionItem(a));
+      // Recents of modules that are off are dropped; an action shown under Recent isn't repeated below.
+      const live = recent.filter((r) => (r.actionId ? actions.some((a) => a.id === r.actionId) : !moduleByPath(r.href) || activeModules.has(moduleByPath(r.href)!.id)));
+      const out: Item[] = live.map((r) => ({ ...r, kind: r.kind ?? "action" }));
+      const inRecent = new Set(live.map((r) => r.actionId).filter(Boolean));
+      for (const g of EMPTY_ORDER.slice(1)) for (const a of actions) if (a.group === g && !inRecent.has(a.id)) out.push(actionItem(a));
       return out;
     }
     // Ranked: rows sorted inside each section, sections by their best row; module search last.
@@ -548,6 +552,7 @@ export function CommandPalette({
           role="dialog"
           aria-modal="true"
           aria-label="Launcher"
+          data-cc-overlay=""
           // Clicks inside the dialog never move focus off the input (focus trap, VITA-143).
           onMouseDown={(e) => {
             const t = e.target as HTMLElement;
@@ -663,7 +668,7 @@ export function CommandPalette({
                 </div>
               ))}
               <div role="status" aria-live="polite" className={cn("text-muted px-3 text-sm", status ? "py-4" : "sr-only")}>
-                {status ?? `${items.length} results`}
+                {status ?? `${items.length} ${items.length === 1 ? "result" : "results"}`}
               </div>
             </div>
           )}

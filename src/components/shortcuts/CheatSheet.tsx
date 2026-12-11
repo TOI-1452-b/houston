@@ -58,6 +58,7 @@ export function CheatSheet({ active, pathname, onClose, onCustomize }: { active:
         ref={dialog}
         role="dialog"
         aria-modal="true"
+        data-cc-overlay=""
         aria-labelledby="shortcut-title"
         onKeyDown={(e) => {
           if (e.key === "Escape") {

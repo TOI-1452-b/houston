@@ -8,7 +8,7 @@ import { eventToStep, type Step } from "@/lib/shortcuts/keys";
 import { resolve, type Binding } from "@/lib/shortcuts/match";
 import { actionById, MODULE_LEADERS } from "@/lib/shortcuts/registry";
 import { Keys } from "@/components/ui/kbd";
-import { useBindings } from "./store";
+import { foreignModalOpen, useBindings } from "./store";
 import { cn } from "@/lib/cn";
 
 /** Fixed keys handled elsewhere: "/" and "?" by the launcher (bubble phase, pages may claim "/"), ⌘, by SettingsController. */
@@ -65,16 +65,16 @@ export function ShortcutEngine({
       if (!step) return;
       const launcher = bindings.find((b) => b.id === "core.launcher");
       const isLauncher = !!launcher && launcher.keys.length === 1 && launcher.keys[0] === step;
-      // ⌘K works everywhere (inputs, dialogs, our overlays toggle it themselves).
+      // ⌘K works in inputs and over our own overlays, but not over another dialog (it would open behind it).
       if (isLauncher) {
-        if (paused) return;
+        if (paused || foreignModalOpen()) return;
         e.preventDefault();
         e.stopPropagation();
         clear();
         onRun("core.launcher");
         return;
       }
-      if (paused || isTypingTarget(t) || document.querySelector('[aria-modal="true"]')) {
+      if (paused || isTypingTarget(t) || foreignModalOpen() || document.querySelector('[aria-modal="true"]')) {
         if (buf.current.length) clear();
         return;
       }
