@@ -112,7 +112,9 @@ export function NewsRulesForm({
       return res.error;
     }
     setError(null);
-    const kept = rules.filter((r) => !r.deleted);
+    // New rules get their DB id, so the next save updates them instead of adding them again.
+    const ids = [...(res.data?.addedIds ?? [])];
+    const kept = rules.filter((r) => !r.deleted).map((r) => (r.id ? r : { ...r, id: ids.shift() }));
     setBase({ s, rules: kept });
     setRules(kept);
   };

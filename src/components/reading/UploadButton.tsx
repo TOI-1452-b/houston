@@ -80,7 +80,8 @@ export function UploadButton({ maxMb = MAX_MB }: { maxMb?: number }) {
 
   return (
     <>
-      <PillButton onClick={() => input.current?.click()} disabled={progress !== null}>
+      {/* Opens the dialog (drop zone + add by URL); the drop zone opens the file picker. */}
+      <PillButton onClick={() => setOpen(true)} disabled={progress !== null}>
         + Upload PDF
       </PillButton>
       <input
@@ -128,6 +129,8 @@ export function UploadButton({ maxMb = MAX_MB }: { maxMb?: number }) {
               <div className="flex gap-2">
                 <input
                   className={fieldClass}
+                  aria-label="PDF or arXiv URL"
+                  type="url"
                   placeholder="https://arxiv.org/abs/2409.15340"
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}

@@ -52,12 +52,12 @@ export function RescoreButton() {
       disabled={pending}
       aria-live="polite"
       className="disabled:cursor-wait"
-      title={error ?? "Apply the current prompt, rules and threshold to the last 24 hours"}
+      title={error ?? "Re-score: apply the current prompt, rules and threshold to the last 24 hours"}
       onClick={() =>
         start(async () => {
           const r = await rescoreAction();
-          setError(r.ok ? null : r.error);
-          setMsg(r.ok ? `${r.rescored} re-scored` : "Re-score failed");
+          setError(r.ok ? (r.note ?? null) : r.error);
+          setMsg(!r.ok ? "Re-score failed" : r.method === "reweighted" ? "Rules re-applied, no API key" : `${r.rescored} re-scored`);
         })
       }
     >

@@ -37,6 +37,8 @@ export type NewsRow = {
   savedBookId: number | null;
   /** Seeded sample item (`--sample`), marked once on the page. */
   sample: boolean;
+  /** Tasks made from this item ("Make task"). */
+  taskCount: number;
 };
 
 const rowSelect = {
@@ -56,6 +58,7 @@ const rowSelect = {
   dismissed: sql<boolean>`${itemScores.dismissedAt} is not null`,
   savedBookId: items.savedBookId,
   sample: sql<boolean>`${items.guid} like 'sample:%'`,
+  taskCount: sql<number>`(select count(*) from ${tasks} where ${tasks.linkedItemId} = ${items.id})::int`,
 };
 
 const baseQuery = () =>

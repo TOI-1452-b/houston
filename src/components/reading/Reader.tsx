@@ -297,12 +297,11 @@ export function Reader({
           <RoundBtn label="Next page" shortcut="ArrowRight" onClick={() => go(1)} disabled={!!numPages && page >= numPages}>
             <Icon d="M9 6l6 6-6 6" />
           </RoundBtn>
-          <RoundBtn label="Zoom out" hideOnPhone onClick={() => setZoomIdx((z) => Math.max(0, z - 1))} disabled={zoomIdx === 0}>
+          <RoundBtn label="Zoom out" onClick={() => setZoomIdx((z) => Math.max(0, z - 1))} disabled={zoomIdx === 0}>
             <Icon d="M6 12h12" />
           </RoundBtn>
           <RoundBtn
             label="Zoom in"
-            hideOnPhone
             onClick={() => setZoomIdx((z) => Math.min(ZOOMS.length - 1, z + 1))}
             disabled={zoomIdx === ZOOMS.length - 1}
           >

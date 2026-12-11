@@ -33,6 +33,8 @@ export function VoiceSettingsForm({
   const [msg, setMsg] = useState<string | null>(null);
   const [browserVoices, setBrowserVoices] = useState<SpeechSynthesisVoice[] | null>(null);
   const { snap, start: play, stop } = useBriefingPlayer();
+  // After an error the caption shows the message; the button goes back to Preview so it can be retried.
+  const busy = snap.state === "thinking" || snap.state === "speaking";
   const dirty = useMemo(() => JSON.stringify(s) !== JSON.stringify(saved) || key !== "", [s, saved, key]);
 
   // Browser voices load asynchronously (voiceschanged).
@@ -89,9 +91,9 @@ export function VoiceSettingsForm({
             size="sm"
             variant="soft"
             type="button"
-            onClick={() => (snap.state === "idle" ? void play({ preview: true, settings: s }) : stop())}
+            onClick={() => (busy ? stop() : void play({ preview: true, settings: s }))}
           >
-            {snap.state === "idle" ? "▶ Preview" : "Stop"}
+            {busy ? "Stop" : "▶ Preview"}
           </PillButton>
         </span>
       </div>
