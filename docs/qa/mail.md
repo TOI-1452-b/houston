@@ -153,3 +153,56 @@ The blocked 600×300 tracker leaves a big empty box until "Load images". Conside
 - The worker was not run (it would try to send the queued test mails through the fake sample accounts), so actual sending, send-later delivery, outbox failure handling and the `mail-*` jobs are untested. Two test mails stay `pending` in the outbox of `houston_qa_mail`.
 - ✦ features (summary, draft reply, shorter, suggested replies, "Where you stand", prompt-box classification and "Test on last 30 days") need an Anthropic key; only the "needs a key" states were checked.
 - 2 000-row scrolling (would need `MAIL_SEED_BULK`), attachment upload in compose (native file picker), merge/split contacts (no merge candidates in sample data), drag-reorder of smart boxes.
+
+## Re-test on the real instance (localhost:3200, main c904f18, 11 Dec 2026)
+
+Two real accounts (Gmail API, Microsoft Graph), ~1,100 threads in Focus, Anthropic key set. Only test mail was sent, only to lennard.tappe@vita-gesundheit.com. Read/unread changes on real mail were set back.
+
+### New findings
+
+### MAIL-26 · major · ✦ Summary is cut off mid-sentence and cached that way
+- Steps: open "VITA PMI Catch-up" (15 messages).
+- Expected: a complete 2–3 sentence summary.
+- Actual: ends with "…remaining Taylor Wessing items" (open bracket, no full stop). It is stored in `mail_threads.summary` and shown again on every open until a new mail arrives; MCP `get_thread` returns the same cut text.
+- Where: `src/server/mail/ai.ts:110-114` calls `write(…, 400)`; `write()` (`:59-73`) ignores `stop_reason === "max_tokens"`. With `effort: "low"` the thinking counts against the 400-token budget.
+- Fix: raise the limit to ~1500 and, on `max_tokens`, don't cache (or retry once). Same check for the conversation summary (`:131`). Size S.
+
+### MAIL-27 · major · U on an open thread marks every message unread
+- Steps: open a 15-message thread with 2 unread, press U.
+- Expected: the thread is unread again (only the newest/previously unread message).
+- Actual: all 15 messages become unread; Focus went 188 → 195 and the provider gets 15 flag changes. I set the 13 old ones back to read via MCP.
+- Where: `src/components/mail/MailInbox.tsx:158` → `setThreadsSeen` (`src/app/(app)/mail/actions.ts:41`) resolves all message ids of the thread.
+- Fix: for `seen=false` only flag the newest message of the thread. Size S.
+
+### MAIL-28 · minor · Receipts box catches marketing and family mail
+- Actual: Receipts shows Uber "Ihr nächster großer Moment wartet", Amazon "Neue Angebote von einem Autor…", Atlassian subscription notice, "AW: Abrechnungen Forderungskauf" from a family member. Cause: sender-domain rule (`uber.com`, `amazon.*`) matches any mail from those senders, and `*order*`/`*rechnung*` match in any subject.
+- Fix: sender domains only together with a subject keyword (AND), or score instead of OR. Size S (seed default in `src/server/mail/` box defaults).
+
+### MAIL-29 · minor · Waiting for reply contains the app's own system mail, and the count disagrees with settings
+- Actual: sidebar shows 230, Settings › Smart boxes shows 21 for the same box. The list includes "Verify your Command Center email" and "Command Center test email" (sent by Houston itself through Gmail) and one-line replies like "kommt durch".
+- Where: `src/server/mail/list.ts:254,281` (waiting count = all memberships); the settings preview counts differently.
+- Fix: one count source; exclude mails the app sent itself (header marker) from Waiting. Size S.
+
+### MAIL-30 · minor · Own sent mail is tagged "Focus"
+- Steps: send a new mail from compose; open it in Sent.
+- Actual: thread shows the "Focus" box chip and appears in Focus; Focus should be incoming mail for me.
+- Fix: Focus rule excludes threads where I wrote last with no reply yet. Size S.
+
+### MAIL-31 · minor · Sent test mail not visible in the receiving Outlook account after 5+ minutes
+- Steps: compose from Gmail to lennard.tappe@vita-gesundheit.com, send (sent at 17:07:41 UTC). Gmail copy is in Sent with bold formatting kept.
+- Actual: the Outlook account (synced "1 min ago") never showed it during the test. Could be delivery delay or Microsoft junk filtering, not necessarily the app. **Please check the vita-gesundheit inbox/junk for "Houston QA 1: compose test".** If it is in the Outlook inbox but not in Houston, Graph sync misses new mail.
+
+### Session note (not mail): logged out mid-test
+The session returned `null` from `/api/auth/get-session` about 10 minutes after sign-in although sessions last 30 days (`src/server/auth/auth.ts:98`). Cause not found; worth a look by whoever owns auth.
+
+### Re-checked from the first round, on real data
+- Confirmed again: MAIL-6 (counts are unread *messages*: "188 unread threads"), MAIL-5 (no delete/move in the toolbar), MAIL-21 (Archive/Make task only, no reply-all/forward buttons).
+- Not repeated with real recipients: MAIL-1…4 (compose edge cases) to avoid extra mail; they don't depend on the data.
+
+### Works on real data
+- Inbox with 1,100+ threads, smooth; search 20–270 ms over ~5,000 mails (`rechnung` 432, `from:nicole` 15, `has:attachment before:` 394).
+- Thread opens in ~250 ms; German mail, Outlook quotes and signatures collapse well.
+- ✦ Draft reply (~3 s): correct German, right tone, signed "VG Lennard", right From account. ✦ Shorter (~2.5 s) keeps language and meaning.
+- Chat view: "Where you stand" is complete and useful; suggested short replies are relevant; "Waiting on you for 30 h" chip correct.
+- Compose: From picker with both accounts, ⌘B bold, ⌘↵ send, undo toast, sent copy appears in Sent immediately.
+- Settings: both mailboxes "Synced", rule summaries readable, no secrets shown.
