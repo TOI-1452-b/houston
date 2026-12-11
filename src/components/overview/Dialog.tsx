@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
 import { PillButton } from "@/components/ui/primitives";
+import { lockContentScroll } from "@/components/ui/scroll-lock";
 
 /**
  * Modal built on <dialog>: dims the page, traps focus, Esc closes, focus returns
@@ -24,14 +25,10 @@ export function Dialog({
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    const content = document.getElementById("content");
-    if (open && !d.open) {
-      d.showModal();
-      if (content) content.style.overflow = "hidden";
-    } else if (!open && d.open) d.close();
-    return () => {
-      if (content) content.style.overflow = "";
-    };
+    if (open && !d.open) d.showModal();
+    else if (!open && d.open) d.close();
+    if (!open) return;
+    return lockContentScroll();
   }, [open]);
   return (
     <dialog

@@ -74,6 +74,7 @@ type Props = {
 const PHONE_QUERY = "(max-width: 767px)";
 const PITCH = ROW_UNIT + GAP; // one grid row incl. gap
 const SAVE_DELAY = 500;
+const PENDING_KEY = "cc:dashboard-pending";
 const EASE = "cubic-bezier(.2,.8,.2,1)";
 
 type Drag = {
@@ -192,6 +193,12 @@ export function Dashboard({ device, layout, desktop, edit, add, tiles, variants,
       itemsRef.current = next;
       pending.current = { device, items: next };
       setUnsaved(true);
+      // A newer change makes a layout stashed on an earlier tab switch stale (see the pagehide save).
+      try {
+        sessionStorage.removeItem(PENDING_KEY);
+      } catch {
+        /* storage unavailable */
+      }
       if (message) setAnnounce(message);
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void flush(), SAVE_DELAY);
@@ -199,15 +206,54 @@ export function Dashboard({ device, layout, desktop, edit, add, tiles, variants,
     [flush, device],
   );
 
-  // Save before the tab goes away.
+  // Save before the tab goes away. A reload or a closed tab aborts a server action, so hiding the
+  // page sends what still waits with a keepalive request that outlives the page (QA SHELL-6).
   useEffect(() => {
-    const onHide = () => document.visibilityState === "hidden" && void flush();
+    const onHide = () => document.visibilityState === "hidden" && onPageHide();
+    const onPageHide = () => {
+      const job = pending.current;
+      if (!job) return;
+      pending.current = null;
+      setUnsaved(false);
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      // A reload can render before this request lands; the next load re-applies it from here.
+      try {
+        sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ...job, at: Date.now() }));
+      } catch {
+        /* storage unavailable: the request alone has to do */
+      }
+      void fetch("/api/overview/layout", {
+        method: "POST",
+        keepalive: true,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(job),
+      }).catch(() => {});
+    };
     document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", onPageHide);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", onPageHide);
       void flush();
     };
   }, [flush]);
+
+  // After a reload: a change sent on the way out may not have been saved when this page was
+  // rendered. Take it once (same device, a few seconds old at most) and save it again.
+  useEffect(() => {
+    let job: { device: Device; items: GridItem[]; at: number } | null = null;
+    try {
+      job = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? "null");
+      sessionStorage.removeItem(PENDING_KEY);
+    } catch {
+      return;
+    }
+    if (!job || job.device !== device || Date.now() - job.at > 15_000 || !Array.isArray(job.items)) return;
+    if (!same(job.items, itemsRef.current)) commit(job.items);
+    // Only on the first load of this dashboard.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const cancelDrag = () => {
     dragRef.current = null;

@@ -84,7 +84,9 @@ export async function Shell({ crumbs = [], children }: { crumbs?: Crumb[]; child
           <GearLink />
         </div>
       </header>
-      <div id="content" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none">
+      {/* Overlays lock scroll with an inline overflow style on #content (ui/scroll-lock); a dialog
+          that opens on load (`?new=1`) can do that before this node hydrates (QA SHELL-9). */}
+      <div id="content" tabIndex={-1} suppressHydrationWarning className="min-h-0 flex-1 overflow-y-auto outline-none">
         <DatePrefsProvider prefs={datePrefs}>{children}</DatePrefsProvider>
       </div>
       <ContentScrollRestorer />

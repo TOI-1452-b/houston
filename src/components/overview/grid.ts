@@ -225,18 +225,42 @@ export function removeItem(items: GridItem[], widget: string): GridItem[] {
 export function nudge(items: GridItem[], widget: string, dx: number, dy: number): GridItem[] {
   const cur = items.find((i) => i.widget === widget);
   if (!cur) return items;
-  const same = (a: GridItem[]) =>
-    a.every((i) => {
-      const o = items.find((p) => p.widget === i.widget)!;
-      return o.x === i.x && o.y === i.y;
-    });
+  // Only a layout where the focused widget itself went that way counts (gravity can put it back
+  // while a neighbour shifts instead, which must not be reported as a move).
+  const went = (next: GridItem[]) => {
+    const n = next.find((i) => i.widget === widget)!;
+    return dx > 0 ? n.x > cur.x : dx < 0 ? n.x < cur.x : dy > 0 ? n.y > cur.y : n.y < cur.y;
+  };
+  // The nearest neighbour in that direction (overlapping on the other axis): trade places with it,
+  // like dropping onto it with the mouse, instead of a one-cell overlap that pushes it a row down.
+  const overlapX = (o: GridItem) => o.x < cur.x + cur.w && cur.x < o.x + o.w;
+  const overlapY = (o: GridItem) => o.y < cur.y + cur.h && cur.y < o.y + o.h;
+  const others = items.filter((o) => o.widget !== widget);
+  const ahead = others
+    .filter((o) =>
+      dx > 0 ? overlapY(o) && o.x >= cur.x + cur.w
+      : dx < 0 ? overlapY(o) && o.x + o.w <= cur.x
+      : dy > 0 ? overlapX(o) && o.y >= cur.y + cur.h
+      : overlapX(o) && o.y + o.h <= cur.y,
+    )
+    .sort((a, b) => (dx ? Math.abs(a.x - cur.x) - Math.abs(b.x - cur.x) : Math.abs(a.y - cur.y) - Math.abs(b.y - cur.y)))[0];
+  const targets: { x: number; y: number }[] = [];
+  // Free space next to it in that direction: slide one column first.
+  if (dx && !(ahead && (dx > 0 ? ahead.x === cur.x + cur.w : ahead.x + ahead.w === cur.x)))
+    targets.push({ x: cur.x + dx, y: cur.y });
+  if (ahead) {
+    if (dx > 0) targets.push({ x: Math.min(ahead.x + ahead.w - cur.w, GRID_COLS - cur.w), y: cur.y });
+    else if (dx < 0) targets.push({ x: ahead.x, y: cur.y });
+    else if (dy > 0) targets.push({ x: cur.x, y: ahead.y + ahead.h - cur.h }, { x: cur.x, y: ahead.y });
+    else targets.push({ x: cur.x, y: ahead.y });
+  }
+  // Fallback: walk one cell at a time until the widget really moves.
   const limit = bottom(items) + 1;
-  for (let step = 1; step <= limit; step++) {
-    const x = cur.x + dx * step;
-    const y = cur.y + dy * step;
-    if (x < 0 || x + cur.w > GRID_COLS || y < 0) break;
-    const next = moveTo(items, widget, x, y);
-    if (!same(next)) return next;
+  for (let step = 1; step <= limit; step++) targets.push({ x: cur.x + dx * step, y: cur.y + dy * step });
+  for (const t of targets) {
+    if (t.x < 0 || t.x + cur.w > GRID_COLS || t.y < 0) continue;
+    const next = moveTo(items, widget, t.x, t.y);
+    if (went(next)) return next;
   }
   return items;
 }
