@@ -181,4 +181,32 @@ describe("natural language", () => {
   it("returns null without a time", () => {
     expect(p("buy milk")).toBeNull();
   });
+
+  it("every 2 weeks on a weekday (QA REM-1)", () => {
+    const r = p("every 2 weeks on tuesday and thursday at 10 review")!;
+    expect(r.rrule).toBe("FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,TH");
+    expect(iso(r.startAt)).toBe(iso(berlin(2026, 12, 10, 10)));
+    expect(r.title).toBe("Review");
+  });
+
+  it("last weekday of every month (QA REM-2)", () => {
+    const a = p("on the last friday of every month at 16 review")!;
+    expect(a.rrule).toBe("FREQ=MONTHLY;BYDAY=-1FR");
+    expect(iso(a.startAt)).toBe(iso(berlin(2026, 12, 25, 16)));
+    expect(a.title).toBe("Review");
+    const b = p("every month on the 2nd tuesday at 10 jour fixe")!;
+    expect(b.rrule).toBe("FREQ=MONTHLY;BYDAY=2TU");
+    // 2nd Tuesday of December (the 8th, 10:00) has passed: next is 12 Jan.
+    expect(iso(b.startAt)).toBe(iso(berlin(2027, 1, 12, 10)));
+  });
+
+  it("bare hour after a date word (QA REM-4)", () => {
+    const a = p("tomorrow 15 call mom")!;
+    expect(a.title).toBe("Call mom");
+    expect(iso(a.startAt)).toBe(iso(berlin(2026, 12, 9, 15)));
+    expect(iso(p("fri 9:30 review")!.startAt)).toBe(iso(berlin(2026, 12, 11, 9, 30)));
+    expect(iso(p("tonight at 8 call")!.startAt)).toBe(iso(berlin(2026, 12, 8, 20)));
+    // Numbers that aren't times stay in the title / alerts.
+    expect(p("tomorrow 2 days before rent")!.alerts).toEqual([0, 2880]);
+  });
 });

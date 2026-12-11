@@ -88,9 +88,14 @@ export function parseReminderText(
     const u = m[2].toLowerCase();
     const unit = u.startsWith("mo") ? "months" : u.startsWith("m") ? "minutes" : u.startsWith("h") ? "hours" : u.startsWith("d") ? "days" : "weeks";
     spec = { kind: "custom", interval: Number(m[1]), unit, windowStart: window?.[0], windowEnd: window?.[1] };
+    const on = unit === "weeks" ? take(new RegExp(`\\s(?:on\\s+)?(${DAY_RE}s?(?:\\s*(?:,|and|&|\\+)\\s*${DAY_RE}s?)*)\\b`, "i")) : null;
+    if (on) spec.days = [...new Set([...on[1].matchAll(new RegExp(DAY_RE, "gi"))].map((x) => dayIndex(x[1])))];
   } else if ((m = take(/\s(?:every|each)\s+(hour|minute)\b|\s(hourly)\b/i))) {
     spec = { kind: "custom", interval: 1, unit: (m[1] ?? "hour").startsWith("m") ? "minutes" : "hours", windowStart: window?.[0], windowEnd: window?.[1] };
   } else if ((m = take(new RegExp(`\\s(?:on\\s+)?(?:every|each)\\s+(first|1st|second|2nd|third|3rd|fourth|4th|last)\\s+${DAY_RE}(?:\\s+of\\s+(?:the|every|each)\\s+month)?`, "i")))) {
+    nth = { n: ORDINALS[m[1].toLowerCase()], wd: dayIndex(m[2]) };
+    spec = { kind: "monthly", monthly: "nth" };
+  } else if ((m = take(new RegExp(`\\s(?:on\\s+)?(?:the\\s+)?(first|1st|second|2nd|third|3rd|fourth|4th|last)\\s+${DAY_RE}\\s+(?:of\\s+)?(?:every|each)\\s+month\\b`, "i")))) {
     nth = { n: ORDINALS[m[1].toLowerCase()], wd: dayIndex(m[2]) };
     spec = { kind: "monthly", monthly: "nth" };
   } else if ((m = take(/\s(?:every|each|on)\s+(?:week|work)days?\b|\s(?:on\s+)?weekdays\b/i))) {
@@ -106,6 +111,10 @@ export function parseReminderText(
   } else if ((m = take(/\s(?:every|each)\s+week\b|\sweekly\b/i))) spec = { kind: "weekly" };
   else if ((m = take(/\s(?:every|each)\s+month\b|\smonthly\b/i))) spec = { kind: "monthly", monthly: "day" };
   else if ((m = take(/\s(?:every|each)\s+year\b|\syearly\b|\sannually\b/i))) spec = { kind: "yearly" };
+  if (spec?.kind === "monthly" && spec.monthly === "day" && (m = take(new RegExp(`\\s(?:on\\s+)?(?:the\\s+)?(first|1st|second|2nd|third|3rd|fourth|4th|last)\\s+${DAY_RE}\\b`, "i")))) {
+    nth = { n: ORDINALS[m[1].toLowerCase()], wd: dayIndex(m[2]) };
+    spec = { kind: "monthly", monthly: "nth" };
+  }
   if (spec?.kind === "monthly" && spec.monthly === "day" && (m = take(/\s(?:on\s+)?the\s+(\d{1,2})(?:st|nd|rd|th)?\b/i))) {
     monthDay = Math.min(31, Math.max(1, Number(m[1])));
   }
@@ -117,19 +126,32 @@ export function parseReminderText(
     relative = Math.round(n * unitMinutes(m[2]));
   }
 
-  // Date
+  // Date. A bare hour right after a date word is the time: "tomorrow 15 call mom", "fri 9:30".
+  const BARE = String.raw`(?:\s+(?:at\s+|um\s+)?(\d{1,2})(?:[:.](\d{2}))?(?![\d:.])(?!\s*(?:min|mins|minutes?|h|hrs?|hours?|days?|d|weeks?|w|months?|times|x|uhr|am|pm|o'?clock)\b)(?=\s))?`;
+  let bare: { h: number; mi: number } | null = null;
+  const takeBare = (h?: string, mi?: string) => {
+    if (h != null) bare = { h: Number(h), mi: mi ? Number(mi) : 0 };
+  };
   const np = zonedParts(now, tz);
   let date: { y: number; m: number; d: number } | null = null;
   let weekday: number | null = null;
   let impliedHour: number | null = null;
-  if ((m = take(/\s(?:the\s+)?day\s+after\s+tomorrow\b/i))) date = addDays(np.y, np.m, np.d, 2);
-  else if ((m = take(/\s(?:tomorrow|tmrw|morgen)\b(?:\s+(morning|afternoon|evening|night))?/i))) {
+  let tonight = false;
+  if ((m = take(new RegExp(String.raw`\s(?:the\s+)?day\s+after\s+tomorrow\b${BARE}`, "i")))) {
+    date = addDays(np.y, np.m, np.d, 2);
+    takeBare(m[1], m[2]);
+  } else if ((m = take(new RegExp(String.raw`\s(?:tomorrow|tmrw|morgen)\b(?:\s+(morning|afternoon|evening|night))?${BARE}`, "i")))) {
     date = addDays(np.y, np.m, np.d, 1);
     if (m[1]) impliedHour = { morning: 9, afternoon: 15, evening: 18, night: 21 }[m[1].toLowerCase()] ?? null;
-  } else if ((m = take(/\s(?:today|heute)\b/i))) date = { y: np.y, m: np.m, d: np.d };
-  else if ((m = take(/\stonight\b/i))) {
+    takeBare(m[2], m[3]);
+  } else if ((m = take(new RegExp(String.raw`\s(?:today|heute)\b${BARE}`, "i")))) {
+    date = { y: np.y, m: np.m, d: np.d };
+    takeBare(m[1], m[2]);
+  } else if ((m = take(new RegExp(String.raw`\stonight\b${BARE}`, "i")))) {
     date = { y: np.y, m: np.m, d: np.d };
     impliedHour = 20;
+    tonight = true;
+    takeBare(m[1], m[2]);
   }
   if (!date && (m = take(/\s(\d{4})-(\d{2})-(\d{2})\b/))) date = { y: +m[1], m: +m[2], d: +m[3] };
   if (!date && (m = take(/\s(\d{1,2})\.(\d{1,2})\.(\d{2,4})?(?=\s)/))) {
@@ -145,13 +167,16 @@ export function parseReminderText(
     date = { y: m[3] ? +m[3] : np.y, m: monthIndex(m[1]) + 1, d: +m[2] };
     if (!m[3] && Date.UTC(date.y, date.m - 1, date.d) < Date.UTC(np.y, np.m - 1, np.d)) date.y++;
   }
-  if (!date && !spec && (m = take(new RegExp(`\\s(?:on\\s+|next\\s+|this\\s+|coming\\s+)?${DAY_RE}\\b`, "i")))) {
+  if (!date && !spec && (m = take(new RegExp(`\\s(?:on\\s+|next\\s+|this\\s+|coming\\s+)?${DAY_RE}\\b${BARE}`, "i")))) {
     weekday = dayIndex(m[1]);
+    takeBare(m[2], m[3]);
   }
 
   // Time
-  let time: { h: number; mi: number } | null = null;
-  if ((m = take(/\s(?:at\s+|um\s+|@\s*)?(\d{1,2})(?::|\.)(\d{2})\s*(am|pm|uhr|h)?\b/i))) {
+  let time: { h: number; mi: number } | null = bare;
+  if (time) {
+    // Taken with the date word above.
+  } else if ((m = take(/\s(?:at\s+|um\s+|@\s*)?(\d{1,2})(?::|\.)(\d{2})\s*(am|pm|uhr|h)?\b/i))) {
     time = { h: Number(m[1]), mi: Number(m[2]) };
     if (m[3]?.toLowerCase() === "pm" && time.h < 12) time.h += 12;
     if (m[3]?.toLowerCase() === "am" && time.h === 12) time.h = 0;
@@ -167,6 +192,8 @@ export function parseReminderText(
     time = { h: { morning: 9, afternoon: 15, evening: 18 }[m[1].toLowerCase()]!, mi: 0 };
   }
   if (time && (time.h > 23 || time.mi > 59)) time = null;
+  // "tonight at 8" means 20:00.
+  if (time && tonight && time.h < 12) time.h += 12;
   if (!time && impliedHour != null) time = { h: impliedHour, mi: 0 };
 
   if (!spec && !date && weekday == null && !time && relative == null) return null;
@@ -195,7 +222,7 @@ export function parseReminderText(
       let delta = (weekday - np.wd + 7) % 7;
       if (delta === 0 && at(today).getTime() <= now.getTime()) delta = 7;
       startAt = at(addDays(np.y, np.m, np.d, delta));
-    } else if (spec?.kind === "weekly" && spec.days?.length) {
+    } else if ((spec?.kind === "weekly" || (spec?.kind === "custom" && spec.unit === "weeks")) && spec.days?.length) {
       let best: Date | null = null;
       for (let i = 0; i < 8 && !best; i++) {
         const d = addDays(np.y, np.m, np.d, i);

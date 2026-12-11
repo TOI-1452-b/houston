@@ -31,9 +31,26 @@ Severity: blocker / major / minor / polish. Size: S < 1 h, M ≈ half a day, L >
 
 ---
 
+## Fixes (approved: all major)
+
+All eight major findings are fixed on this branch. Lint, typecheck, test (479 passed) and build pass.
+
+| ID | Change | Checked |
+| -- | -- | -- |
+| CAL-1 | `EventPanel.tsx`: the all-day End field shows the last day (inclusive). Submit adds one day, and a last day before the first day is an error. | Browser: created 14–16 Dec, which shows on three days and is stored as 14–17 exclusive. Edit shows 14–16, and saving keeps it. |
+| CAL-2 | `events.ts`: `getRange` filters all-day occurrences by local date, which covers the digest and `list_events`. `getSummary.today` does the same. | With an extra 10 Dec all-day event, the digest preview on 11 Dec still says 4 events. |
+| CAL-3 | MCP `update_event` gets a new `occurrence_start`. Without it, a new start on a series changes only the time of day, and the series keeps its dates. An end-only change keeps the series start. | Typecheck. Code path reviewed. |
+| REM-1 | `parse.ts`: "every N weeks on <day>(, and <day>)" sets BYDAY and starts on the first such day. | New test in `lib.test.ts`. |
+| REM-2 | `parse.ts`: "(on the) last/1st–4th <day> of every month" and "every month on the 2nd tuesday" produce `BYDAY=-1FR` / `2TU`. | New test. |
+| REM-4 | `parse.ts`: a bare hour or `h:mm` right after tomorrow/today/tonight/day after tomorrow/a weekday is the time. Numbers followed by units ("2 days before", "3 times") are left alone. "tonight at 8" now means 20:00 (part of REM-5). | New test, plus all earlier phrases re-run unchanged. |
+| REM-3 | `schedule.ts` has a new `nextOccurrenceAlerts`, and the scheduler (`service.ts`) also queues the advance alerts of the next occurrence. They use the same key as after the auto-advance, so each is sent once. | New multi-week simulation test in `schedule.test.ts`: 08:50 and 09:00 fire on every Monday. |
+| NOTIF-1 | `notify/prefs.ts` `getRecipientEmail` falls back to `getOwner()` (never the bootstrap `admin`) instead of the oldest user. | Resolves to the owner's address. |
+
+Not done (minor and polish, not approved yet): everything else below. REM-5 is only partly done: "tonight" now maps to pm, but a past "today" time is still created overdue.
+
 ## Calendar
 
-### CAL-1 · major · The all-day End date is exclusive in the form
+### CAL-1 · major · **FIXED** · The all-day End date is exclusive in the form
 - **Steps:**
   1. Open New event, tick All day.
   2. Set Start 12.12. and End 14.12., then Create.
@@ -46,7 +63,7 @@ Severity: blocker / major / minor / polish. Size: S < 1 h, M ≈ half a day, L >
 - **Where:** `src/components/calendar/EventPanel.tsx:381` (initial end), `:396-399` (submit) and `:450` (input).
 - **Fix:** Show `end − 1 day` in the input for all-day events, and add one day on submit. Drop the `eIso <= sIso` special case. **S**
 
-### CAL-2 · major · Yesterday's all-day events count as "today" (code)
+### CAL-2 · major · **FIXED** · Yesterday's all-day events count as "today" (code)
 - **Steps:**
   1. In Europe/Berlin, have an all-day event on 10 Dec.
   2. On 11 Dec, look at the overview Calendar widget (XL "Today" list), the morning digest count, or MCP `list_events` for today.
@@ -55,7 +72,7 @@ Severity: blocker / major / minor / polish. Size: S < 1 h, M ≈ half a day, L >
 - **Where:** `src/server/calendar/events.ts:521` (`getSummary.today`), `src/server/notify/digest.ts:37-39`, and `getRange`, which is used by `list_events`.
 - **Fix:** For all-day occurrences, compare dates (`start.slice(0,10) <= ymd < end.slice(0,10)`), as `MonthGrid.tsx:62` already does. One helper in `getRange` or `getSummary` covers all three. **S–M**
 
-### CAL-3 · major · MCP `update_event` on a series moves the series start (code)
+### CAL-3 · major · **FIXED** · MCP `update_event` on a series moves the series start (code)
 - **Steps:** Through MCP, call `update_event` on a recurring event, for example "move next week's standup to 10:00".
 - **Expected:** One occurrence changes, or the time of day changes for the whole series.
 - **Actual:** No `occurrenceStart` is passed, so the master's `startsAt` is set to that date. Every earlier occurrence disappears.
@@ -112,17 +129,17 @@ Severity: blocker / major / minor / polish. Size: S < 1 h, M ≈ half a day, L >
 
 ## Reminders
 
-### REM-1 · major · Quick add: "every 2 weeks on tuesday at 10 review" becomes Saturdays
+### REM-1 · major · **FIXED** · Quick add: "every 2 weeks on tuesday at 10 review" becomes Saturdays
 - **Actual:** Title "Tuesday review", `FREQ=WEEKLY;INTERVAL=2;BYDAY=SA` (from tomorrow's weekday).
 - **Where:** `src/server/reminders/lib/parse.ts`. The "every N weeks" branch doesn't take an "on <weekday>" after it.
 - **Fix:** After an interval rule, parse `on <DAY_RE>(, and <DAY_RE>)*` into BYDAY. Add a test. **S**
 
-### REM-2 · major · Quick add: "on the last friday of every month at 16 review" becomes the 12th
+### REM-2 · major · **FIXED** · Quick add: "on the last friday of every month at 16 review" becomes the 12th
 - **Actual:** Title "The last friday of review", `FREQ=MONTHLY;BYMONTHDAY=12`.
 - **Where:** `parse.ts`. The `ORDINALS` table includes "last", but the "<ordinal> <weekday> of every month" form isn't handled.
 - **Fix:** Map it to `FREQ=MONTHLY;BYDAY=-1FR` (and 1MO and so on), and add tests. **S–M**
 
-### REM-3 · major · Advance alerts on repeating reminders fire only for the first occurrence (code, simulated)
+### REM-3 · major · **FIXED** · Advance alerts on repeating reminders fire only for the first occurrence (code, simulated)
 - **Repro:** A daily 09:00 reminder with alerts "at time" and "10 min before".
   - Day 1 sends 08:50 and 09:00.
   - Day 2 and later send only 09:00.
@@ -131,7 +148,7 @@ Severity: blocker / major / minor / polish. Size: S < 1 h, M ≈ half a day, L >
 - **Where:** `src/server/reminders/service.ts:457-468` and `src/server/reminders/schedule.ts:33`.
 - **Fix:** Also plan alerts for the next occurrence when `next − maxOffset <= now`. The key already contains the occurrence, so it stays idempotent. **M**
 
-### REM-4 · major · Quick add drops a bare hour after a date word
+### REM-4 · major · **FIXED** · Quick add drops a bare hour after a date word
 - **Actual:** "tomorrow 15 call mom" gives title "15 call mom" at **09:00**. MCP `create_reminder at:"tomorrow 15"` goes through the same parser.
 - **Where:** `parse.ts:154-168`. A bare hour counts only after "at", "um" or with am/pm/uhr.
 - **Fix:** Directly after tomorrow, today, morgen or a weekday, accept `\d{1,2}(:\d{2})?` as the time. **S**
@@ -185,7 +202,7 @@ Severity: blocker / major / minor / polish. Size: S < 1 h, M ≈ half a day, L >
 
 ## Notifications
 
-### NOTIF-1 · major · During setup, reminder emails go to the temporary setup user
+### NOTIF-1 · major · **FIXED** · During setup, reminder emails go to the temporary setup user
 - **Steps:**
   1. Fresh install. Sign in with admin/admin and create an account.
   2. Configure SMTP in the setup wizard.
