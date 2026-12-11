@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RuleCondition } from "@/db/schema/mail";
-import { assignBoxes, DEFAULT_SMART_BOXES, evalRules, isPersonal, MY_ADDRESSES, type RuleContext, type RuleMessage } from "./rules";
+import { assignBoxes, DEFAULT_SMART_BOXES, describeCondition, evalRules, isPersonal, MY_ADDRESSES, PREVIOUS_DEFAULT_RULES, upgradedDefaultRules, type RuleContext, type RuleMessage } from "./rules";
 
 const ctx: RuleContext = {
   myAddresses: new Set(["me@x.com", "work@company.com"]),
@@ -85,5 +85,35 @@ describe("personal filter", () => {
   it("each part can be switched off", () => {
     expect(isPersonal({ ...base, toMe: false, ccMe: true }, { ...all, notOnlyCc: false })).toBe(true);
     expect(isPersonal({ ...base, listId: "<l.x>" }, { ...all, noLists: false })).toBe(true);
+  });
+});
+
+describe("default boxes, second round (MAIL-28, MAIL-30, MAIL-22)", () => {
+  const receipts = DEFAULT_SMART_BOXES.find((b) => b.key === "receipts")!.rules;
+  it("Focus leaves out mail I sent, also to my own other address", () => {
+    expect(evalRules(focus, msg({ fromAddress: "me@x.com", fromMe: true, to: [{ address: "work@company.com" }] }), ctx)).toBe(false);
+  });
+  it("Receipts: shop marketing without a receipt word stays out", () => {
+    expect(evalRules(receipts, msg({ fromAddress: "news@uber.com", subject: "Ihr nächster großer Moment wartet" }), ctx)).toBe(false);
+  });
+  it("Receipts: a receipt word from a person (a reply) stays out", () => {
+    expect(evalRules(receipts, msg({ fromAddress: "mum@family.de", subject: "AW: Abrechnungen Forderungskauf" }), ctx)).toBe(false);
+  });
+  it("Receipts: shop + receipt word, or no-reply / billing sender + receipt word", () => {
+    expect(evalRules(receipts, msg({ fromAddress: "auto@amazon.de", subject: "Ihre Bestellung bei Amazon.de" }), ctx)).toBe(true);
+    expect(evalRules(receipts, msg({ fromAddress: "billing@hoster.io", subject: "Invoice 2026-12" }), ctx)).toBe(true);
+    expect(evalRules(receipts, msg({ fromAddress: "no-reply@shop.example", subject: "Your receipt" }), ctx)).toBe(true);
+  });
+  it("yes/no conditions read as one phrase", () => {
+    expect(describeCondition({ op: "IF", field: "vip", cmp: "is_true" })).toBe("Sender is VIP");
+    expect(describeCondition({ op: "IF", field: "has_attachment", cmp: "is_false" })).toBe("No attachment");
+  });
+  it("only untouched default boxes move to the new rules", () => {
+    expect(upgradedDefaultRules("receipts", PREVIOUS_DEFAULT_RULES.receipts[0])).toEqual(receipts);
+    expect(upgradedDefaultRules("focus", PREVIOUS_DEFAULT_RULES.focus[0])).toEqual(focus);
+    const edited = [...PREVIOUS_DEFAULT_RULES.receipts[0], { op: "OR" as const, field: "sender" as const, cmp: "is" as const, value: "x@y.z" }];
+    expect(upgradedDefaultRules("receipts", edited)).toBeNull();
+    expect(upgradedDefaultRules("receipts", receipts)).toBeNull();
+    expect(upgradedDefaultRules(null, receipts)).toBeNull();
   });
 });

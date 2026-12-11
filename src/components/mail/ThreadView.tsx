@@ -1,8 +1,20 @@
 "use client";
 import Link from "next/link";
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { aiDraft, aiShorter, aiSummary, archiveThreads, makeTask, notThisBox } from "@/app/(app)/mail/actions";
+import { useRouter } from "next/navigation";
+import {
+  aiDraft,
+  aiShorter,
+  aiSummary,
+  archiveThreads,
+  flagMessage,
+  makeTask,
+  moveThreads,
+  notThisBox,
+} from "@/app/(app)/mail/actions";
+import type { MailFolder } from "@/db/schema/mail";
 import type { ThreadView as ThreadData } from "@/server/mail/list";
+import { summaryFinished } from "@/server/mail/quotes";
 import { cn } from "@/lib/cn";
 import { Avatar, Pill, selectClass, SoftButton, Tag } from "./bits";
 import { openCompose, toast } from "./events";
@@ -17,7 +29,9 @@ export type ThreadHandle = {
   forward: () => void;
   focusReply: () => void;
   archive: () => void;
+  trash: () => void;
 };
+
 
 type Msg = ThreadData["messages"][number];
 
@@ -43,16 +57,22 @@ export const ThreadView = forwardRef<
     undoSeconds: number;
     replyFromReceiving: boolean;
     onArchived: () => void;
+    /** The folder the list shows (null = a box): Archive becomes "Move to Inbox" outside the inbox. */
+    folder?: string | null;
     /** The open thread's read state in the list, and the toggle shared with the U key. */
     unread: boolean;
     onToggleUnread: () => void;
     ai: boolean;
   }
 >(function ThreadView(
-  { data, accounts, mine, tz, undoSeconds, replyFromReceiving, onArchived, unread, onToggleUnread, ai },
+  { data, accounts, mine, tz, undoSeconds, replyFromReceiving, onArchived, folder, unread, onToggleUnread, ai },
   ref,
 ) {
-  const { thread, messages, boxes, account } = data;
+  const router = useRouter();
+  const { thread, messages, account } = data;
+  const [removedBoxes, setRemovedBoxes] = useState<Set<number>>(() => new Set());
+  const boxes = data.boxes.filter((b) => !removedBoxes.has(b.id));
+  const [menuOpen, setMenuOpen] = useState(false);
   const mineSet = useMemo(() => new Set(mine.map((m) => m.toLowerCase())), [mine]);
   const last = messages[messages.length - 1];
   const lastIncoming = [...messages].reverse().find((m) => !m.fromMe) ?? last;
@@ -61,8 +81,17 @@ export const ThreadView = forwardRef<
   const [expanded, setExpanded] = useState<Set<number>>(
     () => new Set(messages.filter((m, i) => i === messages.length - 1 || !m.seen).map((m) => m.id)),
   );
+  // Messages that arrive while the thread is open (my own reply, a new mail) open expanded (MAIL-12).
+  const [known, setKnown] = useState(() => new Set(messages.map((m) => m.id)));
+  const added = messages.filter((m) => !known.has(m.id));
+  if (added.length) {
+    setKnown(new Set(messages.map((m) => m.id)));
+    setExpanded((s) => new Set([...s, ...added.map((m) => m.id)]));
+  }
   const [loadImages, setLoadImages] = useState(false);
-  const [summary, setSummary] = useState<string | null>(thread.summary ?? null);
+  const [summary, setSummary] = useState<string | null>(
+    thread.summary && summaryFinished(thread.summary) ? thread.summary : null,
+  );
   const [summaryFailed, setSummaryFailed] = useState(false);
   const [from, setFrom] = useState(defaultFrom);
   const [reply, setReply] = useState("");
@@ -71,7 +100,7 @@ export const ThreadView = forwardRef<
 
   // ✦ summary for threads with 3+ messages (cached server-side).
   useEffect(() => {
-    if (!ai || messages.length < 3 || thread.summary) return;
+    if (!ai || messages.length < 3 || (thread.summary && summaryFinished(thread.summary))) return;
     let alive = true;
     void aiSummary(thread.id).then((r) => {
       if (!alive) return;
@@ -83,18 +112,48 @@ export const ThreadView = forwardRef<
     };
   }, [thread.id, thread.summary, messages.length, ai]);
 
+  const inInbox = !folder || folder === "inbox";
+  const flagged = messages.some((m) => m.flagged);
+
+  /** Move the whole thread; the row leaves the list and the next thread opens. */
+  const here = (folder ?? null) as MailFolder | null;
+  const move = async (to: MailFolder, done: string) => {
+    const r = await moveThreads([thread.id], to, here);
+    if (!r.ok) return toast({ text: r.error, error: true });
+    if (!r.data) return toast({ text: "Nothing to move." });
+    toast({
+      text: done,
+      action: {
+        label: "Undo",
+        run: () => void moveThreads([thread.id], here ?? "inbox", to).then(() => router.refresh()),
+      },
+    });
+    onArchived();
+  };
+
   const doArchive = async () => {
+    // Outside the inbox there is nothing to archive: E / the button bring the thread back instead (MAIL-14).
+    if (!inInbox) {
+      if (folder === "sent" || folder === "drafts") return toast({ text: "Nothing to archive here." });
+      return move("inbox", "Moved to Inbox");
+    }
     const r = await archiveThreads([thread.id]);
     if (!r.ok) return toast({ text: r.error, error: true });
+    if (!r.data) return toast({ text: "Nothing to archive: this thread isn't in the inbox." });
     toast({ text: "Archived" });
     onArchived();
   };
 
+  const doTrash = () => (folder === "trash" ? move("inbox", "Restored to Inbox") : move("trash", "Moved to Trash"));
+  const replyAll = () => openCompose(replyPrefill(source(lastIncoming), mineSet, { all: true, accountId: from }));
+  const forward = () => openCompose(forwardPrefill(source(last), from));
+
   useImperativeHandle(ref, () => ({
     reply: (all) => openCompose(replyPrefill(source(lastIncoming), mineSet, { all, accountId: from })),
-    forward: () => openCompose(forwardPrefill(source(last), from)),
+    forward,
     focusReply: () => replyRef.current?.focus(),
     archive: () => void doArchive(),
+    trash: () => void doTrash(),
   }));
 
   const send = async () => {
@@ -137,8 +196,11 @@ export const ThreadView = forwardRef<
 
   const task = async () => {
     const r = await makeTask(last.id);
-    if (!r.ok) return toast({ text: r.error, error: true });
-    toast({ text: "Task created" });
+    if (!r.ok || !r.data) return toast({ text: r.ok ? "Couldn't create the task." : r.error, error: true });
+    const { taskId, projectId, existing } = r.data;
+    const href = projectId ? `/projects/${projectId}?task=${taskId}` : `/projects?task=${taskId}`;
+    // A second click opens the task made the first time instead of making a copy (MAIL-15).
+    toast({ text: existing ? "This thread already has a task" : "Task created", action: { label: "Open", run: () => router.push(href) } });
   };
 
   const anyRemote = messages.some((m) => m.hasRemoteImages);
@@ -151,7 +213,10 @@ export const ThreadView = forwardRef<
     >
       <div className="border-border flex flex-col gap-2 border-b px-5 pt-5 pb-3.5 @lg:px-6">
         <div className="flex flex-col gap-3 @xl:flex-row @xl:items-start @xl:justify-between">
-          <h2 className="font-display m-0 min-w-0 text-[22px] leading-tight font-light break-words @lg:text-[24px]">
+          <h2
+            className="font-display m-0 line-clamp-3 min-w-0 text-[22px] leading-tight font-light break-words @lg:text-[24px]"
+            title={thread.subject || undefined}
+          >
             {thread.subject || "(no subject)"}
           </h2>
           <div className="flex shrink-0 flex-nowrap gap-1.5">
@@ -159,16 +224,18 @@ export const ThreadView = forwardRef<
               <Link
                 href={`/mail/chat/${thread.conversationId}`}
                 aria-label="Open as chat"
-                className="bg-chip text-text rounded-full px-3 py-[7px] text-[13px] whitespace-nowrap no-underline hover:bg-[#2A2A28]"
+                className="bg-chip text-text hover:bg-border-strong rounded-full px-3 py-[7px] text-[13px] whitespace-nowrap no-underline"
               >
                 {/* Narrow pane: four actions must fit one row (ux-rules 4.6). */}
                 <span className="@md:hidden">Chat</span>
                 <span className="hidden @md:inline">Open as chat</span>
               </Link>
             )}
-            <SoftButton onClick={() => void doArchive()} aria-keyshortcuts="e">
-              Archive
-            </SoftButton>
+            {folder !== "sent" && folder !== "drafts" && (
+              <SoftButton onClick={() => void doArchive()} aria-keyshortcuts="e">
+                {inInbox ? "Archive" : "Move to Inbox"}
+              </SoftButton>
+            )}
             <SoftButton onClick={() => void task()}>Make task</SoftButton>
             <SoftButton
               onClick={onToggleUnread}
@@ -193,6 +260,44 @@ export const ThreadView = forwardRef<
                 <circle cx="19" cy="5" r="2.5" fill={unread ? "none" : "currentColor"} />
               </svg>
             </SoftButton>
+            <span className="relative">
+              <SoftButton
+                aria-label="More actions"
+                title="More actions"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                className="px-2.5"
+                onClick={() => setMenuOpen((v) => !v)}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <circle cx="5" cy="12" r="1.7" />
+                  <circle cx="12" cy="12" r="1.7" />
+                  <circle cx="19" cy="12" r="1.7" />
+                </svg>
+              </SoftButton>
+              {menuOpen && (
+                <ThreadMenu
+                  onClose={() => setMenuOpen(false)}
+                  items={[
+                    { label: "Reply all", key: "A", run: replyAll },
+                    { label: "Forward", key: "F", run: forward },
+                    {
+                      label: flagged ? "Remove flag" : "Flag",
+                      run: async () => {
+                        const r = await flagMessage(last.id, !flagged);
+                        toast(r.ok ? { text: flagged ? "Flag removed" : "Flagged", ms: 1500 } : { text: r.error, error: true });
+                      },
+                    },
+                    folder === "spam"
+                      ? { label: "Not spam", run: () => move("inbox", "Moved to Inbox") }
+                      : { label: "Move to Spam", run: () => move("spam", "Moved to Spam") },
+                    folder === "trash"
+                      ? { label: "Restore to Inbox", run: () => move("inbox", "Restored to Inbox") }
+                      : { label: "Delete", key: "#", run: () => move("trash", "Moved to Trash"), danger: true },
+                  ]}
+                />
+              )}
+            </span>
           </div>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -207,7 +312,7 @@ export const ThreadView = forwardRef<
           {boxes.map((b) => (
             <span
               key={b.id}
-              className="bg-line inline-flex items-center gap-1 rounded-full py-0.5 pr-1 pl-2 text-[11px] text-[#C9C6BE]"
+              className="bg-line inline-flex items-center gap-1 rounded-full py-0.5 pr-1 pl-2 text-[11px] text-text-soft"
               title={b.reason ?? undefined}
             >
               {b.name}
@@ -218,25 +323,29 @@ export const ThreadView = forwardRef<
                 className="text-muted hover:text-text cursor-pointer px-1"
                 onClick={async () => {
                   const r = await notThisBox(last.id, b.id);
-                  toast(
-                    r.ok
-                      ? { text: `Removed from ${b.name}. Similar mail will be sorted out too.` }
-                      : { text: r.error, error: true },
-                  );
+                  if (!r.ok) return toast({ text: r.error, error: true });
+                  setRemovedBoxes((s) => new Set(s).add(b.id));
+                  // Only prompt boxes learn from this; a rule box just drops this thread.
+                  toast({
+                    text:
+                      b.kind === "prompt"
+                        ? `Removed from ${b.name}. Similar mail will be sorted out too.`
+                        : `Removed from ${b.name}.`,
+                  });
                 }}
               >
                 ×
               </button>
             </span>
           ))}
-          <span className="bg-line num rounded-full px-2 py-0.5 text-[11px] text-[#C9C6BE]">
+          <span className="bg-line num rounded-full px-2 py-0.5 text-[11px] text-text-soft">
             {messages.length} {messages.length === 1 ? "message" : "messages"}
           </span>
           {anyRemote && !loadImages && (
             <button
               type="button"
               onClick={() => setLoadImages(true)}
-              className="text-accent cursor-pointer rounded-full bg-[rgba(240,138,110,.14)] px-2 py-0.5 text-[11px]"
+              className="text-accent cursor-pointer rounded-full bg-accent/14 px-2 py-0.5 text-[11px]"
             >
               Load images
             </button>
@@ -313,7 +422,7 @@ export const ThreadView = forwardRef<
               }
               if (e.key === "Escape") e.currentTarget.blur();
             }}
-            className="bg-ground text-text placeholder:text-faint focus:border-border-strong max-h-60 min-h-[52px] flex-1 resize-y rounded-2xl border border-[#2E2E2B] px-3.5 py-3 text-sm outline-none field-sizing-content"
+            className="bg-ground text-text placeholder:text-faint focus:border-border-strong max-h-60 min-h-[52px] flex-1 resize-y rounded-2xl border border-border-strong px-3.5 py-3 text-sm outline-none field-sizing-content"
           />
           <SoftButton
             primary
@@ -329,9 +438,67 @@ export const ThreadView = forwardRef<
   );
 });
 
+/** Collapsed message line: the new text only, never the quoted mail below it (MAIL-17). */
 function firstLine(m: Msg): string {
-  const t = (m.text ?? "").replace(/\s+/g, " ").trim();
+  const raw = m.text ?? "";
+  const own = m.quotedFrom != null ? raw.slice(0, m.quotedFrom) : raw;
+  const t = own.replace(/\s+/g, " ").trim();
   return t.slice(0, 90) || m.subject;
+}
+
+function ThreadMenu({
+  onClose,
+  items,
+}: {
+  onClose: () => void;
+  items: { label: string; key?: string; danger?: boolean; run: () => void | Promise<void> }[];
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => !ref.current?.parentElement?.contains(e.target as Node) && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    ref.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+  return (
+    <div
+      ref={ref}
+      role="menu"
+      aria-label="More actions"
+      onKeyDown={(e) => {
+        if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+        e.preventDefault();
+        const list = [...(ref.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+        const i = list.indexOf(document.activeElement as HTMLButtonElement);
+        list[(i + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length]?.focus();
+      }}
+      className="bg-inner border-border-strong absolute top-full right-0 z-30 mt-1 flex w-[200px] flex-col gap-0.5 rounded-2xl border p-1.5 shadow-[0_12px_40px_rgba(0,0,0,.5)]"
+    >
+      {items.map((it) => (
+        <button
+          key={it.label}
+          role="menuitem"
+          type="button"
+          className={cn(
+            "hover:bg-chip focus-visible:bg-chip flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] outline-none",
+            it.danger ? "text-accent" : "text-text",
+          )}
+          onClick={() => {
+            onClose();
+            void it.run();
+          }}
+        >
+          {it.label}
+          {it.key && <kbd className="text-faint font-mono text-[11px]">{it.key}</kbd>}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 function MessageFull({ m, tz, loadImages, mine }: { m: Msg; tz: string; loadImages: boolean; mine: Set<string> }) {
@@ -355,7 +522,7 @@ function MessageFull({ m, tz, loadImages, mine }: { m: Msg; tz: string; loadImag
                   Sent by Claude
                 </Tag>
               )}
-              {m.pending && <Tag className="ml-2">Sending…</Tag>}
+              {m.pending && m.folder !== "drafts" && <Tag className="ml-2">Sending…</Tag>}
               {m.folder === "drafts" && <Tag className="ml-2">Draft</Tag>}
             </span>
             <span className="text-muted truncate text-[12px]" title={toLine}>
@@ -368,7 +535,9 @@ function MessageFull({ m, tz, loadImages, mine }: { m: Msg; tz: string; loadImag
       {m.html ? (
         <MailHtml html={m.html} loadImages={loadImages} title={`Message from ${name}`} />
       ) : (
-        <p className="text-text-soft m-0 max-w-[68ch] text-sm whitespace-pre-wrap">{body}</p>
+        <p className="text-text-soft m-0 max-w-[68ch] text-sm break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
+          {body}
+        </p>
       )}
       {!m.html && cut != null && (
         <button
@@ -387,8 +556,13 @@ function MessageFull({ m, tz, loadImages, mine }: { m: Msg; tz: string; loadImag
               accountId: m.accountId,
               to: m.to ?? [],
               cc: m.cc ?? [],
+              bcc: m.bcc ?? [],
               subject: m.subject,
               text: m.text ?? "",
+              html: m.html,
+              attachments: (m.attachments ?? []).flatMap((a) =>
+                a.key ? [{ filename: a.filename, contentType: a.contentType, size: a.size, key: a.key }] : [],
+              ),
               draftId: m.draftId,
             })
           }
@@ -405,7 +579,7 @@ function MessageFull({ m, tz, loadImages, mine }: { m: Msg; tz: string; loadImag
               target="_blank"
               rel="noopener"
               className={cn(
-                "bg-inner inline-flex max-w-full items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-[12px] text-[#C9C6BE] no-underline hover:bg-[#262624]",
+                "bg-inner inline-flex max-w-full items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-[12px] text-text-soft no-underline hover:bg-line",
                 !a.key && "opacity-60",
               )}
               title={a.key ? "Open" : "Not stored yet (too large or still syncing)"}

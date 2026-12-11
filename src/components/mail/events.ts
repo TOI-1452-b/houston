@@ -6,10 +6,16 @@ export type ComposePrefill = {
   accountId?: number;
   to?: MailAddress[];
   cc?: MailAddress[];
+  bcc?: MailAddress[];
   subject?: string;
   text?: string;
+  /** Rich text (restored after undo send); wins over `text` when set. */
+  html?: string | null;
   replyToMessageId?: number | null;
   draftId?: number | null;
+  attachments?: { filename: string; contentType: string; size: number; key: string }[];
+  /** Send later time (ISO). */
+  sendAt?: string | null;
 };
 
 export function openCompose(prefill: ComposePrefill = {}) {

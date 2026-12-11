@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectQuotes, makeSnippet, newText } from "./quotes";
+import { detectQuotes, makeSnippet, newText, summaryFinished } from "./quotes";
 
 describe("quote and signature detection", () => {
   it("cuts Gmail-style quotes", () => {
@@ -23,5 +23,14 @@ describe("quote and signature detection", () => {
   it("snippets collapse whitespace and cut", () => {
     expect(makeSnippet("a\n\n b   c", 10)).toBe("a b c");
     expect(makeSnippet("x".repeat(300)).length).toBeLessThanOrEqual(161);
+  });
+});
+
+describe("summary cut off (MAIL-26)", () => {
+  it("a summary that ends mid-sentence is not finished", () => {
+    expect(summaryFinished("Lena asks for the term sheet by Friday.")).toBe(true);
+    expect(summaryFinished("Open: the data room (index v2).  ")).toBe(true);
+    expect(summaryFinished("…remaining Taylor Wessing items (")).toBe(false);
+    expect(summaryFinished("You still owe the remaining Taylor Wessing items")).toBe(false);
   });
 });

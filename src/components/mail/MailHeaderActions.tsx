@@ -9,7 +9,7 @@ import { openCompose } from "./events";
 import { SoftButton } from "./bits";
 
 const iconBtn =
-  "bg-chip hover:bg-[#2A2A28] text-[#C9C6BE] hover:text-text grid h-[34px] w-[34px] shrink-0 cursor-pointer place-items-center rounded-full";
+  "bg-chip hover:bg-border-strong text-text-soft hover:text-text grid h-[34px] w-[34px] shrink-0 cursor-pointer place-items-center rounded-full";
 
 function SearchIcon({ size = 15 }: { size?: number }) {
   return (
@@ -44,6 +44,12 @@ export function MailHeaderActions({ view, search = true }: { view: "list" | "cha
   const params = useSearchParams();
   const current = params.get("q") ?? "";
   const [q, setQ] = useState(current);
+  // The field follows the URL: leaving a search (clicking Focus, Back) clears it (MAIL-10).
+  const [seen, setSeen] = useState(current);
+  if (seen !== current) {
+    setSeen(current);
+    setQ(current);
+  }
   const [open, setOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
@@ -100,13 +106,19 @@ export function MailHeaderActions({ view, search = true }: { view: "list" | "cha
             style={{ outline: "none" }}
             className="text-text placeholder:text-faint min-w-0 flex-1 bg-transparent text-sm [&::-webkit-search-cancel-button]:appearance-none"
           />
-          {open && (
+          {(open || q) && (
             <button
               type="button"
-              aria-label="Close search"
-              title="Close search"
-              className="text-muted hover:text-text -mr-1 cursor-pointer px-1 lg:hidden"
-              onClick={() => setOpen(false)}
+              aria-label={q ? "Clear search" : "Close search"}
+              title={q ? "Clear search" : "Close search"}
+              className={cn("text-muted hover:text-text -mr-1 cursor-pointer px-1", !q && "lg:hidden")}
+              onClick={() => {
+                if (q) {
+                  setQ("");
+                  if (current) router.push("/mail?box=focus");
+                  input.current?.focus();
+                } else setOpen(false);
+              }}
             >
               ×
             </button>
@@ -128,7 +140,7 @@ export function MailHeaderActions({ view, search = true }: { view: "list" | "cha
         {view === "settings" ? (
           <Link
             href="/mail?box=focus"
-            className="bg-chip text-text inline-flex h-[34px] items-center rounded-full px-3.5 text-[13px] no-underline hover:bg-[#2A2A28]"
+            className="bg-chip text-text inline-flex h-[34px] items-center rounded-full px-3.5 text-[13px] no-underline hover:bg-border-strong"
           >
             Back to mail
           </Link>

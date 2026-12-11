@@ -45,7 +45,7 @@ export function ChatList({
       )}
     >
       <div className="border-border flex flex-col gap-2.5 border-b px-4 pt-4 pb-2.5">
-        <label className="bg-ground flex items-center gap-2 rounded-full border border-[#2E2E2B] px-3.5 py-[7px]">
+        <label className="bg-ground flex items-center gap-2 rounded-full border border-border-strong px-3.5 py-[7px]">
           <svg
             width="14"
             height="14"

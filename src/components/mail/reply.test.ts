@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { replyRecipients, replySubject, type ReplySource } from "./reply";
+import { forwardPrefill, parseRecipients, replyRecipients, replySubject, type ReplySource } from "./reply";
 import { parseInbox, toSearch } from "./inbox-params";
 
 const m: ReplySource = {
@@ -45,5 +45,34 @@ describe("inbox URL state", () => {
     const s = parseInbox({ sort: "bogus", folder: "nope" });
     expect(s.sort).toBeNull();
     expect(s.folder).toBeNull();
+  });
+});
+
+describe("typed recipients (MAIL-1)", () => {
+  it("splits addresses and keeps what isn't one", () => {
+    const r = parseRecipients('qa-test@example.com, "Lena W" <Lena@Deal.com>; nope');
+    expect(r.valid).toEqual([{ address: "qa-test@example.com" }, { address: "lena@deal.com", name: "Lena W" }]);
+    expect(r.invalid).toEqual(["nope"]);
+  });
+  it("empty text is nothing", () => {
+    expect(parseRecipients("  ")).toEqual({ valid: [], invalid: [] });
+  });
+});
+
+describe("forward (MAIL-4)", () => {
+  it("carries stored, non-inline attachments", () => {
+    const p = forwardPrefill(
+      {
+        ...m,
+        attachments: [
+          { filename: "Index_v2.xlsx", contentType: "application/xlsx", size: 10, key: "mail/1/0" },
+          { filename: "logo.png", contentType: "image/png", size: 2, key: "mail/1/1", inline: true },
+          { filename: "big.zip", contentType: "application/zip", size: 9e9, key: null },
+        ],
+      },
+      2,
+    );
+    expect(p.attachments).toEqual([{ filename: "Index_v2.xlsx", contentType: "application/xlsx", size: 10, key: "mail/1/0" }]);
+    expect(p.subject).toBe("Fwd: Atlas");
   });
 });

@@ -121,7 +121,8 @@ async function insertLocalCopy(accountId: number, outboxId: number, p: OutboxPay
       attachments: [],
     },
     ctx,
-    { pending: true, sentBy },
+    // Only a send is "Sending…"; a draft is just a draft (MAIL-14).
+    { pending: folder === "sent", sentBy },
   );
   if (p.attachments?.length)
     await db

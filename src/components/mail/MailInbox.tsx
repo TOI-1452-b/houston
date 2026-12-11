@@ -39,7 +39,17 @@ const FOLDERS = [
   { key: "drafts", label: "Drafts" },
   { key: "archive", label: "Archive" },
   { key: "spam", label: "Spam" },
+  { key: "trash", label: "Trash" },
 ];
+
+/** Reading-pane text for an empty folder (MAIL-18). */
+const EMPTY_TEXT: Record<string, string> = {
+  sent: "Nothing sent yet.",
+  drafts: "No drafts.",
+  archive: "Nothing archived.",
+  spam: "No spam.",
+  trash: "Trash is empty.",
+};
 const SORTS: { key: MailSort; label: string }[] = [
   { key: "newest", label: "Newest first" },
   { key: "oldest_unanswered", label: "Oldest unanswered" },
@@ -171,7 +181,8 @@ export function MailInbox({
       const t = e.target as HTMLElement | null;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
-      if (document.querySelector('[aria-label="Compose"]')?.contains(t)) return;
+      // While the compose panel is open, inbox keys never act on the thread behind it (MAIL-7).
+      if (document.querySelector('aside[aria-label="Compose"]')) return;
       const k = e.key.toLowerCase();
       if (g) {
         g = false;
@@ -207,6 +218,11 @@ export function MailInbox({
         return;
       }
       if (!threadId) return;
+      if (e.key === "#" || e.key === "Delete") {
+        e.preventDefault();
+        threadRef.current?.trash();
+        return;
+      }
       if (k === "e") threadRef.current?.archive();
       else if (k === "r") {
         e.preventDefault();
@@ -222,6 +238,7 @@ export function MailInbox({
     };
   });
 
+  /** The open thread left this list (archived, deleted, moved): open the next one. */
   const onArchived = () => {
     const idx = selectedIndex;
     const nextRow = rows[idx + 1] ?? rows[idx - 1];
@@ -239,23 +256,44 @@ export function MailInbox({
     ? `${list.total} ${list.total === 1 ? "result" : "results"}`
     : `${list.total} ${list.total === 1 ? "thread" : "threads"}`;
   const subtitleTitle = isFocus && counts.personalFilter ? "Focus shows mail sent to you personally" : undefined;
-  const sortSelect = (className: string) => (
-    <select
-      aria-label="Sort"
-      className={cn(selectClass, "max-w-[150px] shrink-0", className)}
-      value={state.sort ?? defaultSort}
-      onChange={(e) => go({ sort: e.target.value as MailSort })}
-    >
-      {SORTS.map((s) => (
-        <option key={s.key} value={s.key}>
-          {s.label}
-        </option>
-      ))}
-    </select>
+  const sortOptions = SORTS.map((s) => (
+    <option key={s.key} value={s.key}>
+      {s.label}
+    </option>
+  ));
+  const sortValue = state.sort ?? defaultSort;
+  const onSort = (e: React.ChangeEvent<HTMLSelectElement>) => go({ sort: e.target.value as MailSort });
+  // Below lg the sort is an icon (the native picker opens on tap), so the box picker gets the width (MAIL-16).
+  const sortSelect = (
+    <>
+      <span className="bg-ground relative grid h-[30px] w-[34px] shrink-0 place-items-center rounded-full border border-border-strong text-text-soft lg:hidden">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+          <path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3" />
+        </svg>
+        <select
+          aria-label="Sort"
+          title={SORTS.find((x) => x.key === sortValue)?.label}
+          className="absolute inset-0 cursor-pointer opacity-0"
+          value={sortValue}
+          onChange={onSort}
+        >
+          {sortOptions}
+        </select>
+      </span>
+      <select
+        aria-label="Sort"
+        className={cn(selectClass, "hidden max-w-[150px] shrink-0 lg:block")}
+        value={sortValue}
+        onChange={onSort}
+      >
+        {sortOptions}
+      </select>
+    </>
   );
   const [showEmpty, setShowEmpty] = useState(false);
+  // "Empty" = no threads at all; a box with only read mail stays (MAIL-9).
   const emptyBoxes = counts.boxes.filter(
-    (b) => b.count === 0 && b.key !== "focus" && b.key !== "everything" && b.key !== activeBox?.key,
+    (b) => b.total === 0 && b.key !== "focus" && b.key !== "everything" && b.key !== activeBox?.key,
   );
   const shownBoxes = showEmpty ? counts.boxes : counts.boxes.filter((b) => !emptyBoxes.includes(b));
 
@@ -275,8 +313,8 @@ export function MailInbox({
             active={activeBox?.key === b.key}
             label={b.name}
             count={b.count}
-            countTitle={b.key === "everything" ? "Threads" : b.key === "waiting" ? "Waiting for your reply" : "Unread"}
-            dim={b.count === 0}
+            countTitle={b.key === "waiting" ? "Threads waiting for a reply" : "Unread threads"}
+            dim={b.total === 0}
           />
         ))}
         {emptyBoxes.length > 0 && (
@@ -301,7 +339,7 @@ export function MailInbox({
                 label={a.address}
                 title={a.label === a.address ? a.address : `${a.label} (${a.address})`}
                 count={a.unread}
-                countTitle="Unread"
+                countTitle="Unread threads"
                 warn={a.status === "error" || a.status === "needs_auth"}
               />
               {line && (
@@ -358,30 +396,43 @@ export function MailInbox({
               <select
                 aria-label="Box"
                 className={cn(selectClass, "min-w-0 flex-1 py-1.5 text-[13px] lg:hidden")}
-                value={state.folder ? `f:${state.folder}` : state.account ? "" : (state.box ?? "focus")}
-                onChange={(e) =>
-                  e.target.value.startsWith("f:")
-                    ? go({ folder: e.target.value.slice(2), box: null, account: null })
-                    : go({ box: e.target.value, folder: null, account: null })
+                value={
+                  state.folder ? `f:${state.folder}` : state.account ? `a:${state.account}` : (state.box ?? "focus")
                 }
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v.startsWith("f:")) go({ folder: v.slice(2), box: null, account: null });
+                  else if (v.startsWith("a:")) go({ account: Number(v.slice(2)), box: "everything", folder: null });
+                  else go({ box: v, folder: null, account: null });
+                }}
               >
-                {state.account && <option value="">{list.title}</option>}
-                {counts.boxes.map((b) => (
-                  <option key={b.key} value={b.key}>
-                    {b.count ? `${b.name} (${b.count})` : b.name}
-                  </option>
-                ))}
-                {FOLDERS.map((f) => (
-                  <option key={f.key} value={`f:${f.key}`}>
-                    {f.label}
-                  </option>
-                ))}
+                <optgroup label="Boxes">
+                  {counts.boxes.map((b) => (
+                    <option key={b.key} value={b.key}>
+                      {b.count ? `${b.name} (${b.count})` : b.name}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Accounts">
+                  {counts.accounts.map((a) => (
+                    <option key={a.id} value={`a:${a.id}`}>
+                      {a.unread ? `${a.label} (${a.unread})` : a.label}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Folders">
+                  {FOLDERS.map((f) => (
+                    <option key={f.key} value={`f:${f.key}`}>
+                      {f.label}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             )}
             <span className="text-muted num hidden shrink-0 text-[12px] @sm:inline" title={subtitleTitle}>
               {subtitle}
             </span>
-            {sortSelect("")}
+            {sortSelect}
           </div>
           <div
             role="group"
@@ -446,6 +497,7 @@ export function MailInbox({
             undoSeconds={undoSeconds}
             replyFromReceiving={replyFromReceiving}
             onArchived={onArchived}
+            folder={state.folder}
             unread={openUnread}
             onToggleUnread={toggleUnread}
             ai={ai}
@@ -456,6 +508,8 @@ export function MailInbox({
           loading={!!threadId}
           rows={rows}
           title={state.q ? "Search results" : list.title}
+          mode={state.q ? "search" : state.folder ? "folder" : "box"}
+          emptyText={state.folder ? EMPTY_TEXT[state.folder] : undefined}
           unread={activeBox && activeBox.key !== "everything" && activeBox.key !== "waiting" ? activeBox.count : null}
           total={list.total}
           tz={tz}
@@ -498,7 +552,7 @@ function BoxLink({
           ? "bg-chip text-text"
           : dim
             ? "text-faint hover:bg-card-hover hover:text-text"
-            : "text-[#C9C6BE] hover:bg-card-hover hover:text-text",
+            : "text-text-soft hover:bg-card-hover hover:text-text",
       )}
     >
       {icon && <span className="grid w-[18px] shrink-0 place-items-center">{icon}</span>}
@@ -564,6 +618,8 @@ function Waiting({
   loading,
   rows,
   title,
+  mode,
+  emptyText,
   unread,
   total,
   tz,
@@ -572,14 +628,19 @@ function Waiting({
   loading: boolean;
   rows: MailRow[];
   title: string;
+  /** Folders (Sent, Archive, …) and search have no "unread" headline (MAIL-19, MAIL-20). */
+  mode: "box" | "folder" | "search";
+  emptyText?: string;
   unread: number | null;
   total: number;
   tz: string;
   onOpen: (id: number) => void;
 }) {
   const [now] = useState(() => new Date());
-  const unreadRows = rows.filter((r) => r.unread > 0);
-  const unreadCount = unread ?? unreadRows.length;
+  const unreadRows = mode === "box" ? rows.filter((r) => r.unread > 0) : [];
+  const unreadCount = mode === "box" ? (unread ?? unreadRows.length) : 0;
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  const totalLine = mode === "search" ? n(total, "result", "results") : n(total, "thread", "threads");
   const pick = (unreadRows.length ? unreadRows : rows).slice(0, 5);
   const flagged = rows.filter((r) => r.flagged).length;
 
@@ -591,13 +652,19 @@ function Waiting({
       {loading ? (
         <p className="text-muted m-auto text-sm">Loading…</p>
       ) : !rows.length ? (
-        <p className="text-muted m-auto text-sm">Nothing in {title}. New mail shows up here as it arrives.</p>
+        <p className="text-muted m-auto text-sm">
+          {mode === "search"
+            ? "No mail matches this search."
+            : (emptyText ?? `Nothing in ${title}. New mail shows up here as it arrives.`)}
+        </p>
       ) : (
         <div className="flex max-w-[560px] flex-col gap-6">
           <div className="flex flex-col gap-1.5">
             <span className="tile-title">{title}</span>
             <p className="font-display m-0 text-[26px] leading-tight font-light">
-              {unreadCount ? (
+              {mode !== "box" ? (
+                totalLine
+              ) : unreadCount ? (
                 <>
                   <span className="num">{unreadCount}</span> unread {unreadCount === 1 ? "thread" : "threads"}
                 </>
@@ -605,16 +672,20 @@ function Waiting({
                 "All caught up"
               )}
             </p>
-            <p className="text-muted m-0 text-[13px]">
-              {unreadCount
-                ? flagged
-                  ? `${flagged} flagged in this list`
-                  : `${total} ${total === 1 ? "thread" : "threads"} in this box`
-                : `Nothing unread. ${total} ${total === 1 ? "thread" : "threads"} in this box.`}
-            </p>
+            {mode === "box" && (
+              <p className="text-muted m-0 text-[13px]">
+                {unreadCount
+                  ? flagged
+                    ? `${flagged} flagged in this list`
+                    : `${totalLine} in this box`
+                  : `Nothing unread. ${totalLine} in this box.`}
+              </p>
+            )}
           </div>
           <div className="flex flex-col gap-1">
-            <span className="text-muted text-[12px]">{unreadRows.length ? "Start with" : "Latest"}</span>
+            <span className="text-muted text-[12px]">
+              {unreadRows.length ? "Start with" : mode === "search" ? "Top results" : "Latest"}
+            </span>
             {pick.map((r) => (
               <button
                 key={r.threadId}
@@ -695,7 +766,7 @@ function VirtualRows({
   }, [end, rows.length, total, onEnd]);
 
   if (!rows.length)
-    return <div className="text-muted flex flex-1 items-center justify-center p-8 text-sm">No mail here.</div>;
+    return <div className="text-muted flex flex-1 items-center justify-center p-8 text-sm md:hidden">No mail here.</div>;
 
   return (
     <div
@@ -719,6 +790,8 @@ function VirtualRows({
               role="option"
               aria-selected={sel}
               tabIndex={-1}
+              // Rows never take focus, so J/K never leave a focus ring on an old row (MAIL-11).
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => onOpen(r.threadId)}
               className={cn(
                 "absolute right-0 left-0 flex cursor-pointer gap-3 overflow-hidden rounded-2xl px-4 py-3",

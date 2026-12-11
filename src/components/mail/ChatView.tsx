@@ -216,16 +216,34 @@ export function ChatView({
           </span>
         </span>
         {data.waitingSince && (
-          <span className="text-accent hidden shrink-0 rounded-full bg-[rgba(240,138,110,.14)] px-2.5 py-[3px] text-[11px] sm:inline">
+          <span className="text-accent hidden shrink-0 rounded-full bg-accent/14 px-2.5 py-[3px] text-[11px] sm:inline">
             Waiting on you for {since(data.waitingSince)}
           </span>
         )}
         {latestThreadForMail && (
           <Link
             href={`/mail?thread=${latestThreadForMail}`}
-            className="bg-chip text-text shrink-0 rounded-full px-3 py-[7px] text-[13px] no-underline hover:bg-[#2A2A28]"
+            aria-label="Open as mail"
+            title="Open as mail"
+            className="bg-chip text-text hover:bg-border-strong grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full text-[13px] no-underline sm:flex sm:h-auto sm:w-auto sm:px-3 sm:py-[7px]"
           >
-            Open as mail
+            {/* Phones: an icon, so the person's name keeps the room (MAIL-24). */}
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className="sm:hidden"
+            >
+              <rect x="3" y="5" width="18" height="14" rx="2" />
+              <path d="M3 7l9 6 9-6" />
+            </svg>
+            <span className="hidden sm:inline">Open as mail</span>
           </Link>
         )}
         <button
@@ -233,7 +251,7 @@ export function ChatView({
           aria-label="Chat options"
           aria-expanded={menu}
           onClick={() => setMenu((v) => !v)}
-          className="bg-chip text-text grid h-[34px] w-[34px] shrink-0 cursor-pointer place-items-center rounded-full hover:bg-[#2A2A28]"
+          className="bg-chip text-text grid h-[34px] w-[34px] shrink-0 cursor-pointer place-items-center rounded-full hover:bg-border-strong"
         >
           ⋯
         </button>
@@ -322,7 +340,7 @@ export function ChatView({
             onChange={(e) => setSubject(e.target.value)}
             placeholder="Subject of the new topic"
             aria-label="Subject"
-            className="bg-ground text-text placeholder:text-faint rounded-full border border-[#2E2E2B] px-4 py-2 text-sm outline-none"
+            className="bg-ground text-text placeholder:text-faint rounded-full border border-border-strong px-4 py-2 text-sm outline-none"
           />
         )}
         <div className="flex flex-wrap gap-1.5">
@@ -348,7 +366,7 @@ export function ChatView({
                 void send();
               }
             }}
-            className="bg-ground text-text placeholder:text-faint focus:border-border-strong field-sizing-content max-h-60 min-h-[46px] flex-1 resize-none rounded-[20px] border border-[#2E2E2B] px-4 py-[11px] text-sm outline-none"
+            className="bg-ground text-text placeholder:text-faint focus:border-border-strong field-sizing-content max-h-60 min-h-[46px] flex-1 resize-none rounded-[20px] border border-border-strong px-4 py-[11px] text-sm outline-none"
           />
           <SoftButton
             primary
@@ -434,7 +452,7 @@ function Bubble({
           href={`/api/mail/attachments/${m.id}/${a.idx}`}
           target="_blank"
           rel="noopener"
-          className="bg-inner inline-flex max-w-full items-center gap-2 rounded-[10px] px-2.5 py-[5px] text-[12px] text-[#C9C6BE] no-underline hover:bg-[#262624]"
+          className="bg-inner inline-flex max-w-full items-center gap-2 rounded-[10px] px-2.5 py-[5px] text-[12px] text-text-soft no-underline hover:bg-line"
         >
           <span className="min-w-0 truncate">{a.filename}</span>
           <span className="text-muted num shrink-0">{fileSize(a.size)}</span>

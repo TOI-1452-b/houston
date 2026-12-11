@@ -119,7 +119,7 @@ export function SmartBoxesSection({ boxes, accounts }: { boxes: BoxRow[]; accoun
                 {b.description}
                 {b.alsoShow && <span className="text-faint"> (also shown elsewhere)</span>}
               </span>
-              <span className="num shrink-0 text-[12px] text-[#C9C6BE]" title="Mails in the last 30 days">
+              <span className="num shrink-0 text-[12px] text-text-soft" title="Mails in the last 30 days">
                 {b.count30}
               </span>
               <Switch
@@ -204,13 +204,13 @@ function SmartBoxEditor({ box, accounts, onDone }: { box: BoxRow | null; account
       {rules.map((c, i) => (
         <div key={i} className="flex flex-wrap items-center gap-2">
           {i === 0 ? (
-            <span className="text-muted w-[58px] text-[12px]">If</span>
+            <span className="text-muted w-[68px] text-[12px]">If</span>
           ) : (
             <select
               aria-label="Join"
               value={c.op}
               onChange={(e) => set(i, { op: e.target.value as RuleCondition["op"] })}
-              className={cn(fld, "w-[58px] px-2 py-[7px] text-[12px]")}
+              className={cn(fld, "w-[68px] px-2 py-[7px] text-[12px]")}
             >
               <option value="AND">AND</option>
               <option value="OR">OR</option>
@@ -485,7 +485,7 @@ function PromptBoxEditor({ box, accounts, onDone }: { box: BoxRow | null; accoun
           aria-pressed={accIds.length === 0}
           className={cn(
             "cursor-pointer rounded-full px-2.5 py-[3px] text-xs",
-            accIds.length === 0 ? "bg-text text-ground" : "bg-line text-[#C9C6BE]",
+            accIds.length === 0 ? "bg-text text-ground" : "bg-line text-text-soft",
           )}
         >
           All
@@ -498,7 +498,7 @@ function PromptBoxEditor({ box, accounts, onDone }: { box: BoxRow | null; accoun
             aria-pressed={accIds.includes(a.id)}
             className={cn(
               "cursor-pointer rounded-full px-2.5 py-[3px] text-xs",
-              accIds.includes(a.id) ? "bg-text text-ground" : "bg-line text-[#C9C6BE]",
+              accIds.includes(a.id) ? "bg-text text-ground" : "bg-line text-text-soft",
             )}
           >
             {a.address}
