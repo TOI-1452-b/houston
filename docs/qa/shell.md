@@ -37,13 +37,13 @@ Counts: **0 blocker, 3 major, 8 minor, 6 polish, 1 info.**
 
 | ID | Status | What changed |
 | -- | -- | -- |
-| SHELL-1 | handed over | `CommandPalette.tsx` is being rewritten on `claude/cmdk-shortcuts-e252a1`; sent there to fix in the rewrite (it already checks `[aria-modal]` in places) |
+| SHELL-1 | fixed elsewhere | on `claude/cmdk-shortcuts-e252a1` (be003c3): ⌘K, `/` and `?` do nothing while another modal is open. Line numbers above refer to the old palette, which that branch rewrote (spec: docs/shortcuts.md) |
 | SHELL-2 | fixed | `saveDashboardAction` calls `refresh()` when a widget was added or removed, so the (app) layout's ⌘K pages/actions follow at once |
 | SHELL-3 | fixed | same refresh: Undo after Done renders the real tile |
 | SHELL-4 | fixed | `nudge()` only accepts a layout where the focused widget itself moved that way; tests |
 | SHELL-5 | fixed | arrow keys trade places with the nearest neighbour in that direction (free space: one column); test |
 | SHELL-6 | fixed | pending change sent with `fetch(keepalive)` to `POST /api/overview/layout` when the page hides, and stashed in sessionStorage so a reload that renders before the save lands re-applies it |
-| SHELL-7 | handed over | palette file, see SHELL-1 |
+| SHELL-7 | fixed elsewhere | be003c3: ⌘K with the cheat sheet open closes it and opens a focused launcher. Palette polish from SHELL-14/16 is fixed there too; the scroll lock switches to `lockContentScroll` after both branches merge |
 | SHELL-8 | handed over | sent to the calendar/reminders and mail QA sessions (their files) |
 | SHELL-9 | partly fixed | ref-counted `lockContentScroll()` in `src/components/ui/scroll-lock.ts`, used by the overview dialog; `#content` has `suppressHydrationWarning` (no more hydration error on `/projects?new=1`). Palette, settings modal, projects modal and connections dialog should switch to the helper in their own areas |
 | SHELL-10 | fixed | `src/app/not-found.tsx` (unmatched URLs, mounts ⌘K) and `src/app/(app)/not-found.tsx` (`notFound()` inside the app) render the Shell + "Back to overview" |
