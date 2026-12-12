@@ -1,4 +1,5 @@
 "use client";
+import { NodeSelection } from "@tiptap/pm/state";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { EditorContent, useEditor, type Editor, type JSONContent } from "@tiptap/react";
@@ -37,6 +38,7 @@ export function NoteEditor({ note: initial, folders = [], compact, onChange, onD
   const [panel, setPanel] = useState<null | "lock" | "history" | "export">(null);
   const [, setTick] = useState(0);
   const [pdf, setPdf] = useState<{ url: string; name: string } | null>(null);
+  const fmtDate = useFormatDate();
   const fileInput = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dirty = useRef(false);
@@ -112,11 +114,18 @@ export function NoteEditor({ note: initial, folders = [], compact, onChange, onD
       for (const f of files) {
         try {
           const { attachment: a } = await notesApi.upload(initial.id, f);
-          const node = a.mime.startsWith("image/")
+          // Only raster images preview inline; SVG is served as a download (QA NOTES-1), so it's a file chip.
+          const node = /^image\/(png|jpe?g|gif|webp|avif)$/i.test(a.mime)
             ? { type: "image", attrs: { src: a.url, alt: a.name } }
             : { type: "fileAttachment", attrs: { attachmentId: a.id, name: a.name, mime: a.mime, size: a.size, href: a.url } };
           if (at !== undefined) ed.chain().focus().insertContentAt(at, node).run();
-          else ed.chain().focus().insertContent(node).run();
+          else {
+            // A just-inserted image/file stays selected; inserting over it would replace it, so the
+            // second of several files used to wipe out the first.
+            const sel = ed.state.selection;
+            if (sel instanceof NodeSelection) ed.commands.setTextSelection(sel.to);
+            ed.chain().focus().insertContent(node).run();
+          }
         } catch (e) {
           window.alert(e instanceof Error ? e.message : "Upload failed");
         }
@@ -351,7 +360,6 @@ export function NoteEditor({ note: initial, folders = [], compact, onChange, onD
   const editedText = edited ? `Edited ${relTime(note.updatedAt)}${note.updatedBy === "claude_mcp" ? " by Claude" : ""}` : null;
 
   const deleteNote = async () => {
-    if (!window.confirm(`Delete "${note.title}"? It stays in Recently deleted for 30 days.`)) return;
     await notesApi.remove(initial.id);
     onDeleted?.(initial.id);
   };
@@ -432,7 +440,7 @@ export function NoteEditor({ note: initial, folders = [], compact, onChange, onD
           <div className="note-print" data-note-print={initial.id}>
             {note.deletedAt && (
               <div className="note-noprint bg-inner text-muted mb-4 flex flex-wrap items-center gap-3 rounded-[14px] px-4 py-3 text-[13px]">
-                In Recently deleted since {new Date(note.deletedAt).toLocaleDateString("en-GB")}. It is removed after 30 days.
+                In Recently deleted since {fmtDate(note.deletedAt, { year: "always" })}. It is removed after 30 days.
                 <button
                   type="button"
                   className="tb text-text gap-1.5 text-[12px]"
@@ -738,9 +746,9 @@ function LockPanel({
   const [busy, setBusy] = useState(false);
   const mismatch = b.length > 0 && a !== b;
   return (
-    <div className="note-noprint border-border bg-inner/60 flex flex-wrap items-center gap-3 border-b px-4 py-3 text-[13px]">
+    <div className="note-noprint border-border bg-inner/60 flex items-start gap-3 border-b px-4 py-3 text-[13px]">
       {locked ? (
-        <>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
           <span className="text-muted">Locked with a passphrase. Unlocked in this tab only.</span>
           <button type="button" className="tb text-text gap-1.5 text-[12px]" onClick={() => void onLockNow()}>
             <Lock size={13} /> Lock now
@@ -748,10 +756,10 @@ function LockPanel({
           <button type="button" className="tb text-accent text-[12px]" onClick={() => void onRemove()}>
             Remove lock
           </button>
-        </>
+        </div>
       ) : (
         <form
-          className="flex flex-wrap items-center gap-2"
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-2"
           onSubmit={async (e) => {
             e.preventDefault();
             if (!a || a !== b) return;
@@ -760,7 +768,11 @@ function LockPanel({
             setBusy(false);
           }}
         >
-          <span className="text-muted">Lock with a passphrase. It can&apos;t be recovered if you forget it.</span>
+          {/* QA NOTES-3: only the text is encrypted; say what isn't. */}
+          <p className="text-muted m-0 basis-full">
+            Lock with a passphrase. It can&apos;t be recovered if you forget it. The title and attached files are not
+            encrypted.
+          </p>
           <input
             type="password"
             autoComplete="new-password"
@@ -784,7 +796,7 @@ function LockPanel({
           </button>
         </form>
       )}
-      <button type="button" className="tb ml-auto" aria-label="Close" onClick={onClose}>
+      <button type="button" className="tb shrink-0" aria-label="Close" onClick={onClose}>
         <X size={14} />
       </button>
     </div>

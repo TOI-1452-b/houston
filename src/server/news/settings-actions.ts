@@ -1,5 +1,6 @@
 "use server";
 // Server actions for Settings › News (rules, AI scoring, sources). Same services as the MCP tools.
+import { assertOwnerOrDevBypass } from "@/server/auth/session";
 import { revalidatePath } from "next/cache";
 import {
   addSource,
@@ -28,6 +29,7 @@ async function run<T>(fn: () => Promise<T>): Promise<Res<T>> {
 export type DraftRule = RuleInput & { id?: number; deleted?: boolean };
 
 export async function saveNewsRulesAction(input: { settings: Partial<UrgencySettings>; rules: DraftRule[] }) {
+  await assertOwnerOrDevBypass();
   return run(() => saveRuleSet(input.settings, input.rules, "user"));
 }
 
@@ -36,6 +38,7 @@ export async function previewNewsRulesAction(
   draft: { settings: Partial<UrgencySettings>; rules: DraftRule[] },
   allowModel: boolean,
 ): Promise<Res<TestResult>> {
+  await assertOwnerOrDevBypass();
   const rules: Rule[] = draft.rules
     .filter((r) => !r.deleted)
     .map((r, i) => ({
@@ -56,15 +59,18 @@ export async function previewNewsRulesAction(
 }
 
 export async function addSourceAction(input: { url: string; category: Category; intervalMinutes: number }) {
+  await assertOwnerOrDevBypass();
   return run(async () => {
     await addSource({ url: input.url, category: input.category, fetchIntervalMinutes: input.intervalMinutes }, "user");
   });
 }
 
 export async function setSourceActiveAction(id: number, active: boolean) {
+  await assertOwnerOrDevBypass();
   return run(async () => void (await updateSource(id, { active }, "user")));
 }
 
 export async function deleteSourceAction(id: number) {
+  await assertOwnerOrDevBypass();
   return run(async () => void (await deleteSource(id, "user")));
 }

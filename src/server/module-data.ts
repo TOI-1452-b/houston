@@ -6,7 +6,7 @@ import { activity, books, items, mailAccounts, mailActivity, mailConversations, 
 import type { ModuleId } from "@/lib/modules";
 
 /**
- * "Delete module data" in Settings › Modules & data (VITA-132). Removing a widget never
+ * "Delete module data" in Settings › Dashboard and modules (VITA-132). Removing a widget never
  * deletes data; this is the separate, explicit way. Modules whose tables land later add
  * an entry here (one line each). Settings, sources and rules are kept: only content goes.
  */

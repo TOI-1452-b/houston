@@ -96,7 +96,22 @@ export const auth = betterAuth({
   },
   user: { changeEmail: { enabled: true } },
   session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
-  rateLimit: { enabled: true, window: 60, max: 100 },
+  rateLimit: {
+    enabled: true,
+    window: 60,
+    max: 100,
+    // Password guessing (QA AUTH-4): the default (3 per 10 s) still allows ~26k tries a day. Per IP and
+    // path; a lockout lasts the window from the last attempt.
+    customRules: {
+      "/sign-in/email": { window: 15 * 60, max: 10 },
+      "/sign-in/username": { window: 15 * 60, max: 10 },
+      "/two-factor/*": { window: 15 * 60, max: 10 },
+      "/request-password-reset": { window: 60 * 60, max: 5 },
+      "/forget-password": { window: 60 * 60, max: 5 },
+      "/reset-password": { window: 15 * 60, max: 10 },
+      "/email-otp/*": { window: 15 * 60, max: 10 },
+    },
+  },
   advanced: {
     useSecureCookies: prod,
     defaultCookieAttributes: { httpOnly: true, secure: prod, sameSite: "lax" },

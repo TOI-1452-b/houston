@@ -45,7 +45,7 @@ let cached: { key: string; client: Anthropic } | null = null;
 
 async function client(): Promise<Anthropic> {
   const key = await getSetting<string | null>("anthropic.apiKey", null);
-  if (!key) throw new AiUnavailable("Add your Anthropic API key in Settings › Email & API keys.");
+  if (!key) throw new AiUnavailable("Add your Anthropic API key in Settings › Email and API keys.");
   const { left } = await aiBudget();
   if (left <= 0) throw new AiUnavailable("The daily AI budget is used up. It resets at midnight (UTC).");
   if (cached?.key !== key) cached = { key, client: new Anthropic({ apiKey: key }) };

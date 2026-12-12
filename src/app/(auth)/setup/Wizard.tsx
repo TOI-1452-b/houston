@@ -166,6 +166,7 @@ function StepBar({
               {clickable ? (
                 <button
                   type="button"
+                  aria-label={`Go to step ${n}, ${label}${state === "done" ? ", done" : ""}`}
                   onClick={() => onOpen(n)}
                   className="group -my-2 flex w-full cursor-pointer flex-col gap-2 rounded-sm py-2 text-left sm:my-0 sm:py-0 [&>span:nth-child(2)]:hover:text-text [&>span:nth-child(2)]:hover:underline [&>span:nth-child(2)]:underline-offset-4"
                 >
@@ -813,7 +814,7 @@ function DoneStep({ status }: { status: SetupStatus }) {
       ["Email", status.owner?.email ?? "Missing"],
       ["Email delivery", status.smtp ? PROVIDER_NAMES[status.smtp.provider] : "Missing"],
       ["Time zone", status.basics.timezone ?? "Not set"],
-      ["AI", status.ai.verified ? "On" : "Off. Add a key any time in Settings › Email & API keys."],
+      ["AI", status.ai.verified ? "On" : "Off. Add a key any time in Settings › Email and API keys."],
     ];
     return (
       <div className="flex flex-col gap-4">
@@ -846,13 +847,15 @@ function DoneStep({ status }: { status: SetupStatus }) {
       <StepTitle
         key="all-set"
         title="You're all set"
-        text="Copy your MCP token now: it's shown only this once. You can create a new one any time in Settings › Claude & MCP."
+        text="Copy your MCP token now: it's shown only this once. You can create a new one any time in Settings › Claude and MCP."
       />
       <CopyBlock label="MCP token" value={result.token} />
       <CopyBlock label="Claude Desktop config (claude_desktop_config.json)" value={config} pre />
       <label className="flex cursor-pointer items-center gap-3 text-[13px]">
         <input
           type="checkbox"
+          name="token-saved"
+          aria-label="I saved the token somewhere safe"
           className="accent-ok h-4 w-4 cursor-pointer"
           checked={saved}
           onChange={(e) => setSaved(e.target.checked)}

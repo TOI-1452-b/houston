@@ -298,7 +298,7 @@ export async function testUrgencySettings(proposal: Proposal, hours = 24, opts: 
     }
   } else {
     const key = await getAnthropicKey();
-    if (!key) throw new Error("Previewing a changed prompt, model or keywords needs an Anthropic API key (Settings › Email and keys).");
+    if (!key) throw new Error("Previewing a changed prompt, model or keywords needs an Anthropic API key (Settings › Email and API keys).");
     method = "model";
     const room = settings.dailyLimit - (await usedToday());
     if (room <= 0) throw new Error(`Today's AI budget is used up (${settings.dailyLimit} items). Try again tomorrow or raise the budget.`);

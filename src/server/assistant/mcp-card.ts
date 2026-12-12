@@ -1,5 +1,5 @@
 import "server-only";
-// Props for the shared McpCard (Assistant page + Settings › Claude & MCP).
+// Props for the shared McpCard (Assistant page + Settings › Claude and MCP).
 import type { McpCardProps } from "@/components/assistant/McpCard";
 import { claudeCodeCommand, desktopConfig, getMcpStatus } from "./mcp";
 

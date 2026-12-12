@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { decide, devBypass, isBootstrapBlockedAuthPath, isPublicPath, safeNext } from "./rules";
+import { allowsServerAction, decide, devBypass, isBootstrapBlockedAuthPath, isPublicPath, safeNext } from "./rules";
 
 describe("decide", () => {
   it("keeps /mcp, /api/health and /api/auth outside session auth", () => {
@@ -48,6 +48,12 @@ describe("safeNext", () => {
     expect(safeNext("//evil.com")).toBe("/");
     expect(safeNext("https://evil.com")).toBe("/");
     expect(safeNext("/\\evil.com")).toBe("/");
+    // QA AUTH-2: browsers strip tabs/newlines, so these resolve to //evil.com
+    expect(safeNext("/\t/evil.com")).toBe("/");
+    expect(safeNext("/\n/evil.com")).toBe("/");
+    expect(safeNext("/\r/evil.com/x")).toBe("/");
+    expect(safeNext("/x\\y")).toBe("/");
+    expect(safeNext("/notes?settings=email#a")).toBe("/notes?settings=email#a");
     expect(safeNext(null, "/setup")).toBe("/setup");
   });
 });
@@ -72,5 +78,31 @@ describe("bootstrap and Better Auth endpoints", () => {
     expect(isBootstrapBlockedAuthPath("/api/auth/email-otp/verify-email")).toBe(false);
     expect(isBootstrapBlockedAuthPath("/api/auth/get-session")).toBe(false);
     expect(isBootstrapBlockedAuthPath("/api/search")).toBe(false);
+  });
+});
+
+describe("login redirect keeps the target", () => {
+  it("keeps the query on / (QA AUTH-3)", () => {
+    expect(decide("/", "none", true, "?settings=notifications")).toEqual({
+      action: "redirect",
+      to: "/login?next=%2F%3Fsettings%3Dnotifications",
+    });
+  });
+});
+
+describe("allowsServerAction", () => {
+  it("refuses actions on public pages, even for the owner", () => {
+    for (const p of ["/login", "/forgot-password", "/reset-password", "/mcp", "/api/health"]) {
+      expect(allowsServerAction(p, decide(p, "owner", true))).toBe(false);
+      expect(allowsServerAction(p, decide(p, "none", true))).toBe(false);
+    }
+  });
+
+  it("follows the page gate elsewhere", () => {
+    expect(allowsServerAction("/notes", decide("/notes", "owner", true))).toBe(true);
+    expect(allowsServerAction("/notes", decide("/notes", "none", true))).toBe(false);
+    expect(allowsServerAction("/setup", decide("/setup", "bootstrap", false))).toBe(true);
+    expect(allowsServerAction("/setup", decide("/setup", "owner", true))).toBe(false);
+    expect(allowsServerAction("/news", decide("/news", "bootstrap", false))).toBe(false);
   });
 });

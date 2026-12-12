@@ -1,4 +1,5 @@
 "use server";
+import { assertOwnerOrDevBypass } from "@/server/auth/session";
 import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 import type { ModuleId } from "@/lib/modules";
@@ -7,6 +8,7 @@ import type { Device, GridItem } from "./layout-model";
 
 /** Edit mode autosave (debounced in the client after each drop, resize, add or remove). */
 export async function saveDashboardAction(device: Device, items: GridItem[]) {
+  await assertOwnerOrDevBypass();
   if (device !== "desktop" && device !== "phone") throw new Error("bad device");
   if (!Array.isArray(items)) throw new Error("bad layout");
   const before = new Set((await getDashboard())[device].map((i) => i.widget));
@@ -23,12 +25,14 @@ export async function saveDashboardAction(device: Device, items: GridItem[]) {
 
 /** Remembers which layout this browser shows (set from the window width). */
 export async function setDeviceAction(device: Device) {
+  await assertOwnerOrDevBypass();
   (await cookies()).set("cc-device", device, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
   refresh();
 }
 
-/** Settings › Modules & data: permanently deletes one module's content (typed confirmation in the UI). */
+/** Settings › Dashboard and modules: permanently deletes one module's content (typed confirmation in the UI). */
 export async function deleteModuleDataAction(module: ModuleId) {
+  await assertOwnerOrDevBypass();
   const { deleteModuleData } = await import("@/server/module-data");
   await deleteModuleData(module);
   refresh();

@@ -166,8 +166,14 @@ export function Toggle({
           off ? "cursor-default" : "cursor-pointer",
         )}
       >
-        <span className={cn("text-[14px]", off ? "text-muted" : "text-text")}>{label}</span>
-        {description && <span className="text-muted text-[12px] leading-snug">{description}</span>}
+        <span id={`${toggleId}-l`} className={cn("text-[14px]", off ? "text-muted" : "text-text")}>
+          {label}
+        </span>
+        {description && (
+          <span id={`${toggleId}-d`} className="text-muted text-[12px] leading-snug">
+            {description}
+          </span>
+        )}
       </label>
       <span className="flex shrink-0 items-center gap-3">
         {setupHref && (
@@ -180,6 +186,9 @@ export function Toggle({
           type="button"
           role="switch"
           aria-checked={on}
+          aria-labelledby={`${toggleId}-l`}
+          aria-label={typeof label === "string" ? label : undefined}
+          aria-describedby={description ? `${toggleId}-d` : undefined}
           disabled={off}
           onClick={() => onChange?.(!checked)}
           className={cn(

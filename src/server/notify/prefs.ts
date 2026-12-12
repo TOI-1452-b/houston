@@ -85,7 +85,7 @@ export async function getChannelStatus(): Promise<Record<Channel, ChannelStatus>
     detail,
   });
   return {
-    mail: mk(mailConf, prefs.enabled.mail, mailConf ? `${to} via ${smtpHost ?? "Resend"}` : "Set up SMTP in Settings › Email"),
+    mail: mk(mailConf, prefs.enabled.mail, mailConf ? `${to} via ${smtpHost ?? "Resend"}` : "Set up SMTP in Settings › Email and API keys"),
     whatsapp: mk(
       waConf,
       prefs.enabled.whatsapp,
@@ -108,7 +108,7 @@ export function channelNotReadyMessage(c: Channel, s: ChannelStatus): string {
   if (!s.enabled) return `${CHANNEL_LABEL[c]} is turned off in Settings › Notifications.`;
   if (c === "telegram") return "Telegram is not linked yet, see Settings › Notifications.";
   if (c === "whatsapp") return "WhatsApp (CallMeBot) is not set up yet, see Settings › Notifications.";
-  return "Mail is not set up yet (SMTP), see Settings › Email & API keys.";
+  return "Mail is not set up yet (SMTP), see Settings › Email and API keys.";
 }
 
 export type ChannelError = { channel: Channel; message: string; at: string };

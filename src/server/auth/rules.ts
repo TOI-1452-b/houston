@@ -57,14 +57,33 @@ export function decide(path: string, viewer: Viewer, setupComplete: boolean, sea
   if (viewer === "owner") return { action: "allow" };
   if (isApi(path)) return { action: "deny", status: viewer === "none" ? 401 : 403 };
   if (viewer === "bootstrap") return { action: "deny", status: 403 };
-  const next = path === "/" ? "" : `?next=${encodeURIComponent(path + search)}`;
+  const next = path === "/" && !search ? "" : `?next=${encodeURIComponent(path + search)}`;
   return { action: "redirect", to: `/login${next}` };
+}
+
+/**
+ * Server actions (a POST with a `Next-Action` header) run on whatever page they are posted to, so the
+ * page gate alone isn't enough: they're refused on public pages and anywhere the page itself isn't
+ * allowed for this viewer (redirects included, so a 307 can't replay the POST elsewhere). Each action
+ * also checks the owner itself (assertOwnerOrDevBypass); this is the outer layer.
+ */
+export function allowsServerAction(path: string, d: Decision): boolean {
+  return d.action === "allow" && !isPublicPath(path);
 }
 
 /** Only same-site relative paths are allowed as post-login targets. */
 export function safeNext(next: string | null | undefined, fallback = "/"): string {
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
-  return next;
+  // Browsers drop tabs/newlines and read "\\" as "/" when resolving a URL, so "/\t/evil.com" would
+  // leave the site: refuse control characters and backslashes, then check the origin for real.
+  if (/[\u0000-\u001f\u007f\\]/.test(next)) return fallback;
+  try {
+    const u = new URL(next, "http://same.invalid");
+    if (u.origin !== "http://same.invalid") return fallback;
+    return u.pathname + u.search + u.hash;
+  } catch {
+    return fallback;
+  }
 }
 
 export function devBypass(): boolean {

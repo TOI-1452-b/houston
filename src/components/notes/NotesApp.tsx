@@ -75,6 +75,8 @@ export function NotesApp({
   const [selected, setSelected] = useState<NoteFull | null>(initialNote);
   const [mobileEditor, setMobileEditor] = useState(!!initialNote && !!deepLinked);
   const created = useRef(false);
+  /** A note just created here: its title gets the caret once its editor is on screen (QA NOTES-2). */
+  const focusTitleFor = useRef<number | null>(null);
   const selectedRef = useRef(selected);
   const filterRef = useRef(filter);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -87,6 +89,13 @@ export function NotesApp({
 
   useEffect(() => {
     selectedRef.current = selected;
+    if (!selected || focusTitleFor.current !== selected.id) return;
+    // The editor mounts with this render (key = note id); wait a frame for the textarea.
+    const raf = requestAnimationFrame(() => {
+      focusTitleFor.current = null;
+      document.querySelector<HTMLTextAreaElement>("textarea[aria-label='Title']")?.focus();
+    });
+    return () => cancelAnimationFrame(raf);
   }, [selected]);
   useEffect(() => {
     filterRef.current = filter;
@@ -196,6 +205,7 @@ export function NotesApp({
     reqId.current++; // lists fetched before this note existed must not replace the list
     setLoading(false);
     setNotes((ns) => [note, ...ns]);
+    focusTitleFor.current = note.id;
     show(note, true);
   }, [show]);
 
@@ -224,14 +234,33 @@ export function NotesApp({
     });
   }, []);
 
+  // Delete goes straight to Recently deleted; the toast offers Undo instead of a confirm dialog (QA NOTES-4).
+  const [undo, setUndo] = useState<{ id: number; title: string } | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 8000);
+    return () => clearTimeout(t);
+  }, [undo]);
+
   const onDeleted = useCallback(
     (id: number) => {
+      const title = selectedRef.current?.id === id ? selectedRef.current.title : "";
       setNotes((ns) => ns.filter((n) => n.id !== id));
       show(null, false);
+      setUndo({ id, title });
       void reload({ pickFirst: true });
     },
     [reload, show],
   );
+
+  const undoDelete = useCallback(async () => {
+    if (!undo) return;
+    setUndo(null);
+    await notesApi.restore(undo.id);
+    const { note } = await notesApi.get(undo.id);
+    show(note, true);
+    void reload();
+  }, [undo, reload, show]);
 
   // The editor dropped an empty note when it was left.
   const onDiscarded = useCallback((id: number) => {
@@ -455,6 +484,25 @@ export function NotesApp({
           </div>
         )}
       </article>
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
+        {undo && (
+          <div
+            role="status"
+            className="bg-inner border-border-strong pointer-events-auto flex max-w-full items-center gap-4 rounded-full border px-5 py-2.5 text-[13px] shadow-[0_12px_32px_rgba(0,0,0,.5)]"
+          >
+            <span className="min-w-0 truncate">
+              {undo.title ? `“${undo.title}” moved to Recently deleted` : "Note moved to Recently deleted"}
+            </span>
+            <button
+              type="button"
+              className="text-text shrink-0 cursor-pointer text-[13px] font-medium underline underline-offset-4"
+              onClick={() => void undoDelete()}
+            >
+              Undo
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

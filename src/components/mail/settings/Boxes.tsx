@@ -15,6 +15,7 @@ import {
 import type { RuleCondition } from "@/db/schema/mail";
 import { CMP_LABELS, FIELD_CMPS, FIELD_LABELS, MY_ADDRESSES, VIP_LIST } from "@/server/mail/rules";
 import { cn } from "@/lib/cn";
+import { SettingsLink } from "@/components/settings/SettingsLink";
 import { SoftButton } from "../bits";
 import { toast } from "../events";
 import { Check, fld, InfoTip, Inner, SettingsCard, Switch } from "./controls";
@@ -386,7 +387,13 @@ export function PromptBoxesSection({
         />
       </div>
       {!ai && (
-        <p className="text-accent m-0 text-[13px]">Needs your Anthropic API key (Settings › Email &amp; API keys).</p>
+        <p className="text-accent m-0 text-[13px]">
+          Needs your Anthropic API key:{" "}
+          <SettingsLink to="email.anthropic" className="underline underline-offset-2">
+            add it in Email and API keys
+          </SettingsLink>
+          .
+        </p>
       )}
       {prompts.map((b) => (
         <PromptBoxEditor key={b.id} box={b} accounts={accounts} />

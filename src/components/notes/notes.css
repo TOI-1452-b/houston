@@ -316,6 +316,10 @@
 
 /* Images, files, item links */
 .note-editor .ProseMirror img {
+  /* The editor is a flex column: without this a small image is stretched to full width (QA NOTES-7). */
+  align-self: flex-start;
+  width: auto;
+  height: auto;
   max-width: 100%;
   border-radius: 14px;
   border: 1px solid var(--color-line);

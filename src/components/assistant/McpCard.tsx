@@ -1,5 +1,5 @@
 "use client";
-// MCP card (VITA-104 Assistant page, VITA-113 Settings › Claude & MCP).
+// MCP card (VITA-104 Assistant page, VITA-113 Settings › Claude and MCP).
 import { useState, useTransition } from "react";
 import { useFormatDate } from "@/components/ui/date";
 import { Card, Chip, PillButton, Segmented, fieldClass } from "@/components/ui/primitives";

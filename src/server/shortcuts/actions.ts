@@ -29,10 +29,12 @@ async function saved(fn: () => Promise<unknown>): Promise<Result<ShortcutOverrid
 }
 
 export async function saveShortcutAction(actionId: string, keys: string | null, takeOver = false) {
+  await assertOwnerOrDevBypass();
   return saved(() => setShortcut(actionId, keys, { takeOver }));
 }
 
 export async function resetShortcutAction(actionId?: string) {
+  await assertOwnerOrDevBypass();
   return saved(() => resetShortcut(actionId));
 }
 
@@ -40,6 +42,7 @@ export type PickOption = { id: string; label: string; hint?: string };
 
 /** Options for a launcher pick step. */
 export async function pickOptionsAction(source: "project"): Promise<Result<PickOption[]>> {
+  await assertOwnerOrDevBypass();
   return run(async () => {
     if (source !== "project" || !(await getActiveModules()).has("projects")) return [];
     const projects = await listProjects();
