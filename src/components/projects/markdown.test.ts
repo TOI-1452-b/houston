@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderMarkdown } from "./Markdown";
+import { renderMarkdown, toggleTaskItem } from "./Markdown";
 
 describe("renderMarkdown (task descriptions)", () => {
   it("renders markdown and opens external links in a new tab", () => {
@@ -13,5 +13,20 @@ describe("renderMarkdown (task descriptions)", () => {
     expect(html).not.toContain("<script");
     expect(html).not.toContain("<img");
     expect(renderMarkdown("see [x](javascript:alert(1))")).not.toContain("href");
+  });
+  it("renders task items as enabled, numbered checkboxes without a bullet", () => {
+    const html = renderMarkdown("- [ ] a\n- [x] b");
+    expect(html).not.toContain("disabled");
+    expect(html).toContain('data-task="0"');
+    expect(html).toContain('data-task="1" checked');
+    expect(html).toContain('class="md-task"');
+    expect(renderMarkdown("- [ ] c")).toContain('data-task="0"');
+  });
+  it("toggles the n-th task item in the source, skipping code fences", () => {
+    const src = "intro\n- [ ] one\n```\n- [ ] not a task\n```\n* [x] two\n1. [ ] three";
+    expect(toggleTaskItem(src, 0)).toContain("- [x] one");
+    expect(toggleTaskItem(src, 1)).toContain("* [ ] two");
+    expect(toggleTaskItem(src, 2)).toContain("1. [x] three");
+    expect(toggleTaskItem(src, 2)).toContain("```\n- [ ] not a task");
   });
 });

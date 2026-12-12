@@ -38,7 +38,9 @@ import type { BoardTask, Option, Prefs, ProjectDetail, TaskDetail } from "./type
 
 type ActivityRow = { id: number; text: string; createdAt: string; actorLabel: string };
 
-type Move = { id: number; status: TaskStatus; index: number; now: string };
+/** `restore` puts back the timestamps a task had before (undo, PROJ-7). */
+type Move = { id: number; status: TaskStatus; index: number; now: string; restore?: TaskTimes };
+type TaskTimes = { startedAt: string | null; completedAt: string | null };
 
 /** Applies a board move to the task list: renumbers the old and the new column. */
 function applyMove(tasks: BoardTask[], m: Move): BoardTask[] {
@@ -56,8 +58,8 @@ function applyMove(tasks: BoardTask[], m: Move): BoardTask[] {
   const moved: BoardTask = {
     ...t,
     status: m.status,
-    startedAt: ts.startedAt?.toISOString() ?? null,
-    completedAt: ts.completedAt?.toISOString() ?? null,
+    startedAt: m.restore ? m.restore.startedAt : (ts.startedAt?.toISOString() ?? null),
+    completedAt: m.restore ? m.restore.completedAt : (ts.completedAt?.toISOString() ?? null),
   };
   const byPos = (a: BoardTask, b: BoardTask) => a.position - b.position || a.id - b.id;
   const target = tasks.filter((x) => x.status === m.status && x.id !== m.id).sort(byPos);
@@ -173,6 +175,29 @@ export function ProjectView({
   };
   const selectedId = selectedTask?.id ?? null;
 
+  // Changes from Claude (MCP) or another tab: refresh when the tab comes back and every 30 s while it is visible,
+  // but never in the middle of a drag, an open editor or a dialog (PROJ-8).
+  useEffect(() => {
+    const busy = () => {
+      const a = document.activeElement;
+      return (
+        !!document.querySelector("[data-board-dragging], dialog[open]") ||
+        (a instanceof HTMLElement && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))
+      );
+    };
+    const refresh = () => {
+      if (document.visibilityState === "visible" && !busy()) router.refresh();
+    };
+    const timer = window.setInterval(refresh, 30_000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [router]);
+
   // Esc closes the panel (dialogs and drags stop the event first).
   useEffect(() => {
     if (!selectedTask && !selectedMilestoneId && !activityOpen) return;
@@ -237,8 +262,10 @@ export function ProjectView({
             label: "Undo",
             onClick: () =>
               start(async () => {
-                addMove({ id, status: t.status, index: fromPos, now: new Date().toISOString() });
-                await moveTaskAction(id, t.status, fromPos);
+                const restore = { startedAt: t.startedAt, completedAt: t.completedAt };
+                addMove({ id, status: t.status, index: fromPos, now: new Date().toISOString(), restore });
+                const undo = await moveTaskAction(id, t.status, fromPos, restore);
+                if (!undo.ok) toast({ text: undo.error, tone: "error" });
               }),
           },
         });
@@ -274,6 +301,7 @@ export function ProjectView({
     select(`ms=${(res.data as { id: number }).id}`);
   };
 
+  const noMatch = filtered && tasks.length > 0 && !tasks.some(visible);
   const atRisk = project.status === "at_risk";
   const openCount = tasks.filter((t) => t.status !== "done").length;
   const selectedMs = selectedMilestoneId ? data.milestones.find((m) => m.id === selectedMilestoneId) : null;
@@ -413,6 +441,7 @@ export function ProjectView({
                   <button
                     key={m.id}
                     type="button"
+                    data-ms-id={m.id}
                     onClick={() => select(`ms=${m.id}`)}
                     title={`${m.name}\n${MILESTONE_STATE_LABEL[m.state]}, ${range}`}
                     aria-label={`Edit milestone ${m.name}, ${MILESTONE_STATE_LABEL[m.state].toLowerCase()}, ${line === range ? range : `${line}, ${range}`}`}
@@ -465,7 +494,8 @@ export function ProjectView({
         {/* Board */}
         <section
           aria-label="Board"
-          className="bg-card border-border flex flex-col gap-3 rounded-[24px] border px-4 pt-4 pb-4 sm:px-6 md:min-h-[320px] md:flex-1"
+          // As tall as its cards; shrinks to the screen (columns scroll inside) only when they don't fit (PROJ-3).
+          className="bg-card border-border flex flex-col gap-3 rounded-[24px] border px-4 pt-4 pb-4 sm:px-6 md:min-h-0"
         >
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="tile-title m-0 mr-2">Board</h2>
@@ -524,11 +554,13 @@ export function ProjectView({
                 )}
               </>
             )}
-            {(showHint || tasks.length === 0) && (
+            {(showHint || tasks.length === 0 || noMatch) && (
               <span className="text-muted ml-auto text-[12px]">
                 {tasks.length === 0
                   ? "No tasks yet. Use Add task in a column to start."
-                  : "Drag cards between columns, click one to open it."}
+                  : noMatch
+                    ? "No tasks match these filters."
+                    : "Drag cards between columns, click one to open it."}
               </span>
             )}
           </div>
@@ -562,6 +594,7 @@ export function ProjectView({
           milestone={selectedMs}
           projectName={project.name}
           tasks={tasks.filter((t) => t.milestoneId === selectedMs.id)}
+          otherTasks={tasks.filter((t) => t.milestoneId !== selectedMs.id)}
           prefs={prefs}
           onClose={close}
           onOpenTask={(id) => select(`task=${id}`)}

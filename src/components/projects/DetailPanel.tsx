@@ -11,6 +11,7 @@ import {
   CircleCheck,
   CircleDashed,
   CircleDot,
+  Link2,
   Plus,
   SignalHigh,
   SignalLow,
@@ -35,6 +36,7 @@ import {
 } from "@/server/projects/rules";
 import {
   addChecklistAction,
+  createTaskAction,
   deleteChecklistAction,
   deleteMilestoneAction,
   deleteTaskAction,
@@ -60,8 +62,13 @@ const quiet =
 const box =
   "bg-ground border border-line rounded-xl text-text px-3 py-2 text-[13px] w-full outline-none focus:border-border-strong focus-visible:border-accent";
 
-/** Description: own scroll after ~12 lines so the checklist stays near; markdown lists keep their bullets. */
-const descClass = cn(box, "max-h-[320px] overflow-y-auto overscroll-contain text-[14px] [&_ol]:list-decimal [&_ul]:list-disc");
+/** Description: own scroll after ~12 lines so the checklist stays near; markdown lists keep their bullets,
+ *  task items (`- [ ]`) show a tickable box instead (PROJ-5). */
+const descClass = cn(
+  box,
+  "max-h-[320px] overflow-y-auto overscroll-contain text-[14px] [&_ol]:list-decimal [&_ul]:list-disc",
+  "[&_li.md-task]:-ml-4 [&_li.md-task]:list-none [&_li.md-task_input]:mr-1.5 [&_li.md-task_input]:size-[14px] [&_li.md-task_input]:cursor-pointer [&_li.md-task_input]:align-[-2px] [&_li.md-task_input]:accent-[#EDEBE6]",
+);
 
 /** Small section heading inside the panel (sentence case, ux-rules 3.1). */
 function SectionTitle({ children, aside, id }: { children: React.ReactNode; aside?: React.ReactNode; id?: string }) {
@@ -266,15 +273,21 @@ function TitleField({ value, label, onSave }: { value: string; label: string; on
         } else if (next !== value) onSave(next);
       }}
       onKeyDown={(e) => {
+        // Leaving the title keeps focus in the panel (not <body>), so Tab goes on from here (PROJ-14).
+        const leave = (el: HTMLTextAreaElement) => {
+          const panel = el.closest<HTMLElement>("[data-detail-panel]");
+          if (panel) panel.focus({ preventScroll: true });
+          else el.blur();
+        };
         if (e.key === "Enter") {
           e.preventDefault();
-          e.currentTarget.blur();
+          leave(e.currentTarget);
         }
         if (e.key === "Escape") {
           e.stopPropagation();
           e.currentTarget.value = value;
           fit();
-          e.currentTarget.blur();
+          leave(e.currentTarget);
         }
       }}
       className="font-display text-text hover:bg-card-hover [field-sizing:content] focus:bg-ground focus:border-line focus-visible:border-accent -mx-2 block w-[calc(100%+16px)] resize-none overflow-hidden rounded-xl border border-transparent bg-transparent px-2 py-1 text-[22px] leading-[1.25] font-light outline-none"
@@ -287,11 +300,14 @@ export function PanelShell({
   kind,
   code,
   onClose,
+  returnFocus,
   children,
 }: {
   kind: string;
   code: string;
   onClose: () => void;
+  /** Selector of the element to focus on close when the opener is gone (the card or chip, PROJ-14). */
+  returnFocus?: string;
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLElement>(null);
@@ -307,12 +323,17 @@ export function PanelShell({
     const panel = ref.current;
     if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
     return () => {
-      // Next frame: the panel is gone from the DOM (and a following panel may have taken focus).
-      requestAnimationFrame(() => {
-        if (opener?.isConnected && !document.querySelector("[data-detail-panel]")) opener.focus({ preventScroll: true });
-      });
+      // After this commit: the panel is gone from the DOM (and a following panel may have taken focus).
+      // A timeout, not rAF: rAF doesn't run in a hidden tab, and focus must not stay on <body>.
+      setTimeout(() => {
+        if (document.querySelector("[data-detail-panel]")) return;
+        const a = document.activeElement;
+        if (a && a !== document.body) return;
+        const target = opener?.isConnected ? opener : returnFocus ? document.querySelector<HTMLElement>(returnFocus) : null;
+        target?.focus({ preventScroll: true });
+      }, 0);
     };
-  }, [opener]);
+  }, [opener, returnFocus]);
 
   // Tab and Shift+Tab cycle inside the panel.
   const trap = (e: React.KeyboardEvent) => {
@@ -535,7 +556,7 @@ export function TaskPanel({
   const id = (s: string) => `task-${task.id}-${s}`;
 
   return (
-    <PanelShell kind="Task" code={task.code} onClose={onClose}>
+    <PanelShell kind="Task" code={task.code} onClose={onClose} returnFocus={`[data-card-id="${task.id}"]`}>
       <TitleField value={task.title} label="Task title" onSave={(title) => upd({ title })} />
 
       <section aria-label="Properties" className="-mt-2 flex flex-col gap-0.5">
@@ -783,7 +804,7 @@ function Checklist({ task }: { task: TaskDetail }) {
           placeholder="Add item…"
           aria-label="Add checklist item, Enter saves"
           autoComplete="off"
-          className={cn(quiet, "text-text placeholder:text-muted w-full cursor-text pl-7 outline-none focus:bg-ground focus:ring-1 focus:ring-line")}
+          className={cn(quiet, "text-text placeholder:text-muted w-full cursor-text !pl-8 outline-none focus:bg-ground focus:ring-1 focus:ring-line")}
         />
       </div>
     </section>
@@ -866,6 +887,7 @@ export function MilestonePanel({
   milestone,
   projectName,
   tasks,
+  otherTasks = [],
   prefs,
   onClose,
   onOpenTask,
@@ -873,6 +895,8 @@ export function MilestonePanel({
   milestone: MilestoneItem;
   projectName: string;
   tasks: { id: number; title: string; status: TaskStatus }[];
+  /** The project's tasks outside this milestone (to link one, PROJ-4). */
+  otherTasks?: { id: number; title: string; status: TaskStatus; milestoneName?: string | null }[];
   prefs: Prefs;
   onClose: () => void;
   onOpenTask: (id: number) => void;
@@ -889,7 +913,7 @@ export function MilestonePanel({
   const tid = `ms-${m.id}-tasks`;
   const did = `ms-${m.id}-desc`;
   return (
-    <PanelShell kind="Milestone" code={m.code} onClose={onClose}>
+    <PanelShell kind="Milestone" code={m.code} onClose={onClose} returnFocus={`[data-ms-id="${m.id}"]`}>
       <TitleField value={m.name} label="Milestone name" onSave={(name) => upd({ name })} />
 
       <section aria-label="Properties" className="-mt-2 flex flex-col gap-0.5">
@@ -901,15 +925,19 @@ export function MilestonePanel({
             onChange={(v) => save(() => setMilestoneStatusAction(m.id, v as "planned" | "in_progress" | "done"))}
             className={late ? "[&_select]:!text-accent" : undefined}
           >
-            {late && (
-              <option value="late" disabled>
-                Late by {m.lateDays} {m.lateDays === 1 ? "day" : "days"}
-              </option>
-            )}
-            <option value="planned">{MILESTONE_STATE_LABEL.planned}</option>
-            <option value="in_progress">{MILESTONE_STATE_LABEL.in_progress}</option>
-            <option value="done">{MILESTONE_STATE_LABEL.done}</option>
+            {/* The state comes from the dates; only offer changes that really happen (PROJ-1/2). */}
+            <option value={statusValue} disabled>
+              {late ? `Late by ${m.lateDays} ${m.lateDays === 1 ? "day" : "days"}` : MILESTONE_STATE_LABEL[m.state]}
+            </option>
+            {m.state === "planned" && <option value="in_progress">Start today</option>}
+            {m.state !== "done" && <option value="done">Mark done</option>}
+            {m.state === "done" && <option value="planned">Reopen</option>}
           </QuietSelect>
+          {late && (
+            <span className="text-muted basis-full pl-2 text-[12px]">
+              The target date has passed. Move it or mark the milestone done.
+            </span>
+          )}
         </Prop>
         <Prop label="Project">
           <span className="text-text-soft truncate px-2 text-[13px]" title={projectName}>
@@ -973,14 +1001,14 @@ export function MilestonePanel({
         <SectionTitle id={tid} aside={tasks.length ? `${done} of ${tasks.length} done` : undefined}>
           Tasks
         </SectionTitle>
-        {tasks.length === 0 && <p className="text-muted text-[13px]">No tasks yet. Pick this milestone in a task.</p>}
+        {tasks.length === 0 && <p className="text-muted text-[13px]">No tasks yet. Add one or link an existing task.</p>}
         <ul className="flex flex-col">
           {tasks.map((t) => (
-            <li key={t.id}>
+            <li key={t.id} className="group hover:bg-card-hover -mx-2 flex items-center gap-1 rounded-lg pr-1">
               <button
                 type="button"
                 onClick={() => onOpenTask(t.id)}
-                className="hover:bg-card-hover focus-visible:outline-accent -mx-2 flex w-[calc(100%+16px)] cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] focus-visible:outline-2"
+                className="focus-visible:outline-accent flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] focus-visible:outline-2"
               >
                 {STATUS_ICON[t.status]}
                 <span className={cn("min-w-0 flex-1 truncate", t.status === "done" ? "text-muted line-through" : "text-text")} title={t.title}>
@@ -988,9 +1016,19 @@ export function MilestonePanel({
                 </span>
                 <span className="text-faint shrink-0 text-[12px]">{STATUS_LABEL[t.status]}</span>
               </button>
+              <button
+                type="button"
+                aria-label={`Remove ${t.title} from this milestone`}
+                title="Remove from milestone"
+                onClick={() => save(() => updateTaskAction(t.id, { milestoneId: null }))}
+                className="text-faint hover:text-accent focus-visible:outline-accent inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 [@media(hover:none)]:opacity-100"
+              >
+                <X size={13} aria-hidden />
+              </button>
             </li>
           ))}
         </ul>
+        <MilestoneTaskAdder milestoneId={m.id} projectId={m.projectId} otherTasks={otherTasks} />
       </section>
 
       <footer className="border-line flex flex-col gap-2 border-t pt-4">
@@ -1000,6 +1038,74 @@ export function MilestonePanel({
         </div>
       </footer>
     </PanelShell>
+  );
+}
+
+/** New task in this milestone (Enter saves) or an existing project task moved into it (PROJ-4). */
+function MilestoneTaskAdder({
+  milestoneId,
+  projectId,
+  otherTasks,
+}: {
+  milestoneId: number;
+  projectId: number;
+  otherTasks: { id: number; title: string; status: TaskStatus; milestoneName?: string | null }[];
+}) {
+  const save = useSaver();
+  const [text, setText] = useState("");
+  const open = otherTasks.filter((t) => t.status !== "done");
+  const done = otherTasks.filter((t) => t.status === "done");
+  const label = (t: (typeof otherTasks)[number]) => (t.milestoneName ? `${t.title} (${t.milestoneName})` : t.title);
+  return (
+    <div className="flex flex-col gap-0.5">
+      <div className="relative -mx-2">
+        <Plus size={14} aria-hidden className="text-faint pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2" />
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && text.trim()) {
+              const title = text.trim();
+              setText("");
+              save(() => createTaskAction({ title, projectId, milestoneId, status: "todo" }));
+            }
+          }}
+          placeholder="Add task…"
+          aria-label="New task in this milestone, Enter saves"
+          autoComplete="off"
+          className={cn(quiet, "text-text placeholder:text-muted w-full cursor-text !pl-8 outline-none focus:bg-ground focus:ring-1 focus:ring-line")}
+        />
+      </div>
+      {otherTasks.length > 0 && (
+        <QuietSelect
+          label="Link an existing task to this milestone"
+          value=""
+          onChange={(v) => v && save(() => updateTaskAction(Number(v), { milestoneId }))}
+          className="-ml-2"
+          icon={<Link2 size={14} className="text-faint" aria-hidden />}
+        >
+          <option value="">Link existing task…</option>
+          {open.length > 0 && (
+            <optgroup label="Open">
+              {open.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {label(t)}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {done.length > 0 && (
+            <optgroup label="Done">
+              {done.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {label(t)}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </QuietSelect>
+      )}
+    </div>
   );
 }
 

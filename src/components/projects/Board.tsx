@@ -321,7 +321,12 @@ export function Board({
       <div className="sr-only" aria-live="assertive">
         {announce}
       </div>
-      <div className="grid grid-cols-[repeat(4,minmax(200px,1fr))] gap-2.5 overflow-x-auto overscroll-x-contain pb-1 md:min-h-0 md:flex-1 md:grid-rows-[minmax(0,1fr)]">
+      {/* Columns are as tall as their cards (the tallest one sets the row); a long column scrolls inside
+          once the board reaches the bottom of the screen (PROJ-3). */}
+      <div
+        data-board-dragging={drag || kb ? "" : undefined}
+        className="grid grid-cols-[repeat(4,minmax(200px,1fr))] gap-2.5 overflow-x-auto overscroll-x-contain pb-1 md:min-h-0 md:flex-1 md:grid-rows-[minmax(0,1fr)]"
+      >
         {TASK_STATUSES.map((s) => {
           const cards = cardsFor(s);
           const isOver = (ptr && ptr.status === s) || (kb && kb.status === s);
@@ -335,27 +340,23 @@ export function Board({
                 colRefs.current[s] = el;
               }}
               className={cn(
-                "@container flex min-h-[300px] min-w-0 flex-col gap-2 rounded-[18px] border border-dashed p-2.5 transition-colors duration-150 md:min-h-0",
+                "@container flex min-w-0 flex-col gap-2 rounded-[18px] border border-dashed p-2.5 transition-colors duration-150 md:min-h-0",
                 isOver ? "border-[#5E5D59] bg-[#1C1C1B]" : "border-transparent bg-[#121211]",
               )}
             >
               <div className="flex min-h-8 items-center gap-2 pl-1">
                 <span className="truncate text-[13px] font-medium whitespace-nowrap text-[#C9C6BE]">{STATUS_LABEL[s]}</span>
                 <span className="text-muted num shrink-0 text-[12px]">{cards.filter((c) => !(ptr && c.id === ptr.id && ptr.status !== s)).length}</span>
-                <button
-                  type="button"
-                  onClick={() => setAdding(s)}
-                  aria-label={`Add task to ${STATUS_LABEL[s]}`}
-                  title={`Add task to ${STATUS_LABEL[s]}`}
-                  className="text-muted hover:text-text hover:bg-chip focus-visible:outline-accent ml-auto flex h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-full px-2 text-[12px] transition-colors focus-visible:outline-2"
-                >
-                  <Plus size={14} aria-hidden />
-                  {/* Narrow columns (panel open) keep only the icon; the name is in aria-label. */}
-                  <span className="hidden whitespace-nowrap @[232px]:inline">Add task</span>
-                </button>
               </div>
-              {adding === s && <AddInline status={s} onAdd={addAndReveal} onClose={() => setAdding(null)} />}
-              <ul role="list" aria-label={`${STATUS_LABEL[s]}, ${cards.length} ${cards.length === 1 ? "task" : "tasks"}`} className="-mx-1 my-0 flex max-h-[560px] min-h-0 list-none flex-col gap-2 overflow-y-auto overscroll-contain p-1 md:max-h-none md:flex-1">
+              <ul
+                role="list"
+                aria-label={`${STATUS_LABEL[s]}, ${cards.length} ${cards.length === 1 ? "task" : "tasks"}`}
+                className={cn(
+                  "-mx-1 my-0 flex max-h-[560px] min-h-0 list-none flex-col gap-2 overflow-y-auto overscroll-contain p-1 md:max-h-none",
+                  // An empty column still needs a drop target while dragging.
+                  cards.length === 0 && (drag ? "min-h-16" : "hidden"),
+                )}
+              >
                 {cards.map((t) => {
                   const isDragged = drag?.id === t.id;
                   const showIndicator = ptr && !isDragged && nonDragIdx === indicatorAt;
@@ -387,6 +388,20 @@ export function Board({
                   </li>
                 )}
               </ul>
+              {/* "+ Add" sits at the end of the column, where the new card lands (VITA-99). */}
+              {adding === s ? (
+                <AddInline status={s} onAdd={addAndReveal} onClose={() => setAdding(null)} />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAdding(s)}
+                  aria-label={`Add task to ${STATUS_LABEL[s]}`}
+                  className="text-muted hover:text-text hover:bg-chip focus-visible:outline-accent flex h-8 shrink-0 cursor-pointer items-center gap-1.5 self-start rounded-full px-2 text-[12px] transition-colors focus-visible:outline-2"
+                >
+                  <Plus size={14} aria-hidden />
+                  <span className="whitespace-nowrap">Add task</span>
+                </button>
+              )}
             </div>
           );
         })}
