@@ -11,7 +11,7 @@ import {
 import { avatarColorFor, displayName, normalizeAddress } from "./addresses";
 import { loadContext } from "./context";
 import { conversationForThread } from "./ingest";
-import { personalSql, tsQuerySql } from "./list";
+import { likeEsc, personalSql, tsQuerySql } from "./list";
 import { newText } from "./quotes";
 import { getMailSettings } from "./settings";
 
@@ -57,7 +57,7 @@ export async function listConversations(f: ConvFilters = {}): Promise<ConvRow[]>
     const q = f.q.trim();
     const ts = tsQuerySql(q);
     conds.push(
-      sql`(cv.title ilike ${"%" + q + "%"} or exists (select 1 from mail_contact_addresses a where a.contact_id = cv.contact_id and a.address ilike ${"%" + q + "%"})${ts ? sql` or exists (select 1 from mail_messages m where m.conversation_id = cv.id and ${ts})` : sql``})`,
+      sql`(cv.title ilike ${likeEsc(q)} or exists (select 1 from mail_contact_addresses a where a.contact_id = cv.contact_id and a.address ilike ${likeEsc(q)})${ts ? sql` or exists (select 1 from mail_messages m where m.conversation_id = cv.id and ${ts})` : sql``})`,
     );
   }
   const rows = (await db.execute(sql`
@@ -182,7 +182,7 @@ export async function conversationIdForThread(threadId: number) {
 
 /** Find a conversation by contact name / address (MCP "Summarize my chat with Jonas"). */
 export async function findConversations(nameOrAddress: string) {
-  const q = `%${nameOrAddress.trim()}%`;
+  const q = likeEsc(nameOrAddress.trim());
   return db
     .selectDistinct({ id: mailConversations.id, title: mailConversations.title, kind: mailConversations.kind })
     .from(mailConversations)
@@ -251,7 +251,7 @@ export async function setVip(contactId: number, vip: boolean) {
 
 /** Contact autocomplete for compose. */
 export async function searchContacts(q: string, limit = 8) {
-  const like = `%${q.trim().toLowerCase()}%`;
+  const like = likeEsc(q.trim().toLowerCase());
   return db
     .select({ address: mailContactAddresses.address, name: mailContacts.name, vip: mailContacts.vip })
     .from(mailContactAddresses)

@@ -1,20 +1,25 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { MailAddress } from "@/db/schema/mail";
+import { parseRecipients } from "./reply";
+
+export type RecipientHandle = {
+  /** Turn typed text into chips now (Send / save draft). `invalid` is text that is not an address. */
+  commit: () => { value: MailAddress[]; invalid: string | null };
+};
 
 /** To / Cc / Bcc with chips and contact autocomplete. */
-export function RecipientInput({
-  label,
-  value,
-  onChange,
-  autoFocus,
-}: {
-  label: string;
-  value: MailAddress[];
-  onChange: (v: MailAddress[]) => void;
-  autoFocus?: boolean;
-}) {
+export const RecipientInput = forwardRef<
+  RecipientHandle,
+  {
+    label: string;
+    value: MailAddress[];
+    onChange: (v: MailAddress[]) => void;
+    autoFocus?: boolean;
+  }
+>(function RecipientInput({ label, value, onChange, autoFocus }, ref) {
   const [text, setText] = useState("");
+  const [invalid, setInvalid] = useState<string | null>(null);
   const [found, setHits] = useState<{ address: string; name: string | null }[]>([]);
   const hits = text.trim().length < 2 ? [] : found;
   const [active, setActive] = useState(0);
@@ -45,24 +50,18 @@ export function RecipientInput({
     setHits([]);
   };
 
-  const commitText = () => {
-    const parts = text
-      .split(/[,;\s]+(?=[^>]*(?:<|$))/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const out: MailAddress[] = [];
-    for (const p of parts) {
-      const m = /^(.*)<([^>]+)>$/.exec(p);
-      const address = (m ? m[2] : p).trim().toLowerCase();
-      if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address))
-        out.push(m && m[1].trim() ? { address, name: m[1].trim().replace(/^"|"$/g, "") } : { address });
-    }
-    if (out.length) {
-      onChange([...value, ...out.filter((o) => !value.some((v) => v.address === o.address))]);
-      setText("");
-      setHits([]);
-    }
+  const commitText = (): { value: MailAddress[]; invalid: string | null } => {
+    const { valid, invalid: bad } = parseRecipients(text);
+    const next = [...value, ...valid.filter((o) => !value.some((v) => v.address === o.address))];
+    if (valid.length) onChange(next);
+    // Keep only the part that is not an address, so it can be fixed in place.
+    setText(bad.join(", "));
+    setInvalid(bad.length ? bad.join(", ") : null);
+    if (!bad.length) setHits([]);
+    return { value: next, invalid: bad.length ? bad.join(", ") : null };
   };
+
+  useImperativeHandle(ref, () => ({ commit: commitText }));
 
   return (
     <div
@@ -92,8 +91,14 @@ export function RecipientInput({
         autoFocus={autoFocus}
         value={text}
         aria-label={label}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => setTimeout(commitText, 150)}
+        aria-invalid={invalid ? true : undefined}
+        aria-describedby={invalid ? `${label}-invalid` : undefined}
+        onChange={(e) => {
+          setText(e.target.value);
+          setInvalid(null);
+        }}
+        // Suggestions keep focus (mousedown is prevented), so blur can commit right away.
+        onBlur={() => text.trim() && commitText()}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" && hits.length) {
             e.preventDefault();
@@ -111,8 +116,13 @@ export function RecipientInput({
             }
           } else if (e.key === "Backspace" && !text && value.length) onChange(value.slice(0, -1));
         }}
-        className="text-text min-w-[120px] flex-1 bg-transparent py-1 text-sm outline-none"
+        className={`min-w-[120px] flex-1 bg-transparent py-1 text-sm outline-none ${invalid ? "text-accent" : "text-text"}`}
       />
+      {invalid && (
+        <span id={`${label}-invalid`} role="alert" className="text-accent w-full pl-11 text-[12px]">
+          Not an email address: {invalid}
+        </span>
+      )}
       {hits.length > 0 && (
         <ul
           role="listbox"
@@ -137,4 +147,4 @@ export function RecipientInput({
       )}
     </div>
   );
-}
+});

@@ -13,7 +13,7 @@ import { queueSend, saveDraft, sendWarnings } from "@/server/mail/compose";
 import { findConversations, getConversation, listConversations } from "@/server/mail/conversations";
 import { getThread, listMail, type MailSort } from "@/server/mail/list";
 import { replySubject } from "@/server/mail/mime";
-import { newText } from "@/server/mail/quotes";
+import { newText, summaryFinished } from "@/server/mail/quotes";
 import { getMailSettings, updateMailSettings } from "@/server/mail/settings";
 import { mailStats } from "@/server/mail/stats";
 import type { ToolDef } from "../types";
@@ -223,7 +223,8 @@ export const mailTools: ToolDef[] = [
     handler: async ({ thread_id, summarize }) => {
       const t = await getThread(thread_id);
       if (!t) return { error: "Thread not found." };
-      let summary = t.thread.summary;
+      // A cached summary cut off mid-sentence (older token limit) is not passed on.
+      let summary = t.thread.summary && summaryFinished(t.thread.summary) ? t.thread.summary : null;
       if (summarize && t.messages.length >= 3) summary = await ai.summarizeThread(thread_id).catch(() => summary);
       return {
         data: {
@@ -283,7 +284,7 @@ export const mailTools: ToolDef[] = [
       if (!id) return { error: "Pass id or person." };
       const c = await getConversation(id);
       if (!c) return { error: "Conversation not found." };
-      let summary = c.conv.summary;
+      let summary = c.conv.summary && summaryFinished(c.conv.summary) ? c.conv.summary : null;
       if (a.summarize && c.messages.length >= 5) summary = await ai.whereYouStand(id).catch(() => summary);
       const msgs = c.messages.slice(-(a.limit ?? 40));
       return {
@@ -387,7 +388,7 @@ export const mailTools: ToolDef[] = [
     handler: async (a) => {
       const msgIds = await resolveMessageIds({ messageIds: a.message_ids, threadIds: a.thread_ids });
       const n = await moveMessages(msgIds, "trash", ACTOR);
-      return { data: { deleted: n }, link: "/mail?box=focus" };
+      return { data: { deleted: n }, link: "/mail?folder=trash" };
     },
   }),
   tool({

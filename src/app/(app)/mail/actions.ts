@@ -6,7 +6,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { mailMessages, type MailFolder, type RuleCondition } from "@/db/schema/mail";
 import { isModuleActive } from "@/server/dashboard";
-import { archive, makeTaskFromMail, moveMessages, rejectBoxMembership, resolveMessageIds, setFlagged, setSeen } from "@/server/mail/actions";
+import { archive, makeTaskFromMail, markThreadsUnread, moveThreadMessages, rejectBoxMembership, resolveMessageIds, setFlagged, setSeen } from "@/server/mail/actions";
 import { createAccount, removeAccount, updateAccount, IMAP_PRESETS } from "@/server/mail/accounts";
 import { createConnector } from "@/server/mail/connectors";
 import { MailConnectError, type PasswordCredentials } from "@/server/mail/connectors/types";
@@ -32,7 +32,7 @@ async function run<T>(fn: () => Promise<T>, opts: { refresh?: boolean } = {}): P
     return { ok: true, data };
   } catch (e) {
     if (e instanceof ai.AiUnavailable) return { ok: false, error: e.message };
-    if (e instanceof MailConnectError) return { ok: false, error: `${e.message}. ${e.hint}` };
+    if (e instanceof MailConnectError) return { ok: false, error: `${e.message.replace(/[.\s]+$/, "")}. ${e.hint}` };
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
 }
@@ -40,8 +40,9 @@ async function run<T>(fn: () => Promise<T>, opts: { refresh?: boolean } = {}): P
 /* ---------- Mail actions ---------- */
 
 export async function setThreadsSeen(threadIds: number[], seen: boolean) {
+  // Unread again = only the newest incoming message per thread (MAIL-27); read = all of them.
   await assertOwnerOrDevBypass();
-  return run(async () => setSeen(await resolveMessageIds({ threadIds }), seen));
+  return run(async () => (seen ? setSeen(await resolveMessageIds({ threadIds }), true) : markThreadsUnread(threadIds)));
 }
 
 export async function archiveThreads(threadIds: number[]) {
@@ -49,9 +50,10 @@ export async function archiveThreads(threadIds: number[]) {
   return run(() => archive({ threadIds }));
 }
 
-export async function moveThreads(threadIds: number[], folder: MailFolder) {
+/** Move threads out of the folder they are shown in (`from`, null = a box, i.e. the inbox). */
+export async function moveThreads(threadIds: number[], folder: MailFolder, from: MailFolder | null = null) {
   await assertOwnerOrDevBypass();
-  return run(async () => moveMessages(await resolveMessageIds({ threadIds }), folder));
+  return run(() => moveThreadMessages(threadIds, folder, from));
 }
 
 export async function flagMessage(messageId: number, flagged: boolean) {

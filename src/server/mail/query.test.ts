@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isEmptyQuery, parseMailQuery } from "./query";
+import { hasSearchableText, isEmptyQuery, likeEsc, parseMailQuery } from "./query";
 
 describe("search syntax", () => {
   it("splits operators from free text", () => {
@@ -17,5 +17,21 @@ describe("search syntax", () => {
   it("empty query", () => {
     expect(isEmptyQuery(parseMailQuery("   "))).toBe(true);
     expect(isEmptyQuery(parseMailQuery("to:me@x.com"))).toBe(false);
+  });
+});
+
+describe("LIKE escaping (MAIL-32)", () => {
+  it("matches %, _ and \\ literally", () => {
+    expect(likeEsc("%%")).toBe("%\\%\\%%");
+    expect(likeEsc("a_b")).toBe("%a\\_b%");
+    expect(likeEsc("c:\\x")).toBe("%c:\\\\x%");
+    expect(likeEsc("lena")).toBe("%lena%");
+  });
+  it("only letters or digits count as searchable", () => {
+    expect(hasSearchableText("%%")).toBe(false);
+    expect(hasSearchableText("''")).toBe(false);
+    expect(hasSearchableText("\\\\")).toBe(false);
+    expect(hasSearchableText("ä")).toBe(true);
+    expect(hasSearchableText("%42")).toBe(true);
   });
 });

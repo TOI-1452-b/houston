@@ -174,7 +174,16 @@ export function assignBoxes(boxes: BoxDef[], m: RuleMessage, ctx: RuleContext): 
   return out;
 }
 
+/** Yes/no fields read as one phrase ("Sender is VIP", "No attachment"), not "… is true". */
+const BOOL_PHRASES: Partial<Record<RuleCondition["field"], [yes: string, no: string]>> = {
+  has_attachment: ["Has attachment", "No attachment"],
+  i_wrote_last: ["I wrote last", "I did not write last"],
+  vip: ["Sender is VIP", "Sender is not VIP"],
+};
+
 export function describeCondition(c: RuleCondition): string {
+  const bool = BOOL_PHRASES[c.field];
+  if (bool && (c.cmp === "is_true" || c.cmp === "is_false")) return bool[c.cmp === "is_true" ? 0 : 1];
   const needsValue = !["is_missing", "is_present", "is_true", "is_false"].includes(c.cmp);
   return `${FIELD_LABELS[c.field]} ${CMP_LABELS[c.cmp]}${needsValue && c.value ? ` ${c.value}` : c.field === "header" && c.value ? ` ${c.value}` : ""}`;
 }
@@ -212,6 +221,8 @@ export function isPersonal(
 
 export const NOREPLY_PATTERNS = "no-reply@*, noreply@*, do-not-reply@*, donotreply@*, notifications@*, notification@*, mailer-daemon@*";
 export const RECEIPT_SUBJECTS = "*invoice*, *receipt*, *order*, *rechnung*, *quittung*, *bestellung*, *beleg*, *payment*, *zahlung*";
+/** Sender addresses shops and services send bills from (local part). */
+export const BILLING_SENDERS = "billing@*, invoice@*, invoices@*, receipts@*, receipt@*, order@*, orders@*, rechnung@*, rechnungen@*, payments@*, buchhaltung@*";
 export const KNOWN_SHOPS = "amazon.*, *.amazon.*, paypal.*, *.paypal.*, apple.com, *.apple.com, stripe.com, *.stripe.com, hetzner.com, *.hetzner.com, ebay.*, *.ebay.*, zalando.*, uber.com, *.uber.com";
 
 export const DEFAULT_SMART_BOXES: { key: string; name: string; icon: string; alsoShow: boolean; rules: RuleCondition[] }[] = [
@@ -225,6 +236,8 @@ export const DEFAULT_SMART_BOXES: { key: string; name: string; icon: string; als
       { op: "AND", field: "header", cmp: "is_missing", value: "List-Unsubscribe" },
       { op: "AND", field: "header", cmp: "is_missing", value: "List-Id" },
       { op: "AND", field: "sender", cmp: "not_matches", value: NOREPLY_PATTERNS },
+      // Mail I sent (also to my own other address) is not incoming mail for me (MAIL-30).
+      { op: "AND", field: "sender", cmp: "is_not", value: MY_ADDRESSES },
       { op: "OR", field: "vip", cmp: "is_true" },
     ],
   },
@@ -243,9 +256,13 @@ export const DEFAULT_SMART_BOXES: { key: string; name: string; icon: string; als
     name: "Receipts",
     icon: "€",
     alsoShow: true,
+    // A receipt word in the subject alone catches replies ("AW: Abrechnungen …"), a shop domain
+    // alone catches its marketing: both together, or a receipt word from a no-reply / billing sender.
     rules: [
       { op: "IF", field: "subject", cmp: "matches", value: RECEIPT_SUBJECTS },
-      { op: "OR", field: "domain", cmp: "matches", value: KNOWN_SHOPS },
+      { op: "AND", field: "domain", cmp: "matches", value: KNOWN_SHOPS },
+      { op: "OR", field: "subject", cmp: "matches", value: RECEIPT_SUBJECTS },
+      { op: "AND", field: "sender", cmp: "matches", value: `${NOREPLY_PATTERNS}, ${BILLING_SENDERS}` },
     ],
   },
   {
@@ -256,3 +273,36 @@ export const DEFAULT_SMART_BOXES: { key: string; name: string; icon: string; als
     rules: [{ op: "IF", field: "header", cmp: "is_present", value: "List-Unsubscribe" }],
   },
 ];
+
+/**
+ * Earlier default rules. A default box whose rules are still exactly one of these was never
+ * edited, so it moves to the current default; edited boxes are left alone.
+ */
+export const PREVIOUS_DEFAULT_RULES: Record<string, RuleCondition[][]> = {
+  focus: [
+    [
+      { op: "IF", field: "recipient", cmp: "contains", value: MY_ADDRESSES },
+      { op: "AND", field: "header", cmp: "is_missing", value: "List-Unsubscribe" },
+      { op: "AND", field: "header", cmp: "is_missing", value: "List-Id" },
+      { op: "AND", field: "sender", cmp: "not_matches", value: NOREPLY_PATTERNS },
+      { op: "OR", field: "vip", cmp: "is_true" },
+    ],
+  ],
+  receipts: [
+    [
+      { op: "IF", field: "subject", cmp: "matches", value: RECEIPT_SUBJECTS },
+      { op: "OR", field: "domain", cmp: "matches", value: KNOWN_SHOPS },
+    ],
+  ],
+};
+
+const ruleKey = (rules: RuleCondition[]) => JSON.stringify(rules.map((r) => [r.op, r.field, r.cmp, r.value ?? null]));
+
+/** The current default rules for a box that still has an earlier default, else null. */
+export function upgradedDefaultRules(key: string | null, rules: RuleCondition[]): RuleCondition[] | null {
+  if (!key) return null;
+  const old = PREVIOUS_DEFAULT_RULES[key];
+  const now = DEFAULT_SMART_BOXES.find((b) => b.key === key);
+  if (!old || !now || !old.some((o) => ruleKey(o) === ruleKey(rules))) return null;
+  return now.rules;
+}

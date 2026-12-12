@@ -2,7 +2,9 @@ import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { mailAccounts, mailBoxes, mailBoxMemberships, mailContacts, mailMessages, mailOutbox, mailThreads, type MailFolder } from "@/db/schema/mail";
 import { ensureDefaultBoxes } from "./context";
-import { parseMailQuery, type MailQuery } from "./query";
+import { hasSearchableText, likeEsc, parseMailQuery, type MailQuery } from "./query";
+
+export { hasSearchableText, likeEsc };
 import { getMailSettings, type MailSettings } from "./settings";
 import { syncProgress, type SyncProgress } from "./sync-progress";
 
@@ -55,9 +57,21 @@ export function personalSql(s: MailSettings["personalFilter"]): SQL {
   return sql`(m.from_me or (${core})${vip})`;
 }
 
-function likeEsc(s: string) {
-  return `%${s.replace(/[\\%_]/g, (c) => "\\" + c)}%`;
-}
+/** Mail sent only to my own addresses (test and verification mail to myself): nobody owes me a reply. */
+const toOthersSql = sql`exists (
+  select 1 from jsonb_array_elements(m."to" || m.cc) r
+  where lower(r->>'address') not in (select lower(a.address) from mail_accounts a union select lower(x) from mail_accounts a, unnest(a.aliases) x)
+)`;
+
+/**
+ * "Waiting for reply": my message is still the newest visible one in its thread (nobody answered
+ * since the rule matched) and it went to someone other than me.
+ */
+export const stillWaitingSql = sql`(not exists (
+  select 1 from mail_messages y
+  where y.thread_id = m.thread_id and y.id <> m.id and y.folder not in ('drafts', 'trash', 'spam')
+    and (y.date > m.date or (y.date = m.date and y.id > m.id))
+) and ${toOthersSql})`;
 
 export function tsQuerySql(text: string): SQL | null {
   const words = text
@@ -99,6 +113,7 @@ async function whereFor(p: ListParams, settings: MailSettings, query: MailQuery 
   else if (box) {
     conds.push(sql`exists (select 1 from mail_box_memberships b where b.message_id = m.id and b.box_id = ${box.id} and not b.rejected)`);
     conds.push(sql`m.folder in ('inbox', 'sent')`);
+    if (box.key === "waiting") conds.push(stillWaitingSql);
     if (settings.personalFilter.enabled && box.key !== "waiting" && box.key !== "newsletters" && box.key !== "receipts") conds.push(personalSql(settings.personalFilter));
   } else if (searching && !query?.box) conds.push(sql`m.folder not in ('trash', 'spam', 'drafts')`);
   else conds.push(sql`m.folder = 'inbox'`);
@@ -117,8 +132,10 @@ async function whereFor(p: ListParams, settings: MailSettings, query: MailQuery 
     if (query.before) conds.push(sql`m.date < ${query.before.toISOString()}`);
     if (query.after) conds.push(sql`m.date >= ${query.after.toISOString()}`);
     if (query.text) {
+      // Words go through full-text search; text without letters or digits (`%%`, `''`) is matched
+      // literally in subject and snippet instead of being dropped (which matched everything).
       const ts = tsQuerySql(query.text);
-      if (ts) conds.push(ts);
+      conds.push(ts ?? sql`(m.subject ilike ${likeEsc(query.text)} or m.snippet ilike ${likeEsc(query.text)})`);
     }
   }
   return conds.length ? sql.join(conds, sql` and `) : sql`true`;
@@ -234,7 +251,8 @@ async function titleFor(p: ListParams, q: MailQuery | null): Promise<string> {
 
 /* ---------- Counts for the left column ---------- */
 
-export type BoxCount = { id: number | null; key: string; name: string; icon: string; kind: "smart" | "prompt" | "system"; count: number };
+/** `count`: unread threads (waiting: threads waiting for a reply). `total`: threads in the box, read or not. */
+export type BoxCount = { id: number | null; key: string; name: string; icon: string; kind: "smart" | "prompt" | "system"; count: number; total: number };
 
 export async function boxCounts(): Promise<{
   boxes: BoxCount[];
@@ -248,26 +266,28 @@ export async function boxCounts(): Promise<{
   const boxes = await db.select().from(mailBoxes).where(eq(mailBoxes.enabled, true)).orderBy(asc(mailBoxes.position), asc(mailBoxes.id));
   const shown = boxes.filter((b) => b.kind === "smart" || settings.promptBoxesEnabled);
 
+  // Counts are threads (distinct thread ids), never messages: "5 unread" means 5 bold rows.
   const perBox = (await db.execute(sql`
     select b.box_id,
-      count(*) filter (where not m.seen and m.folder = 'inbox' and (bx.key in ('waiting','newsletters','receipts') or ${personal}))::int as unread,
-      count(*) filter (where bx.key = 'waiting')::int as waiting
+      count(distinct m.thread_id) filter (where not m.seen and m.folder = 'inbox' and (bx.key in ('waiting','newsletters','receipts') or ${personal}))::int as unread,
+      count(distinct m.thread_id) filter (where bx.key = 'waiting' and ${stillWaitingSql})::int as waiting,
+      count(distinct m.thread_id) filter (where bx.key in ('waiting','newsletters','receipts') or ${personal})::int as total
     from mail_box_memberships b
     join mail_boxes bx on bx.id = b.box_id
     join mail_messages m on m.id = b.message_id
     left join mail_contacts c on c.id = m.from_contact_id
     where not b.rejected and m.folder in ('inbox', 'sent')
     group by b.box_id
-  `)) as unknown as { box_id: number; unread: number; waiting: number }[];
+  `)) as unknown as { box_id: number; unread: number; waiting: number; total: number }[];
   const countMap = new Map(perBox.map((r) => [Number(r.box_id), r]));
 
-  const [everything] = (await db.execute(sql`select count(*)::int as n from mail_messages m where m.folder = 'inbox' and not m.seen`)) as unknown as { n: number }[];
+  const [everything] = (await db.execute(sql`select count(distinct m.thread_id)::int as n, (select count(distinct x.thread_id)::int from mail_messages x where x.folder = 'inbox') as total from mail_messages m where m.folder = 'inbox' and not m.seen`)) as unknown as { n: number; total: number }[];
   const accRows = (await db.execute(sql`
     select a.id, a.label, a.address, a.color, a.status, a.provider, a.sync_state,
-      (select count(*) from mail_messages m where m.account_id = a.id and m.folder = 'inbox' and not m.seen)::int as unread
+      (select count(distinct m.thread_id) from mail_messages m where m.account_id = a.id and m.folder = 'inbox' and not m.seen)::int as unread
     from mail_accounts a order by a.position, a.id
   `)) as unknown as { id: number; label: string; address: string; color: string; unread: number; status: string; provider: string; sync_state: Record<string, unknown> | null }[];
-  const [drafts] = (await db.execute(sql`select count(*)::int as n from mail_messages where folder = 'drafts'`)) as unknown as { n: number }[];
+  const [drafts] = (await db.execute(sql`select count(distinct thread_id)::int as n from mail_messages where folder = 'drafts'`)) as unknown as { n: number }[];
 
   const list: BoxCount[] = [];
   for (const b of shown) {
@@ -279,9 +299,10 @@ export async function boxCounts(): Promise<{
       icon: b.kind === "prompt" ? "✦" : b.icon,
       kind: b.kind,
       count: b.key === "waiting" ? (c?.waiting ?? 0) : (c?.unread ?? 0),
+      total: b.key === "waiting" ? (c?.waiting ?? 0) : (c?.total ?? 0),
     });
   }
-  list.push({ id: null, key: "everything", name: "Everything", icon: "◌", kind: "system", count: everything?.n ?? 0 });
+  list.push({ id: null, key: "everything", name: "Everything", icon: "◌", kind: "system", count: everything?.n ?? 0, total: Number(everything?.total ?? 0) });
   return {
     boxes: list,
     accounts: accRows.map(({ sync_state, ...a }) => ({ ...a, id: Number(a.id), unread: Number(a.unread), progress: syncProgress(sync_state) })),
@@ -295,6 +316,8 @@ export async function boxCounts(): Promise<{
 export async function getThread(threadId: number) {
   const [thread] = await db.select().from(mailThreads).where(eq(mailThreads.id, threadId));
   if (!thread) return null;
+  // Trashed messages stay hidden, unless the whole thread is in Trash (opened from the Trash folder).
+  const [{ live }] = (await db.execute(sql`select count(*)::int as live from mail_messages where thread_id = ${threadId} and folder <> 'trash'`)) as unknown as { live: number }[];
   const messages = await db
     .select({
       id: mailMessages.id,
@@ -307,6 +330,7 @@ export async function getThread(threadId: number) {
       fromMe: mailMessages.fromMe,
       to: mailMessages.to,
       cc: mailMessages.cc,
+      bcc: mailMessages.bcc,
       replyTo: mailMessages.replyTo,
       date: mailMessages.date,
       subject: mailMessages.subject,
@@ -325,7 +349,7 @@ export async function getThread(threadId: number) {
     })
     .from(mailMessages)
     .leftJoin(mailContacts, eq(mailContacts.id, mailMessages.fromContactId))
-    .where(and(eq(mailMessages.threadId, threadId), sql`${mailMessages.folder} <> 'trash'`))
+    .where(and(eq(mailMessages.threadId, threadId), Number(live) > 0 ? sql`${mailMessages.folder} <> 'trash'` : sql`true`))
     .orderBy(asc(mailMessages.date), asc(mailMessages.id));
   const [account] = await db
     .select({ id: mailAccounts.id, label: mailAccounts.label, address: mailAccounts.address, color: mailAccounts.color })

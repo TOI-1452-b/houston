@@ -8,7 +8,9 @@ import { useEffect, useRef, useState } from "react";
  */
 export function mailHtmlDocument(html: string, loadImages: boolean): string {
   const img = loadImages ? "img-src data: https: http:;" : "img-src data:;";
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; ${img} style-src 'unsafe-inline'; font-src data:;"><base target="_blank"><style>html,body{margin:0;padding:0;background:#fff;color:#111;font:14px/1.5 -apple-system,Inter,system-ui,sans-serif;overflow-wrap:anywhere}body{padding:16px}img{max-width:100%;height:auto}table{max-width:100%}</style></head><body>${html}</body></html>`;
+  // Blocked remote images would keep their full width/height as an empty box until "Load images" (MAIL-25).
+  const hideBlocked = loadImages ? "" : 'img:not([src^="data:"]){display:none!important}';
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; ${img} style-src 'unsafe-inline'; font-src data:;"><base target="_blank"><style>html,body{margin:0;padding:0;background:#fff;color:#111;font:14px/1.5 -apple-system,Inter,system-ui,sans-serif;overflow-wrap:anywhere}body{padding:16px}img{max-width:100%;height:auto}table{max-width:100%}${hideBlocked}</style></head><body>${html}</body></html>`;
 }
 
 /** Sanitized mail HTML in a sandboxed, auto-height iframe. */

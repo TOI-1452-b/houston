@@ -2,7 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { mailAccounts, mailBoxes, mailContactAddresses, mailContacts } from "@/db/schema/mail";
 import { normalizeAddress } from "./addresses";
-import { DEFAULT_SMART_BOXES, type BoxDef, type RuleContext } from "./rules";
+import { DEFAULT_SMART_BOXES, upgradedDefaultRules, type BoxDef, type RuleContext } from "./rules";
 import { getMailSettings, type MailSettings } from "./settings";
 
 /** Everything the engine needs to classify mail, loaded once per batch. */
@@ -12,7 +12,13 @@ export type EngineContext = RuleContext & {
 };
 
 export async function ensureDefaultBoxes() {
-  const existing = await db.select({ key: mailBoxes.key }).from(mailBoxes);
+  const existing = await db.select({ id: mailBoxes.id, key: mailBoxes.key, rules: mailBoxes.rules }).from(mailBoxes);
+  // Untouched default boxes follow improved defaults (Focus without my own mail, stricter Receipts).
+  // The worker's mail-boxes job re-sorts recent mail with the new rules.
+  for (const b of existing) {
+    const next = upgradedDefaultRules(b.key, b.rules ?? []);
+    if (next) await db.update(mailBoxes).set({ rules: next, updatedAt: new Date() }).where(eq(mailBoxes.id, b.id));
+  }
   const have = new Set(existing.map((b) => b.key));
   const missing = DEFAULT_SMART_BOXES.filter((b) => !have.has(b.key));
   if (!missing.length) return;

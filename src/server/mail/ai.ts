@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { mailBoxes, mailBoxMemberships, mailClassified, mailConversations, mailMessages, mailThreads } from "@/db/schema/mail";
 import { getSetting } from "@/lib/settings";
-import { newText } from "./quotes";
+import { newText, summaryFinished } from "./quotes";
 
 /**
  * ✦ features (VITA-128..130). Only run with an Anthropic key; everything else is
@@ -56,7 +56,11 @@ export async function aiAvailable(): Promise<boolean> {
   return !!(await getSetting<string | null>("anthropic.apiKey", null));
 }
 
-async function write(system: string, user: string, maxTokens = 2000): Promise<string> {
+/**
+ * One Claude call. With `complete`, an answer cut off at `max_tokens` is an error, so a
+ * half sentence is never shown or cached (thinking counts against the same budget).
+ */
+async function write(system: string, user: string, maxTokens = 2000, opts: { complete?: boolean } = {}): Promise<string> {
   const c = await client();
   const res = await c.messages.create({
     model: WRITE_MODEL,
@@ -67,6 +71,7 @@ async function write(system: string, user: string, maxTokens = 2000): Promise<st
   });
   await recordSpend(WRITE_MODEL, res.usage);
   if (res.stop_reason === "refusal") throw new AiUnavailable("Claude declined this request.");
+  if (opts.complete && res.stop_reason === "max_tokens") throw new AiUnavailable("The summary came back incomplete. Try again.");
   return res.content
     .flatMap((b) => (b.type === "text" ? [b.text] : []))
     .join("")
@@ -104,13 +109,14 @@ const msgCols = {
 export async function summarizeThread(threadId: number, force = false): Promise<string | null> {
   const [t] = await db.select().from(mailThreads).where(eq(mailThreads.id, threadId));
   if (!t) return null;
-  if (!force && t.summary && t.summaryAt && t.lastMessageAt && t.summaryAt >= t.lastMessageAt) return t.summary;
+  if (!force && t.summary && summaryFinished(t.summary) && t.summaryAt && t.lastMessageAt && t.summaryAt >= t.lastMessageAt) return t.summary;
   const msgs = await db.select(msgCols).from(mailMessages).where(and(eq(mailMessages.threadId, threadId), sql`${mailMessages.folder} not in ('trash','drafts')`)).orderBy(mailMessages.date);
   if (msgs.length < 3) return null;
   const summary = await write(
     "You summarize email threads for the owner of the mailbox (\"me\"/\"you\"). Two or three sentences, plain text, no bullet points, no preamble. Say what is being asked of me, deadlines, and open questions.",
     transcript(msgs),
-    400,
+    1500,
+    { complete: true },
   );
   await db.update(mailThreads).set({ summary, summaryAt: new Date() }).where(eq(mailThreads.id, threadId));
   return summary;
@@ -120,7 +126,7 @@ export async function summarizeThread(threadId: number, force = false): Promise<
 export async function whereYouStand(conversationId: number, force = false): Promise<string | null> {
   const [c] = await db.select().from(mailConversations).where(eq(mailConversations.id, conversationId));
   if (!c) return null;
-  if (!force && c.summary && c.summaryAt && c.lastMessageAt && c.summaryAt >= c.lastMessageAt) return c.summary;
+  if (!force && c.summary && summaryFinished(c.summary) && c.summaryAt && c.lastMessageAt && c.summaryAt >= c.lastMessageAt) return c.summary;
   const msgs = await db
     .select(msgCols)
     .from(mailMessages)
@@ -131,7 +137,8 @@ export async function whereYouStand(conversationId: number, force = false): Prom
   const summary = await write(
     "You write a short 'where you stand' note about an email relationship for the mailbox owner (address them as 'you'). Plain text, at most three sentences: what was agreed, what is still open, and what you promised to do. No preamble.",
     transcript(msgs.reverse()),
-    400,
+    1500,
+    { complete: true },
   );
   await db.update(mailConversations).set({ summary, summaryAt: new Date() }).where(eq(mailConversations.id, conversationId));
   return summary;

@@ -81,3 +81,13 @@ export function parseMailQuery(input: string): MailQuery {
 export function isEmptyQuery(q: MailQuery): boolean {
   return !q.text && !q.from.length && !q.to.length && !q.hasAttachment && !q.before && !q.after && !q.box && !q.account && !q.unread && !q.flagged;
 }
+
+/** `%text%` for ILIKE with the user's own `%`, `_` and `\\` matched literally (MAIL-32). */
+export function likeEsc(s: string): string {
+  return `%${s.replace(/[\\%_]/g, (c) => "\\" + c)}%`;
+}
+
+/** True when a search text has something to match (a letter or digit). */
+export function hasSearchableText(s: string): boolean {
+  return /[\p{L}\p{N}]/u.test(s);
+}

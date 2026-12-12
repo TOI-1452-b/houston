@@ -2,6 +2,43 @@
 import type { MailAddress } from "@/db/schema/mail";
 import type { ComposePrefill } from "./events";
 
+/** Split typed recipients ("a@x.com, Lena <l@y.de>; b@z.org") into addresses and leftovers. */
+export function parseRecipients(text: string): { valid: MailAddress[]; invalid: string[] } {
+  // Split on , and ; outside quotes and <…>; a part without "<" may hold several space-separated addresses.
+  const parts: string[] = [];
+  let cur = "";
+  let quoted = false;
+  let angle = false;
+  for (const ch of text) {
+    if (ch === '"') quoted = !quoted;
+    else if (ch === "<") angle = true;
+    else if (ch === ">") angle = false;
+    if ((ch === "," || ch === ";") && !quoted && !angle) {
+      parts.push(cur);
+      cur = "";
+    } else cur += ch;
+  }
+  parts.push(cur);
+  const valid: MailAddress[] = [];
+  const invalid: string[] = [];
+  const isAddress = (a: string) => /^[^@\s<>"]+@[^@\s<>"]+\.[^@\s<>"]+$/.test(a);
+  for (const raw of parts.map((p) => p.trim()).filter(Boolean)) {
+    const m = /^(.*)<([^>]+)>$/.exec(raw);
+    if (m) {
+      const address = m[2].trim().toLowerCase();
+      const name = m[1].trim().replace(/^"|"$/g, "").trim();
+      if (isAddress(address)) valid.push(name ? { address, name } : { address });
+      else invalid.push(raw);
+      continue;
+    }
+    for (const w of raw.split(/\s+/)) {
+      if (isAddress(w.toLowerCase())) valid.push({ address: w.toLowerCase() });
+      else invalid.push(w);
+    }
+  }
+  return { valid, invalid };
+}
+
 export type ReplySource = {
   id: number;
   accountId: number;
@@ -14,6 +51,7 @@ export type ReplySource = {
   subject: string;
   text: string;
   date: string | Date;
+  attachments?: { filename: string; contentType: string; size: number; key?: string | null; inline?: boolean }[];
 };
 
 export function replySubject(subject: string): string {
@@ -56,9 +94,14 @@ export function replyPrefill(m: ReplySource, mine: Set<string>, opts: { all: boo
 
 export function forwardPrefill(m: ReplySource, accountId: number): ComposePrefill {
   const d = new Date(m.date).toLocaleString("en-GB");
+  // Forward carries the original files (stored ones; a file still syncing can't be attached yet).
+  const attachments = (m.attachments ?? [])
+    .filter((a) => !a.inline && a.key)
+    .map((a) => ({ filename: a.filename, contentType: a.contentType, size: a.size, key: a.key! }));
   return {
     accountId,
     to: [],
+    attachments,
     subject: forwardSubject(m.subject),
     text: `\n\n---------- Forwarded message ----------\nFrom: ${m.fromName ? `${m.fromName} <${m.fromAddress}>` : m.fromAddress}\nDate: ${d}\nSubject: ${m.subject}\n\n${m.text}`,
   };

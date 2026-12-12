@@ -49,7 +49,7 @@ export function Tag({ children, ai, className }: { children: React.ReactNode; ai
     <span
       className={cn(
         "inline-flex items-center rounded-full px-2 py-px text-[11px] whitespace-nowrap",
-        ai ? "text-accent bg-[rgba(240,138,110,.14)]" : "bg-line text-[#C9C6BE]",
+        ai ? "text-accent bg-accent/14" : "bg-line text-text-soft",
         className,
       )}
     >
@@ -70,7 +70,7 @@ export function Pill({
       aria-pressed={active}
       className={cn(
         "cursor-pointer rounded-full border px-3 py-[5px] text-xs whitespace-nowrap transition-colors duration-150",
-        active ? "border-text bg-text text-ground" : "border-[#2E2E2B] text-[#C9C6BE] hover:bg-inner hover:text-text",
+        active ? "border-text bg-text text-ground" : "border-border-strong text-text-soft hover:bg-inner hover:text-text",
         className,
       )}
       {...rest}
@@ -89,7 +89,7 @@ export function SoftButton({
       type="button"
       className={cn(
         "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 py-[7px] text-[13px] whitespace-nowrap transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50",
-        primary ? "bg-text text-ground font-medium hover:bg-white" : "bg-chip text-text hover:bg-[#2A2A28]",
+        primary ? "bg-text text-ground font-medium hover:bg-white" : "bg-chip text-text hover:bg-border-strong",
         className,
       )}
       {...rest}
@@ -98,4 +98,4 @@ export function SoftButton({
 }
 
 export const selectClass =
-  "bg-ground border border-[#2E2E2B] rounded-full text-[#C9C6BE] px-2.5 py-1 text-xs outline-none focus:border-border-strong cursor-pointer";
+  "bg-ground border border-border-strong rounded-full text-text-soft px-2.5 py-1 text-xs outline-none focus:border-border-strong cursor-pointer";

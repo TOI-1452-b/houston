@@ -42,10 +42,10 @@ export type OAuthStatus = {
 };
 
 const STATUS: Record<string, { text: string; cls: string }> = {
-  ok: { text: "Synced", cls: "bg-[rgba(141,184,169,.14)] text-ok" },
-  syncing: { text: "Syncing", cls: "bg-line text-[#C9C6BE]" },
-  error: { text: "Error", cls: "bg-[rgba(240,138,110,.14)] text-accent" },
-  needs_auth: { text: "Reconnect", cls: "bg-[rgba(240,138,110,.14)] text-accent" },
+  ok: { text: "Synced", cls: "bg-ok/14 text-ok" },
+  syncing: { text: "Syncing", cls: "bg-line text-text-soft" },
+  error: { text: "Error", cls: "bg-accent/14 text-accent" },
+  needs_auth: { text: "Reconnect", cls: "bg-accent/14 text-accent" },
   paused: { text: "Paused", cls: "bg-line text-muted" },
 };
 
@@ -126,7 +126,7 @@ function AccountItem({ a }: { a: AccountRow }) {
         <span className="flex min-w-[200px] flex-[1_1_200px] flex-col">
           <span className="truncate">
             {a.address}
-            {a.isWork && <span className="bg-line ml-2 rounded-full px-2 py-px text-[11px] text-[#C9C6BE]">Work</span>}
+            {a.isWork && <span className="bg-line ml-2 rounded-full px-2 py-px text-[11px] text-text-soft">Work</span>}
           </span>
           <span className="text-muted truncate text-[12px]" title={`${a.label}, ${a.methodLabel}`}>
             {a.methodLabel.replaceAll(" · ", ", ")}

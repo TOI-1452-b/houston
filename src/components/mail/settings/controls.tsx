@@ -33,7 +33,7 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={cn("relative h-[22px] w-[38px] shrink-0 cursor-pointer rounded-full transition-colors disabled:opacity-50", checked ? "bg-text" : "bg-[#34342F]")}
+      className={cn("relative h-[22px] w-[38px] shrink-0 cursor-pointer rounded-full transition-colors disabled:opacity-50", checked ? "bg-text" : "bg-border-strong")}
     >
       <span className={cn("bg-ground absolute top-[3px] h-4 w-4 rounded-full transition-[left] motion-reduce:transition-none", checked ? "left-[19px]" : "left-[3px]")} />
     </button>

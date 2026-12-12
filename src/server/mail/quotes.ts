@@ -94,3 +94,8 @@ export function makeSnippet(text: string, max = 160): string {
   const s = text.replace(/\s+/g, " ").trim();
   return s.length > max ? s.slice(0, max - 1) + "…" : s;
 }
+
+/** A summary that ends mid-sentence was cut off by the token limit (MAIL-26); don't show or reuse it. */
+export function summaryFinished(summary: string): boolean {
+  return /[.!?…)"”'»]\s*$/.test(summary.trim());
+}

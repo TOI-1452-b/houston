@@ -13,6 +13,47 @@ Severity: **blocker** (feature unusable / data loss for everyone) · **major** (
 | minor | 10 | MAIL-7 … MAIL-16 |
 | polish | 9 | MAIL-17 … MAIL-25 |
 
+## Fix status (branch `claude/mail-qa-fixes-f72ffd`, 11 Dec 2026)
+
+Fixed and re-checked in the browser (DB `houston_mail_fix`, port 3230) unless noted. Logic fixes have tests:
+`query.test.ts`, `quotes.test.ts`, `rules.test.ts`, `reply.test.ts`, and the DB test `inbox.integration.test.ts`
+(`MAIL_DB_IT=1`, counts / unread / LIKE escaping / Waiting).
+
+| ID | Status | What changed |
+| -- | -- | -- |
+| MAIL-1 | fixed | `RecipientInput` exposes `commit()`; Send / close turn typed text into chips first. Text that isn't an address is kept, marked and shown inline ("Not an email address: …"); Send stops with a toast. Recipient parsing moved to `parseRecipients` (also fixes names with spaces, `Lena W <l@x>`). |
+| MAIL-2 | fixed | × and Esc save a dirty draft before closing ("Draft saved"); leaving the page with unsaved text asks first. |
+| MAIL-3 | fixed | Undo restores the full snapshot (To/Cc/Bcc, rich text, attachments, send-later time) and saves it as a draft again right away. "Continue editing" on a draft now also keeps Bcc, formatting and attachments. |
+| MAIL-4 | fixed | Each prefill is a compose session: the editor remounts (`key`) and its ref callback writes the body, so reply-all / forward / undo / prefill-while-open never come up empty. Forward carries the stored attachments. |
+| MAIL-5 | fixed | Thread "More" menu: Reply all, Forward, Flag, Move to Spam / Not spam, Delete / Restore. `#` and Delete keys delete. New Trash folder (sidebar + phone picker); a thread whose messages are all trashed opens from Trash. Moves are folder-aware (`moveThreadMessages`): Sent copies never land in the inbox, leaving Trash puts my own mail back in Sent. Every move has Undo. |
+| MAIL-6 | fixed | All counts are distinct threads: box unread, Everything, accounts, drafts, `mailBriefing`. Tooltips say "Unread threads". U decision: see MAIL-27. |
+| MAIL-7 | fixed | Inbox keys do nothing while `aside[aria-label="Compose"]` is open. |
+| MAIL-8 | fixed | Plain-text bodies wrap (`break-words [overflow-wrap:anywhere]`). |
+| MAIL-9 | fixed | `boxCounts()` returns `total` threads per box; only boxes with 0 threads go under "Show empty". |
+| MAIL-10 | fixed | The header field follows `?q=` (cleared when you leave the search) and has a clear (×) button on desktop. |
+| MAIL-11 | fixed | List rows never take focus (`onMouseDown` preventDefault), so no stale ring after J/K. |
+| MAIL-12 | fixed | × removes the chip at once; messages that arrive while the thread is open are expanded; the "similar mail" sentence only for prompt boxes. |
+| MAIL-13 | fixed | Reply all and Forward in the thread's More menu (works on phones too). |
+| MAIL-14 | fixed | Drafts are no longer `pending` (and old pending drafts don't show "Sending…"). Archive is hidden in Sent/Drafts, becomes "Move to Inbox" in Archive/Spam/Trash; E in Sent says "Nothing to archive here."; Archive that moved nothing doesn't remove the row. |
+| MAIL-15 | fixed | Toast "Task created" / "This thread already has a task" with **Open** (`/projects?task=…`); an open task for the same thread is reused (MCP `make_task_from_mail` too, returns `existing`). |
+| MAIL-16 | fixed | Below `lg` the sort is a 34 px icon over a native select, so the box picker gets the width ("Everything (7)" fits at 340 px). The picker has Boxes / Accounts / Folders groups. |
+| MAIL-17 | fixed | Collapsed line cuts at `quotedFrom`. |
+| MAIL-18 | fixed | Folder-specific empty text ("No drafts.", "Nothing archived.", "Trash is empty.", …); the list's second "No mail here." only shows on phones. |
+| MAIL-19 | fixed | Folders show "N threads" and "Latest", no unread headline. |
+| MAIL-20 | fixed | Search shows "N results" / "Top results" / "No mail matches this search." |
+| MAIL-21 | fixed | Trailing dots are stripped before joining message and hint. Not re-run in the UI (needs a failing IMAP connect); the change is one line in `run()`. |
+| MAIL-22 | fixed | AND/OR select 68 px. Yes/no conditions read as one phrase: "Sender is VIP", "No attachment", "I wrote last". |
+| MAIL-23 | fixed | Subject `line-clamp-3` with the full subject in `title`. |
+| MAIL-24 | fixed | Chat header "Open as mail" is an icon below `sm` (name: "Lena Webe…" at 340 px, full at 375 px). Compose footer stays one row with Send right-aligned; "Send later" label hidden on phones. |
+| MAIL-25 | fixed | Blocked remote images are `display:none` until "Load images". Hard-coded `#C9C6BE`, `#2E2E2B`, `#2A2A28`, `#262624`, `#34342F` and the accent/ok tints replaced with tokens; 3 one-off colours remain (toast error background, text on the light chat bubble). |
+| MAIL-26 | fixed | Summary / "where you stand" budget 1500 tokens; an answer stopped at `max_tokens` is an error and never cached. Cached summaries that end mid-sentence are ignored (UI asks for a new one, MCP returns `null`). Not re-run with a real key here. |
+| MAIL-27 | fixed | U / Mark unread flags only the newest incoming message of the thread (`markThreadsUnread`); Mark read still marks all. |
+| MAIL-28 | fixed | Receipts default: receipt word in the subject AND (shop domain OR no-reply / billing sender). Untouched default boxes upgrade automatically (`upgradedDefaultRules`); edited boxes are left alone. The worker's `mail-boxes` job re-sorts the last 30 days; older memberships stay until then. |
+| MAIL-29 | partly fixed | Sidebar and list count a Waiting thread only while my message is still the newest in it and went to someone other than me, so stale memberships and mail to myself (verification / test mail) drop out. Skipped: a header marker on the app's own system mail (that sender is `src/server/auth/mail.ts`, auth owns it), and filtering short replies like "kommt durch" (product decision). The settings figure is "matches in the last 30 days", a different measure, left as is. |
+| MAIL-30 | fixed | Focus default adds "Sender is not my addresses" (also upgrades untouched Focus boxes). |
+| MAIL-31 | skipped | Not shown to be an app bug. Please check the vita-gesundheit inbox/junk for "Houston QA 1: compose test"; if it's in Outlook but not in Houston, Graph sync needs a look. |
+| MAIL-32 | fixed | `likeEsc` (now in `query.ts`) used in `listConversations`, `findConversations`, `searchContacts`. Mail search with text that has no letters/digits matches subject/snippet literally instead of matching everything; ⌘K returns no mail/people results for such text. Note: ⌘K still returns events and notes for `%%`; those providers belong to other modules. |
+
 ## Findings
 
 ### MAIL-1 · major · A recipient typed in To is ignored when you click Send right away

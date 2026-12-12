@@ -6,12 +6,20 @@ import { cn } from "@/lib/cn";
 import { selectClass, SoftButton } from "./bits";
 import { toast, type ComposePrefill } from "./events";
 import { fileSize } from "./format";
-import { RecipientInput } from "./RecipientInput";
+import { RecipientInput, type RecipientHandle } from "./RecipientInput";
 import { sendWithUndo } from "./send-client";
 
 export type ComposeAccount = { id: number; label: string; address: string; color: string; signature: string | null };
 
 type Upload = { filename: string; contentType: string; size: number; key: string };
+
+/** ISO time → the value a datetime-local input wants (local time, minutes). */
+function toLocalInput(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 /**
  * Compose side panel (not a modal, VITA-128): From, To/Cc/Bcc with autocomplete,
@@ -41,10 +49,17 @@ export function ComposePanel({
   const [later, setLater] = useState("");
   const [busy, setBusy] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
+  // Each prefill is a new compose session: the editor remounts and its ref callback writes the
+  // prefilled body, so the text never races React's commit (MAIL-4).
+  const [session, setSession] = useState(0);
+  const pendingBody = useRef<{ text: string; html: string | null } | null>(null);
   const dirty = useRef(false);
-  const editor = useRef<HTMLDivElement>(null);
+  const editor = useRef<HTMLDivElement | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLElement>(null);
+  const toRef = useRef<RecipientHandle>(null);
+  const ccRef = useRef<RecipientHandle>(null);
+  const bccRef = useRef<RecipientHandle>(null);
 
   const account = accounts.find((a) => a.id === accountId);
 
@@ -53,21 +68,29 @@ export function ComposePanel({
       setAccountId(p.accountId ?? defaultAccountId ?? accounts[0]?.id ?? 0);
       setTo(p.to ?? []);
       setCc(p.cc ?? []);
-      setBcc([]);
-      setShowCc(!!p.cc?.length);
+      setBcc(p.bcc ?? []);
+      setShowCc(!!p.cc?.length || !!p.bcc?.length);
       setSubject(p.subject ?? "");
       setReplyTo(p.replyToMessageId ?? null);
       setDraftId(p.draftId ?? null);
-      setUploads([]);
-      setLater("");
+      setUploads(p.attachments ?? []);
+      setLater(p.sendAt ? toLocalInput(p.sendAt) : "");
       setSavedAt(null);
       dirty.current = false;
-      requestAnimationFrame(() => {
-        if (editor.current) editor.current.innerText = p.text ?? "";
-      });
+      pendingBody.current = { text: p.text ?? "", html: p.html ?? null };
+      setSession((n) => n + 1);
     },
     [accounts, defaultAccountId],
   );
+
+  const editorRef = useCallback((el: HTMLDivElement | null) => {
+    editor.current = el;
+    const body = pendingBody.current;
+    if (!el || !body) return;
+    pendingBody.current = null;
+    if (body.html) el.innerHTML = body.html;
+    else el.innerText = body.text;
+  }, []);
 
   useEffect(() => {
     const on = (e: Event) => {
@@ -78,73 +101,134 @@ export function ComposePanel({
     return () => window.removeEventListener("mail:compose", on);
   }, [reset]);
 
-  const input = useCallback((): ComposeInput => {
-    const html = editor.current?.innerHTML ?? "";
-    const text = editor.current?.innerText ?? "";
-    return {
-      accountId,
-      to,
-      cc,
-      bcc,
-      subject,
-      text,
-      html: /<(b|strong|a|ul|ol|li|i|em)\b/i.test(html) ? html : null,
-      replyToMessageId: replyTo,
-      attachments: uploads,
-      draftId,
-      sendAt: later ? new Date(later).toISOString() : null,
-    };
-  }, [accountId, to, cc, bcc, subject, replyTo, uploads, draftId, later]);
+  const input = useCallback(
+    (over: Partial<Pick<ComposeInput, "to" | "cc" | "bcc">> = {}): ComposeInput => {
+      const html = editor.current?.innerHTML ?? "";
+      const text = editor.current?.innerText ?? "";
+      return {
+        accountId,
+        to,
+        cc,
+        bcc,
+        subject,
+        text,
+        html: /<(b|strong|a|ul|ol|li|i|em)\b/i.test(html) ? html : null,
+        replyToMessageId: replyTo,
+        attachments: uploads,
+        draftId,
+        sendAt: later ? new Date(later).toISOString() : null,
+        ...over,
+      };
+    },
+    [accountId, to, cc, bcc, subject, replyTo, uploads, draftId, later],
+  );
 
-  // Drafts saved every 5 s while something changed.
-  useEffect(() => {
-    if (!open) return;
-    const t = setInterval(async () => {
-      if (!dirty.current || busy) return;
-      const i = input();
-      if (!i.text.trim() && !i.subject.trim() && !i.to.length) return;
+  const hasContent = (i: ComposeInput) => !!(i.text.trim() || i.subject.trim() || i.to.length || i.cc?.length || i.attachments?.length);
+
+  const saveNow = useCallback(
+    async (i: ComposeInput) => {
       dirty.current = false;
       const r = await saveDraftMail(i);
       if (r.ok && r.data) {
         setDraftId(r.data.draftId);
         setSavedAt(new Date());
+        return true;
       }
+      if (!r.ok) dirty.current = true;
+      return false;
+    },
+    [],
+  );
+
+  // Drafts saved every 5 s while something changed.
+  useEffect(() => {
+    if (!open) return;
+    const t = setInterval(() => {
+      if (!dirty.current || busy) return;
+      const i = input();
+      if (hasContent(i)) void saveNow(i);
     }, 5000);
     return () => clearInterval(t);
-  }, [open, input, busy]);
+  }, [open, input, busy, saveNow]);
+
+  // Closing (×, Esc) saves what changed since the last autosave first (MAIL-2).
+  const close = useCallback(async () => {
+    if (dirty.current && !busy) {
+      // Typed but uncommitted recipients count too.
+      const i = input({
+        to: toRef.current?.commit().value ?? to,
+        cc: ccRef.current?.commit().value ?? cc,
+        bcc: bccRef.current?.commit().value ?? bcc,
+      });
+      if (hasContent(i)) {
+        setOpen(false);
+        if (await saveNow(i)) toast({ text: "Draft saved", ms: 2000 });
+        else toast({ text: "Couldn't save the draft.", error: true });
+        return;
+      }
+    }
+    setOpen(false);
+  }, [busy, input, saveNow, to, cc, bcc]);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && panel.current?.contains(document.activeElement)) setOpen(false);
+      if (e.key === "Escape" && panel.current?.contains(document.activeElement)) void close();
+    };
+    // Leaving the page with unsaved text asks first.
+    const onUnload = (e: BeforeUnloadEvent) => {
+      if (dirty.current) e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+    window.addEventListener("beforeunload", onUnload);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("beforeunload", onUnload);
+    };
+  }, [open, close]);
 
   const markDirty = () => (dirty.current = true);
 
   const send = async () => {
-    const i = input();
+    // Text still in a recipient field becomes a chip first (MAIL-1).
+    const parts = [toRef, ccRef, bccRef].map((r) => r.current?.commit() ?? null);
+    const bad = parts.find((p) => p?.invalid)?.invalid;
+    if (bad) return toast({ text: `"${bad}" is not an email address.`, error: true });
+    const i = input({
+      to: parts[0]?.value ?? to,
+      cc: parts[1]?.value ?? cc,
+      bcc: parts[2]?.value ?? bcc,
+    });
     if (!i.to.length && !i.cc?.length && !i.bcc?.length) return toast({ text: "Add a recipient first.", error: true });
     setBusy(true);
     const snapshot = { ...i };
     const ok = await sendWithUndo(i, {
       undoSeconds,
       onUndo: () => {
+        // Everything comes back (Bcc, files, formatting, send-later time) and is saved as a
+        // draft again right away: queueSend removed the old draft (MAIL-3).
+        const restored = { ...snapshot, draftId: null };
         reset({
-          accountId: snapshot.accountId,
-          to: snapshot.to,
-          cc: snapshot.cc,
-          subject: snapshot.subject,
-          text: snapshot.text,
-          replyToMessageId: snapshot.replyToMessageId,
+          accountId: restored.accountId,
+          to: restored.to,
+          cc: restored.cc,
+          bcc: restored.bcc,
+          subject: restored.subject,
+          text: restored.text,
+          html: restored.html,
+          replyToMessageId: restored.replyToMessageId,
+          attachments: restored.attachments,
+          sendAt: restored.sendAt,
         });
         setOpen(true);
+        void saveNow(restored);
       },
     });
     setBusy(false);
-    if (ok) setOpen(false);
+    if (ok) {
+      dirty.current = false;
+      setOpen(false);
+    }
   };
 
   const upload = async (files: FileList | null) => {
@@ -194,7 +278,7 @@ export function ComposePanel({
             type="button"
             aria-label="Close compose"
             className="text-muted hover:text-text hover:bg-inner grid h-8 w-8 cursor-pointer place-items-center rounded-full"
-            onClick={() => setOpen(false)}
+            onClick={() => void close()}
           >
             ×
           </button>
@@ -224,11 +308,17 @@ export function ComposePanel({
             </button>
           )}
         </label>
-        <RecipientInput label="To" value={to} onChange={(v) => (setTo(v), markDirty())} autoFocus={!to.length} />
+        <RecipientInput
+          ref={toRef}
+          label="To"
+          value={to}
+          onChange={(v) => (setTo(v), markDirty())}
+          autoFocus={!to.length}
+        />
         {showCc && (
           <>
-            <RecipientInput label="Cc" value={cc} onChange={(v) => (setCc(v), markDirty())} />
-            <RecipientInput label="Bcc" value={bcc} onChange={(v) => (setBcc(v), markDirty())} />
+            <RecipientInput ref={ccRef} label="Cc" value={cc} onChange={(v) => (setCc(v), markDirty())} />
+            <RecipientInput ref={bccRef} label="Bcc" value={bcc} onChange={(v) => (setBcc(v), markDirty())} />
           </>
         )}
         <input
@@ -262,7 +352,8 @@ export function ComposePanel({
           </ToolButton>
         </div>
         <div
-          ref={editor}
+          key={session}
+          ref={editorRef}
           contentEditable
           role="textbox"
           aria-multiline="true"
@@ -288,14 +379,14 @@ export function ComposePanel({
             {uploads.map((u) => (
               <span
                 key={u.key}
-                className="bg-inner inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 text-[12px] text-[#C9C6BE]"
+                className="bg-inner inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 text-[12px] text-text-soft"
               >
                 {u.filename} · {fileSize(u.size)}
                 <button
                   type="button"
                   aria-label={`Remove ${u.filename}`}
                   className="text-muted hover:text-text cursor-pointer"
-                  onClick={() => setUploads((x) => x.filter((y) => y.key !== u.key))}
+                  onClick={() => (setUploads((x) => x.filter((y) => y.key !== u.key)), markDirty())}
                 >
                   ×
                 </button>
@@ -304,22 +395,24 @@ export function ComposePanel({
           </div>
         )}
       </div>
-      <div className="border-border flex flex-wrap items-center gap-2 border-t px-6 py-4">
+      <div className="border-border flex flex-nowrap items-center gap-2 border-t px-4 py-4 sm:px-6">
         <input ref={fileInput} type="file" multiple hidden onChange={(e) => void upload(e.target.files)} />
         <SoftButton onClick={() => fileInput.current?.click()}>Attach</SoftButton>
         {sendLater && (
-          <label className="text-muted flex items-center gap-2 text-[12px]">
-            Send later
+          <label className="text-muted flex min-w-0 items-center gap-2 text-[12px]">
+            {/* Phones: the field alone (its label is for screen readers), so Send stays on the row. */}
+            <span className="hidden sm:inline">Send later</span>
             <input
               type="datetime-local"
+              aria-label="Send later"
               value={later}
-              onChange={(e) => setLater(e.target.value)}
-              className="bg-ground text-text rounded-full border border-[#2E2E2B] px-2.5 py-1 text-xs [color-scheme:dark]"
+              onChange={(e) => (setLater(e.target.value), markDirty())}
+              className="bg-ground text-text border-border-strong min-w-0 rounded-full border px-2.5 py-1 text-xs [color-scheme:dark]"
             />
           </label>
         )}
         <span className="text-faint ml-auto hidden text-[11px] sm:inline">⌘↵ to send</span>
-        <SoftButton primary disabled={busy} onClick={() => void send()} className={cn("px-5 py-2.5")}>
+        <SoftButton primary disabled={busy} onClick={() => void send()} className={cn("ml-auto px-5 py-2.5 sm:ml-0")}>
           {later ? "Schedule" : "Send"}
         </SoftButton>
       </div>
