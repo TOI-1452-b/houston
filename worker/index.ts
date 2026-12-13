@@ -19,6 +19,8 @@ import { notesJobs } from "./jobs/notes";
 import { notifyJobs, remindersJobs } from "./jobs/reminders";
 import { analyticsJobs } from "./jobs/analytics";
 import { connectionsJobs } from "./jobs/connections";
+import { assertSafeSecrets } from "../src/lib/secrets-guard";
+import { assertSafeCredentials } from "../src/lib/storage";
 
 // `module` may list several: the group runs while any of them is active.
 const GROUPS: { module: ModuleId | ModuleId[]; jobs: Job[] }[] = [
@@ -100,6 +102,15 @@ async function waitForSchema() {
     if (i === 0) console.log("[worker] waiting for database migrations");
     await new Promise((r) => setTimeout(r, 2_000));
   }
+}
+
+// Production guard (SEC-DEP-1, VITA-115): same checks as the web server, minus BETTER_AUTH_SECRET.
+try {
+  assertSafeSecrets({ auth: false });
+  if (process.env.NODE_ENV === "production") assertSafeCredentials();
+} catch (e) {
+  console.error(`[worker] ${e instanceof Error ? e.message : String(e)}`);
+  process.exit(1);
 }
 
 console.log("[worker] started");
