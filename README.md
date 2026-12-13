@@ -60,7 +60,7 @@ RustFS has no published port and its console is off; only `web` and `worker` rea
 cli reset-owner
 ```
 
-It prints a new password, signs out every session and turns off two-factor. `cli reset-owner --email new@example.com --password '…'` also changes the email or sets a password you choose.
+It prints a new password, signs out every session, turns off two-factor, removes all passkeys and revokes the MCP token (create a new one with `cli mcp-token`). `cli reset-owner --email new@example.com --password '…'` also changes the email or sets a password you choose.
 
 ## Local development
 
@@ -145,7 +145,9 @@ Guardrails (`src/mcp/guardrails.ts`): secrets (API keys, SMTP/Resend, MCP token,
 
 ## Security
 
-See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
+See [SECURITY.md](SECURITY.md) for how to report a vulnerability. The auth audit is in [docs/security/auth.md](docs/security/auth.md).
+
+**Reverse proxy.** Keep `web` behind Coolify's proxy and never publish port 3000 directly. The login rate limit (10 tries per 15 minutes per IP) reads the client IP from `X-Forwarded-For`, which Traefik sets; a client talking to port 3000 directly could choose its own. Behind Cloudflare set `AUTH_IP_HEADER=cf-connecting-ip`; behind a proxy chain that appends to `X-Forwarded-For`, list its addresses in `AUTH_TRUSTED_PROXIES` (CIDRs).
 
 ## License
 

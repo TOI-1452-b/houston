@@ -4,7 +4,14 @@ import { headers } from "next/headers";
 import { getSetting, setSetting } from "@/lib/settings";
 import { rotateMcpToken } from "@/mcp/server";
 import { auth } from "@/server/auth/auth";
-import { saveAnthropicKey, testAndSaveSmtp, type ActionResult, type SmtpInput } from "@/server/auth/keys";
+import {
+  logSettingsChange,
+  saveAnthropicKey,
+  testAndSaveSmtp,
+  type ActionResult,
+  type SmtpInput,
+} from "@/server/auth/keys";
+import { mayConfigureSetupMail } from "@/server/auth/rules";
 import { getViewer } from "@/server/auth/session";
 import { BOOTSTRAP_EMAIL, deleteBootstrap, getOwner, isSetupComplete, revokeAllSessions } from "@/server/auth/state";
 import { appUrl } from "@/server/auth/url";
@@ -15,11 +22,35 @@ import { eq } from "drizzle-orm";
 const DATE_FORMATS = ["DD.MM.YYYY", "YYYY-MM-DD", "MM/DD/YYYY"];
 import { loadStatus } from "./status";
 
-async function actor(): Promise<"bootstrap" | "owner"> {
+/** Bootstrap session that created the owner in step 1 (SEC-AUTH-2). */
+const CREATOR_KEY = "setup.ownerCreatedBySession";
+
+async function whoIsCalling() {
   if (await isSetupComplete()) throw new Error("Setup is already complete.");
-  const { viewer } = await getViewer(await headers());
+  const { viewer, session } = await getViewer(await headers());
   if (viewer === "none") throw new Error("Your session ended. Sign in again.");
-  return viewer;
+  return { viewer, sessionId: session?.session.id ?? null };
+}
+
+async function actor(): Promise<"bootstrap" | "owner"> {
+  return (await whoIsCalling()).viewer;
+}
+
+/**
+ * Steps 2 and 3 send mail through the SMTP server they configure. Only the setup login that created
+ * the owner (before verification) or the owner itself may do that (SEC-AUTH-2).
+ */
+async function mailActor() {
+  const { viewer, sessionId } = await whoIsCalling();
+  const owner = await getOwner();
+  const creator = await getSetting<string | null>(CREATOR_KEY, null);
+  if (!mayConfigureSetupMail(viewer, owner, sessionId, creator))
+    throw new Error(
+      owner?.emailVerified
+        ? "Your account is verified. Sign in with it to change email delivery."
+        : "This account was created from another setup login. Go back to step 1 and enter your account again.",
+    );
+  return owner;
 }
 
 async function wrap<T>(fn: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
@@ -33,7 +64,8 @@ async function wrap<T>(fn: () => Promise<ActionResult<T>>): Promise<ActionResult
 /** Step 1: creates the owner. While it's unverified it can be replaced (typo in the email). */
 export async function createOwner(input: { name: string; email: string; password: string }) {
   return wrap(async () => {
-    if ((await actor()) !== "bootstrap") return { ok: false, error: "Your account already exists." };
+    const { viewer, sessionId } = await whoIsCalling();
+    if (viewer !== "bootstrap") return { ok: false, error: "Your account already exists." };
     const name = input.name.trim();
     const email = input.email.trim().toLowerCase();
     if (!name) return { ok: false, error: "Enter your name." };
@@ -55,6 +87,7 @@ export async function createOwner(input: { name: string; email: string; password
     }
     await setSetting("profile.name", name);
     await setSetting("setup.verificationSentAt", null);
+    await setSetting(CREATOR_KEY, sessionId);
     return { ok: true };
   });
 }
@@ -62,11 +95,11 @@ export async function createOwner(input: { name: string; email: string; password
 /** Step 2: test email to the owner; saved only if it arrives at the SMTP server. Then sends the verification. */
 export async function saveEmailDelivery(input: SmtpInput) {
   return wrap(async () => {
-    await actor();
-    const owner = await getOwner();
+    const owner = await mailActor();
     if (!owner) return { ok: false, error: "Create your account first." };
     const r = await testAndSaveSmtp(input, owner.email);
     if (!r.ok) return r;
+    await logSettingsChange([`email delivery (${input.provider}, setup)`]);
     if (!owner.emailVerified) await sendVerificationNow(owner.email);
     return { ok: true };
   });
@@ -81,9 +114,9 @@ async function sendVerificationNow(email: string) {
 export async function resendVerification(): Promise<ActionResult> {
   return wrap(async () => {
     await actor();
-    const owner = await getOwner();
+    if ((await getOwner())?.emailVerified) return { ok: true };
+    const owner = await mailActor();
     if (!owner) return { ok: false, error: "Create your account first." };
-    if (owner.emailVerified) return { ok: true };
     const last = await getSetting<string | null>("setup.verificationSentAt", null);
     if (last && Date.now() - new Date(last).getTime() < 60_000)
       return { ok: false, error: "An email was sent less than a minute ago. Wait a moment, then send again." };
@@ -145,6 +178,7 @@ export async function finishSetup(): Promise<ActionResult<{ token: string; endpo
     const bootstrap = await db.select({ id: user.id }).from(user).where(eq(user.username, "admin"));
     for (const b of bootstrap) await revokeAllSessions(b.id);
     await deleteBootstrap();
+    await setSetting(CREATOR_KEY, null);
     await setSetting("setup.completedAt", new Date().toISOString());
     const token = await rotateMcpToken();
     return { ok: true, data: { token, endpoint: `${appUrl()}/mcp` } };

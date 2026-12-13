@@ -7,14 +7,17 @@ No app code was changed.
 
 ## Summary
 
-| ID | Severity | Title |
-| -- | -- | -- |
-| SEC-AUTH-1 | **High** | Default `admin` / `admin` login lets anyone on the internet take over a fresh install |
-| SEC-AUTH-2 | **Medium** | The bootstrap account can swap SMTP after the real owner exists, then capture password-reset links |
-| SEC-AUTH-3 | Low | `cli reset-owner` keeps passkeys and MCP tokens |
-| SEC-AUTH-4 | Low (defense in depth) | The proxy's server-action gate misses multipart (MPA) actions |
-| SEC-AUTH-5 | Low (defense in depth) | Cookie-only API POST routes have no Origin check |
-| SEC-AUTH-6 | Info | The login rate limit relies on the reverse proxy rewriting `X-Forwarded-For` |
+| ID | Severity | Title | Status |
+| -- | -- | -- | -- |
+| SEC-AUTH-1 | **High** | Default `admin` / `admin` login lets anyone on the internet take over a fresh install | **Open**: left out by the owner (accepted risk for now) |
+| SEC-AUTH-2 | **Medium** | The bootstrap account can swap SMTP after the real owner exists, then capture password-reset links | Fixed |
+| SEC-AUTH-3 | Low | `cli reset-owner` keeps passkeys and MCP tokens | Fixed |
+| SEC-AUTH-4 | Low (defense in depth) | The proxy's server-action gate misses multipart (MPA) actions | Fixed |
+| SEC-AUTH-5 | Low (defense in depth) | Cookie-only API POST routes have no Origin check | Fixed |
+| SEC-AUTH-6 | Info | The login rate limit relies on the reverse proxy rewriting `X-Forwarded-For` | Fixed (configurable + documented) |
+
+Fixes landed on 2026-12-13 on this branch. Each section below ends with a **Fixed** note saying what changed and how it was checked.
+Until SEC-AUTH-1 is fixed: deploy, then finish `/setup` right away, and don't restart the `web` container before setup is done.
 
 ---
 
@@ -59,6 +62,13 @@ The same applies to every restart before setup is finished (Coolify redeploys, c
 - Log an activity line whenever SMTP changes.
 - Fixing SEC-AUTH-1 removes the precondition.
 
+**Fixed.**
+- New rule `mayConfigureSetupMail` (`src/server/auth/rules.ts`). Steps 2 and 3 (`saveEmailDelivery`, `resendVerification` in `src/app/(auth)/setup/actions.ts`) are allowed only for the owner, or for the `admin` session that created the owner in step 1. That session id is stored as `setup.ownerCreatedBySession`, and the admin session loses this right as soon as the owner is verified.
+- It is "the creating session, until verification", not "no admin once an owner row exists". The owner can't sign in before verifying, so step 2 has to run from the `admin` session. Binding it to the creating session also closes a variant: a second `admin` login swapping SMTP between steps 2 and 3 and reading the verification link, which signs the owner in.
+- A second `admin` login that wants to continue has to redo step 1, which is visible to the real owner. SEC-AUTH-1 is still open, so a second `admin` login can still replace an unverified owner in step 1.
+- The final setup step shows the provider, server, port and sender. Every SMTP save in setup writes an activity line (`Settings changed: email delivery (…, setup)`); Settings already logged SMTP changes.
+- Tests: `rules.test.ts` covers `mayConfigureSetupMail`. In the browser, on its own DB and port 3241: with `setup.ownerCreatedBySession` set to another session, step 2 was refused ("created from another setup login") and nothing reached the SMTP sink. With the real session it went through, the activity line was written, and the summary showed `Custom SMTP · 127.0.0.1:2541 · from …`.
+
 ## SEC-AUTH-3: `cli reset-owner` keeps passkeys and MCP tokens (Low)
 
 **Where**: `scripts/cli-helpers.ts:20-45`. The transaction only deletes `twoFactor` and `session` rows. It leaves `passkey` rows (`src/db/schema/auth.ts:73`) and active `mcp_tokens`. The login page offers passkey sign-in (`src/app/(auth)/login/LoginForm.tsx:111-114`).
@@ -66,6 +76,8 @@ The same applies to every restart before setup is finished (Coolify redeploys, c
 **Exploit**: an attacker who once held a session (stolen cookie, SEC-AUTH-1 or SEC-AUTH-2) registers a passkey and keeps the MCP token. The owner recovers with `cli reset-owner`, which says "All sessions were signed out". The attacker signs straight back in with the passkey and still reads all data through `/mcp`.
 
 **Fix**: delete the owner's passkeys in the same transaction and revoke all MCP tokens, or offer `--revoke-all`. Print what was reset, and tell the owner to run `cli mcp-token`.
+
+**Fixed.** `resetOwner` now also deletes the owner's passkeys and revokes every active MCP token, in the same transaction. The CLI says so and tells you to create a new token; the README is updated. Checked on the test DB: before, 1 passkey, 1 active token, 2 sessions; after, 0, 0 and 0.
 
 ## SEC-AUTH-4: The proxy's server-action gate misses multipart (MPA) actions (Low, defense in depth)
 
@@ -75,6 +87,11 @@ The same applies to every restart before setup is finished (Coolify redeploys, c
 
 **Fix**: in the proxy, treat any `POST` with a multipart or url-encoded content type as a possible action, like `getServerActionRequestMetadata` does. Keep the per-action guard test, which is the real control.
 
+**Fixed.**
+- New `isServerActionRequest` (`rules.ts`): a `POST` to a page counts as a possible action if it has `Next-Action` or a multipart or url-encoded body. `/api/*` and `/mcp` are excluded, because they never run actions, so webhooks and Better Auth keep working.
+- `src/proxy.ts` uses it, and the `matcher` gained `has` entries, so action-shaped POSTs reach the proxy even on paths ending in `.png`, `.txt` and the like.
+- Checked with curl on the dev server: a multipart `$ACTION_ID_…` POST to `/forgot-password`, a url-encoded POST to `/login` and a multipart POST to `/notes/x.png` all get 403 from the proxy. `GET /login` still returns 200.
+
 ## SEC-AUTH-5: Cookie-only API POST routes have no Origin check (Low, defense in depth)
 
 **Where**: for example `src/app/api/notes/quick/route.ts:25-28`, `src/app/api/notes/route.ts:24-29`, `src/app/api/notes/[id]/versions/[vid]/route.ts:19`, `src/app/api/overview/layout/route.ts:12-18`. These handlers parse `req.json()` whatever the content type, and only `SameSite=Lax` (`auth.ts:117`) protects them. Server actions and Better Auth check Origin; these route handlers don't.
@@ -83,6 +100,12 @@ The same applies to every restart before setup is finished (Coolify redeploys, c
 
 **Fix**: in `src/proxy.ts`, reject non-GET `/api/*` requests whose `Origin` header (or `Sec-Fetch-Site: same-site`/`cross-site`) doesn't match `appUrl()`. Exempt the public webhook paths in `isPublicPath`.
 
+**Fixed.**
+- New `isCrossOriginApiWrite` (`rules.ts`), checked first in `src/proxy.ts`, before the dev bypass. A non-GET/HEAD/OPTIONS request to a non-public `/api/*` path is refused with 403 when `Sec-Fetch-Site` is anything other than `same-origin` or `none`, or when the `Origin` host differs from the request host (`X-Forwarded-Host` behind Traefik, otherwise `Host`). A `null` or malformed Origin is also refused.
+- Requests without an Origin (curl, scripts) still go on to the normal session check. Browsers always send Origin on writes.
+- Public paths (`/api/auth/*`, webhooks, `/api/notify/action`, `/mcp`) keep their own checks.
+- Checked: a same-origin `fetch` from the app created a note (200). Requests with an evil Origin, `Sec-Fetch-Site: same-site` or `cross-site` got 403. Without an Origin, the result was 401 as before. The Telegram webhook still answered through its own secret check. Better Auth sign-in returned 200 from the app's origin and 403 from a foreign one.
+
 ## SEC-AUTH-6: The login rate limit relies on the proxy rewriting `X-Forwarded-For` (Info)
 
 **Where**: `src/server/auth/auth.ts:99-114` (10 tries per 15 min per IP on sign-in, 2FA and reset). `advanced.ipAddress.trustedProxies` is not set, so Better Auth (`@better-auth/core/dist/utils/ip.mjs`) trusts a single-value `X-Forwarded-For`.
@@ -90,6 +113,13 @@ The same applies to every restart before setup is finished (Coolify redeploys, c
 **Why only Info**: the compose files don't publish port 3000, and Traefik on Coolify replaces client-supplied `X-Forwarded-For`, so the limit holds as deployed. If someone adds a `ports: 3000:3000` mapping, an attacker can send a different `X-Forwarded-For` on every request and guess passwords without limit. Counters live in memory and reset on restart.
 
 **Fix**: set `advanced.ipAddress.trustedProxies` to the Docker network range, so the leftmost untrusted hop is used. Never publish port 3000 directly (overlaps with the deploy audit).
+
+**Fixed (configurable + documented).**
+- Better Auth only sees request headers, never the TCP peer, so no setting can make a directly exposed port 3000 safe. The fix makes the IP source explicit instead.
+- `src/server/auth/auth.ts` reads `AUTH_IP_HEADER` (→ `ipAddressHeaders`, e.g. `cf-connecting-ip` behind Cloudflare) and `AUTH_TRUSTED_PROXIES` (→ `trustedProxies`, CIDRs for a proxy chain that appends to `X-Forwarded-For`).
+- The default stays a single-value `X-Forwarded-For`, which is correct behind Coolify's Traefik. Traefik replaces the client's header, and a header with several entries falls back to one shared bucket, never to "unlimited".
+- I didn't choose private ranges as the default: on a home-LAN install every client would be "trusted" and share one bucket.
+- The README (Security › Reverse proxy) and `.env.example` explain this, including never to publish port 3000.
 
 ---
 

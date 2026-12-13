@@ -9,7 +9,7 @@ const ROOT = join(__dirname, "../../..");
 /** Files with their own, stricter checks (verified owner, or the setup actor for /setup). */
 const OWN_GUARDS: Record<string, RegExp> = {
   "src/server/auth/actions.ts": /\bassertOwner(OrDevBypass)?\(\)/,
-  "src/app/(auth)/setup/actions.ts": /\b(actor|ownerOnly)\(\)/,
+  "src/app/(auth)/setup/actions.ts": /\b(actor|ownerOnly|mailActor|whoIsCalling)\(\)/,
 };
 
 function walk(dir: string, out: string[] = []): string[] {

@@ -812,7 +812,13 @@ function DoneStep({ status }: { status: SetupStatus }) {
     const rows: [string, React.ReactNode][] = [
       ["Name", status.owner?.name ?? "Missing"],
       ["Email", status.owner?.email ?? "Missing"],
-      ["Email delivery", status.smtp ? PROVIDER_NAMES[status.smtp.provider] : "Missing"],
+      // Server and sender spelled out, so a changed SMTP config can't go unnoticed (SEC-AUTH-2).
+      [
+        "Email delivery",
+        status.smtp
+          ? `${PROVIDER_NAMES[status.smtp.provider]} · ${status.smtp.host}:${status.smtp.port}${status.smtp.from ? ` · from ${status.smtp.from}` : ""}`
+          : "Missing",
+      ],
       ["Time zone", status.basics.timezone ?? "Not set"],
       ["AI", status.ai.verified ? "On" : "Off. Add a key any time in Settings › Email and API keys."],
     ];

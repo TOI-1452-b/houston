@@ -22,6 +22,21 @@ import { appUrl } from "./url";
 const prod = process.env.NODE_ENV === "production";
 const base = appUrl();
 
+/**
+ * Client IP for the login rate limits (SEC-AUTH-6). Better Auth only sees headers, never the socket.
+ * Default: a single-value `X-Forwarded-For`, which is what Coolify's Traefik sends (it replaces whatever
+ * the client sent). Behind a CDN set AUTH_IP_HEADER (e.g. `cf-connecting-ip`); behind a proxy chain that
+ * appends, list its addresses in AUTH_TRUSTED_PROXIES (CIDRs, comma-separated) so the first untrusted
+ * hop from the right counts. Never publish port 3000 directly: a client could then pick its own IP.
+ */
+const csv = (v: string | undefined) =>
+  (v ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+const ipAddressHeaders = csv(process.env.AUTH_IP_HEADER);
+const trustedProxies = csv(process.env.AUTH_TRUSTED_PROXIES);
+
 /** email-otp routes we use; the plugin's other routes (OTP sign-in, OTP password reset) stay closed. */
 const ALLOWED_EMAIL_OTP_PATHS = new Set(["/email-otp/verify-email"]);
 
@@ -113,6 +128,10 @@ export const auth = betterAuth({
     },
   },
   advanced: {
+    ipAddress: {
+      ...(ipAddressHeaders.length ? { ipAddressHeaders } : {}),
+      ...(trustedProxies.length ? { trustedProxies } : {}),
+    },
     useSecureCookies: prod,
     defaultCookieAttributes: { httpOnly: true, secure: prod, sameSite: "lax" },
   },
