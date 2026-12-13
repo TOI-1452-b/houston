@@ -3,15 +3,19 @@
 # through its proxy, so nothing in this file ever reaches a server.
 # The app refuses well-known RustFS credentials in production (VITA-115); on Coolify they are
 # generated, locally these machine-only values are used instead.
+# HOUSTON_LOCAL_COMPOSE lets the app start with the compose fallback secrets (SEC-DEP-1), but only while
+# APP_URL is localhost. On a server with a real domain the guard still refuses them.
 services:
   web:
     ports:
       - "3000:3000"
     environment:
+      - HOUSTON_LOCAL_COMPOSE=true
       - S3_ACCESS_KEY=houston-local
       - S3_SECRET_KEY=houston-local-only-not-for-servers
   worker:
     environment:
+      - HOUSTON_LOCAL_COMPOSE=true
       - S3_ACCESS_KEY=houston-local
       - S3_SECRET_KEY=houston-local-only-not-for-servers
   rustfs:

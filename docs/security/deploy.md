@@ -16,7 +16,7 @@ error bodies and the static output. Port 3000/3200 and the `houston-prodtest-*` 
 
 | ID | Severity | Title |
 | -- | -- | -- |
-| SEC-DEP-1 | Medium | No production guard for `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY` and the Postgres password fallbacks |
+| SEC-DEP-1 | Medium — **fixed** | No production guard for `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY` and the Postgres password fallbacks |
 | SEC-DEP-2 | Low | No HTTP security headers (CSP, HSTS, frame-ancestors, nosniff, Referrer-Policy, Permissions-Policy) |
 | SEC-DEP-3 | Low | `X-Powered-By: Next.js` is sent (`poweredByHeader` not disabled) |
 | SEC-DEP-4 | Low | `docker-compose.override.yml` publishes `web` on host port 3000 for any plain `docker compose up` |
@@ -30,7 +30,28 @@ No High findings. Things checked and found OK are listed at the end.
 
 ---
 
-## SEC-DEP-1 — No production guard for auth/encryption secrets and the Postgres password (Medium)
+## SEC-DEP-1 — No production guard for auth/encryption secrets and the Postgres password (Medium) — FIXED
+
+> **Status: fixed.** `src/lib/secrets-guard.ts` (`assertSafeSecrets`) runs at web start
+> (`src/instrumentation.ts`) and worker start (`worker/index.ts`) when `NODE_ENV=production`. It
+> refuses to start, naming each variable and the Coolify magic variable to set, when any of these holds:
+> - `BETTER_AUTH_SECRET` (web only) or `ENCRYPTION_KEY` is missing, a published fallback, contains
+>   `dev-only`/`change-me`, or is shorter than 32 characters;
+> - the `DATABASE_URL` password is missing, a well-known one (`houston`, `postgres`, …) or shorter than 16 characters.
+>
+> Both processes log the problems and exit with code 1. The web server used to keep listening and
+> answer 500 when the instrumentation hook threw, and the RustFS guard did the same; it now exits too.
+> The worker now also runs the existing RustFS check. Checked live on the production build: web and
+> worker exit with the compose fallbacks and list each variable; the local-compose path on
+> `localhost` starts and `/api/health` answers 200. Local dev and tests (`NODE_ENV` ≠ production)
+> are not affected, including the main `.env` with `houston/houston`. The local `docker compose up`
+> keeps working: `docker-compose.override.yml` sets `HOUSTON_LOCAL_COMPOSE=true`, which skips the
+> check, but only while `APP_URL` is `localhost`/`127.0.0.1`. Unit tests: `src/lib/secrets-guard.test.ts`.
+>
+> **Residual risk (tracked as SEC-DEP-4, still open):** a hand-run `docker compose up` on a server
+> also merges the override file, and without `SERVICE_FQDN_WEB` `APP_URL` falls back to
+> `http://localhost:3000`, so the bypass would apply there too. Deploying only through Coolify
+> (checklist item 1) avoids this; the SEC-DEP-4 fix closes it.
 
 **Where**
 - `docker-compose.yml:11` `BETTER_AUTH_SECRET=${SERVICE_BASE64_64_AUTH:-dev-only-auth-secret-change-me-0000000000000000}`
