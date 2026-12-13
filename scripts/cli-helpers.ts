@@ -1,7 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
 import { db } from "../src/db";
-import { account, mcpTokens, session, twoFactor, user } from "../src/db/schema";
+import { account, mcpTokens, passkey, session, twoFactor, user } from "../src/db/schema";
 import { randomToken, sha256 } from "../src/lib/crypto";
 import { getOwner } from "../src/server/auth/state";
 
@@ -16,6 +16,8 @@ export async function rotateMcpTokenPlain(): Promise<string> {
 /**
  * Lost password and no email access (VITA-114): sets a new password for the owner, marks the email
  * verified, turns off two-factor and signs out every session. Optionally changes the email.
+ * Also removes every passkey and revokes every MCP token (SEC-AUTH-3): this is the recovery path after a
+ * takeover too, and either would otherwise keep a way in.
  */
 export async function resetOwner(opts: { email?: string; password?: string }) {
   const owner = await getOwner();
@@ -39,7 +41,9 @@ export async function resetOwner(opts: { email?: string; password?: string }) {
         .insert(account)
         .values({ id: crypto.randomUUID(), accountId: owner.id, providerId: "credential", userId: owner.id, password: hash });
     await tx.delete(twoFactor).where(eq(twoFactor.userId, owner.id));
+    await tx.delete(passkey).where(eq(passkey.userId, owner.id));
     await tx.delete(session).where(eq(session.userId, owner.id));
+    await tx.update(mcpTokens).set({ revokedAt: new Date() }).where(isNull(mcpTokens.revokedAt));
   });
   return { email, password, generated: !opts.password };
 }

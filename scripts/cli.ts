@@ -18,9 +18,14 @@ const commands: Record<string, () => Promise<void>> = {
   // Lost password without email access: `cli reset-owner [--email new@example.com] [--password ...]`
   "reset-owner": async () => {
     const r = await resetOwner({ email: flag("email"), password: flag("password") });
-    console.log(`Owner reset. All sessions were signed out and two-factor is off.`);
+    console.log(
+      `Owner reset. All sessions were signed out, two-factor is off, passkeys are removed and the MCP token is revoked.`,
+    );
     console.log(`Email:    ${r.email}`);
     if (r.generated) console.log(`Password: ${r.password}   (change it in Settings › Security)`);
+    console.log(
+      `Claude Desktop needs a new MCP token: run \`cli mcp-token\` or rotate it in Settings › Claude and MCP.`,
+    );
   },
 };
 

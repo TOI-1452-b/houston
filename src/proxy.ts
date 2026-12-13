@@ -2,18 +2,31 @@
 // Pages get redirects, APIs get 401/403. Pages re-check in server code (requireOwner) as well.
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
-import { allowsServerAction, decide, devBypass, isBootstrapBlockedAuthPath, isPublicPath } from "@/server/auth/rules";
+import {
+  allowsServerAction,
+  decide,
+  devBypass,
+  isBootstrapBlockedAuthPath,
+  isCrossOriginApiWrite,
+  isPublicPath,
+  isServerActionRequest,
+} from "@/server/auth/rules";
 import { getViewer } from "@/server/auth/session";
 import { isSetupComplete } from "@/server/auth/state";
 
 export async function proxy(req: NextRequest) {
-  if (devBypass()) return NextResponse.next();
   const { pathname, search } = req.nextUrl;
+  // CSRF (SEC-AUTH-5): cookie-authenticated API writes must come from this origin. Before the dev
+  // bypass on purpose: it costs nothing and keeps dev and production behaving the same.
+  if (isCrossOriginApiWrite(req.method, pathname, req.headers))
+    return NextResponse.json({ error: "Cross-origin request refused" }, { status: 403 });
+  if (devBypass()) return NextResponse.next();
   if (isBootstrapBlockedAuthPath(pathname) && getSessionCookie(req)) {
     const { viewer } = await getViewer(req.headers);
     if (viewer === "bootstrap") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  const isAction = req.method === "POST" && req.headers.has("next-action");
+  // SEC-AUTH-4: fetch actions (Next-Action header) and form-posted MPA actions alike.
+  const isAction = isServerActionRequest(req.method, pathname, req.headers);
   if (isAction && isPublicPath(pathname)) return actionDenied();
   if (isPublicPath(pathname) && pathname !== "/login") return NextResponse.next();
 
@@ -42,5 +55,18 @@ function actionDenied() {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|webp|ico|txt|xml|woff2?)$).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|webp|ico|txt|xml|woff2?)$).*)",
+    // SEC-AUTH-4: a server action posted to a path that looks like a file (`/notes/x.png`) still runs
+    // on the page behind it, so action-shaped POSTs always go through the gate.
+    { source: "/((?!_next/static|_next/image|favicon.ico).*)", has: [{ type: "header", key: "next-action" }] },
+    {
+      source: "/((?!_next/static|_next/image|favicon.ico).*)",
+      has: [{ type: "header", key: "content-type", value: "multipart/form-data.*" }],
+    },
+    {
+      source: "/((?!_next/static|_next/image|favicon.ico).*)",
+      has: [{ type: "header", key: "content-type", value: "application/x-www-form-urlencoded.*" }],
+    },
+  ],
 };

@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { allowsServerAction, decide, devBypass, isBootstrapBlockedAuthPath, isPublicPath, safeNext } from "./rules";
+import {
+  allowsServerAction,
+  decide,
+  devBypass,
+  isBootstrapBlockedAuthPath,
+  isCrossOriginApiWrite,
+  isPublicPath,
+  isServerActionRequest,
+  mayConfigureSetupMail,
+  safeNext,
+} from "./rules";
 
 describe("decide", () => {
   it("keeps /mcp, /api/health and /api/auth outside session auth", () => {
@@ -104,5 +114,103 @@ describe("allowsServerAction", () => {
     expect(allowsServerAction("/setup", decide("/setup", "bootstrap", false))).toBe(true);
     expect(allowsServerAction("/setup", decide("/setup", "owner", true))).toBe(false);
     expect(allowsServerAction("/news", decide("/news", "bootstrap", false))).toBe(false);
+  });
+});
+
+const hdrs = (o: Record<string, string>) => new Headers(o);
+
+describe("isServerActionRequest (SEC-AUTH-4)", () => {
+  it("sees fetch actions and form-posted MPA actions on pages", () => {
+    expect(isServerActionRequest("POST", "/forgot-password", hdrs({ "next-action": "abc" }))).toBe(true);
+    expect(
+      isServerActionRequest("POST", "/forgot-password", hdrs({ "content-type": "multipart/form-data; boundary=x" })),
+    ).toBe(true);
+    expect(
+      isServerActionRequest("POST", "/notes/x.png", hdrs({ "content-type": "application/x-www-form-urlencoded" })),
+    ).toBe(true);
+  });
+  it("ignores reads, JSON posts and route handlers", () => {
+    expect(isServerActionRequest("GET", "/login", hdrs({ "next-action": "abc" }))).toBe(false);
+    expect(isServerActionRequest("POST", "/login", hdrs({ "content-type": "application/json" }))).toBe(false);
+    expect(
+      isServerActionRequest("POST", "/api/auth/sign-in/email", hdrs({ "content-type": "multipart/form-data" })),
+    ).toBe(false);
+    expect(
+      isServerActionRequest(
+        "POST",
+        "/api/telegram/webhook/s",
+        hdrs({ "content-type": "application/x-www-form-urlencoded" }),
+      ),
+    ).toBe(false);
+    expect(isServerActionRequest("POST", "/mcp", hdrs({ "content-type": "multipart/form-data" }))).toBe(false);
+  });
+});
+
+describe("isCrossOriginApiWrite (SEC-AUTH-5)", () => {
+  const host = { host: "houston.example.com" };
+  it("allows same-origin writes, reads and non-browser clients", () => {
+    expect(isCrossOriginApiWrite("POST", "/api/notes", hdrs({ ...host, origin: "https://houston.example.com" }))).toBe(
+      false,
+    );
+    expect(
+      isCrossOriginApiWrite(
+        "POST",
+        "/api/notes",
+        hdrs({ ...host, origin: "https://houston.example.com", "sec-fetch-site": "same-origin" }),
+      ),
+    ).toBe(false);
+    expect(isCrossOriginApiWrite("GET", "/api/notes", hdrs({ ...host, origin: "https://evil.example.com" }))).toBe(
+      false,
+    );
+    expect(isCrossOriginApiWrite("POST", "/api/notes", hdrs(host))).toBe(false);
+  });
+  it("refuses writes from sibling subdomains and other sites", () => {
+    expect(
+      isCrossOriginApiWrite("POST", "/api/notes/quick", hdrs({ ...host, origin: "https://evil.example.com" })),
+    ).toBe(true);
+    expect(
+      isCrossOriginApiWrite(
+        "DELETE",
+        "/api/notes/3",
+        hdrs({ ...host, origin: "https://houston.example.com", "sec-fetch-site": "same-site" }),
+      ),
+    ).toBe(true);
+    expect(
+      isCrossOriginApiWrite("POST", "/api/overview/layout", hdrs({ ...host, "sec-fetch-site": "cross-site" })),
+    ).toBe(true);
+    expect(isCrossOriginApiWrite("POST", "/api/notes", hdrs({ ...host, origin: "null" }))).toBe(true);
+  });
+  it("uses the forwarded host behind a reverse proxy", () => {
+    const h = hdrs({
+      host: "web:3000",
+      "x-forwarded-host": "houston.example.com",
+      origin: "https://houston.example.com",
+    });
+    expect(isCrossOriginApiWrite("POST", "/api/notes", h)).toBe(false);
+  });
+  it("leaves public paths (webhooks, Better Auth, MCP) to their own checks", () => {
+    for (const p of [
+      "/api/telegram/webhook/s",
+      "/api/notify/action",
+      "/api/calendar/microsoft/notify",
+      "/api/auth/sign-in/email",
+      "/mcp",
+    ])
+      expect(
+        isCrossOriginApiWrite("POST", p, hdrs({ ...host, origin: "https://evil.com", "sec-fetch-site": "cross-site" })),
+      ).toBe(false);
+  });
+});
+
+describe("mayConfigureSetupMail (SEC-AUTH-2)", () => {
+  it("lets the owner always and the creating bootstrap session only before verification", () => {
+    expect(mayConfigureSetupMail("owner", { emailVerified: true }, "s1", "s2")).toBe(true);
+    expect(mayConfigureSetupMail("bootstrap", null, "s1", null)).toBe(true);
+    expect(mayConfigureSetupMail("bootstrap", { emailVerified: false }, "s1", "s1")).toBe(true);
+  });
+  it("refuses another admin login and any admin login after verification", () => {
+    expect(mayConfigureSetupMail("bootstrap", { emailVerified: false }, "s2", "s1")).toBe(false);
+    expect(mayConfigureSetupMail("bootstrap", { emailVerified: false }, "s1", null)).toBe(false);
+    expect(mayConfigureSetupMail("bootstrap", { emailVerified: true }, "s1", "s1")).toBe(false);
   });
 });
