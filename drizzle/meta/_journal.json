@@ -43,6 +43,13 @@
       "when": 1797009474437,
       "tag": "0005_majestic_shadowcat",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797258376976,
+      "tag": "0006_nasty_molly_hayes",
+      "breakpoints": true
     }
   ]
 }

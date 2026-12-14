@@ -35,11 +35,11 @@ export function focusMailSearch() {
 }
 
 /**
- * Mail title-row actions (VITA-147, ux-rules 1.4 / 4.6): search, List / Chat, mail settings, compose.
+ * Mail title-row actions (VITA-147, ux-rules 1.4 / 4.6): search, List / Chat / Contacts, mail settings, compose.
  * One row at every width: from lg the search is a field; below it is an icon that swaps the row
  * for a search field; on phones compose becomes an icon button.
  */
-export function MailHeaderActions({ view, search = true }: { view: "list" | "chat" | "settings"; search?: boolean }) {
+export function MailHeaderActions({ view, search = true }: { view: "list" | "chat" | "contacts" | "settings"; search?: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
   const current = params.get("q") ?? "";
@@ -147,10 +147,11 @@ export function MailHeaderActions({ view, search = true }: { view: "list" | "cha
         ) : (
           <Segmented
             label="View"
-            value={view === "chat" ? "chat" : "list"}
+            value={view === "chat" || view === "contacts" ? view : "list"}
             options={[
               { value: "list", label: "List", href: "/mail?box=focus" },
               { value: "chat", label: "Chat", href: "/mail/chat" },
+              { value: "contacts", label: "Contacts", href: "/mail/contacts" },
             ]}
           />
         )}

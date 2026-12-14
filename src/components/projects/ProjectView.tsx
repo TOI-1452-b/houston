@@ -10,7 +10,7 @@ import {
   useTransition,
 } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { History, Plus } from "lucide-react";
+import { History, Inbox, Plus } from "lucide-react";
 import { cn } from "@/lib/cn";
 import {
   MILESTONE_STATE_LABEL,
@@ -32,6 +32,7 @@ import { useFormatDate, useFormatTime } from "@/components/ui/date";
 
 import { Board } from "./Board";
 import { MilestonePanel, PanelShell, TaskPanel } from "./DetailPanel";
+import { InboxPanel, type InboxData } from "./InboxPanel";
 import { isRoutine, viewNeedsYear } from "./format";
 import { useToast } from "./Toast";
 import type { BoardTask, Option, Prefs, ProjectDetail, TaskDetail } from "./types";
@@ -82,6 +83,7 @@ export function ProjectView({
   prefs,
   serverNow,
   titleActions,
+  inbox,
 }: {
   data: ProjectDetail;
   selectedTask: TaskDetail | null;
@@ -91,6 +93,8 @@ export function ProjectView({
   serverNow: string;
   /** Page actions for the title row (VITA-140: never in the global header). */
   titleActions?: React.ReactNode;
+  /** Project inbox (inbound items + contacts); null when the mail module is off. */
+  inbox?: InboxData | null;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -134,6 +138,8 @@ export function ProjectView({
     );
   const filtered = !!(filters.milestone || filters.priority || filters.due || filters.claude);
   const activityOpen = params.get("activity") === "1";
+  const inboxOpen = !!inbox && params.get("inbox") === "1" && !activityOpen;
+  const sideOpen = activityOpen || inboxOpen;
   const [newMs, setNewMs] = useState<string | null>(null);
   const addingMs = useRef(false);
   const fmtBase = useFormatDate();
@@ -158,20 +164,27 @@ export function ProjectView({
   const select = useCallback(
     (q: string | null) => {
       const [k, v] = q ? q.split("=") : [];
-      router.replace(urlWith({ task: null, ms: null, activity: null, ...(k ? { [k]: v } : {}) }), { scroll: false });
+      router.replace(urlWith({ task: null, ms: null, activity: null, inbox: null, ...(k ? { [k]: v } : {}) }), {
+        scroll: false,
+      });
     },
     [router, urlWith],
   );
   const close = useCallback(() => {
-    if (activityOpen && !selectedTask && !selectedMilestoneId)
-      window.history.replaceState(null, "", urlWith({ activity: null }));
+    if (sideOpen && !selectedTask && !selectedMilestoneId)
+      window.history.replaceState(null, "", urlWith({ activity: null, inbox: null }));
     else select(null);
-  }, [activityOpen, selectedTask, selectedMilestoneId, select, urlWith]);
+  }, [sideOpen, selectedTask, selectedMilestoneId, select, urlWith]);
   const toggleActivity = () => {
     if (activityOpen) return window.history.replaceState(null, "", urlWith({ activity: null }));
     // The activity rows are already on the page: no server round trip unless a panel has to close.
     if (selectedTask || selectedMilestoneId) select("activity=1");
-    else window.history.replaceState(null, "", urlWith({ activity: "1" }));
+    else window.history.replaceState(null, "", urlWith({ activity: "1", inbox: null }));
+  };
+  const toggleInbox = () => {
+    if (inboxOpen) return window.history.replaceState(null, "", urlWith({ inbox: null }));
+    if (selectedTask || selectedMilestoneId) select("inbox=1");
+    else window.history.replaceState(null, "", urlWith({ inbox: "1", activity: null }));
   };
   const selectedId = selectedTask?.id ?? null;
 
@@ -200,14 +213,14 @@ export function ProjectView({
 
   // Esc closes the panel (dialogs and drags stop the event first).
   useEffect(() => {
-    if (!selectedTask && !selectedMilestoneId && !activityOpen) return;
+    if (!selectedTask && !selectedMilestoneId && !sideOpen) return;
     const k = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("dialog[open]")) return;
       close();
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [selectedTask, selectedMilestoneId, activityOpen, close]);
+  }, [selectedTask, selectedMilestoneId, sideOpen, close]);
 
   const today = dayInTz(now, prefs.tz);
   const [wStart, wEnd] = weekRange(today);
@@ -344,6 +357,30 @@ export function ProjectView({
                 <History size={15} aria-hidden />
                 <span className="hidden sm:inline">Activity</span>
               </button>
+              {inbox && (
+                <button
+                  type="button"
+                  onClick={toggleInbox}
+                  aria-pressed={inboxOpen}
+                  aria-label={inbox.unread ? `Inbox, ${inbox.unread} unread` : "Inbox"}
+                  title={inbox.unread ? `${inbox.unread} new from outside` : "Mail from this project's contacts"}
+                  className={cn(
+                    "focus-visible:outline-accent relative inline-flex h-10 min-w-10 cursor-pointer items-center justify-center gap-2 rounded-full px-3 text-[13px] sm:px-4 font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-2",
+                    inboxOpen ? "bg-chip text-text" : "text-muted hover:text-text hover:bg-chip",
+                  )}
+                >
+                  <Inbox size={15} aria-hidden />
+                  <span className="hidden sm:inline">Inbox</span>
+                  {inbox.unread > 0 && (
+                    <>
+                      <span className="bg-accent text-ground num hidden min-w-5 rounded-full px-1.5 text-center text-[11px] leading-5 font-semibold sm:inline-block">
+                        {inbox.unread > 99 ? "99+" : inbox.unread}
+                      </span>
+                      <span aria-hidden className="bg-accent absolute top-2 right-2 size-2 rounded-full sm:hidden" />
+                    </>
+                  )}
+                </button>
+              )}
               {titleActions}
             </>
           }
@@ -598,6 +635,14 @@ export function ProjectView({
           prefs={prefs}
           onClose={close}
           onOpenTask={(id) => select(`task=${id}`)}
+        />
+      )}
+      {!selectedTask && !selectedMs && inboxOpen && inbox && (
+        <InboxPanel
+          projectId={project.id}
+          data={inbox}
+          onClose={close}
+          fmtWhen={(iso) => cap(relDay(iso, today, fmt, fmtTime, prefs.tz))}
         />
       )}
       {!selectedTask && !selectedMs && activityOpen && (

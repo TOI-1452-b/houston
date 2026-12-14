@@ -1,4 +1,5 @@
-import { date, index, integer, pgEnum, pgTable, serial, text, timestamp, boolean } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { date, index, integer, pgEnum, pgTable, serial, text, timestamp, boolean, uniqueIndex } from "drizzle-orm/pg-core";
 import { items } from "./news";
 import { books } from "./reading";
 
@@ -125,4 +126,42 @@ export const activity = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [index("activity_created_idx").on(t.createdAt), index("activity_project_idx").on(t.projectId), index("activity_task_idx").on(t.taskId)],
+);
+
+/**
+ * The project as the channel for everything that comes in from outside. One row per inbound
+ * thing (today: a mail from a contact assigned to the project). A reference only: the mail stays
+ * where it is; `source_ref` points at it. A new source later only needs a new `source` value.
+ * `read_at` is the project's own badge state, independent of the source's read state.
+ */
+export type InboundSource = "mail";
+
+export const projectInboundItems = pgTable(
+  "project_inbound_items",
+  {
+    id: serial("id").primaryKey(),
+    projectId: integer("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    source: text("source").$type<InboundSource>().notNull(),
+    /** Id in the source, e.g. the mail_messages id as text. */
+    sourceRef: text("source_ref").notNull(),
+    // Contacts belong to the mail module: plain id, no FK (the item outlives a merged contact).
+    contactId: integer("contact_id"),
+    title: text("title").notNull(),
+    snippet: text("snippet"),
+    actorName: text("actor_name"),
+    actorAddress: text("actor_address"),
+    /** Dashboard path that opens the item where it lives, e.g. `/mail?thread=12`. */
+    link: text("link"),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+    /** null = unread (project badge). */
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("project_inbound_source_uq").on(t.projectId, t.source, t.sourceRef),
+    index("project_inbound_project_idx").on(t.projectId, t.occurredAt),
+    index("project_inbound_unread_idx").on(t.projectId).where(sql`${t.readAt} is null`),
+  ],
 );

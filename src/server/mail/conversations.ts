@@ -215,6 +215,12 @@ export async function mergeContacts(targetContactId: number, sourceContactId: nu
   const [src] = await db.select({ vip: mailContacts.vip }).from(mailContacts).where(eq(mailContacts.id, sourceContactId));
   if (src?.vip) await db.update(mailContacts).set({ vip: true }).where(eq(mailContacts.id, targetContactId));
   await db.update(mailConversations).set({ contactId: null }).where(eq(mailConversations.contactId, sourceContactId));
+  // Contacts module: keep project assignments and sources (the FK cascade would delete them).
+  await db.execute(sql`insert into contact_projects (contact_id, project_id, created_at, created_by)
+    select ${targetContactId}, project_id, created_at, created_by from contact_projects where contact_id = ${sourceContactId}
+    on conflict do nothing`);
+  await db.execute(sql`update contact_sources set contact_id = ${targetContactId} where contact_id = ${sourceContactId}`);
+  await db.execute(sql`update project_inbound_items set contact_id = ${targetContactId} where contact_id = ${sourceContactId}`);
   await db.delete(mailContacts).where(eq(mailContacts.id, sourceContactId));
   await recomputeConversations(convs.map((c) => c.id));
 }
@@ -233,6 +239,12 @@ export async function splitAddress(address: string) {
     .returning({ id: mailContacts.id });
   await db.update(mailContactAddresses).set({ contactId: c.id }).where(eq(mailContactAddresses.address, a));
   await db.update(mailMessages).set({ fromContactId: c.id }).where(eq(mailMessages.fromAddress, a));
+  // Contacts module: the split-off address keeps its mail counters and stays in the same
+  // projects, so its mail keeps showing there.
+  await db.execute(sql`update contact_sources set contact_id = ${c.id} where contact_id = ${row.contactId} and kind = 'mail' and address = ${a}`);
+  await db.execute(sql`insert into contact_projects (contact_id, project_id, created_at, created_by)
+    select ${c.id}, project_id, created_at, created_by from contact_projects where contact_id = ${row.contactId}
+    on conflict do nothing`);
   if (old?.primaryAddress === a) {
     const next = others.find((o) => o.address !== a);
     if (next) await db.update(mailContacts).set({ primaryAddress: next.address }).where(eq(mailContacts.id, row.contactId));

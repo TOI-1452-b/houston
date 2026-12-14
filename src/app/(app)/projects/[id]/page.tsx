@@ -9,6 +9,35 @@ import { ProjectSettings } from "@/components/projects/ProjectSettings";
 import { ProjectView } from "@/components/projects/ProjectView";
 import type { ProjectDetail, TaskDetail } from "@/components/projects/types";
 import { NotFoundError, getPrefs, getProject, getTask, projectOptions } from "@/server/projects";
+import { inboundUnreadCount, listInbound } from "@/server/projects/inbound";
+import { projectContacts } from "@/server/contacts/service";
+import { isModuleActive } from "@/server/dashboard";
+import type { InboxData } from "@/components/projects/InboxPanel";
+
+/** The project inbox (mail from assigned contacts) only exists while the mail module is on. */
+async function loadInbox(projectId: number): Promise<InboxData | null> {
+  if (!(await isModuleActive("mail"))) return null;
+  const [list, unread, contacts] = await Promise.all([
+    listInbound({ projectId, limit: 100 }),
+    inboundUnreadCount(projectId),
+    projectContacts(projectId),
+  ]);
+  return {
+    items: list.items.map((i) => ({
+      id: i.id,
+      title: i.title,
+      snippet: i.snippet,
+      actorName: i.actorName,
+      actorAddress: i.actorAddress,
+      link: i.link,
+      occurredAt: i.occurredAt.toISOString(),
+      readAt: i.readAt?.toISOString() ?? null,
+    })),
+    total: list.total,
+    unread,
+    contacts: contacts.map((c) => ({ id: c.id, name: c.name, primaryAddress: c.primaryAddress, addresses: c.addresses })),
+  };
+}
 
 const plain = <T,>(v: T) => JSON.parse(JSON.stringify(v));
 
@@ -33,10 +62,11 @@ export default async function ProjectDetailPage({
   }
   const taskId = Number(sp.task) || null;
   const msId = Number(sp.ms) || null;
-  const [prefs, projects, task] = await Promise.all([
+  const [prefs, projects, task, inbox] = await Promise.all([
     getPrefs(),
     projectOptions(projectId),
     taskId ? getTask(taskId).catch(() => null) : null,
+    loadInbox(projectId),
   ]);
   const p = data.project;
 
@@ -68,6 +98,7 @@ export default async function ProjectDetailPage({
             projects={projects}
             prefs={prefs}
             serverNow={now.toISOString()}
+            inbox={inbox}
           />
         </Page>
       </Shell>
