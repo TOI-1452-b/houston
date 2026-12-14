@@ -50,6 +50,13 @@
       "when": 1797258376976,
       "tag": "0006_nasty_molly_hayes",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797291798719,
+      "tag": "0007_cloudy_norrin_radd",
+      "breakpoints": true
     }
   ]
 }
