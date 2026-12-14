@@ -19,6 +19,7 @@ import { notesJobs } from "./jobs/notes";
 import { notifyJobs, remindersJobs } from "./jobs/reminders";
 import { analyticsJobs } from "./jobs/analytics";
 import { connectionsJobs } from "./jobs/connections";
+import { contactsJobs } from "./jobs/contacts";
 import { assertSafeSecrets } from "../src/lib/secrets-guard";
 import { assertSafeCredentials } from "../src/lib/storage";
 
@@ -28,6 +29,7 @@ const GROUPS: { module: ModuleId | ModuleId[]; jobs: Job[] }[] = [
   { module: "projects", jobs: projectsJobs },
   { module: "calendar", jobs: calendarJobs },
   { module: "mail", jobs: mailJobs },
+  { module: "mail", jobs: contactsJobs },
   { module: "reading", jobs: readingJobs },
   { module: "assistant", jobs: assistantJobs },
   { module: "notes", jobs: notesJobs },

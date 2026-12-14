@@ -266,6 +266,11 @@ export class GmailConnector implements MailConnector {
     return this.creds.accessToken;
   }
 
+  /** Current access token (refreshes when it expires soon), e.g. for the People API (contacts). */
+  async accessToken(force = false): Promise<string> {
+    return this.token(force);
+  }
+
   private async request(path: string, init: ReqInit = {}): Promise<Response> {
     const url = new URL(`${API}/${path}`);
     for (const [k, v] of Object.entries(init.query ?? {})) {

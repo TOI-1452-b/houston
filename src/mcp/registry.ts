@@ -12,6 +12,7 @@ import { remindersTools } from "./tools/reminders";
 import { analyticsTools } from "./tools/analytics";
 import { connectionsTools } from "./tools/connections";
 import { shortcutsTools } from "./tools/shortcuts";
+import { contactsMailTools, contactsProjectTools } from "./tools/contacts";
 
 export const TOOL_GROUPS: ToolGroup[] = [
   { module: "core", tools: coreTools },
@@ -19,8 +20,10 @@ export const TOOL_GROUPS: ToolGroup[] = [
   { module: "core", tools: shortcutsTools },
   { module: "news", tools: newsTools },
   { module: "projects", tools: projectsTools },
+  { module: "projects", tools: contactsProjectTools },
   { module: "calendar", tools: calendarTools },
   { module: "mail", tools: mailTools },
+  { module: "mail", tools: contactsMailTools },
   { module: "reading", tools: readingTools },
   { module: "assistant", tools: assistantTools },
   { module: "notes", tools: notesTools },
