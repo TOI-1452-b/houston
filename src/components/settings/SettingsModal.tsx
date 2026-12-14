@@ -17,6 +17,7 @@ import {
   ChevronLeft,
   ChevronRight,
   HardDrive,
+  Bot,
   Keyboard,
   KeyRound,
   LayoutGrid,
@@ -58,6 +59,7 @@ const ICONS: Record<string, LucideIcon> = {
   mail: Mail,
   calendar: CalendarDays,
   storage: HardDrive,
+  bot: Bot,
 };
 
 const GUARD = "__settingsUnsaved"; // history marker of the save-context leave guard

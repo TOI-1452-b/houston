@@ -106,6 +106,18 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
     ],
   },
   {
+    id: "hermes",
+    name: "Hermes agents",
+    hint: "agent runtime, API key, profiles",
+    group: "accounts",
+    icon: "bot",
+    rows: [
+      row("hermes", "connection", "Hermes connection", "Address, API_SERVER_KEY, test"),
+      row("hermes", "profiles", "Profile keys", "Keys for named agents (/p/<profile>/)"),
+      row("hermes", "link2", "Houston in Hermes", "MCP config for ~/.hermes/config.yaml"),
+    ],
+  },
+  {
     id: "email",
     name: "Email and API keys",
     hint: "SMTP, Anthropic",
