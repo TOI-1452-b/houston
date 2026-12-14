@@ -13,6 +13,7 @@ import { NewsSection } from "./news";
 import { MailSection } from "./mail";
 import { CalendarSection } from "./calendar";
 import { ShortcutsSection } from "./shortcuts";
+import { HermesSection } from "./hermes";
 
 /** The page's search params (the mail section reads OAuth results from them). */
 export type SectionParams = Record<string, string | string[] | undefined>;
@@ -22,6 +23,7 @@ export const SECTION_COMPONENTS: Record<string, SectionComponent> = {
   profile: ProfileSection,
   email: EmailSection,
   connections: ConnectionsSection,
+  hermes: HermesSection,
   notifications: NotificationsSection,
   voice: VoiceSection,
   mcp: McpSection,

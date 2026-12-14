@@ -13,6 +13,7 @@ import { inboundUnreadCount, listInbound } from "@/server/projects/inbound";
 import { projectContacts } from "@/server/contacts/service";
 import { isModuleActive } from "@/server/dashboard";
 import type { InboxData } from "@/components/projects/InboxPanel";
+import { projectAgentsSummary } from "@/server/agents/service";
 
 /** The project inbox (mail from assigned contacts) only exists while the mail module is on. */
 async function loadInbox(projectId: number): Promise<InboxData | null> {
@@ -62,11 +63,12 @@ export default async function ProjectDetailPage({
   }
   const taskId = Number(sp.task) || null;
   const msId = Number(sp.ms) || null;
-  const [prefs, projects, task, inbox] = await Promise.all([
+  const [prefs, projects, task, inbox, agents] = await Promise.all([
     getPrefs(),
     projectOptions(projectId),
     taskId ? getTask(taskId).catch(() => null) : null,
     loadInbox(projectId),
+    projectAgentsSummary(projectId),
   ]);
   const p = data.project;
 
@@ -99,6 +101,7 @@ export default async function ProjectDetailPage({
             prefs={prefs}
             serverNow={now.toISOString()}
             inbox={inbox}
+            agents={agents}
           />
         </Page>
       </Shell>

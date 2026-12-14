@@ -50,6 +50,7 @@ import {
 } from "@/app/(app)/projects/actions";
 import { dueChipText, fmtEstimate, parseEstimate, PRIORITY_COLOR, PRIORITY_LABEL, viewNeedsYear } from "./format";
 import { useToast } from "./Toast";
+import { AgentRuns } from "@/components/agents/AgentRuns";
 import type { MilestoneItem, Option, Prefs, TaskDetail } from "./types";
 
 /* ======================= building blocks ======================= */
@@ -729,6 +730,7 @@ export function TaskPanel({
 
       <Checklist task={task} />
       <Links task={task} />
+      {task.projectId && <TaskAgents projectId={task.projectId} taskId={task.id} />}
 
       <footer className="border-line flex flex-col gap-2 border-t pt-4">
         <MetaLine createdAt={task.createdAt} createdBy={task.createdBy} updatedAt={task.updatedAt} updatedBy={task.updatedBy} fmt={fmt} />
@@ -737,6 +739,23 @@ export function TaskPanel({
         </div>
       </footer>
     </PanelShell>
+  );
+}
+
+/** Hermes agent runs on this task (VITA-154); hidden while Hermes is off and the task has none. */
+function TaskAgents({ projectId, taskId }: { projectId: number; taskId: number }) {
+  return (
+    <AgentRuns
+      projectId={projectId}
+      taskId={taskId}
+      hideWhenEmpty
+      frame={(body) => (
+        <section aria-labelledby={`task-${taskId}-agents`} className="flex flex-col gap-2">
+          <SectionTitle id={`task-${taskId}-agents`}>Agents</SectionTitle>
+          {body}
+        </section>
+      )}
+    />
   );
 }
 

@@ -13,3 +13,4 @@ export * from "./assistant";
 export * from "./connections";
 export * from "./shortcuts";
 export * from "./contacts";
+export * from "./agents";

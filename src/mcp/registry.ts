@@ -13,6 +13,7 @@ import { analyticsTools } from "./tools/analytics";
 import { connectionsTools } from "./tools/connections";
 import { shortcutsTools } from "./tools/shortcuts";
 import { contactsMailTools, contactsProjectTools } from "./tools/contacts";
+import { agentsTools } from "./tools/agents";
 
 export const TOOL_GROUPS: ToolGroup[] = [
   { module: "core", tools: coreTools },
@@ -21,6 +22,7 @@ export const TOOL_GROUPS: ToolGroup[] = [
   { module: "news", tools: newsTools },
   { module: "projects", tools: projectsTools },
   { module: "projects", tools: contactsProjectTools },
+  { module: "projects", tools: agentsTools },
   { module: "calendar", tools: calendarTools },
   { module: "mail", tools: mailTools },
   { module: "mail", tools: contactsMailTools },

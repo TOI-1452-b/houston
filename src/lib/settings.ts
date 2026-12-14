@@ -22,7 +22,15 @@ export const SECRET_SETTING_KEYS = new Set([
   // Connections (VITA-153): the install's own Google / Microsoft app registration.
   "google.clientSecret",
   "microsoft.clientSecret",
+  // Agents (VITA-154): Hermes API_SERVER_KEY; per-profile keys use the prefix below.
+  "hermes.apiKey",
 ]);
+
+/** Per-profile Hermes keys (`hermes.profileApiKey.<profile>`, VITA-154 Risk 3) are secret too. */
+export const SECRET_SETTING_PREFIXES = ["hermes.profileApiKey."];
+
+export const isEncryptedSettingKey = (k: string) =>
+  SECRET_SETTING_KEYS.has(k) || SECRET_SETTING_PREFIXES.some((p) => k.startsWith(p));
 
 export async function getSetting<T = unknown>(k: string, fallback?: T): Promise<T> {
   const [row] = await db.select().from(settings).where(eq(settings.key, k));
@@ -32,7 +40,7 @@ export async function getSetting<T = unknown>(k: string, fallback?: T): Promise<
 }
 
 export async function setSetting(k: string, value: unknown): Promise<void> {
-  const secret = SECRET_SETTING_KEYS.has(k);
+  const secret = isEncryptedSettingKey(k);
   const stored = secret ? encrypt(String(value)) : value;
   await db
     .insert(settings)

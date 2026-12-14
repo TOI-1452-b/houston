@@ -10,7 +10,7 @@ import {
   useTransition,
 } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { History, Inbox, Plus } from "lucide-react";
+import { Bot, History, Inbox, Plus } from "lucide-react";
 import { cn } from "@/lib/cn";
 import {
   MILESTONE_STATE_LABEL,
@@ -33,6 +33,7 @@ import { useFormatDate, useFormatTime } from "@/components/ui/date";
 import { Board } from "./Board";
 import { MilestonePanel, PanelShell, TaskPanel } from "./DetailPanel";
 import { InboxPanel, type InboxData } from "./InboxPanel";
+import { AgentRuns } from "@/components/agents/AgentRuns";
 import { isRoutine, viewNeedsYear } from "./format";
 import { useToast } from "./Toast";
 import type { BoardTask, Option, Prefs, ProjectDetail, TaskDetail } from "./types";
@@ -84,6 +85,7 @@ export function ProjectView({
   serverNow,
   titleActions,
   inbox,
+  agents,
 }: {
   data: ProjectDetail;
   selectedTask: TaskDetail | null;
@@ -95,6 +97,8 @@ export function ProjectView({
   titleActions?: React.ReactNode;
   /** Project inbox (inbound items + contacts); null when the mail module is off. */
   inbox?: InboxData | null;
+  /** Hermes agent runs (VITA-154); null when Hermes is off and the project has no runs. */
+  agents?: { enabled: boolean; active: number; total: number } | null;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -139,7 +143,8 @@ export function ProjectView({
   const filtered = !!(filters.milestone || filters.priority || filters.due || filters.claude);
   const activityOpen = params.get("activity") === "1";
   const inboxOpen = !!inbox && params.get("inbox") === "1" && !activityOpen;
-  const sideOpen = activityOpen || inboxOpen;
+  const agentsOpen = !!agents && params.get("agents") === "1" && !activityOpen && !inboxOpen;
+  const sideOpen = activityOpen || inboxOpen || agentsOpen;
   const [newMs, setNewMs] = useState<string | null>(null);
   const addingMs = useRef(false);
   const fmtBase = useFormatDate();
@@ -164,7 +169,7 @@ export function ProjectView({
   const select = useCallback(
     (q: string | null) => {
       const [k, v] = q ? q.split("=") : [];
-      router.replace(urlWith({ task: null, ms: null, activity: null, inbox: null, ...(k ? { [k]: v } : {}) }), {
+      router.replace(urlWith({ task: null, ms: null, activity: null, inbox: null, agents: null, ...(k ? { [k]: v } : {}) }), {
         scroll: false,
       });
     },
@@ -172,19 +177,24 @@ export function ProjectView({
   );
   const close = useCallback(() => {
     if (sideOpen && !selectedTask && !selectedMilestoneId)
-      window.history.replaceState(null, "", urlWith({ activity: null, inbox: null }));
+      window.history.replaceState(null, "", urlWith({ activity: null, inbox: null, agents: null }));
     else select(null);
   }, [sideOpen, selectedTask, selectedMilestoneId, select, urlWith]);
   const toggleActivity = () => {
     if (activityOpen) return window.history.replaceState(null, "", urlWith({ activity: null }));
     // The activity rows are already on the page: no server round trip unless a panel has to close.
     if (selectedTask || selectedMilestoneId) select("activity=1");
-    else window.history.replaceState(null, "", urlWith({ activity: "1", inbox: null }));
+    else window.history.replaceState(null, "", urlWith({ activity: "1", inbox: null, agents: null }));
   };
   const toggleInbox = () => {
     if (inboxOpen) return window.history.replaceState(null, "", urlWith({ inbox: null }));
     if (selectedTask || selectedMilestoneId) select("inbox=1");
-    else window.history.replaceState(null, "", urlWith({ inbox: "1", activity: null }));
+    else window.history.replaceState(null, "", urlWith({ inbox: "1", activity: null, agents: null }));
+  };
+  const toggleAgents = () => {
+    if (agentsOpen) return window.history.replaceState(null, "", urlWith({ agents: null }));
+    if (selectedTask || selectedMilestoneId) select("agents=1");
+    else window.history.replaceState(null, "", urlWith({ agents: "1", activity: null, inbox: null }));
   };
   const selectedId = selectedTask?.id ?? null;
 
@@ -378,6 +388,27 @@ export function ProjectView({
                       </span>
                       <span aria-hidden className="bg-accent absolute top-2 right-2 size-2 rounded-full sm:hidden" />
                     </>
+                  )}
+                </button>
+              )}
+              {agents && (
+                <button
+                  type="button"
+                  onClick={toggleAgents}
+                  aria-pressed={agentsOpen}
+                  aria-label={agents.active ? `Agents, ${agents.active} running` : "Agents"}
+                  title={agents.active ? `${agents.active} agent ${agents.active === 1 ? "run" : "runs"} active` : "Hermes agent runs"}
+                  className={cn(
+                    "focus-visible:outline-accent relative inline-flex h-10 min-w-10 cursor-pointer items-center justify-center gap-2 rounded-full px-3 text-[13px] sm:px-4 font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-2",
+                    agentsOpen ? "bg-chip text-text" : "text-muted hover:text-text hover:bg-chip",
+                  )}
+                >
+                  <Bot size={15} aria-hidden />
+                  <span className="hidden sm:inline">Agents</span>
+                  {agents.active > 0 && (
+                    <span className="bg-chip text-text num hidden min-w-5 rounded-full px-1.5 text-center text-[11px] leading-5 font-semibold sm:inline-block">
+                      {agents.active}
+                    </span>
                   )}
                 </button>
               )}
@@ -644,6 +675,11 @@ export function ProjectView({
           onClose={close}
           fmtWhen={(iso) => cap(relDay(iso, today, fmt, fmtTime, prefs.tz))}
         />
+      )}
+      {!selectedTask && !selectedMs && agentsOpen && (
+        <PanelShell kind="Agents" code={String(agents?.total ?? 0)} onClose={close}>
+          <AgentRuns projectId={project.id} showTask />
+        </PanelShell>
       )}
       {!selectedTask && !selectedMs && activityOpen && (
         <PanelShell kind="Activity" code={String(data.activityCount)} onClose={close}>
