@@ -167,20 +167,20 @@ importers:
   .:
     dependencies:
       '@anthropic-ai/sdk':
-        specifier: ^1.18.0
-        version: 1.18.0(zod@4.6.7)
+        specifier: ^1.20.0
+        version: 1.20.0(zod@4.6.7)
       '@aws-sdk/client-s3':
-        specifier: ^3.1186.0
-        version: 3.1186.0
+        specifier: ^3.1189.0
+        version: 3.1189.0
       '@aws-sdk/lib-storage':
-        specifier: ^3.1186.0
-        version: 3.1186.0(@aws-sdk/client-s3@3.1186.0)
+        specifier: ^3.1189.0
+        version: 3.1189.0(@aws-sdk/client-s3@3.1189.0)
       '@better-auth/passkey':
         specifier: 1.7.30
-        version: 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-auth@1.7.30(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.2.0))(next@16.5.1(@babel/core@7.29.17)(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)
+        version: 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-auth@1.7.30(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.3.0))(next@16.5.1(@babel/core@7.29.17)(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)
       '@dagrejs/dagre':
-        specifier: ^3.1.4
-        version: 3.1.4
+        specifier: ^3.1.5
+        version: 3.1.5
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
@@ -218,17 +218,17 @@ importers:
         specifier: ^3.35.2
         version: 3.35.2(@floating-ui/dom@1.8.0)(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)
       '@xyflow/react':
-        specifier: ^13.0.3
-        version: 13.0.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+        specifier: ^13.1.0
+        version: 13.1.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
       better-auth:
         specifier: ^1.7.30
-        version: 1.7.30(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.2.0))(next@16.5.1(@babel/core@7.29.17)(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2)
+        version: 1.7.30(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.3.0))(next@16.5.1(@babel/core@7.29.17)(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2)
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
       drizzle-orm:
         specifier: ^0.45.4
-        version: 0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.2.0)
+        version: 0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.3.0)
       fast-xml-parser:
         specifier: ^5.12.1
         version: 5.12.1
@@ -242,20 +242,20 @@ importers:
         specifier: ^2.12.2
         version: 2.12.2
       lucide-react:
-        specifier: ^1.88.0
-        version: 1.88.0(@types/react@19.3.3)(react@19.3.1)
+        specifier: ^1.91.0
+        version: 1.91.0(@types/react@19.3.3)(react@19.3.1)
       mailparser:
-        specifier: ^3.15.2
-        version: 3.15.2
+        specifier: ^3.15.4
+        version: 3.15.4
       marked:
-        specifier: ^18.4.0
-        version: 18.4.0
+        specifier: ^18.4.1
+        version: 18.4.1
       next:
         specifier: 16.5.1
         version: 16.5.1(@babel/core@7.29.17)(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       nodemailer:
-        specifier: ^10.6.4
-        version: 10.6.4
+        specifier: ^10.6.6
+        version: 10.6.6
       pdfjs-dist:
         specifier: ^6.5.438
         version: 6.5.438
@@ -263,8 +263,8 @@ importers:
         specifier: ^1.2.3
         version: 1.2.3
       postgres:
-        specifier: ^4.2.0
-        version: 4.2.0
+        specifier: ^4.3.0
+        version: 4.3.0
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -285,8 +285,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@tailwindcss/turbopack':
-        specifier: 4.3.3
-        version: 4.3.3
+        specifier: 4.3.5
+        version: 4.3.5
       '@types/mailparser':
         specifier: ^3.10.0
         version: 3.10.0
@@ -316,16 +316,16 @@ importers:
         version: 0.28.2
       eslint:
         specifier: ^10
-        version: 10.16.0(jiti@2.7.0)
+        version: 10.17.0(jiti@2.7.0)
       eslint-config-next:
         specifier: 16.5.1
-        version: 16.5.1(@typescript-eslint/parser@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3))(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
+        version: 16.5.1(@typescript-eslint/parser@8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3))(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       prettier:
         specifier: ^3.10.2
         version: 3.10.2
       tailwindcss:
-        specifier: 4.3.3
-        version: 4.3.3
+        specifier: 4.3.5
+        version: 4.3.5
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
@@ -342,8 +342,8 @@ packages:
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
     engines: {node: '>=10'}
 
-  '@anthropic-ai/sdk@1.18.0':
-    resolution: {integrity: sha512-cnCZvaAgQy/Z4TPemno9sLqdt0MN9BEdEUx53ULrerYNpqtIWjGe+32f772zL+hJryxV18T4eK8MFXHc5qqNeQ==}
+  '@anthropic-ai/sdk@1.20.0':
+    resolution: {integrity: sha512-+PVwSJ2XXWG53wqqq0Wqr2s45t3Pk3vqAFvHLuAEJbjyw0kCZwwJcvBZZ8QGRUWv+5D2yn3T9N2rCUBTnoWESA==}
     hasBin: true
     peerDependencies:
       zod: ^3.25.0 || ^4.0.0
@@ -351,78 +351,78 @@ packages:
       zod:
         optional: true
 
-  '@aws-sdk/checksums@3.1002.8':
-    resolution: {integrity: sha512-ZyhZXsDqSDjJaOeg5w22mjeJK0bb9W2zWURxyDBCBxO1IoaAmKfZtbldEsjZn4TdCYojcfTP2Ei/4gBmma9RzA==}
+  '@aws-sdk/checksums@3.1002.9':
+    resolution: {integrity: sha512-p6uSD4qGEqcHhe9nt9Q7j3cLD7WogBXgIN5q8y5puREscQbC182X9ls0BpHlQD0ww1K7M7lOa1N2uXqCJXrQ6A==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-s3@3.1186.0':
-    resolution: {integrity: sha512-W1cFauCb/lz1tWgvt01jHex8Ro2hOBAAdHrxjg8eeqdPWzZxncZAtC0Kl5FUOMmWkAll79K00w1p8n2CH1bM1A==}
+  '@aws-sdk/client-s3@3.1189.0':
+    resolution: {integrity: sha512-0eiho1SqL66v6bTkXPr5wliyB+OYvvlXbF9/Xp9TuOPyF80UipPiU2sU4fbMkM9EIfrJyocCIfzFNMfZpod3iQ==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/core@3.981.3':
-    resolution: {integrity: sha512-lJO8Trx8KKaI6Q75Zl1tvi/HcCtVCJOse1OJ3pZJGu5U0Ud73ATw++5ZfExfBJTNlkhu0UspaF6jbkT9ueeTdQ==}
+  '@aws-sdk/core@3.981.4':
+    resolution: {integrity: sha512-lnG/BdYHz6/+tlkBsAAt7+TUiw5AtMc5MpUJovh6jIaoDmv1WYtvTM3WD5kUSAVatlYYw/q1Mj2Lp7l7noEZIQ==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/credential-provider-env@3.972.87':
-    resolution: {integrity: sha512-pNJu3e53eT3qE52CXQdWioYOOvc0GH/CaRMYTPPg9cayIVeEBnYpwcb6zuWgl6f17S+mwOSTjZW+9WiNUOsTvg==}
+  '@aws-sdk/credential-provider-env@3.972.88':
+    resolution: {integrity: sha512-KlW36Bk6Tr/coAk9gPcuIo53k+QpHpNLKww/yVhZ9u0h3c4z9hjKpkjAJWFoyHM4VEhhAjFFXCsuMWwUCLRsWw==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/credential-provider-http@3.972.90':
-    resolution: {integrity: sha512-/LPa/r97SuTV7rmNn1T9oJAOlqi/okigvNp5I5S0LTHlJD6JSbG6tCev8ICew8HyzardwuHSOygXxDWDLLoLLQ==}
+  '@aws-sdk/credential-provider-http@3.972.91':
+    resolution: {integrity: sha512-aX4yPNSZxcf1l96hf/1Js498Ed9v6oHf7S5iJz4yciNgEenocOgAxltt8msJgVQcvw+lG0TXTZWEK4lqKNoOQQ==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/credential-provider-ini@3.973.34':
-    resolution: {integrity: sha512-iB8gL3WvUMv9YVWedFTYPeDJGfOJL21lQ8ZKUe4F/j/crD0XSq6lyRHt7mFQVfesQU+cA1f/Y1YleBq5q8rHeQ==}
+  '@aws-sdk/credential-provider-ini@3.973.35':
+    resolution: {integrity: sha512-ihIi50kFDNVH+7JeI43jn7HYGFehs5flWbrotWfF2RdIyPXbcOkj2xak8xGT7gs9ncyQo/my3739ZyBmTS0Jdg==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/credential-provider-login@3.972.95':
-    resolution: {integrity: sha512-gD5ngHIHqFNjvNg/XHQoy1NHGgIELsGnMYvzs2QCmp4ngQ030hu6sGPRFrtXqophyde4TshHfzN+RF5WoUguYA==}
+  '@aws-sdk/credential-provider-login@3.972.96':
+    resolution: {integrity: sha512-eh6FwSXyGOT9mA2M8XMnAmKXzYtFtqtjJ2d9mHm3lJe/6lKUphV2eYUCRDUm1uMPiuNJYGo++1E7zaJBbo3k9Q==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/credential-provider-node@3.972.101':
-    resolution: {integrity: sha512-dYlRb0q3I8o8MUkU1t5RW6zJh4IHXmOT/swLkHEKOQPgufAqVIKLSMNMkD4pIejnXmBbbnaezT4AC9RjRlP+nQ==}
+  '@aws-sdk/credential-provider-node@3.972.102':
+    resolution: {integrity: sha512-3DjaZ556SIprdaZKxXgTZVjaBOZluAxdr8/IF4fq18U7bhsdKTYtKJ4hMDNljteX2LFOChcOvbU4BZSqWZYr1A==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/credential-provider-process@3.972.87':
-    resolution: {integrity: sha512-TTZ7LLiX5Rytc7N/vulzIoPBEcDxWZQxbo2Ij+GKl0SBjedAFCEtz4rytIsWonW7rk5vmHA0bEYkBFDI2GXcRg==}
+  '@aws-sdk/credential-provider-process@3.972.88':
+    resolution: {integrity: sha512-A9gvYy2EppJSYfS1TPSEgc4pwBSBdXB3XSUTLu0MW4zKj7A2J7MLyNyuM/Bao8Cv3dPdlbp1H7vKaXrMSw3OXg==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/credential-provider-sso@3.973.31':
-    resolution: {integrity: sha512-S81T7/nz97/umklJnIBmfIkidSeSaCnKPt9gu9/hlMk32irizjkdIXjkYlxE7kKDHKF5C3CZW6KoBLJqGnE4ag==}
+  '@aws-sdk/credential-provider-sso@3.973.32':
+    resolution: {integrity: sha512-8smreX/ttW+Cs7ie7hHCGShq0rKQMgTLxQmdTHYJD3bZ4YrvE7NPZIdGHuL2UyCe9LW6ES87dBS2rlSU252GoA==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/credential-provider-web-identity@3.972.93':
-    resolution: {integrity: sha512-77+EJoxk3zV3osIHq3jpMDdwnqlx24xuT2GQ+QPYaudRekXcQ6tdJho4E93eLDig0DTyXtzGxK+3HrOYXN4Y5w==}
+  '@aws-sdk/credential-provider-web-identity@3.972.94':
+    resolution: {integrity: sha512-iuwN8CQOZ5NwhcY+/1kiYQc62yo6ROgLnYQIh9/fn221mXionBzDnAT67AK2F3kG4tFLxL7cvhS1OoLKUUP/8A==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/lib-storage@3.1186.0':
-    resolution: {integrity: sha512-wu8DxlUcTKBEfWhsbnrLxq3I65L4Dav57ky2P/Ysv8Qsckx0tYEfE8nSSKLmLjwlH7DrUxKKvTUFcWU799Uagw==}
+  '@aws-sdk/lib-storage@3.1189.0':
+    resolution: {integrity: sha512-Jv9nlBISt3UZ2qme5sL5g4J5NGWNSRqhxIPRbiTjrhLpMDtA021FuCQDrGX0dGOtAvYwBQzB2JwTD8mFtyydxA==}
     engines: {node: '>=20.0.0'}
     peerDependencies:
-      '@aws-sdk/client-s3': ^3.1186.0
+      '@aws-sdk/client-s3': ^3.1189.0
 
-  '@aws-sdk/middleware-sdk-s3@3.972.93':
-    resolution: {integrity: sha512-9vyucsc8JyOGezLAlaD2ylqADBqKTk6L9xgZpKxWonepXSYnn1PxblM1+z16YAbxtPJp4xjbteyXBBH5Y1CxEA==}
+  '@aws-sdk/middleware-sdk-s3@3.972.95':
+    resolution: {integrity: sha512-i4UnQrMlqcYDgor/Rl0g795ONG2IbPRjH2b1g0Rr7p5WBQJ9n2tbcCRGNRk9fNqVmjk8t0uA+qW5drOP+WpNJA==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/nested-clients@3.998.6':
-    resolution: {integrity: sha512-e9lyMp9sAlqvgrg6MAx01f0ydpVeXNAKFVLFnnX6yqj9PF2QhHv9kSFilJBKDUD++qJITCMl7MohN98FbOjPRQ==}
+  '@aws-sdk/nested-clients@3.998.7':
+    resolution: {integrity: sha512-1YANVxJzu2OZaHNf5T/BtR0daiaGpoJTmA2d0dUs6U8deiDQytUC/IlZNT8uzby9PZ4QeSY7Bnv7k8WoO8bU+g==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/signature-v4-multi-region@3.996.53':
     resolution: {integrity: sha512-Qsy2NibCVCoacZk3thQzWJ9OIsec64cCRhH+6vO/ugqty71Km/w+vnqX4dcJzj6ExaTmE4C1t6qei8Xg6I0W7w==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/token-providers@3.1185.0':
-    resolution: {integrity: sha512-9fVb5fMD/AFPbI/SKmC4hkt7JtjAvLPrx8GyUOz3x2Zth4rROGdABE4YID4RMEWBjL5yrxdTohXFwrSt6OvrAw==}
+  '@aws-sdk/token-providers@3.1188.0':
+    resolution: {integrity: sha512-7E9voWpeCvUhMQpXWaaiLcBBosZQ70RTfktefD0gWE1RvP7qtAMTz7oN23BMI73T7uy8n7CI61X97PNgGdlRtQ==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/types@3.975.2':
     resolution: {integrity: sha512-i5x3rnVFwM3ILVRDwCYDEFME/ij1peaqXyS0QiQprTMlUSkjIDp/YQ54KvUkKSjowovJstHVkqafog25RzfTTg==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/xml-builder@3.972.44':
-    resolution: {integrity: sha512-X3QR1tGXXyvaN3KXkFK+B6w9z26E7aiZsqleqCI6jY9g2Byajrindz8ogVvpfgsrBbmM5myvaWZmFSbtIImBIQ==}
+  '@aws-sdk/xml-builder@3.972.45':
+    resolution: {integrity: sha512-sUQoJdm6x7UTNYZmHFG+gBiV7A66T+e4Olc1FupTmigT0wbARd/nmLZk0/KkC4qi9YXHE6RaALGiSZf0iETinQ==}
     engines: {node: '>=20.0.0'}
 
   '@aws/lambda-invoke-store@0.3.0':
@@ -596,11 +596,11 @@ packages:
   '@cacheable/utils@2.5.0':
     resolution: {integrity: sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==}
 
-  '@dagrejs/dagre@3.1.4':
-    resolution: {integrity: sha512-tW3fsvXxSteGpBHgT/hqPxBxTibPw409mH97S6LzXe+ddak2/RtPtYkYPo5gfvzBtnjxrZnoh8ft62zA3LDAZQ==}
+  '@dagrejs/dagre@3.1.5':
+    resolution: {integrity: sha512-KPbJ8C3/hnevW2itK2B9+xXd8lL6Z6zYqQiMWQ1syhSPSpjP//JOAGPz+jK2aJpfdc6JFAF8gAXIZEohacVJrw==}
 
-  '@dagrejs/graphlib@4.0.8':
-    resolution: {integrity: sha512-B3G85dH8UebW+r2leKKmYp+YwzJnjCqT1eqDq04BtAbRa5ULgCQuVfsqEQsw+s4dvC01QEw9PE2QX1g7KWDATQ==}
+  '@dagrejs/graphlib@4.1.0':
+    resolution: {integrity: sha512-7oFU4fumrAOl2Rb2Gj9IjxYPyhZNqBd5upBVy/uYjQ3dRaPBccjmgvEeaWTAcFBemhFzUkv6EvPUhCiYrpZIpg==}
 
   '@drizzle-team/brocli@0.10.2':
     resolution: {integrity: sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w==}
@@ -1777,71 +1777,70 @@ packages:
   '@swc/helpers@0.5.24':
     resolution: {integrity: sha512-6tcXo4kA8HgGO7AVmawB57RYi/piBPYVHVcO6dXjX+SZw8GoHmi262sp4v2Ha2kNP9Cx84qei27yT+fjS1lxgg==}
 
-  '@tailwindcss/node@4.3.3':
-    resolution: {integrity: sha512-/T8IKEsf9VTU6tLjgC7+sv2mOPtQxzE2jMw7u4Tt40Tx+QSZxpzh95/H6cMKoja9XuW7iMdLJYBB0o9G1CaAgg==}
+  '@tailwindcss/node@4.3.5':
+    resolution: {integrity: sha512-yT53FzV4ke0cr/BguDxhWMpm5MJu1O2muzk+tKw6lKHjODAsYArBbWwFbJiaksfzFv1tpkO9QHGzmfs1hJT66g==}
 
-  '@tailwindcss/oxide-android-arm64@4.3.3':
-    resolution: {integrity: sha512-Y85A2gmPSkl5Ve5qR86GL4HT509cFqQh1aes9p3sSkyTPwt0Pppf3GkwGe4JPACcRYjgJIEhQgM6dBClnr0NYw==}
+  '@tailwindcss/oxide-android-arm64@4.3.5':
+    resolution: {integrity: sha512-Se0z5xMqcSQanJD1IYmO0cGpK3iv0fp3ZsIT7xRJZ1Da5PghvNoc46zz4jIQn+aan3dV9T8AermFNN9QPmsh0Q==}
     engines: {node: '>= 20'}
     cpu: [arm64]
     os: [android]
 
-  '@tailwindcss/oxide-darwin-arm64@4.3.3':
-    resolution: {integrity: sha512-BiaWatpBcERQFDlOjRDpIVXuFK5PJez5SA4JMg6VYZdBYU+qKfV/vqjcIs+IYmtitf1xYQZTwXvU/8y4lfZUGw==}
+  '@tailwindcss/oxide-darwin-arm64@4.3.5':
+    resolution: {integrity: sha512-UPrgTDuUbvmqGMZuCnmI3FKee/tYKzKdp00/kuB4oSGB213VYg8QTdF7lVhnPoBXq/mIfJ+ILoBFqNOboWcMwQ==}
     engines: {node: '>= 20'}
     cpu: [arm64]
     os: [darwin]
 
-  '@tailwindcss/oxide-darwin-x64@4.3.3':
-    resolution: {integrity: sha512-fAeUqfV5ndhxRwai8cXGzdLvul9utWOmeTkv69unv4ZXixjn61Z+p9lCWdwOwA3TYboG3BwdVuN/RDjhBRl0mw==}
+  '@tailwindcss/oxide-darwin-x64@4.3.5':
+    resolution: {integrity: sha512-E+p7HEtjI0b8D7kbbWxH067cGui6d4c79COGko9fAPVE3rwc1E7ld2HFCbaG86AOGWS5VKQYqZOaf38ya4uxTQ==}
     engines: {node: '>= 20'}
     cpu: [x64]
     os: [darwin]
 
-  '@tailwindcss/oxide-freebsd-x64@4.3.3':
-    resolution: {integrity: sha512-iyf5bV6+wnAlflVeEy7R25dupxTNECZN5QMI0qNT6eT+EgaGdZcKhGkr5SdoaWiLJ3spLqIY9VCeSGrwmtg4kw==}
+  '@tailwindcss/oxide-freebsd-x64@4.3.5':
+    resolution: {integrity: sha512-yWEWcWyAG7rWOcTpJTjdhQ3pcaFY2h+0bqTRfgU3G2fz87ZU3AKdvdZKhslD+kyHnjBUWKvNdRYwIYC5dI1tIg==}
     engines: {node: '>= 20'}
     cpu: [x64]
     os: [freebsd]
 
-  '@tailwindcss/oxide-linux-arm-gnueabihf@4.3.3':
-    resolution: {integrity: sha512-aAYUprJAJQWWbRrPvtjdroZ56Md+JM8pMiopS6xGEwDfLhqj+2ver2p4nU4Mb3CRqcMmNBjo8KkUgcxhkzVQGQ==}
+  '@tailwindcss/oxide-linux-arm-gnueabihf@4.3.5':
+    resolution: {integrity: sha512-WmeVjtJhZlr+smpqcdR2kQkkn6arHIJnUIBxTO2EJcTLGY1ecVXNo2hbSn8xc0IH2aEtys936iMWKGyj0GaKnA==}
     engines: {node: '>= 20'}
     cpu: [arm]
     os: [linux]
 
-  '@tailwindcss/oxide-linux-arm64-gnu@4.3.3':
-    resolution: {integrity: sha512-nDxldcEENOxZRzC2uu9jrutZdAAQtb+8WWDCSnWL1zvBk1+FN+x6MtDViPB5AJMfttVCUhehGWus3XBPgatM/w==}
+  '@tailwindcss/oxide-linux-arm64-gnu@4.3.5':
+    resolution: {integrity: sha512-DTCSyucc6ShMp1QMqV5R94Z7xlgNgUzkGmFF1rL5HH2Qjy4eSmEqy+YLGkqqYvWa4sILtgrBt1JjRKbneQtiFQ==}
     engines: {node: '>= 20'}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@tailwindcss/oxide-linux-arm64-musl@4.3.3':
-    resolution: {integrity: sha512-Md44bD6veX/PC5iyF8cDVnw4HBIANZepRZZ7a8DQOvkfo5WUBwcp6iAuCUz23u+4SUkhJlD3eL7hNdW8ezd/kA==}
+  '@tailwindcss/oxide-linux-arm64-musl@4.3.5':
+    resolution: {integrity: sha512-H9lsvO4x9E4nE4Hi8h7NHHw0O/kcVSu+iOyFHNGdYzazGgDjFHZbE6S3hQ8kMcbNXSBlMdNi67LV5EVqtpaJtw==}
     engines: {node: '>= 20'}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@tailwindcss/oxide-linux-x64-gnu@4.3.3':
-    resolution: {integrity: sha512-tx7us1muwOKAKWao2v/GaafFeQboE6aj88vC6ziN2NCGcRm8gWUhwjzg+YdVB1e4boAtdtma4L43onunI6NS4w==}
+  '@tailwindcss/oxide-linux-x64-gnu@4.3.5':
+    resolution: {integrity: sha512-4uxQvtBvPuIdl13WfUBj9xMZHH14PtHZ8OZdtLmdyDtG66sCa1t599NZT+jagkUzRtWhuul1qRZQ1nAJscXN5g==}
     engines: {node: '>= 20'}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@tailwindcss/oxide-linux-x64-musl@4.3.3':
-    resolution: {integrity: sha512-SJxX60smvHgasZoBy11dX6YRjXJFovwWBoedhbQPOBzgFWBHGB+TVPWB9BxzR7TTxU8FQZAI2AyiNCMzFm8Img==}
+  '@tailwindcss/oxide-linux-x64-musl@4.3.5':
+    resolution: {integrity: sha512-0JQAzs7jwbA7O6+z/adU+Jk3AXwsu3npAhtr5escXS7TqEqWcaDV7qHuI+0Vy/KQRuVGnLQREcSJWYauyV3oqg==}
     engines: {node: '>= 20'}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@tailwindcss/oxide-wasm32-wasi@4.3.3':
-    resolution: {integrity: sha512-jx1+rPhY/5Ympkktd656HBWEBLxP7dH06losBLjjf5vgCODXvi9KhtftWcMIwTFIDqBr7cRnQkdLnAG+IOlGvQ==}
-    engines: {node: '>=14.0.0'}
-    cpu: [wasm32]
+  '@tailwindcss/oxide-wasm32-wasi@4.3.5':
+    resolution: {integrity: sha512-OJhFmlEfdzMr+avACdi40RPtnkW0B6hXyxL/8r+tnEHBWZji36CYRjEXrrvgBmaYsD3oEOBqwYFRKsYvzFe7Bw==}
+    engines: {node: ^20.19.0 || ^22.13.0 || >=23.5.0}
     bundledDependencies:
       - '@napi-rs/wasm-runtime'
       - '@emnapi/core'
@@ -1850,24 +1849,24 @@ packages:
       - '@emnapi/wasi-threads'
       - tslib
 
-  '@tailwindcss/oxide-win32-arm64-msvc@4.3.3':
-    resolution: {integrity: sha512-3rc292Ca2ceK6Ulcc/bAVnTs/3nDtoPhyEKlgPv+yQJQi/JS/AMJlqzxvlDacL1nekbrcf6bTqp/jV4qgnPxNQ==}
+  '@tailwindcss/oxide-win32-arm64-msvc@4.3.5':
+    resolution: {integrity: sha512-9o8jgthi+QE5eandnboiJT64VQfnIArfZzSTdgbhEK5aafdiu2jTW9Honi/mwYHxBZuH1vAC57IFyrh+0iK5Gg==}
     engines: {node: '>= 20'}
     cpu: [arm64]
     os: [win32]
 
-  '@tailwindcss/oxide-win32-x64-msvc@4.3.3':
-    resolution: {integrity: sha512-yJ0pwIVc/nYeGoV02WtsN8KYyLQv7kyI2wDnkezyJlGGjkd4QLwDGAwl47YpPJeuI0M0ObaXGSPjvWDPeTPggw==}
+  '@tailwindcss/oxide-win32-x64-msvc@4.3.5':
+    resolution: {integrity: sha512-XiKFfIy1RWe7qK4WqByxNW7Oz1/nkOy8o/BWhHminyV1PmpUd8Eedj5v2A8h2kpqeVlz6xRnwk9Fr/ZXNLcZfg==}
     engines: {node: '>= 20'}
     cpu: [x64]
     os: [win32]
 
-  '@tailwindcss/oxide@4.3.3':
-    resolution: {integrity: sha512-krXjAikiaFSPaK/FkAQT5UTx3VormQaiZ5hBFlJZ9UFQGB/rwg1MZIhHAG9smMQRTdyJxP6Qt5MwMtdyU5FWrA==}
+  '@tailwindcss/oxide@4.3.5':
+    resolution: {integrity: sha512-PynqGLZsZvwM9tqD/CUxkOIfyd6K5elZ2MooauzJryP/UqXYgi3yYbtt3N0Xe+MHV/eFKPFQCEfIKAqlAS1CBg==}
     engines: {node: '>= 20'}
 
-  '@tailwindcss/turbopack@4.3.3':
-    resolution: {integrity: sha512-FgL4wRgItNdXcDjcgYUSd59gNsWqNVK4GotjZimZMmt7OOIkRNqH2QEUcRXLdBDXvwTsi5rkYxDxzfrFUkmObQ==}
+  '@tailwindcss/turbopack@4.3.5':
+    resolution: {integrity: sha512-0f0rOTyz4yGtPzpSiIP3ppAaYtMnQbGnEsHPGK4Yy8wNbE4xZWlNPjWtD6oyXvQZTg2N0XF4BZEhfsgvJe889g==}
 
   '@tiptap/core@3.35.2':
     resolution: {integrity: sha512-6Fndv0Pz1pEMneVUzwtf+RpwrU+6YzjR9Ic7JOdSJzHsI+Q6LJwT7Q/hTvkmYdYQLr9FnG4F4VSUO7Gznqalqw==}
@@ -2065,9 +2064,6 @@ packages:
 
   '@types/deep-eql@4.0.2':
     resolution: {integrity: sha512-c9h9dVVMigMPc4bwTvC5dxqtqJZwQPePsWjPlpSOnojbor6pGqdk541lfA7AqFQr5pB1BRdq0juY9db81BwyFw==}
-
-  '@types/esrecurse@4.3.1':
-    resolution: {integrity: sha512-xJBAbDifo5hpffDBuHl0Y8ywswbiAp/Wi7Y/GtAgSlZyIABppyurxVueOPE8LUQOxdlgi6Zqce7uoEpqNTeiUw==}
 
   '@types/estree@1.0.11':
     resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
@@ -2311,8 +2307,8 @@ packages:
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
 
-  '@xyflow/react@13.0.3':
-    resolution: {integrity: sha512-deKfJUYe1aAMd2j6g/LL+5YRbqIeebOXNfwHhdu6qk4L+h7XRY9UcBgqVSYT8WyXSX+3k6ZGr/hnfx7hLfgUtA==}
+  '@xyflow/react@13.1.0':
+    resolution: {integrity: sha512-oghKYdtrt8SksOILgBuyxUJTG/0GRMnDvL6w/2gRk+V2MtPd598YqB3m+tP2BtLP7WpshSnfSutbuApfKigjLQ==}
     engines: {node: '>=20'}
     peerDependencies:
       '@types/react': '>=18'
@@ -2325,8 +2321,8 @@ packages:
       '@types/react-dom':
         optional: true
 
-  '@xyflow/system@1.0.1':
-    resolution: {integrity: sha512-0vMyv9EbnV9lNe15USaIbBxJVuLF2awbzZNT+foIOd59Mpc2rw04oaozoms1TaSetTa376aHl7mJ/YNKqIoqJA==}
+  '@xyflow/system@1.0.2':
+    resolution: {integrity: sha512-hy/Od6wdhHF7k5zQ1emTmgzTxZtT4ub1um2SXmOa1+I281l2Hgt1fcwYIR8H5+8/5bpep2FE1P39MWlEUg7XXA==}
     engines: {node: '>=20'}
 
   '@zone-eu/mailsplit@5.4.31':
@@ -3032,8 +3028,8 @@ packages:
     peerDependencies:
       eslint: ^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9.7
 
-  eslint-scope@9.1.2:
-    resolution: {integrity: sha512-xS90H51cKw0jltxmvmHy2Iai1LIqrfbw57b79w/J7MfvDfkIkFZ+kj6zC3BjtUwh150HsSSdxXZcsuv72miDFQ==}
+  eslint-scope@9.1.3:
+    resolution: {integrity: sha512-2xcpwhZm063GTeitwFjQM9AXfCFCNVJVMbvCmNbFs1H+Q8RTx/VkH3HvfvDmDAvg3xiThSTqZ7XcTMsLsHfitQ==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
   eslint-visitor-keys@3.4.3:
@@ -3044,8 +3040,8 @@ packages:
     resolution: {integrity: sha512-tD40eHxA35h0PEIZNeIjkHoDR4YjjJp34biM0mDvplBe//mB+IHCqHDGV7pxF+7MklTvighcCPPZC7ynWyjdTA==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  eslint@10.16.0:
-    resolution: {integrity: sha512-Xu3PRLG/wCaZWZ20gkExUcNqL2mWWsXTR+Lln3Sof4Y9WuA678fH9hrlQ8B6UNwbTnsKdDdBYOd2jxtycXVTGQ==}
+  eslint@10.17.0:
+    resolution: {integrity: sha512-R1P81bAAOJ6qFbOHejCVcrTNSYJkXGLeCbl5Uv6nCUmJwZ5VhCMp/69aFerVxFLe2hfD14vudMFsI9JeLmoMgQ==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
     hasBin: true
     peerDependencies:
@@ -3061,10 +3057,6 @@ packages:
   esquery@1.7.0:
     resolution: {integrity: sha512-Ap6G0WQwcU/LHsvLwON1fAQX9Zp0A2Y6Y/cJBl9r/JbW90Zyg4/zbG6zzKa2OTALELarYHmKu0GhpM5EO+7T0g==}
     engines: {node: '>=0.10'}
-
-  esrecurse@4.3.0:
-    resolution: {integrity: sha512-KmfKL3b6G+RXvP8N1vr3Tq1kL/oCFgn2NYXEtqP8/L3pKapUA4G8cFVaoF3SU323CD4XypR/ffioHmkti6/Tag==}
-    engines: {node: '>=4.0'}
 
   estraverse@5.3.0:
     resolution: {integrity: sha512-MMdARuVEQziNTeJD8DgMqmhwR11BRQ/cBP+pLtYdSTnf3MIO8fFeiINEbX36ZdNlfU/7A9f3gUw49B3oQsvwBA==}
@@ -3559,34 +3551,16 @@ packages:
     resolution: {integrity: sha512-24oL5vCMpFd6lGLbD3vPrmcAEGFScDPX9eARY8TXsRVBSde93xP2iG7+8pg5M56Yiu9Uy14hCVN1E+yj5LMtyQ==}
     engines: {node: '>=20.0.0'}
 
-  lightningcss-android-arm64@1.32.0:
-    resolution: {integrity: sha512-YK7/ClTt4kAK0vo6w3X+Pnm0D2cf2vPHbhOXdoNti1Ga0al1P4TBZhwjATvjNwLEBCnKvjJc2jQgHXH0NEwlAg==}
-    engines: {node: '>= 12.0.0'}
-    cpu: [arm64]
-    os: [android]
-
   lightningcss-android-arm64@1.33.0:
     resolution: {integrity: sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==}
     engines: {node: '>= 12.0.0'}
     cpu: [arm64]
     os: [android]
 
-  lightningcss-darwin-arm64@1.32.0:
-    resolution: {integrity: sha512-RzeG9Ju5bag2Bv1/lwlVJvBE3q6TtXskdZLLCyfg5pt+HLz9BqlICO7LZM7VHNTTn/5PRhHFBSjk5lc4cmscPQ==}
-    engines: {node: '>= 12.0.0'}
-    cpu: [arm64]
-    os: [darwin]
-
   lightningcss-darwin-arm64@1.33.0:
     resolution: {integrity: sha512-Sciaz8eenNTKn9b3t7+xr0ipTp9YxKQY4npwQ3mrRuL0BAVHBLyZxofhaKBAVtzmtRZ/zTyo0/to4B1uWG/Djg==}
     engines: {node: '>= 12.0.0'}
     cpu: [arm64]
-    os: [darwin]
-
-  lightningcss-darwin-x64@1.32.0:
-    resolution: {integrity: sha512-U+QsBp2m/s2wqpUYT/6wnlagdZbtZdndSmut/NJqlCcMLTWp5muCrID+K5UJ6jqD2BFshejCYXniPDbNh73V8w==}
-    engines: {node: '>= 12.0.0'}
-    cpu: [x64]
     os: [darwin]
 
   lightningcss-darwin-x64@1.33.0:
@@ -3595,36 +3569,17 @@ packages:
     cpu: [x64]
     os: [darwin]
 
-  lightningcss-freebsd-x64@1.32.0:
-    resolution: {integrity: sha512-JCTigedEksZk3tHTTthnMdVfGf61Fky8Ji2E4YjUTEQX14xiy/lTzXnu1vwiZe3bYe0q+SpsSH/CTeDXK6WHig==}
-    engines: {node: '>= 12.0.0'}
-    cpu: [x64]
-    os: [freebsd]
-
   lightningcss-freebsd-x64@1.33.0:
     resolution: {integrity: sha512-QQM/Ti/hQajJwCY+RiWuCZ9sdtI/XQk7nDK5vC8kkdwixezOlDgvDx7+RT+QjK6FcFT4MpsuoBnHIo/O3StRRg==}
     engines: {node: '>= 12.0.0'}
     cpu: [x64]
     os: [freebsd]
 
-  lightningcss-linux-arm-gnueabihf@1.32.0:
-    resolution: {integrity: sha512-x6rnnpRa2GL0zQOkt6rts3YDPzduLpWvwAF6EMhXFVZXD4tPrBkEFqzGowzCsIWsPjqSK+tyNEODUBXeeVHSkw==}
-    engines: {node: '>= 12.0.0'}
-    cpu: [arm]
-    os: [linux]
-
   lightningcss-linux-arm-gnueabihf@1.33.0:
     resolution: {integrity: sha512-N7FVBe6iS24MlM6R/4RBTxGhQheZGs7tiQ9U32UtF75NzP5Q7xWPRqLBCKxlRQRk3rY1jCIPLzx7WzOhuUIRLQ==}
     engines: {node: '>= 12.0.0'}
     cpu: [arm]
     os: [linux]
-
-  lightningcss-linux-arm64-gnu@1.32.0:
-    resolution: {integrity: sha512-0nnMyoyOLRJXfbMOilaSRcLH3Jw5z9HDNGfT/gwCPgaDjnx0i8w7vBzFLFR1f6CMLKF8gVbebmkUN3fa/kQJpQ==}
-    engines: {node: '>= 12.0.0'}
-    cpu: [arm64]
-    os: [linux]
-    libc: [glibc]
 
   lightningcss-linux-arm64-gnu@1.33.0:
     resolution: {integrity: sha512-j2v/itmy4HlNxlc6voKXYgBqNi0Ng2LShg4z7GufpEgs05P+2suBVyi9I6YHq5uoVFx9ETin3eCEhLVyXGQnKg==}
@@ -3633,26 +3588,12 @@ packages:
     os: [linux]
     libc: [glibc]
 
-  lightningcss-linux-arm64-musl@1.32.0:
-    resolution: {integrity: sha512-UpQkoenr4UJEzgVIYpI80lDFvRmPVg6oqboNHfoH4CQIfNA+HOrZ7Mo7KZP02dC6LjghPQJeBsvXhJod/wnIBg==}
-    engines: {node: '>= 12.0.0'}
-    cpu: [arm64]
-    os: [linux]
-    libc: [musl]
-
   lightningcss-linux-arm64-musl@1.33.0:
     resolution: {integrity: sha512-yiO5ROMuYQgXbC60yjZU5CYSFZGKXL0HFATXt9mHJn1+zW55oCtMI9NfcVhYLMFDL7gV7oBPon/EmMMGg2OvtQ==}
     engines: {node: '>= 12.0.0'}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
-
-  lightningcss-linux-x64-gnu@1.32.0:
-    resolution: {integrity: sha512-V7Qr52IhZmdKPVr+Vtw8o+WLsQJYCTd8loIfpDaMRWGUZfBOYEJeyJIkqGIDMZPwPx24pUMfwSxxI8phr/MbOA==}
-    engines: {node: '>= 12.0.0'}
-    cpu: [x64]
-    os: [linux]
-    libc: [glibc]
 
   lightningcss-linux-x64-gnu@1.33.0:
     resolution: {integrity: sha512-ar+Ju7LmcN0Jo4FpL4hpFybwNG9/3A/Br5KW2n2jyODg3MEZXaDYADdemoNS+BDNfMgKvylJLj4S5tyRActuAg==}
@@ -3661,13 +3602,6 @@ packages:
     os: [linux]
     libc: [glibc]
 
-  lightningcss-linux-x64-musl@1.32.0:
-    resolution: {integrity: sha512-bYcLp+Vb0awsiXg/80uCRezCYHNg1/l3mt0gzHnWV9XP1W5sKa5/TCdGWaR/zBM2PeF/HbsQv/j2URNOiVuxWg==}
-    engines: {node: '>= 12.0.0'}
-    cpu: [x64]
-    os: [linux]
-    libc: [musl]
-
   lightningcss-linux-x64-musl@1.33.0:
     resolution: {integrity: sha512-RYiYbkokw0trfKqqzfF55lginwEPrD3OJDfTuJzFs1MK6iFnDenaz1fqLLtX4ITG3OktJQXOeTaw1awrBAlZPw==}
     engines: {node: '>= 12.0.0'}
@@ -3675,22 +3609,10 @@ packages:
     os: [linux]
     libc: [musl]
 
-  lightningcss-win32-arm64-msvc@1.32.0:
-    resolution: {integrity: sha512-8SbC8BR40pS6baCM8sbtYDSwEVQd4JlFTOlaD3gWGHfThTcABnNDBda6eTZeqbofalIJhFx0qKzgHJmcPTnGdw==}
-    engines: {node: '>= 12.0.0'}
-    cpu: [arm64]
-    os: [win32]
-
   lightningcss-win32-arm64-msvc@1.33.0:
     resolution: {integrity: sha512-1K+MPfLSFVpphzpdbfkhlWk6wBrTObBzS2T6db10PNOZgR9GoVsAWzwNyuhUYYbTp23j+4RrncfujZ4uAzXvwA==}
     engines: {node: '>= 12.0.0'}
     cpu: [arm64]
-    os: [win32]
-
-  lightningcss-win32-x64-msvc@1.32.0:
-    resolution: {integrity: sha512-Amq9B/SoZYdDi1kFrojnoqPLxYhQ4Wo5XiL8EVJrVsB8ARoC1PWW6VGtT0WKCemjy8aC+louJnjS7U18x3b06Q==}
-    engines: {node: '>= 12.0.0'}
-    cpu: [x64]
     os: [win32]
 
   lightningcss-win32-x64-msvc@1.33.0:
@@ -3698,10 +3620,6 @@ packages:
     engines: {node: '>= 12.0.0'}
     cpu: [x64]
     os: [win32]
-
-  lightningcss@1.32.0:
-    resolution: {integrity: sha512-NXYBzinNrblfraPGyrbPoD19C1h9lfI/1mzgWYvXUTe414Gz/X1FD2XBZSZM7rRTrMA8JL3OtAaGifrIKhQ5yQ==}
-    engines: {node: '>= 12.0.0'}
 
   lightningcss@1.33.0:
     resolution: {integrity: sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==}
@@ -3724,8 +3642,8 @@ packages:
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
-  lucide-react@1.88.0:
-    resolution: {integrity: sha512-kXYtoW6WrOopqyMdqOogyUb1LgTQp2RkXtvq3OyQz2owX895fkxaVwQO/eS63ToBCqrUa/BXyd4XM47dzLVs5Q==}
+  lucide-react@1.91.0:
+    resolution: {integrity: sha512-v8ouIvdloBZ/EMVvyCNvQ9wipkMRlo0XKEotm8cQdquuZOwfhUdh8WFSdCJpejPrFGC6Pjv2PbFajRVH8oZ7Ug==}
     peerDependencies:
       '@types/react': '*'
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
@@ -3733,21 +3651,18 @@ packages:
       '@types/react':
         optional: true
 
-  magic-string@0.30.21:
-    resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
-
   magic-string@1.4.5:
     resolution: {integrity: sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w==}
 
   magicast@0.5.5:
     resolution: {integrity: sha512-UicdXN8zQ3JHlxVq+28afMXPr1z7WNY6+7EJnzTdQWkTAlMLF5fNCCKxJHBQwGaNGR11581EiQmQzx73+MvszA==}
 
-  mailparser@3.15.2:
-    resolution: {integrity: sha512-tS6nQnVwMGmoUhfkIERk/5K30I2pI0TjhiTKMnXTT+UVWuGF43OUIrOh09L+tGeW2iWXgnAIZwktgFNu7o5u5g==}
+  mailparser@3.15.4:
+    resolution: {integrity: sha512-Nw1DNeA/jOrfezW5l2trZP4T1p8uCdZdA1wyD2magUIAyyKYp4ZkX/YSQ1g1rCq6oVBpmtNYK8ew5smRBj4+yg==}
     engines: {node: '>=20.0.0'}
 
-  marked@18.4.0:
-    resolution: {integrity: sha512-evbvoaiBPFO2lk2kSkIbrwjPMuX/HjKyefPdZbtwccsJWY91xlLF/SzB5hRsAOwStztmKC09i+IGsUcTYMt//A==}
+  marked@18.4.1:
+    resolution: {integrity: sha512-t0LCLuEv9HH38OZDnLhwUQZ/bwCeg0tK8eY3ssZHKEtiYW0nS5CKWqwETSt/pP6OC46Zwa26S1m5bwbjKTJgPA==}
     engines: {node: '>= 20'}
     hasBin: true
 
@@ -3848,12 +3763,8 @@ packages:
     resolution: {integrity: sha512-qgSZT38oj+YV4qyFmdPQEGRFQRP1l8a0wccOECrcrdGl9KldZlCXrEz7uOviThiOWR1KyqiQYeLrf7M9xRi1bg==}
     engines: {node: '>=18'}
 
-  nodemailer@10.6.3:
-    resolution: {integrity: sha512-Dv3Q5hYfKOhVzrs6NeJDJm29wurE9pgoVLu7u/o7yvyRQxh1TFTVMPmBtgAZA7SS3SP2nC3RcwMf7vgxlyc21g==}
-    engines: {node: '>=20.0.0'}
-
-  nodemailer@10.6.4:
-    resolution: {integrity: sha512-uyC6SAynzDI8ANWhtOHb0crABGYgcCGXDLaavYYIH/NqL8upzRfAL/SW8LXPPx93JVFAqKMV6TFTPTc1HfRvxQ==}
+  nodemailer@10.6.6:
+    resolution: {integrity: sha512-ExGtgSByaI7csV6iLLlyFGMRo8c9xvVR+p8zvnguI4/ndjIHpAiSlA3mK7G6GGzl6IkCUvdt2ibUnf4SBDOHoA==}
     engines: {node: '>=20.0.0'}
 
   object-assign@4.1.1:
@@ -3997,8 +3908,8 @@ packages:
     resolution: {integrity: sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==}
     engines: {node: ^10 || ^12 || >=14}
 
-  postgres@4.2.0:
-    resolution: {integrity: sha512-9/HKJPaDuY7bhg97y8aYcTaF9hNAXGu85Fo/TNGnPkVoTGZWLsJNcLmhjv291K4mxC4glRdsfsbV42986JbntQ==}
+  postgres@4.3.0:
+    resolution: {integrity: sha512-szNqTXEd4J7oYteLv420B2uDz1dVciUuS15aLjiJUdLma3vRpgxXJgX6cbYiAK8BfLmSwhhdnqe8xgC5Dsuy2w==}
     engines: {node: '>=18'}
 
   prelude-ls@1.2.1:
@@ -4372,8 +4283,8 @@ packages:
     resolution: {integrity: sha512-ot0WnXS9fgdkgIcePe6RHNk1WA8+muPa6cSjeR3V8K27q9BB1rTE3R1p7Hv0z1ZyAc8s6Vvv8DIyWf681MAt0w==}
     engines: {node: '>= 0.4'}
 
-  tailwindcss@4.3.3:
-    resolution: {integrity: sha512-gOhV3P7ufE62QDGg1zVaTgCR+EtPv92k2nIhVcVKcLmxT1sUBsQGhnZj175j+MqRt4zLF7ic+sCYjfhxMxj7YQ==}
+  tailwindcss@4.3.5:
+    resolution: {integrity: sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ==}
 
   tapable@2.3.6:
     resolution: {integrity: sha512-PLvwBVHOkT+I3o03s88ZTNf9xid1+7kS5qGKxIXUsC8iEfpmvRYCzptLiajDcpbS8tVmMUlAFQk9NdgF1UUQWA==}
@@ -4690,7 +4601,7 @@ snapshots:
 
   '@alloc/quick-lru@5.3.0': {}
 
-  '@anthropic-ai/sdk@1.18.0(zod@4.6.7)':
+  '@anthropic-ai/sdk@1.20.0(zod@4.6.7)':
     dependencies:
       '@opentelemetry/api': 1.10.0
       json-schema-to-ts: 3.1.1
@@ -4698,20 +4609,20 @@ snapshots:
     optionalDependencies:
       zod: 4.6.7
 
-  '@aws-sdk/checksums@3.1002.8':
+  '@aws-sdk/checksums@3.1002.9':
     dependencies:
-      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/core': 3.981.4
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/client-s3@3.1186.0':
+  '@aws-sdk/client-s3@3.1189.0':
     dependencies:
-      '@aws-sdk/checksums': 3.1002.8
-      '@aws-sdk/core': 3.981.3
-      '@aws-sdk/credential-provider-node': 3.972.101
-      '@aws-sdk/middleware-sdk-s3': 3.972.93
+      '@aws-sdk/checksums': 3.1002.9
+      '@aws-sdk/core': 3.981.4
+      '@aws-sdk/credential-provider-node': 3.972.102
+      '@aws-sdk/middleware-sdk-s3': 3.972.95
       '@aws-sdk/signature-v4-multi-region': 3.996.53
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
@@ -4720,10 +4631,10 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/core@3.981.3':
+  '@aws-sdk/core@3.981.4':
     dependencies:
       '@aws-sdk/types': 3.975.2
-      '@aws-sdk/xml-builder': 3.972.44
+      '@aws-sdk/xml-builder': 3.972.45
       '@aws/lambda-invoke-store': 0.3.0
       '@smithy/core': 3.42.0
       '@smithy/signature-v4': 5.7.6
@@ -4731,17 +4642,17 @@ snapshots:
       bowser: 2.15.1
       tslib: 2.9.1
 
-  '@aws-sdk/credential-provider-env@3.972.87':
+  '@aws-sdk/credential-provider-env@3.972.88':
     dependencies:
-      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/core': 3.981.4
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/credential-provider-http@3.972.90':
+  '@aws-sdk/credential-provider-http@3.972.91':
     dependencies:
-      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/core': 3.981.4
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
       '@smithy/fetch-http-handler': 5.8.1
@@ -4749,75 +4660,75 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/credential-provider-ini@3.973.34':
+  '@aws-sdk/credential-provider-ini@3.973.35':
     dependencies:
-      '@aws-sdk/core': 3.981.3
-      '@aws-sdk/credential-provider-env': 3.972.87
-      '@aws-sdk/credential-provider-http': 3.972.90
-      '@aws-sdk/credential-provider-login': 3.972.95
-      '@aws-sdk/credential-provider-process': 3.972.87
-      '@aws-sdk/credential-provider-sso': 3.973.31
-      '@aws-sdk/credential-provider-web-identity': 3.972.93
-      '@aws-sdk/nested-clients': 3.998.6
+      '@aws-sdk/core': 3.981.4
+      '@aws-sdk/credential-provider-env': 3.972.88
+      '@aws-sdk/credential-provider-http': 3.972.91
+      '@aws-sdk/credential-provider-login': 3.972.96
+      '@aws-sdk/credential-provider-process': 3.972.88
+      '@aws-sdk/credential-provider-sso': 3.973.32
+      '@aws-sdk/credential-provider-web-identity': 3.972.94
+      '@aws-sdk/nested-clients': 3.998.7
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
       '@smithy/credential-provider-imds': 4.6.0
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/credential-provider-login@3.972.95':
+  '@aws-sdk/credential-provider-login@3.972.96':
     dependencies:
-      '@aws-sdk/core': 3.981.3
-      '@aws-sdk/nested-clients': 3.998.6
+      '@aws-sdk/core': 3.981.4
+      '@aws-sdk/nested-clients': 3.998.7
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/credential-provider-node@3.972.101':
+  '@aws-sdk/credential-provider-node@3.972.102':
     dependencies:
-      '@aws-sdk/credential-provider-env': 3.972.87
-      '@aws-sdk/credential-provider-http': 3.972.90
-      '@aws-sdk/credential-provider-ini': 3.973.34
-      '@aws-sdk/credential-provider-process': 3.972.87
-      '@aws-sdk/credential-provider-sso': 3.973.31
-      '@aws-sdk/credential-provider-web-identity': 3.972.93
+      '@aws-sdk/credential-provider-env': 3.972.88
+      '@aws-sdk/credential-provider-http': 3.972.91
+      '@aws-sdk/credential-provider-ini': 3.973.35
+      '@aws-sdk/credential-provider-process': 3.972.88
+      '@aws-sdk/credential-provider-sso': 3.973.32
+      '@aws-sdk/credential-provider-web-identity': 3.972.94
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
       '@smithy/credential-provider-imds': 4.6.0
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/credential-provider-process@3.972.87':
+  '@aws-sdk/credential-provider-process@3.972.88':
     dependencies:
-      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/core': 3.981.4
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/credential-provider-sso@3.973.31':
+  '@aws-sdk/credential-provider-sso@3.973.32':
     dependencies:
-      '@aws-sdk/core': 3.981.3
-      '@aws-sdk/nested-clients': 3.998.6
-      '@aws-sdk/token-providers': 3.1185.0
+      '@aws-sdk/core': 3.981.4
+      '@aws-sdk/nested-clients': 3.998.7
+      '@aws-sdk/token-providers': 3.1188.0
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/credential-provider-web-identity@3.972.93':
+  '@aws-sdk/credential-provider-web-identity@3.972.94':
     dependencies:
-      '@aws-sdk/core': 3.981.3
-      '@aws-sdk/nested-clients': 3.998.6
+      '@aws-sdk/core': 3.981.4
+      '@aws-sdk/nested-clients': 3.998.7
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/lib-storage@3.1186.0(@aws-sdk/client-s3@3.1186.0)':
+  '@aws-sdk/lib-storage@3.1189.0(@aws-sdk/client-s3@3.1189.0)':
     dependencies:
-      '@aws-sdk/client-s3': 3.1186.0
+      '@aws-sdk/client-s3': 3.1189.0
       '@smithy/core': 3.42.0
       '@smithy/types': 4.21.0
       buffer: 5.6.0
@@ -4825,18 +4736,18 @@ snapshots:
       stream-browserify: 3.0.0
       tslib: 2.9.1
 
-  '@aws-sdk/middleware-sdk-s3@3.972.93':
+  '@aws-sdk/middleware-sdk-s3@3.972.95':
     dependencies:
-      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/core': 3.981.4
       '@aws-sdk/signature-v4-multi-region': 3.996.53
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/nested-clients@3.998.6':
+  '@aws-sdk/nested-clients@3.998.7':
     dependencies:
-      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/core': 3.981.4
       '@aws-sdk/signature-v4-multi-region': 3.996.53
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
@@ -4852,10 +4763,10 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/token-providers@3.1185.0':
+  '@aws-sdk/token-providers@3.1188.0':
     dependencies:
-      '@aws-sdk/core': 3.981.3
-      '@aws-sdk/nested-clients': 3.998.6
+      '@aws-sdk/core': 3.981.4
+      '@aws-sdk/nested-clients': 3.998.7
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
       '@smithy/types': 4.21.0
@@ -4866,7 +4777,7 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/xml-builder@3.972.44':
+  '@aws-sdk/xml-builder@3.972.45':
     dependencies:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
@@ -4990,12 +4901,12 @@ snapshots:
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
 
-  '@better-auth/drizzle-adapter@1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.2.0))':
+  '@better-auth/drizzle-adapter@1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.3.0))':
     dependencies:
       '@better-auth/core': 1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.2
     optionalDependencies:
-      drizzle-orm: 0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.2.0)
+      drizzle-orm: 0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.3.0)
 
   '@better-auth/kysely-adapter@1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(kysely@0.29.9)':
     dependencies:
@@ -5014,14 +4925,14 @@ snapshots:
       '@better-auth/core': 1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.2
 
-  '@better-auth/passkey@1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-auth@1.7.30(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.2.0))(next@16.5.1(@babel/core@7.29.17)(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)':
+  '@better-auth/passkey@1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-auth@1.7.30(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.3.0))(next@16.5.1(@babel/core@7.29.17)(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)':
     dependencies:
       '@better-auth/core': 1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.2
       '@better-fetch/fetch': 1.3.3
       '@simplewebauthn/browser': 13.3.0
       '@simplewebauthn/server': 13.3.3
-      better-auth: 1.7.30(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.2.0))(next@16.5.1(@babel/core@7.29.17)(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2)
+      better-auth: 1.7.30(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.3.0))(next@16.5.1(@babel/core@7.29.17)(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2)
       better-call: 1.4.6(zod@4.6.7)
       nanostores: 1.5.5
       zod: 4.6.7
@@ -5055,11 +4966,11 @@ snapshots:
       hashery: 1.5.1
       keyv: 5.6.0
 
-  '@dagrejs/dagre@3.1.4':
+  '@dagrejs/dagre@3.1.5':
     dependencies:
-      '@dagrejs/graphlib': 4.0.8
+      '@dagrejs/graphlib': 4.1.0
 
-  '@dagrejs/graphlib@4.0.8': {}
+  '@dagrejs/graphlib@4.1.0': {}
 
   '@drizzle-team/brocli@0.10.2': {}
 
@@ -5300,14 +5211,14 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@eslint-community/eslint-utils@4.10.1(eslint@10.16.0(jiti@2.7.0))':
+  '@eslint-community/eslint-utils@4.10.1(eslint@10.17.0(jiti@2.7.0))':
     dependencies:
-      eslint: 10.16.0(jiti@2.7.0)
+      eslint: 10.17.0(jiti@2.7.0)
       eslint-visitor-keys: 3.4.3
 
-  '@eslint-community/eslint-utils@4.9.1(eslint@10.16.0(jiti@2.7.0))':
+  '@eslint-community/eslint-utils@4.9.1(eslint@10.17.0(jiti@2.7.0))':
     dependencies:
-      eslint: 10.16.0(jiti@2.7.0)
+      eslint: 10.17.0(jiti@2.7.0)
       eslint-visitor-keys: 3.4.3
 
   '@eslint-community/regexpp@4.12.4': {}
@@ -5577,9 +5488,9 @@ snapshots:
 
   '@next/env@16.5.1': {}
 
-  '@next/eslint-plugin-next@16.5.1(eslint@10.16.0(jiti@2.7.0))':
+  '@next/eslint-plugin-next@16.5.1(eslint@10.17.0(jiti@2.7.0))':
     dependencies:
-      '@eslint-community/eslint-utils': 4.9.1(eslint@10.16.0(jiti@2.7.0))
+      '@eslint-community/eslint-utils': 4.9.1(eslint@10.17.0(jiti@2.7.0))
       fast-glob: 3.3.1
     transitivePeerDependencies:
       - eslint
@@ -5893,73 +5804,73 @@ snapshots:
 
   '@swc/helpers@0.5.24': {}
 
-  '@tailwindcss/node@4.3.3':
+  '@tailwindcss/node@4.3.5':
     dependencies:
       '@jridgewell/remapping': 2.3.5
       enhanced-resolve: 5.27.2
       jiti: 2.7.0
-      lightningcss: 1.32.0
-      magic-string: 0.30.21
+      lightningcss: 1.33.0
+      magic-string: 1.4.5
       source-map-js: 1.3.0
-      tailwindcss: 4.3.3
+      tailwindcss: 4.3.5
 
-  '@tailwindcss/oxide-android-arm64@4.3.3':
+  '@tailwindcss/oxide-android-arm64@4.3.5':
     optional: true
 
-  '@tailwindcss/oxide-darwin-arm64@4.3.3':
+  '@tailwindcss/oxide-darwin-arm64@4.3.5':
     optional: true
 
-  '@tailwindcss/oxide-darwin-x64@4.3.3':
+  '@tailwindcss/oxide-darwin-x64@4.3.5':
     optional: true
 
-  '@tailwindcss/oxide-freebsd-x64@4.3.3':
+  '@tailwindcss/oxide-freebsd-x64@4.3.5':
     optional: true
 
-  '@tailwindcss/oxide-linux-arm-gnueabihf@4.3.3':
+  '@tailwindcss/oxide-linux-arm-gnueabihf@4.3.5':
     optional: true
 
-  '@tailwindcss/oxide-linux-arm64-gnu@4.3.3':
+  '@tailwindcss/oxide-linux-arm64-gnu@4.3.5':
     optional: true
 
-  '@tailwindcss/oxide-linux-arm64-musl@4.3.3':
+  '@tailwindcss/oxide-linux-arm64-musl@4.3.5':
     optional: true
 
-  '@tailwindcss/oxide-linux-x64-gnu@4.3.3':
+  '@tailwindcss/oxide-linux-x64-gnu@4.3.5':
     optional: true
 
-  '@tailwindcss/oxide-linux-x64-musl@4.3.3':
+  '@tailwindcss/oxide-linux-x64-musl@4.3.5':
     optional: true
 
-  '@tailwindcss/oxide-wasm32-wasi@4.3.3':
+  '@tailwindcss/oxide-wasm32-wasi@4.3.5':
     optional: true
 
-  '@tailwindcss/oxide-win32-arm64-msvc@4.3.3':
+  '@tailwindcss/oxide-win32-arm64-msvc@4.3.5':
     optional: true
 
-  '@tailwindcss/oxide-win32-x64-msvc@4.3.3':
+  '@tailwindcss/oxide-win32-x64-msvc@4.3.5':
     optional: true
 
-  '@tailwindcss/oxide@4.3.3':
+  '@tailwindcss/oxide@4.3.5':
     optionalDependencies:
-      '@tailwindcss/oxide-android-arm64': 4.3.3
-      '@tailwindcss/oxide-darwin-arm64': 4.3.3
-      '@tailwindcss/oxide-darwin-x64': 4.3.3
-      '@tailwindcss/oxide-freebsd-x64': 4.3.3
-      '@tailwindcss/oxide-linux-arm-gnueabihf': 4.3.3
-      '@tailwindcss/oxide-linux-arm64-gnu': 4.3.3
-      '@tailwindcss/oxide-linux-arm64-musl': 4.3.3
-      '@tailwindcss/oxide-linux-x64-gnu': 4.3.3
-      '@tailwindcss/oxide-linux-x64-musl': 4.3.3
-      '@tailwindcss/oxide-wasm32-wasi': 4.3.3
-      '@tailwindcss/oxide-win32-arm64-msvc': 4.3.3
-      '@tailwindcss/oxide-win32-x64-msvc': 4.3.3
+      '@tailwindcss/oxide-android-arm64': 4.3.5
+      '@tailwindcss/oxide-darwin-arm64': 4.3.5
+      '@tailwindcss/oxide-darwin-x64': 4.3.5
+      '@tailwindcss/oxide-freebsd-x64': 4.3.5
+      '@tailwindcss/oxide-linux-arm-gnueabihf': 4.3.5
+      '@tailwindcss/oxide-linux-arm64-gnu': 4.3.5
+      '@tailwindcss/oxide-linux-arm64-musl': 4.3.5
+      '@tailwindcss/oxide-linux-x64-gnu': 4.3.5
+      '@tailwindcss/oxide-linux-x64-musl': 4.3.5
+      '@tailwindcss/oxide-wasm32-wasi': 4.3.5
+      '@tailwindcss/oxide-win32-arm64-msvc': 4.3.5
+      '@tailwindcss/oxide-win32-x64-msvc': 4.3.5
 
-  '@tailwindcss/turbopack@4.3.3':
+  '@tailwindcss/turbopack@4.3.5':
     dependencies:
       '@alloc/quick-lru': 5.3.0
-      '@tailwindcss/node': 4.3.3
-      '@tailwindcss/oxide': 4.3.3
-      tailwindcss: 4.3.3
+      '@tailwindcss/node': 4.3.5
+      '@tailwindcss/oxide': 4.3.5
+      tailwindcss: 4.3.5
 
   '@tiptap/core@3.35.2(@tiptap/pm@3.35.2)':
     dependencies:
@@ -6181,8 +6092,6 @@ snapshots:
 
   '@types/deep-eql@4.0.2': {}
 
-  '@types/esrecurse@4.3.1': {}
-
   '@types/estree@1.0.11': {}
 
   '@types/json-schema@7.0.15': {}
@@ -6191,7 +6100,7 @@ snapshots:
 
   '@types/mailparser@3.10.0':
     dependencies:
-      mailparser: 3.15.2
+      mailparser: 3.15.4
 
   '@types/node@20.19.43':
     dependencies:
@@ -6215,15 +6124,15 @@ snapshots:
 
   '@types/use-sync-external-store@0.0.6': {}
 
-  '@typescript-eslint/eslint-plugin@8.75.0(@typescript-eslint/parser@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3))(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)':
+  '@typescript-eslint/eslint-plugin@8.75.0(@typescript-eslint/parser@8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3))(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)':
     dependencies:
       '@eslint-community/regexpp': 4.12.4
-      '@typescript-eslint/parser': 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
+      '@typescript-eslint/parser': 8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@typescript-eslint/scope-manager': 8.75.0
-      '@typescript-eslint/type-utils': 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
-      '@typescript-eslint/utils': 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
+      '@typescript-eslint/type-utils': 8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+      '@typescript-eslint/utils': 8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@typescript-eslint/visitor-keys': 8.75.0
-      eslint: 10.16.0(jiti@2.7.0)
+      eslint: 10.17.0(jiti@2.7.0)
       ignore: 7.0.17
       natural-compare: 1.4.0
       ts-api-utils: 2.5.0(typescript@5.9.3)
@@ -6232,14 +6141,14 @@ snapshots:
       - '@typescript/native'
       - supports-color
 
-  '@typescript-eslint/parser@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)':
+  '@typescript-eslint/parser@8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)':
     dependencies:
       '@typescript-eslint/scope-manager': 8.75.0
       '@typescript-eslint/types': 8.75.0
       '@typescript-eslint/typescript-estree': 8.75.0(typescript@5.9.3)
       '@typescript-eslint/visitor-keys': 8.75.0
       debug: 4.4.3
-      eslint: 10.16.0(jiti@2.7.0)
+      eslint: 10.17.0(jiti@2.7.0)
       typescript: 5.9.3
     transitivePeerDependencies:
       - '@typescript/native'
@@ -6263,13 +6172,13 @@ snapshots:
     dependencies:
       typescript: 5.9.3
 
-  '@typescript-eslint/type-utils@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)':
+  '@typescript-eslint/type-utils@8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)':
     dependencies:
       '@typescript-eslint/types': 8.75.0
       '@typescript-eslint/typescript-estree': 8.75.0(typescript@5.9.3)
-      '@typescript-eslint/utils': 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
+      '@typescript-eslint/utils': 8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       debug: 4.4.3
-      eslint: 10.16.0(jiti@2.7.0)
+      eslint: 10.17.0(jiti@2.7.0)
       ts-api-utils: 2.5.0(typescript@5.9.3)
       typescript: 5.9.3
     transitivePeerDependencies:
@@ -6293,13 +6202,13 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/utils@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)':
+  '@typescript-eslint/utils@8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)':
     dependencies:
-      '@eslint-community/eslint-utils': 4.10.1(eslint@10.16.0(jiti@2.7.0))
+      '@eslint-community/eslint-utils': 4.10.1(eslint@10.17.0(jiti@2.7.0))
       '@typescript-eslint/scope-manager': 8.75.0
       '@typescript-eslint/types': 8.75.0
       '@typescript-eslint/typescript-estree': 8.75.0(typescript@5.9.3)
-      eslint: 10.16.0(jiti@2.7.0)
+      eslint: 10.17.0(jiti@2.7.0)
       typescript: 5.9.3
     transitivePeerDependencies:
       - '@typescript/native'
@@ -6402,9 +6311,9 @@ snapshots:
 
   '@vitest/spy@5.1.2': {}
 
-  '@xyflow/react@13.0.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))':
+  '@xyflow/react@13.1.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))':
     dependencies:
-      '@xyflow/system': 1.0.1
+      '@xyflow/system': 1.0.2
       classcat: 5.0.5
       react: 19.3.1
       react-compiler-runtime: 1.0.0(react@19.3.1)
@@ -6417,7 +6326,7 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@xyflow/system@1.0.1':
+  '@xyflow/system@1.0.2':
     dependencies:
       '@types/d3-drag': 3.0.7
       '@types/d3-interpolate': 3.0.4
@@ -6571,10 +6480,10 @@ snapshots:
 
   baseline-browser-mapping@2.11.42: {}
 
-  better-auth@1.7.30(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.2.0))(next@16.5.1(@babel/core@7.29.17)(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2):
+  better-auth@1.7.30(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.3.0))(next@16.5.1(@babel/core@7.29.17)(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2):
     dependencies:
       '@better-auth/core': 1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5)
-      '@better-auth/drizzle-adapter': 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.2.0))
+      '@better-auth/drizzle-adapter': 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.3.0))
       '@better-auth/kysely-adapter': 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)(kysely@0.29.9)
       '@better-auth/memory-adapter': 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)
       '@better-auth/mongo-adapter': 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)
@@ -6592,7 +6501,7 @@ snapshots:
       zod: 4.6.7
     optionalDependencies:
       drizzle-kit: 0.31.11
-      drizzle-orm: 0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.2.0)
+      drizzle-orm: 0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.3.0)
       next: 16.5.1(@babel/core@7.29.17)(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -6852,11 +6761,11 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.23.15
 
-  drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.2.0):
+  drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.9)(postgres@4.3.0):
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
       kysely: 0.29.9
-      postgres: 4.2.0
+      postgres: 4.3.0
 
   dunder-proto@1.0.1:
     dependencies:
@@ -7091,18 +7000,18 @@ snapshots:
 
   escape-string-regexp@4.0.0: {}
 
-  eslint-config-next@16.5.1(@typescript-eslint/parser@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3))(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3):
+  eslint-config-next@16.5.1(@typescript-eslint/parser@8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3))(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3):
     dependencies:
-      '@next/eslint-plugin-next': 16.5.1(eslint@10.16.0(jiti@2.7.0))
-      eslint: 10.16.0(jiti@2.7.0)
+      '@next/eslint-plugin-next': 16.5.1(eslint@10.17.0(jiti@2.7.0))
+      eslint: 10.17.0(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.10
-      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@10.16.0(jiti@2.7.0))
-      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0(jiti@2.7.0))
-      eslint-plugin-jsx-a11y: 6.10.2(eslint@10.16.0(jiti@2.7.0))
-      eslint-plugin-react: 7.37.5(eslint@10.16.0(jiti@2.7.0))
-      eslint-plugin-react-hooks: 7.1.1(eslint@10.16.0(jiti@2.7.0))
+      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@10.17.0(jiti@2.7.0))
+      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@10.17.0(jiti@2.7.0))
+      eslint-plugin-jsx-a11y: 6.10.2(eslint@10.17.0(jiti@2.7.0))
+      eslint-plugin-react: 7.37.5(eslint@10.17.0(jiti@2.7.0))
+      eslint-plugin-react-hooks: 7.1.1(eslint@10.17.0(jiti@2.7.0))
       globals: 16.4.0
-      typescript-eslint: 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
+      typescript-eslint: 8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
     optionalDependencies:
       typescript: 5.9.3
     transitivePeerDependencies:
@@ -7120,33 +7029,33 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0)(eslint@10.16.0(jiti@2.7.0)):
+  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0)(eslint@10.17.0(jiti@2.7.0)):
     dependencies:
       '@nolyfill/is-core-module': 1.0.39
       debug: 4.4.3
-      eslint: 10.16.0(jiti@2.7.0)
+      eslint: 10.17.0(jiti@2.7.0)
       get-tsconfig: 4.14.7
       is-bun-module: 2.0.0
       stable-hash: 0.0.5
       tinyglobby: 0.2.17
       unrs-resolver: 1.13.0
     optionalDependencies:
-      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0(jiti@2.7.0))
+      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@10.17.0(jiti@2.7.0))
     transitivePeerDependencies:
       - supports-color
 
-  eslint-module-utils@2.14.0(@typescript-eslint/parser@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0(jiti@2.7.0)):
+  eslint-module-utils@2.14.0(@typescript-eslint/parser@8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@10.17.0(jiti@2.7.0)):
     dependencies:
       debug: 3.2.7
     optionalDependencies:
-      '@typescript-eslint/parser': 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
-      eslint: 10.16.0(jiti@2.7.0)
+      '@typescript-eslint/parser': 8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+      eslint: 10.17.0(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.10
-      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@10.16.0(jiti@2.7.0))
+      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@10.17.0(jiti@2.7.0))
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0(jiti@2.7.0)):
+  eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@10.17.0(jiti@2.7.0)):
     dependencies:
       '@rtsao/scc': 1.1.0
       array-includes: 3.2.0
@@ -7155,9 +7064,9 @@ snapshots:
       array.prototype.flatmap: 1.3.3
       debug: 3.2.7
       doctrine: 2.1.0
-      eslint: 10.16.0(jiti@2.7.0)
+      eslint: 10.17.0(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.10
-      eslint-module-utils: 2.14.0(@typescript-eslint/parser@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0(jiti@2.7.0))
+      eslint-module-utils: 2.14.0(@typescript-eslint/parser@8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@10.17.0(jiti@2.7.0))
       hasown: 2.0.4
       is-core-module: 2.18.0
       is-glob: 4.0.3
@@ -7169,13 +7078,13 @@ snapshots:
       string.prototype.trimend: 1.0.10
       tsconfig-paths: 3.15.0
     optionalDependencies:
-      '@typescript-eslint/parser': 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
+      '@typescript-eslint/parser': 8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
     transitivePeerDependencies:
       - eslint-import-resolver-typescript
       - eslint-import-resolver-webpack
       - supports-color
 
-  eslint-plugin-jsx-a11y@6.10.2(eslint@10.16.0(jiti@2.7.0)):
+  eslint-plugin-jsx-a11y@6.10.2(eslint@10.17.0(jiti@2.7.0)):
     dependencies:
       aria-query: 5.3.2
       array-includes: 3.2.0
@@ -7185,7 +7094,7 @@ snapshots:
       axobject-query: 4.1.0
       damerau-levenshtein: 1.0.8
       emoji-regex: 9.2.2
-      eslint: 10.16.0(jiti@2.7.0)
+      eslint: 10.17.0(jiti@2.7.0)
       hasown: 2.0.4
       jsx-ast-utils: 3.3.5
       language-tags: 1.0.9
@@ -7194,18 +7103,18 @@ snapshots:
       safe-regex-test: 1.1.0
       string.prototype.includes: 2.0.1
 
-  eslint-plugin-react-hooks@7.1.1(eslint@10.16.0(jiti@2.7.0)):
+  eslint-plugin-react-hooks@7.1.1(eslint@10.17.0(jiti@2.7.0)):
     dependencies:
       '@babel/core': 7.29.17
       '@babel/parser': 7.29.17
-      eslint: 10.16.0(jiti@2.7.0)
+      eslint: 10.17.0(jiti@2.7.0)
       hermes-parser: 0.25.1
       zod: 4.6.7
       zod-validation-error: 4.0.2(zod@4.6.7)
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-react@7.37.5(eslint@10.16.0(jiti@2.7.0)):
+  eslint-plugin-react@7.37.5(eslint@10.17.0(jiti@2.7.0)):
     dependencies:
       array-includes: 3.2.0
       array.prototype.findlast: 1.2.5
@@ -7213,7 +7122,7 @@ snapshots:
       array.prototype.tosorted: 1.1.4
       doctrine: 2.1.0
       es-iterator-helpers: 1.4.0
-      eslint: 10.16.0(jiti@2.7.0)
+      eslint: 10.17.0(jiti@2.7.0)
       estraverse: 5.3.0
       hasown: 2.0.4
       jsx-ast-utils: 3.3.5
@@ -7227,20 +7136,18 @@ snapshots:
       string.prototype.matchall: 4.1.0
       string.prototype.repeat: 1.0.0
 
-  eslint-scope@9.1.2:
+  eslint-scope@9.1.3:
     dependencies:
-      '@types/esrecurse': 4.3.1
       '@types/estree': 1.0.11
-      esrecurse: 4.3.0
       estraverse: 5.3.0
 
   eslint-visitor-keys@3.4.3: {}
 
   eslint-visitor-keys@5.0.1: {}
 
-  eslint@10.16.0(jiti@2.7.0):
+  eslint@10.17.0(jiti@2.7.0):
     dependencies:
-      '@eslint-community/eslint-utils': 4.10.1(eslint@10.16.0(jiti@2.7.0))
+      '@eslint-community/eslint-utils': 4.10.1(eslint@10.17.0(jiti@2.7.0))
       '@eslint-community/regexpp': 4.12.4
       '@eslint/config-array': 0.23.7
       '@eslint/config-helpers': 0.7.0
@@ -7254,7 +7161,7 @@ snapshots:
       cross-spawn: 7.1.2
       debug: 4.4.3
       escape-string-regexp: 4.0.0
-      eslint-scope: 9.1.2
+      eslint-scope: 9.1.3
       eslint-visitor-keys: 5.0.1
       espree: 11.2.0
       esquery: 1.7.0
@@ -7282,10 +7189,6 @@ snapshots:
       eslint-visitor-keys: 5.0.1
 
   esquery@1.7.0:
-    dependencies:
-      estraverse: 5.3.0
-
-  esrecurse@4.3.0:
     dependencies:
       estraverse: 5.3.0
 
@@ -7814,87 +7717,38 @@ snapshots:
 
   libqp@3.0.2: {}
 
-  lightningcss-android-arm64@1.32.0:
-    optional: true
-
   lightningcss-android-arm64@1.33.0:
-    optional: true
-
-  lightningcss-darwin-arm64@1.32.0:
     optional: true
 
   lightningcss-darwin-arm64@1.33.0:
     optional: true
 
-  lightningcss-darwin-x64@1.32.0:
-    optional: true
-
   lightningcss-darwin-x64@1.33.0:
-    optional: true
-
-  lightningcss-freebsd-x64@1.32.0:
     optional: true
 
   lightningcss-freebsd-x64@1.33.0:
     optional: true
 
-  lightningcss-linux-arm-gnueabihf@1.32.0:
-    optional: true
-
   lightningcss-linux-arm-gnueabihf@1.33.0:
-    optional: true
-
-  lightningcss-linux-arm64-gnu@1.32.0:
     optional: true
 
   lightningcss-linux-arm64-gnu@1.33.0:
     optional: true
 
-  lightningcss-linux-arm64-musl@1.32.0:
-    optional: true
-
   lightningcss-linux-arm64-musl@1.33.0:
-    optional: true
-
-  lightningcss-linux-x64-gnu@1.32.0:
     optional: true
 
   lightningcss-linux-x64-gnu@1.33.0:
     optional: true
 
-  lightningcss-linux-x64-musl@1.32.0:
-    optional: true
-
   lightningcss-linux-x64-musl@1.33.0:
-    optional: true
-
-  lightningcss-win32-arm64-msvc@1.32.0:
     optional: true
 
   lightningcss-win32-arm64-msvc@1.33.0:
     optional: true
 
-  lightningcss-win32-x64-msvc@1.32.0:
-    optional: true
-
   lightningcss-win32-x64-msvc@1.33.0:
     optional: true
-
-  lightningcss@1.32.0:
-    dependencies:
-      detect-libc: 2.1.2
-    optionalDependencies:
-      lightningcss-android-arm64: 1.32.0
-      lightningcss-darwin-arm64: 1.32.0
-      lightningcss-darwin-x64: 1.32.0
-      lightningcss-freebsd-x64: 1.32.0
-      lightningcss-linux-arm-gnueabihf: 1.32.0
-      lightningcss-linux-arm64-gnu: 1.32.0
-      lightningcss-linux-arm64-musl: 1.32.0
-      lightningcss-linux-x64-gnu: 1.32.0
-      lightningcss-linux-x64-musl: 1.32.0
-      lightningcss-win32-arm64-msvc: 1.32.0
-      lightningcss-win32-x64-msvc: 1.32.0
 
   lightningcss@1.33.0:
     dependencies:
@@ -7930,15 +7784,11 @@ snapshots:
     dependencies:
       yallist: 3.1.1
 
-  lucide-react@1.88.0(@types/react@19.3.3)(react@19.3.1):
+  lucide-react@1.91.0(@types/react@19.3.3)(react@19.3.1):
     dependencies:
       react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.3
-
-  magic-string@0.30.21:
-    dependencies:
-      '@jridgewell/sourcemap-codec': 1.6.0
 
   magic-string@1.4.5:
     dependencies:
@@ -7950,7 +7800,7 @@ snapshots:
       '@babel/types': 7.29.17
       source-map-js: 1.3.0
 
-  mailparser@3.15.2:
+  mailparser@3.15.4:
     dependencies:
       '@zone-eu/mailsplit': 5.4.31
       he: 1.2.0
@@ -7958,11 +7808,11 @@ snapshots:
       htmlparser2: 10.1.0
       libmime: 5.6.5
       linkify-it: 6.1.0
-      nodemailer: 10.6.3
+      nodemailer: 10.6.6
       punycode.js: 2.3.1
       tlds: 1.261.0
 
-  marked@18.4.0: {}
+  marked@18.4.1: {}
 
   math-intrinsics@1.1.0: {}
 
@@ -8048,9 +7898,7 @@ snapshots:
 
   node-releases@2.0.67: {}
 
-  nodemailer@10.6.3: {}
-
-  nodemailer@10.6.4: {}
+  nodemailer@10.6.6: {}
 
   object-assign@4.1.1: {}
 
@@ -8201,7 +8049,7 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.3.0
 
-  postgres@4.2.0: {}
+  postgres@4.3.0: {}
 
   prelude-ls@1.2.1: {}
 
@@ -8709,7 +8557,7 @@ snapshots:
 
   supports-preserve-symlinks-flag@1.0.0: {}
 
-  tailwindcss@4.3.3: {}
+  tailwindcss@4.3.5: {}
 
   tapable@2.3.6: {}
 
@@ -8805,13 +8653,13 @@ snapshots:
       possible-typed-array-names: 1.1.0
       reflect.getprototypeof: 1.0.10
 
-  typescript-eslint@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3):
+  typescript-eslint@8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3):
     dependencies:
-      '@typescript-eslint/eslint-plugin': 8.75.0(@typescript-eslint/parser@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3))(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
-      '@typescript-eslint/parser': 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
+      '@typescript-eslint/eslint-plugin': 8.75.0(@typescript-eslint/parser@8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3))(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+      '@typescript-eslint/parser': 8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       '@typescript-eslint/typescript-estree': 8.75.0(typescript@5.9.3)
-      '@typescript-eslint/utils': 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
-      eslint: 10.16.0(jiti@2.7.0)
+      '@typescript-eslint/utils': 8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+      eslint: 10.17.0(jiti@2.7.0)
       typescript: 5.9.3
     transitivePeerDependencies:
       - '@typescript/native'
