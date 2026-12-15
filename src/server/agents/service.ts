@@ -7,7 +7,7 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, isNotNull, isNull, lte, or } from "drizzle-orm";
 import { db } from "@/db";
-import { activity, agentRuns, projects, tasks, type AgentRunStatus } from "@/db/schema";
+import { activity, agentRuns, projects, taskAgentAssignees, tasks, type AgentRunStatus } from "@/db/schema";
 import { createTask, getPrefs, type Ctx } from "@/server/projects/service";
 import { getHermesConfig, saveLastTest, targetFor, type HermesConfig } from "./config";
 import { rosterFor, runConnectionTest, type ConnectionTest } from "./connection";
@@ -65,13 +65,17 @@ export async function testConnection(input?: { baseUrl?: string; apiKey?: string
 
 export type AgentTarget = { name: string; description: string | null; isDefault: boolean };
 
+/** Why an installed agent can't take work right now. */
+export type UnavailableKind = "parked" | "unverified" | "no_key";
+export type UnavailableAgent = { name: string; description: string | null; reason: string; kind: UnavailableKind };
+
 /**
  * Dispatch targets = roster ∩ served ∩ (default or key held by Houston). Agents that are installed
  * but parked, unserved or without a key are listed separately with the reason, never as targets.
  */
 export async function listAgents(): Promise<{
   agents: AgentTarget[];
-  unavailable: { name: string; reason: string }[];
+  unavailable: UnavailableAgent[];
   note: string | null;
 }> {
   const c = await requireConfig();
@@ -87,18 +91,24 @@ export async function listAgents(): Promise<{
     const keyed = Object.keys(c.profileKeys);
     return {
       agents: [{ name: "default", description: "The gateway's default agent", isDefault: true }],
-      unavailable: keyed.map((name) => ({ name, reason: "Not verifiable: this gateway has no profile roster." })),
+      unavailable: keyed.map((name) => ({
+        name,
+        description: null,
+        kind: "unverified" as const,
+        reason: "Not verifiable: this gateway has no profile roster.",
+      })),
       note: r.note,
     };
   }
   const agents: AgentTarget[] = [];
-  const unavailable: { name: string; reason: string }[] = [];
+  const unavailable: UnavailableAgent[] = [];
   for (const p of r.roster) {
     const isDefault = p.name === "default";
-    if (p.served === false) unavailable.push({ name: p.name, reason: "Installed but not served (parked or not shared with this gateway)." });
-    else if (p.served === null) unavailable.push({ name: p.name, reason: "Could not verify that the gateway serves it." });
-    else if (!p.hasKey) unavailable.push({ name: p.name, reason: "Houston has no API key for this profile (Settings › Hermes agents)." });
-    else agents.push({ name: p.name, description: p.description, isDefault });
+    const base = { name: p.name, description: p.description };
+    if (p.served === false) unavailable.push({ ...base, kind: "parked", reason: "Installed but not served (parked or not shared with this gateway)." });
+    else if (p.served === null) unavailable.push({ ...base, kind: "unverified", reason: "Could not verify that the gateway serves it." });
+    else if (!p.hasKey) unavailable.push({ ...base, kind: "no_key", reason: "Houston has no API key for this profile (Settings › Hermes agents)." });
+    else agents.push({ ...base, isDefault });
   }
   return { agents, unavailable, note: r.note };
 }
@@ -220,19 +230,43 @@ async function logActivity(projectId: number, taskId: number | null, text: strin
 }
 
 export type DispatchInput = {
-  projectId: number;
-  /** What the agent should do. */
-  work: string;
+  /** Optional when `taskId` is given (the task's project is used). */
+  projectId?: number | null;
+  /** What the agent should do. Optional with `taskId`: then the task's title and description are the brief. */
+  work?: string | null;
   /** Existing task to attach the run to; without it Houston creates one in the project. */
   taskId?: number | null;
+  /**
+   * Which agent. `undefined` = the task's assigned agent (or the default agent when the task has
+   * none); `null` / "default" = the default agent explicitly.
+   */
   profile?: string | null;
   skill?: string | null;
 };
 
+/** The task's agent assignee (task_agent_assignees), or null. */
+export async function taskAssignee(taskId: number): Promise<string | null> {
+  const [row] = await db.select({ profile: taskAgentAssignees.profile }).from(taskAgentAssignees).where(eq(taskAgentAssignees.taskId, taskId));
+  return row?.profile ?? null;
+}
+
 export async function dispatchAgent(input: DispatchInput, ctx: Ctx) {
-  const work = input.work.trim();
+  let existing: { id: number; title: string; description: string | null; projectId: number | null } | null = null;
+  if (input.taskId) {
+    const [t] = await db
+      .select({ id: tasks.id, title: tasks.title, description: tasks.description, projectId: tasks.projectId })
+      .from(tasks)
+      .where(eq(tasks.id, input.taskId));
+    if (!t) throw new AgentsError(`Task not found: ${input.taskId}`);
+    existing = t;
+  }
+  const work =
+    input.work?.trim() ||
+    (existing ? [`Work on this task: ${existing.title}`, existing.description?.trim()].filter(Boolean).join("\n\n") : "");
   if (!work) throw new AgentsError("Say what the agent should do.");
-  const profile = input.profile?.trim() && input.profile.trim() !== "default" ? input.profile.trim() : null;
+  const assigned = input.profile === undefined && existing ? await taskAssignee(existing.id) : null;
+  const wanted = input.profile === undefined ? assigned : input.profile;
+  const profile = wanted?.trim() && wanted.trim() !== "default" ? wanted.trim() : null;
   if (profile && !isValidProfileName(profile)) throw new AgentsError(`Invalid profile name "${profile}".`);
   const skill = input.skill?.trim() || null;
   const c = await requireConfig();
@@ -240,20 +274,22 @@ export async function dispatchAgent(input: DispatchInput, ctx: Ctx) {
   if (targetFor(c, profile).missingKey)
     throw new AgentsError(`Houston has no API key for profile "${profile}". Add it in Settings › Hermes agents.`);
 
-  const [project] = await db.select().from(projects).where(eq(projects.id, input.projectId));
-  if (!project) throw new AgentsError(`Project not found: ${input.projectId}`);
+  const projectId = input.projectId ?? existing?.projectId;
+  if (!projectId) throw new AgentsError(existing ? `Task #${existing.id} has no project. Move it into a project first.` : "Give a project.");
+  const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
+  if (!project) throw new AgentsError(`Project not found: ${projectId}`);
 
   let task: { id: number; title: string };
-  if (input.taskId) {
-    const [t] = await db.select({ id: tasks.id, title: tasks.title, projectId: tasks.projectId }).from(tasks).where(eq(tasks.id, input.taskId));
-    if (!t) throw new AgentsError(`Task not found: ${input.taskId}`);
-    if (t.projectId !== project.id) throw new AgentsError(`Task #${t.id} is not in project "${project.name}".`);
-    task = t;
+  if (existing) {
+    if (existing.projectId !== project.id) throw new AgentsError(`Task #${existing.id} is not in project "${project.name}".`);
+    task = { id: existing.id, title: existing.title };
   } else {
     const firstLine = work.split("\n")[0].trim();
     const title = firstLine.length > 80 ? `${firstLine.slice(0, 77)}…` : firstLine;
     const created = await createTask({ title, description: work, projectId: project.id, status: "in_progress" }, ctx);
     task = { id: created.id, title: created.title };
+    // The task exists for this run: the agent running it is its assignee (board badge, later Starts).
+    await db.insert(taskAgentAssignees).values({ taskId: task.id, profile: profile ?? "default", assignedBy: ctx.actor });
   }
 
   const uid = randomUUID();
@@ -283,7 +319,14 @@ export async function dispatchAgent(input: DispatchInput, ctx: Ctx) {
   const row = await patchRun(inserted.id, { input: full });
   await logActivity(project.id, task.id, `Agent ${profile ?? "default"} dispatched on "${task.title}"`, ctx.actor);
   const res = await attemptDispatch(row, c, DISPATCH_BUDGET_MS);
-  return { run: res.row, message: res.message, project: { id: project.id, name: project.name }, task };
+  return {
+    run: res.row,
+    message: res.message,
+    project: { id: project.id, name: project.name },
+    task,
+    /** "assignee" when the agent came from the task's assignee, else "explicit" or "default". */
+    agentSource: (assigned && input.profile === undefined ? "assignee" : profile ? "explicit" : "default") as "assignee" | "explicit" | "default",
+  };
 }
 
 /* ---------------- Status, refresh, stop ---------------- */

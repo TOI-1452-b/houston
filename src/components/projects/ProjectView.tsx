@@ -34,6 +34,8 @@ import { Board } from "./Board";
 import { MilestonePanel, PanelShell, TaskPanel } from "./DetailPanel";
 import { InboxPanel, type InboxData } from "./InboxPanel";
 import { AgentRuns } from "@/components/agents/AgentRuns";
+import { AgentTeam } from "@/components/agents/AgentTeam";
+import type { ProjectAgentsPageData } from "@/server/agents/team";
 import { isRoutine, viewNeedsYear } from "./format";
 import { useToast } from "./Toast";
 import type { BoardTask, Option, Prefs, ProjectDetail, TaskDetail } from "./types";
@@ -97,8 +99,8 @@ export function ProjectView({
   titleActions?: React.ReactNode;
   /** Project inbox (inbound items + contacts); null when the mail module is off. */
   inbox?: InboxData | null;
-  /** Hermes agent runs (VITA-154); null when Hermes is off and the project has no runs. */
-  agents?: { enabled: boolean; active: number; total: number } | null;
+  /** Hermes agents (VITA-154): run counts, the team and task assignees; null when there's nothing to show. */
+  agents?: ProjectAgentsPageData | null;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -397,7 +399,7 @@ export function ProjectView({
                   onClick={toggleAgents}
                   aria-pressed={agentsOpen}
                   aria-label={agents.active ? `Agents, ${agents.active} running` : "Agents"}
-                  title={agents.active ? `${agents.active} agent ${agents.active === 1 ? "run" : "runs"} active` : "Hermes agent runs"}
+                  title={agents.active ? `${agents.active} agent ${agents.active === 1 ? "run" : "runs"} active` : "Agent team and runs"}
                   className={cn(
                     "focus-visible:outline-accent relative inline-flex h-10 min-w-10 cursor-pointer items-center justify-center gap-2 rounded-full px-3 text-[13px] sm:px-4 font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-2",
                     agentsOpen ? "bg-chip text-text" : "text-muted hover:text-text hover:bg-chip",
@@ -639,6 +641,7 @@ export function ProjectView({
             selectedId={selectedId}
             tz={prefs.tz}
             now={now}
+            agentAssignees={agents?.assignees}
             onOpen={(id) => select(`task=${id}`)}
             onMove={move}
             onAdd={add}
@@ -654,6 +657,7 @@ export function ProjectView({
           projects={projects}
           prefs={prefs}
           onClose={close}
+          agents={agents ? { enabled: agents.enabled, assignee: agents.assignees[selectedTask.id] ?? null } : null}
         />
       )}
       {!selectedTask && selectedMs && (
@@ -677,8 +681,9 @@ export function ProjectView({
         />
       )}
       {!selectedTask && !selectedMs && agentsOpen && (
-        <PanelShell kind="Agents" code={String(agents?.total ?? 0)} onClose={close}>
-          <AgentRuns projectId={project.id} showTask />
+        <PanelShell kind="Agents" code={String(agents?.team.length ?? 0)} onClose={close}>
+          <AgentTeam projectId={project.id} headingId={`project-${project.id}-team`} />
+          <AgentRuns projectId={project.id} showTask runsHeading="Runs" />
         </PanelShell>
       )}
       {!selectedTask && !selectedMs && activityOpen && (

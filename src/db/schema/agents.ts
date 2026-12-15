@@ -2,7 +2,7 @@
 // a run belongs to a project and usually to a task, carries the Hermes profile that works on it,
 // and its status/output render inline on the task and project pages. Hermes settings (base URL,
 // API keys) live in `settings` (keys encrypted), not here.
-import { index, integer, jsonb, pgTable, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { actorEnum, projects, tasks } from "./projects";
 
 /**
@@ -63,4 +63,39 @@ export const agentRuns = pgTable(
     index("agent_runs_status_idx").on(t.status),
     index("agent_runs_hermes_idx").on(t.hermesRunId),
   ],
+);
+
+/**
+ * A project's agent team: the Hermes profiles assigned to the project, like people on a team.
+ * `profile` is the Hermes profile name ("default" for the gateway's default agent). Whether the
+ * agent is live right now is not stored: it comes from Hermes (roster ∩ served ∩ keyed).
+ */
+export const projectAgents = pgTable(
+  "project_agents",
+  {
+    projectId: integer("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    profile: text("profile").notNull(),
+    addedBy: actorEnum("added_by").notNull().default("user"),
+    addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.profile] })],
+);
+
+/**
+ * The agent assigned to a task (at most one, like an assignee). Assigning never dispatches:
+ * a run starts only when someone presses Start (UI) or calls dispatch_agent (MCP).
+ */
+export const taskAgentAssignees = pgTable(
+  "task_agent_assignees",
+  {
+    taskId: integer("task_id")
+      .primaryKey()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    profile: text("profile").notNull(),
+    assignedBy: actorEnum("assigned_by").notNull().default("user"),
+    assignedAt: timestamp("assigned_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("task_agent_assignees_profile_idx").on(t.profile)],
 );

@@ -17,12 +17,26 @@ import {
   stopAgent,
 } from "@/server/agents/service";
 import { isTerminal } from "@/server/agents/hermes";
+import {
+  addAgentToProject,
+  assignAgentToTask,
+  assignedTaskCount,
+  projectTeam,
+  removeAgentFromProject,
+  teamNames,
+} from "@/server/agents/team";
+import { resolveTaskId } from "@/server/projects/service";
 import { settingsHref } from "@/lib/settings-sections";
 
 const tool = <S extends z.ZodRawShape>(t: ToolDef<S>) => t as unknown as ToolDef;
 
 const taskLink = (projectId: number, taskId: number | null) =>
   taskId ? `/projects/${projectId}?task=${taskId}` : `/projects/${projectId}?agents=1`;
+const teamLink = (projectId: number) => `/projects/${projectId}?agents=1`;
+
+const projectRef = z.union([z.string(), z.number()]).describe("Project ID or unique name");
+const taskRef = z.union([z.number().int(), z.string().min(1)]).describe('Task id, code or title, e.g. 12, "TASK-12"');
+const agentRef = z.string().min(1).describe('Agent (Hermes profile) name, e.g. "researcher"; "default" is the gateway\'s default agent. See list_agents.');
 
 async function projectId(ref: string | number): Promise<number> {
   const rows = await db.select({ id: projects.id, name: projects.name }).from(projects);
@@ -57,18 +71,21 @@ export const agentsTools: ToolDef[] = [
   tool({
     name: "dispatch_agent",
     description:
-      "Start a Hermes agent on work for a project (e.g. 'research X for project Y'). Returns immediately with the run id: tell the user it's dispatched and that the result will show up in Houston. Do NOT poll agent_status in a voice conversation; the agent writes its result into the Houston task itself. Without task_id a task is created in the project for the run. `profile` picks which agent (see list_agents; omit for the default agent), `skill` which expertise it loads. If Hermes is at its run limit the run is queued and starts automatically.",
+      "Start a Hermes agent on work (e.g. 'research X for project Y', or 'start the agent on TASK-12'). Returns immediately with the run id: tell the user it's dispatched and that the result will show up in Houston. Do NOT poll agent_status in a voice conversation; the agent writes its result into the Houston task itself. With only task_id it runs the task's assigned agent (assign_agent_to_task) on the task's title and description; `task` adds instructions. Without task_id a task is created in the project for the run. `profile` overrides the agent (see list_agents; 'default' = the default agent); omitted = the task's assignee, else the default agent. `skill` picks the expertise it loads. If Hermes is at its run limit the run is queued and starts automatically.",
     input: {
-      project: z.union([z.string(), z.number()]).describe("Project ID or unique name"),
-      task: z.string().min(1).describe("What the agent should do, in plain words"),
-      task_id: z.number().int().optional().describe("Existing task in the project to attach the run to"),
-      profile: z.string().optional().describe("Hermes profile (agent) name; omit for the default agent"),
+      project: projectRef.optional().describe("Project ID or unique name. Optional with task_id (the task's project is used)."),
+      task: z.string().optional().describe("What the agent should do, in plain words. Optional with task_id."),
+      task_id: taskRef.optional().describe('Existing task to run on: id, code or title, e.g. 12, "TASK-12"'),
+      profile: z.string().optional().describe("Agent (Hermes profile) name; omit to use the task's assigned agent, else the default agent"),
       skill: z.string().optional().describe("Hermes skill to load"),
     },
     handler: async (a) => {
-      const pid = await projectId(a.project);
+      if (a.project == null && a.task_id == null) return { error: "Give project (with task) or task_id." };
+      const tid = a.task_id != null ? await resolveTaskId(a.task_id) : undefined;
+      const pid = a.project != null ? await projectId(a.project) : undefined;
+      if (!tid && !a.task?.trim()) return { error: "Say what the agent should do (task), or give task_id to run on an existing task." };
       const g = await guard(() =>
-        dispatchAgent({ projectId: pid, work: a.task, taskId: a.task_id, profile: a.profile, skill: a.skill }, { actor: "claude_mcp" }),
+        dispatchAgent({ projectId: pid, work: a.task, taskId: tid, profile: a.profile, skill: a.skill }, { actor: "claude_mcp" }),
       );
       if (!g.ok) return g.result;
       const r = g.value;
@@ -78,6 +95,7 @@ export const agentsTools: ToolDef[] = [
           hermes_run_id: r.run.hermesRunId,
           status: r.run.status,
           profile: r.run.profile ?? "default",
+          agent_source: r.agentSource,
           idempotency_key: r.run.idempotencyKey,
           project: r.project,
           task: r.task,
@@ -164,4 +182,105 @@ export const agentsTools: ToolDef[] = [
       return { data: { job_id: r.jobId, project: r.project, schedule: a.schedule }, link: `/projects/${r.project.id}` };
     },
   }),
+  tool({
+    name: "list_project_agents",
+    description:
+      "A project's agent team: each agent with its description, availability (served = can take work; no_key, parked, unverified = installed but not dispatchable, with the reason; missing = gone from Hermes), active run count and open tasks assigned to it. Also lists `can_add`: agents not on the team yet that are available, and `unavailable` ones with the reason.",
+    input: { project: projectRef },
+    readOnly: true,
+    handler: async (a) => {
+      const pid = await projectId(a.project);
+      const g = await guard(() => projectTeam(pid));
+      if (!g.ok) return g.result;
+      const t = g.value;
+      return {
+        data: {
+          project: t.project,
+          team: t.members.map((m) => ({
+            name: m.name,
+            description: m.description,
+            availability: m.availability,
+            reason: m.reason,
+            active_runs: m.activeRuns,
+            assigned_open_tasks: m.assignedTasks,
+            added_at: m.addedAt,
+          })),
+          can_add: t.candidates.filter((c) => c.availability === "served").map((c) => ({ name: c.name, description: c.description })),
+          unavailable: t.candidates.filter((c) => c.availability !== "served").map((c) => ({ name: c.name, availability: c.availability, reason: c.reason })),
+          hermes: t.directory.error ? { error: t.directory.error } : t.directory.note ? { note: t.directory.note } : { ok: true },
+        },
+        link: teamLink(t.project.id),
+      };
+    },
+  }),
+  tool({
+    name: "add_agent_to_project",
+    description:
+      "Put an agent (Hermes profile) on a project's team, like adding a person. Only agents that can take work now are accepted (see list_agents); the error says why one isn't. Adding never starts a run.",
+    input: { project: projectRef, agent: agentRef },
+    handler: async (a) => {
+      const pid = await projectId(a.project);
+      const g = await guard(() => addAgentToProject(pid, a.agent, { actor: "claude_mcp" }));
+      if (!g.ok) return g.result;
+      const r = g.value;
+      return { data: { project: r.project, agent: r.agent, added: r.added, team: await teamNames(pid), message: r.message }, link: teamLink(pid) };
+    },
+  }),
+  tool({
+    name: "remove_agent_from_project",
+    description:
+      "Take an agent off a project's team. Its task assignments and runs stay (unassign with assign_agent_to_task, stop runs with stop_agent). Needs confirm: true; without it returns what would change.",
+    input: { project: projectRef, agent: agentRef },
+    destructive: true,
+    preview: async (a) => {
+      const pid = await projectId(a.project);
+      const names = await teamNames(pid);
+      const name = names.find((n) => n.toLowerCase() === a.agent.trim().toLowerCase());
+      if (!name) return { error: `"${a.agent.trim()}" is not on this project's team.${names.length ? ` Team: ${names.join(", ")}.` : " The team is empty."}`, link: teamLink(pid) };
+      const assigned = await assignedTaskCount(pid, name);
+      return {
+        data: {
+          wouldRemove: { agent: name, project_id: pid },
+          note: `${assigned ? `${assigned} open ${assigned === 1 ? "task stays" : "tasks stay"} assigned to ${name}. ` : ""}Call again with confirm: true to remove it from the team.`,
+        },
+        link: teamLink(pid),
+      };
+    },
+    handler: async (a) => {
+      const pid = await projectId(a.project);
+      const g = await guard(() => removeAgentFromProject(pid, a.agent, { actor: "claude_mcp" }));
+      if (!g.ok) return g.result;
+      const r = g.value;
+      return {
+        data: { project: r.project, removed: r.agent, still_assigned_open_tasks: r.stillAssigned, team: await teamNames(pid), message: r.message },
+        link: teamLink(pid),
+      };
+    },
+  }),
+  tool({
+    name: "assign_agent_to_task",
+    description:
+      "Set the agent assignee of a task (like assigning a person), or clear it with agent: null. The agent must be able to take work now; if it isn't on the project's team yet it joins. Assigning does NOT start a run: call dispatch_agent with task_id afterwards (it uses the assignee) when the user wants it to start.",
+    input: {
+      task: taskRef,
+      agent: agentRef.nullable().describe('Agent (Hermes profile) name, e.g. "researcher"; null unassigns'),
+    },
+    handler: async (a) => {
+      const tid = await resolveTaskId(a.task);
+      const g = await guard(() => assignAgentToTask(tid, a.agent, { actor: "claude_mcp" }));
+      if (!g.ok) return g.result;
+      const r = g.value;
+      return {
+        data: {
+          task: { id: r.task.id, title: r.task.title, project_id: r.task.projectId },
+          agent: r.agent,
+          previous: r.previous,
+          joined_team: r.joinedTeam,
+          message: r.message,
+        },
+        link: taskLink(r.task.projectId!, r.task.id),
+      };
+    },
+  }),
 ];
+

@@ -3,6 +3,7 @@
 //   AGENTS_TEST_DATABASE_URL=postgres://houston:houston@localhost:5433/houston_hermes_test pnpm test
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeHermes } from "./fake-hermes";
+import "./team.db-cases"; // teams and assignees: same database, so they must not run in parallel
 vi.mock("server-only", () => ({}));
 
 const url = process.env.AGENTS_TEST_DATABASE_URL;
@@ -183,8 +184,8 @@ describe.skipIf(!url)("agents service (db)", () => {
     const r = await svc.listAgents();
     expect(r.agents.map((a) => a.name)).toEqual(["default", "linkedin-sourcer"]);
     expect(r.unavailable).toEqual([
-      { name: "inbox-triage", reason: expect.stringMatching(/parked/) },
-      { name: "pr-reviewer", reason: expect.stringMatching(/no API key/) },
+      { name: "inbox-triage", description: null, kind: "parked", reason: expect.stringMatching(/parked/) },
+      { name: "pr-reviewer", description: null, kind: "no_key", reason: expect.stringMatching(/no API key/) },
     ]);
   });
 
