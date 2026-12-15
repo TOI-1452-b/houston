@@ -189,11 +189,13 @@ describe.skipIf(!url)("agents service (db)", () => {
     ]);
   });
 
-  it("list_agents degrades to the default agent on gateways without a roster", async () => {
-    await configure(fakeHermes({ missing: ["/v1/capabilities"] }));
+  it("list_agents without a roster: default plus each keyed profile, checked directly", async () => {
+    // Old gateway: no /v1/capabilities anywhere, so the profile is checked via /p/<name>/health.
+    await configure(fakeHermes({ missing: ["/v1/capabilities"], servedProfiles: ["linkedin-sourcer"] }));
     const r = await svc.listAgents();
-    expect(r.agents).toEqual([{ name: "default", description: expect.any(String), isDefault: true }]);
-    expect(r.unavailable[0]).toMatchObject({ name: "linkedin-sourcer" });
+    expect(r.agents.map((a) => a.name)).toEqual(["default", "linkedin-sourcer"]);
+    expect(r.unavailable).toEqual([]);
+    expect(r.note).toMatch(/no profile roster/);
   });
 
   it("MCP tools: stop_agent is destructive, results carry links and never keys", async () => {

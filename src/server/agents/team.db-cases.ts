@@ -201,6 +201,70 @@ describe.skipIf(!url)("agent teams and assignees (db)", () => {
     expect(Object.values(d!.assignees)).toContain("researcher");
   });
 
+  /* ---------------- No roster (every Hermes release so far) ---------------- */
+
+  it("without a roster, keyed profiles are agents when they answer with their own key; the rest say why", async () => {
+    // Houston holds keys for researcher, writer and inbox-triage (KEYS) and a stale one for pr-reviewer.
+    await cfg.saveProfileKey("pr-reviewer", "stale-reviewer-key-00000001");
+    await cfg.saveProfileKey("slow-bot", "slow-bot-key-0000000000001");
+    await cfg.saveProfileDescription("writer", "Drafts launch copy");
+    await cfg.saveProfileDescription("inbox-triage", "Sorts mail");
+    const h = fakeHermes({
+      profileKeys: { ...KEYS, "pr-reviewer": "the-current-reviewer-key-01", "slow-bot": "slow-bot-key-0000000000001" },
+      // inbox-triage isn't routed (multi-agent routing doesn't know it); no profile_roster feature.
+      servedProfiles: ["researcher", "writer", "pr-reviewer", "slow-bot"],
+      profileCapabilities: { researcher: { description: "Finds sources (from Hermes)" } },
+      hangProfiles: ["slow-bot"],
+    });
+    await configure(h);
+    const conn = await import("./connection");
+    conn.setProbeTimeout(300);
+    const t0 = Date.now();
+    const r = await svc.listAgents();
+    expect(Date.now() - t0).toBeLessThan(1500); // probes run in parallel with a short timeout
+    expect(r.agents).toEqual([
+      { name: "default", description: "The gateway's default agent", isDefault: true },
+      { name: "researcher", description: "Finds sources (from Hermes)", isDefault: false },
+      { name: "writer", description: "Drafts launch copy", isDefault: false },
+    ]);
+    expect(r.unavailable.map((u) => [u.name, u.kind, u.reason, u.description])).toEqual([
+      ["inbox-triage", "not_served", expect.stringMatching(/^Hermes doesn't serve this profile/), "Sorts mail"],
+      ["pr-reviewer", "key_rejected", "Key rejected by Hermes", null],
+      ["slow-bot", "unreachable", "Could not reach it", null],
+    ]);
+    // Each probe used that profile's own key.
+    const caps = h.calls.filter((c) => c.path === "/v1/capabilities" && c.profile === "researcher");
+    expect(caps.at(-1)!.auth).toBe(`Bearer ${KEYS.researcher}`);
+
+    // The team picks it up: researcher can be added, inbox-triage can't (with the reason).
+    const team2 = await team.projectTeam(otherProjectId);
+    expect(team2.candidates.find((c) => c.name === "inbox-triage")).toMatchObject({ availability: "not_served" });
+    await expect(team.addAgentToProject(otherProjectId, "pr-reviewer", mcp)).rejects.toThrow(/Key rejected by Hermes/);
+    expect((await team.addAgentToProject(otherProjectId, "writer", mcp)).added).toBe(true);
+
+    // Test connection shows the same per-profile result, with the user's labels filled in.
+    const test = await svc.testConnection();
+    expect(test.profileChecks!.map((x) => [x.name, x.status, x.description])).toEqual([
+      ["inbox-triage", "not_served", "Sorts mail"],
+      ["pr-reviewer", "key_rejected", null],
+      ["researcher", "ok", "Finds sources (from Hermes)"],
+      ["slow-bot", "unreachable", null],
+      ["writer", "ok", "Drafts launch copy"],
+    ]);
+    const pub = await cfg.getHermesPublic();
+    expect(pub.profileKeys.find((p) => p.profile === "writer")).toMatchObject({ description: "Drafts launch copy" });
+    expect(JSON.stringify([r, test, pub])).not.toContain(KEYS.writer);
+
+    // Removing the key removes the description too; an empty description clears it.
+    await cfg.removeProfileKey("slow-bot");
+    await cfg.removeProfileKey("pr-reviewer");
+    await cfg.saveProfileDescription("inbox-triage", "  ");
+    expect((await cfg.getHermesConfig()).profileDescriptions).toEqual({ writer: "Drafts launch copy" });
+    await cfg.saveProfileDescription("writer", "");
+    await db.delete(schema.projectAgents).where((await import("drizzle-orm")).eq(schema.projectAgents.projectId, otherProjectId));
+    conn.setProbeTimeout(4000);
+  }, 20_000);
+
   /* ---------------- MCP ---------------- */
 
   it("MCP: list/add/remove project agents with links; remove is destructive with a preview", async () => {

@@ -11,6 +11,7 @@ import {
   saveApiKey,
   saveBaseUrl,
   saveEnabled,
+  saveProfileDescription,
   saveProfileKey,
   type ConnectionTest,
   type HermesPublic,
@@ -82,11 +83,22 @@ export async function testHermesAction(input: { baseUrl: string; apiKey?: string
   return run(async () => testConnection({ baseUrl: normalizeBaseUrl(input.baseUrl), apiKey: input.apiKey?.trim() || undefined }));
 }
 
-export async function saveProfileKeyAction(profile: string, key: string): Promise<Result<HermesPublic>> {
+export async function saveProfileKeyAction(profile: string, key: string, description?: string): Promise<Result<HermesPublic>> {
   await assertOwnerOrDevBypass();
   return run(async () => {
     await saveProfileKey(profile.trim(), key);
+    if (description?.trim()) await saveProfileDescription(profile.trim(), description);
     await logSettingsChange([`Hermes key for ${profile.trim()}`]);
+    return getHermesPublic();
+  }, true);
+}
+
+/** The routing label shown for a profile when Hermes reports no description. Empty clears it. */
+export async function saveProfileDescriptionAction(profile: string, description: string): Promise<Result<HermesPublic>> {
+  await assertOwnerOrDevBypass();
+  return run(async () => {
+    await saveProfileDescription(profile.trim(), description);
+    await logSettingsChange([`Description for Hermes profile ${profile.trim()}`]);
     return getHermesPublic();
   }, true);
 }

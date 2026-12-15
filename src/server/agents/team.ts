@@ -11,8 +11,9 @@ import { HermesError, isValidProfileName } from "./hermes";
 import { AgentsError, listAgents, type UnavailableKind } from "./service";
 
 /**
- * served: can take work now · no_key / parked / unverified: installed, but Houston can't dispatch to
- * it (see `reason`) · missing: Hermes no longer lists it · unknown: Hermes couldn't be asked.
+ * served: can take work now · no_key / parked / unverified (roster) and key_rejected / not_served /
+ * unreachable (direct check without a roster): Houston can't dispatch to it, see `reason` ·
+ * missing: Hermes no longer lists it · unknown: Hermes couldn't be asked.
  */
 export type Availability = "served" | UnavailableKind | "missing" | "unknown";
 

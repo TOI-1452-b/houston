@@ -31,6 +31,12 @@ export type FakeHermesOptions = {
   features?: Record<string, unknown>;
   profiles?: unknown;
   status?: unknown;
+  /** Named profiles the gateway routes under /p/<name>/; others answer 404. Omitted = all. */
+  servedProfiles?: string[];
+  /** Extra fields in a named profile's /v1/capabilities answer (e.g. `description`). */
+  profileCapabilities?: Record<string, Record<string, unknown>>;
+  /** Named profiles whose routes never answer (honours the abort signal). */
+  hangProfiles?: string[];
 };
 
 export type Call = { method: string; path: string; profile: string | null; auth: string | null; headers: Record<string, string>; body: unknown };
@@ -55,10 +61,11 @@ export function fakeHermes(o: FakeHermesOptions = {}) {
     const method = init?.method ?? "GET";
     calls.push({ method, path, profile, auth: headers.authorization ?? null, headers, body });
     if (o.down) throw new TypeError("fetch failed");
-    if (o.hang)
+    if (o.hang || (profile && o.hangProfiles?.includes(profile)))
       return new Promise<Response>((_, reject) =>
         init?.signal?.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "TimeoutError" }))),
       );
+    if (profile && o.servedProfiles && !o.servedProfiles.includes(profile)) return json(404, { error: { message: "Not Found" } });
     if (o.missing?.includes(path)) return json(404, { error: { message: "Not Found" } });
     if (path === "/health") return json(200, { status: "ok" });
     const want = profile ? o.profileKeys?.[profile] : key;
@@ -70,6 +77,7 @@ export function fakeHermes(o: FakeHermesOptions = {}) {
         platform: "hermes-agent",
         model: "test-model",
         features: o.features ?? { run_submission: true, run_status: true, run_stop: true },
+        ...(profile ? o.profileCapabilities?.[profile] : {}),
       });
     if (path === "/v1/profiles") return json(200, o.profiles ?? { profiles: [] });
     if (path === "/api/status") return json(200, o.status ?? {});

@@ -6,6 +6,7 @@ import {
   getGatewayStatus,
   getHealth,
   getProfiles,
+  hermesRequest,
   type FetchLike,
   type HermesTarget,
   type RosterProfile,
@@ -24,8 +25,79 @@ export type ConnectionTest = {
   features: { name: string; on: boolean; value: string }[];
   roster: RosterEntry[] | null;
   rosterNote: string | null;
+  /**
+   * Without a roster: each profile Houston holds a key for, checked directly on `/p/<name>/`.
+   * null = not checked (a roster exists, or no keys). Missing in tests saved before this field existed.
+   */
+  profileChecks?: ProfileCheck[] | null;
   error: string | null;
 };
+
+/* ---------------- Per-profile probe (no roster) ---------------- */
+
+/** ok: it answers with its own key · key_rejected: 401/403 · not_served: 404 · unreachable: timeout / network / other. */
+export type ProfileCheckStatus = "ok" | "key_rejected" | "not_served" | "unreachable";
+export type ProfileCheck = { name: string; status: ProfileCheckStatus; reason: string | null; description: string | null };
+
+export const PROFILE_CHECK_REASON: Record<Exclude<ProfileCheckStatus, "ok">, string> = {
+  key_rejected: "Key rejected by Hermes",
+  not_served: "Hermes doesn't serve this profile (multi-agent routing off, or the profile isn't set up)",
+  unreachable: "Could not reach it",
+};
+
+let PROBE_TIMEOUT_MS = 4000;
+/** Tests shorten the per-profile check timeout. */
+export function setProbeTimeout(ms: number) {
+  PROBE_TIMEOUT_MS = ms;
+}
+
+function descriptionOf(raw: Record<string, unknown>): string | null {
+  const nested = (k: string) => (raw[k] && typeof raw[k] === "object" ? (raw[k] as Record<string, unknown>).description : undefined);
+  const d = [raw.description, nested("profile"), nested("agent")].find((x) => typeof x === "string" && x.trim());
+  return typeof d === "string" ? d.trim().slice(0, 300) : null;
+}
+
+/**
+ * Checks one named profile with its own key: `GET /p/<name>/v1/capabilities`, falling back to
+ * `/p/<name>/health` when the capabilities route is missing. Never throws.
+ */
+export async function probeProfile(
+  input: { baseUrl: string; name: string; key: string },
+  f?: FetchLike,
+  timeoutMs?: number,
+): Promise<ProfileCheck> {
+  timeoutMs ??= PROBE_TIMEOUT_MS;
+  const t: HermesTarget = { baseUrl: input.baseUrl, key: input.key, profile: input.name, fetch: f, timeoutMs };
+  const fail = (status: Exclude<ProfileCheckStatus, "ok">): ProfileCheck => ({
+    name: input.name,
+    status,
+    reason: PROFILE_CHECK_REASON[status],
+    description: null,
+  });
+  const classify = (e: unknown) =>
+    e instanceof HermesError && e.kind === "auth" ? fail("key_rejected") : e instanceof HermesError && e.kind === "not_found" ? fail("not_served") : fail("unreachable");
+  try {
+    const caps = await getCapabilities(t);
+    return { name: input.name, status: "ok", reason: null, description: descriptionOf(caps.raw) };
+  } catch (e) {
+    if (!(e instanceof HermesError && e.kind === "not_found")) return classify(e);
+  }
+  try {
+    // Sent with the profile's key, so a gateway that guards /health still verifies it.
+    await hermesRequest(t, "GET", "/health");
+    return { name: input.name, status: "ok", reason: null, description: null };
+  } catch (e) {
+    return classify(e);
+  }
+}
+
+/** All keyed profiles, in parallel, sorted by name. "default" is never probed (it is always a target). */
+export async function probeProfiles(baseUrl: string, profileKeys: Record<string, string>, f?: FetchLike): Promise<ProfileCheck[]> {
+  const names = Object.keys(profileKeys)
+    .filter((n) => n !== "default")
+    .sort((a, b) => a.localeCompare(b));
+  return Promise.all(names.map((name) => probeProfile({ baseUrl, name, key: profileKeys[name] }, f)));
+}
 
 /**
  * GET /health (no auth) then GET /v1/capabilities (bearer); with `features.profile_roster` also the
@@ -48,7 +120,11 @@ export async function runConnectionTest(
     features: [],
     roster: null,
     rosterNote: null,
+    profileChecks: null,
     error: null,
+  };
+  const probeKeyed = async () => {
+    if (Object.keys(input.profileKeys).some((n) => n !== "default")) out.profileChecks = await probeProfiles(input.baseUrl, input.profileKeys, f);
   };
   try {
     out.health = (await getHealth(t)).status;
@@ -94,6 +170,7 @@ export async function runConnectionTest(
     }
     if (e instanceof HermesError && e.kind === "not_found") {
       out.error = "This gateway has no /v1/capabilities route (older Hermes). Dispatch may still work.";
+      await probeKeyed();
       return out;
     }
     out.error = e instanceof Error ? e.message : String(e);
@@ -102,6 +179,7 @@ export async function runConnectionTest(
   const r = await rosterFor(t, features, input.profileKeys);
   out.roster = r.roster;
   out.rosterNote = r.note;
+  if (!r.roster) await probeKeyed();
   return out;
 }
 
@@ -114,7 +192,10 @@ export async function rosterFor(
   profileKeys: Record<string, string>,
 ): Promise<{ roster: RosterEntry[] | null; note: string | null }> {
   if (!featureOn(features, "profile_roster"))
-    return { roster: null, note: "This gateway doesn't report a profile roster (features.profile_roster is off)." };
+    return {
+      roster: null,
+      note: "This gateway doesn't report a profile roster (features.profile_roster is off). Houston checks each profile you added a key for directly.",
+    };
   let profiles: RosterProfile[];
   try {
     profiles = await getProfiles(t);

@@ -39,6 +39,9 @@ export const AVAILABILITY: Record<Availability, { label: string; tone: "ok" | "m
   no_key: { label: "No key", tone: "muted" },
   parked: { label: "Parked", tone: "muted" },
   unverified: { label: "Unverified", tone: "muted" },
+  key_rejected: { label: "Key rejected", tone: "accent" },
+  not_served: { label: "Not served", tone: "muted" },
+  unreachable: { label: "Unreachable", tone: "accent" },
   missing: { label: "Not on Hermes", tone: "accent" },
   unknown: { label: "Unknown", tone: "muted" },
 };

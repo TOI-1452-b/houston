@@ -8,7 +8,7 @@ profiles, and Houston assigns them the way you'd assign people.
 | What | Where it lives | Notes |
 | -- | -- | -- |
 | **Agent** | Hermes profile (`/v1/profiles`) | `default` is the gateway's default agent. |
-| **Availability** | Asked live from Hermes, never stored | `served`: it can take work. `no_key`: Houston has no key for the profile. `parked`: not served by the gateway. `unverified`: the gateway doesn't say. `missing`: on a team but Hermes no longer lists it. `unknown`: Hermes is off or couldn't be reached. |
+| **Availability** | Asked live from Hermes, never stored | `served`: it can take work. Roster path: `no_key` (Houston has no key), `parked` (not served by the gateway), `unverified` (the gateway doesn't say). No-roster path: `key_rejected`, `not_served`, `unreachable` (see below). `missing`: on a team but Hermes no longer lists it. `unknown`: Hermes is off or couldn't be reached. |
 | **Project team** | `project_agents` (project_id, profile) | Only agents that can take work right now can be added. Removing one keeps its task assignments and runs. |
 | **Task assignee** | `task_agent_assignees` (task_id → profile) | One agent per task. Assigning an agent that isn't on the team adds it to the team. Only tasks in a project can have one. |
 | **Run** | `agent_runs` | One dispatch. It shows status, output and stop on the task and in the project's Agents panel. |
@@ -16,6 +16,28 @@ profiles, and Houston assigns them the way you'd assign people.
 **Assigning never starts work.** A run starts only on an explicit Start in the task panel or a
 `dispatch_agent` call. This keeps assigning cheap and reversible: you can line up a team and
 assignees first, then start them one by one.
+
+## Which agents exist: roster or direct check
+
+Hermes can report its profiles (`GET /v1/profiles`, plus `/api/status` for which ones are served),
+but only when it advertises `features.profile_roster`. **As of December 2026 no Hermes release does
+this** (the PR is unmerged: not in v1.0.4, main, canary or v2026.9.24). Houston therefore has two
+paths:
+
+- **No roster (today's normal case).** The agents are `default` plus every profile you added a key
+  for in Settings › Hermes agents › Profile keys. Each one is checked live and in parallel with
+  `GET /p/<name>/v1/capabilities`, falling back to `/p/<name>/health`. The check sends that
+  profile's own key and times out after 4 s.
+  - 200: available. Its description comes from the capabilities answer if Hermes gives one.
+  - 401/403: `key_rejected`, "Key rejected by Hermes".
+  - 404: `not_served`, "Hermes doesn't serve this profile (multi-agent routing off, or the profile isn't set up)".
+  - Timeout or error: `unreachable`, "Could not reach it".
+- **Roster (once Hermes ships it).** The roster is intersected with the served profiles and with the
+  profiles Houston holds a key for. This path is unchanged.
+
+Since there is no roster to supply descriptions, each profile key in Settings has an optional
+**description**. It's the routing label that pickers and the roster show whenever Hermes doesn't
+report one. **Test connection** shows the same per-profile result.
 
 ## UI
 

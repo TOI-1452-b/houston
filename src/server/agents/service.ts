@@ -10,7 +10,7 @@ import { db } from "@/db";
 import { activity, agentRuns, projects, taskAgentAssignees, tasks, type AgentRunStatus } from "@/db/schema";
 import { createTask, getPrefs, type Ctx } from "@/server/projects/service";
 import { getHermesConfig, saveLastTest, targetFor, type HermesConfig } from "./config";
-import { rosterFor, runConnectionTest, type ConnectionTest } from "./connection";
+import { probeProfiles, rosterFor, runConnectionTest, type ConnectionTest, type ProfileCheck } from "./connection";
 import {
   HermesError,
   createJob,
@@ -57,6 +57,8 @@ export async function testConnection(input?: { baseUrl?: string; apiKey?: string
     { baseUrl: input?.baseUrl || c.baseUrl, apiKey: input?.apiKey || c.apiKey, profileKeys: c.profileKeys },
     fetchImpl,
   );
+  // The user's labels fill in where Hermes gives no description.
+  for (const p of res.profileChecks ?? []) p.description ??= c.profileDescriptions[p.name] ?? null;
   await saveLastTest(res);
   return res;
 }
@@ -65,13 +67,19 @@ export async function testConnection(input?: { baseUrl?: string; apiKey?: string
 
 export type AgentTarget = { name: string; description: string | null; isDefault: boolean };
 
-/** Why an installed agent can't take work right now. */
-export type UnavailableKind = "parked" | "unverified" | "no_key";
+/**
+ * Why an agent can't take work right now. Roster path: parked / unverified / no_key. No-roster path
+ * (each keyed profile checked directly): key_rejected / not_served / unreachable.
+ */
+export type UnavailableKind = "parked" | "unverified" | "no_key" | Exclude<ProfileCheck["status"], "ok">;
 export type UnavailableAgent = { name: string; description: string | null; reason: string; kind: UnavailableKind };
 
 /**
- * Dispatch targets = roster ∩ served ∩ (default or key held by Houston). Agents that are installed
- * but parked, unserved or without a key are listed separately with the reason, never as targets.
+ * Dispatch targets. With a profile roster (`features.profile_roster`): roster ∩ served ∩ (default
+ * or key held by Houston). Without one (every Hermes release so far): the default agent plus each
+ * profile Houston holds a key for that answers `/p/<name>/` with that key, checked live in
+ * parallel. Agents that can't take work are listed separately with the reason, never as targets.
+ * Descriptions come from Hermes, else from the user's label in Settings › Hermes agents.
  */
 export async function listAgents(): Promise<{
   agents: AgentTarget[];
@@ -80,6 +88,7 @@ export async function listAgents(): Promise<{
 }> {
   const c = await requireConfig();
   const t = withFetch(targetFor(c, null), 5000);
+  const label = (name: string, fromHermes: string | null | undefined) => fromHermes?.trim() || c.profileDescriptions[name] || null;
   let features: Record<string, unknown> = {};
   try {
     features = (await getCapabilities(t)).features;
@@ -88,23 +97,25 @@ export async function listAgents(): Promise<{
   }
   const r = await rosterFor(t, features, c.profileKeys);
   if (!r.roster) {
-    const keyed = Object.keys(c.profileKeys);
+    const checks = await probeProfiles(c.baseUrl, c.profileKeys, fetchImpl);
     return {
-      agents: [{ name: "default", description: "The gateway's default agent", isDefault: true }],
-      unavailable: keyed.map((name) => ({
-        name,
-        description: null,
-        kind: "unverified" as const,
-        reason: "Not verifiable: this gateway has no profile roster.",
-      })),
-      note: r.note,
+      agents: [
+        { name: "default", description: label("default", null) ?? "The gateway's default agent", isDefault: true },
+        ...checks.filter((x) => x.status === "ok").map((x) => ({ name: x.name, description: label(x.name, x.description), isDefault: false })),
+      ],
+      unavailable: checks
+        .filter((x) => x.status !== "ok")
+        .map((x) => ({ name: x.name, description: label(x.name, null), kind: x.status as UnavailableKind, reason: x.reason ?? "Unavailable" })),
+      note: checks.length
+        ? "This gateway has no profile roster: agents are the profiles you added a key for, checked directly."
+        : "This gateway has no profile roster: add a key per profile in Settings › Hermes agents to see more agents than the default.",
     };
   }
   const agents: AgentTarget[] = [];
   const unavailable: UnavailableAgent[] = [];
   for (const p of r.roster) {
     const isDefault = p.name === "default";
-    const base = { name: p.name, description: p.description };
+    const base = { name: p.name, description: label(p.name, p.description) };
     if (p.served === false) unavailable.push({ ...base, kind: "parked", reason: "Installed but not served (parked or not shared with this gateway)." });
     else if (p.served === null) unavailable.push({ ...base, kind: "unverified", reason: "Could not verify that the gateway serves it." });
     else if (!p.hasKey) unavailable.push({ ...base, kind: "no_key", reason: "Houston has no API key for this profile (Settings › Hermes agents)." });

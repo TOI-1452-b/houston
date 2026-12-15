@@ -14,6 +14,7 @@ import { cn } from "@/lib/cn";
 import {
   removeHermesKeyAction,
   removeProfileKeyAction,
+  saveProfileDescriptionAction,
   saveHermesAction,
   saveProfileKeyAction,
   setHermesEnabledAction,
@@ -234,10 +235,25 @@ function TestResult({ t }: { t: ConnectionTest }) {
           )}
         </div>
       )}
-      {(t.roster || t.rosterNote) && (
+      {(t.roster || t.rosterNote || t.profileChecks) && (
         <div className="flex flex-col gap-1.5">
           <span className="text-muted text-[12px] font-medium">Profiles (agents)</span>
           {t.rosterNote && <span className="text-muted text-[13px]">{t.rosterNote}</span>}
+          {t.profileChecks && t.profileChecks.length > 0 && (
+            <ul className="m-0 flex max-h-[240px] list-none flex-col overflow-y-auto overscroll-contain p-0" aria-label="Profiles checked directly">
+              {t.profileChecks.map((p) => (
+                <li key={p.name} className="border-line flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t py-2 first:border-t-0">
+                  <span translate="no" className="font-mono text-[13px]">
+                    {p.name}
+                  </span>
+                  <Chip tone={p.status === "ok" ? "ok" : p.status === "not_served" ? "muted" : "accent"} dot>
+                    {p.status === "ok" ? "Answers with its key" : p.reason}
+                  </Chip>
+                  {p.description && <span className="text-muted basis-full text-[12px]">{p.description}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
           {t.roster && t.roster.length > 0 && (
             <ul className="m-0 flex max-h-[240px] list-none flex-col overflow-y-auto p-0">
               {t.roster.map((p) => (
@@ -261,18 +277,26 @@ function TestResult({ t }: { t: ConnectionTest }) {
 function ProfileKeys({ cfg, onChange }: { cfg: HermesPublic; onChange: (c: HermesPublic) => void }) {
   const [name, setName] = useState("");
   const [key, setKey] = useState("");
+  const [desc, setDesc] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function add() {
     setBusy(true);
-    const r = await saveProfileKeyAction(name, key);
+    const r = await saveProfileKeyAction(name, key, desc);
     setBusy(false);
     if (!r.ok) return setMsg({ ok: false, text: r.error });
     onChange(r.data);
     setMsg({ ok: true, text: `Key for ${name.trim()} saved.` });
     setName("");
     setKey("");
+    setDesc("");
+  }
+  async function saveDesc(profile: string, value: string) {
+    const r = await saveProfileDescriptionAction(profile, value);
+    if (!r.ok) return setMsg({ ok: false, text: r.error });
+    onChange(r.data);
+    setMsg({ ok: true, text: value.trim() ? `Description for ${profile} saved.` : `Description for ${profile} cleared.` });
   }
   async function remove(profile: string) {
     if (!confirm(`Remove the key for ${profile}? Houston can no longer dispatch to it.`)) return;
@@ -286,17 +310,36 @@ function ProfileKeys({ cfg, onChange }: { cfg: HermesPublic; onChange: (c: Herme
     <SettingsBlock
       id="hermes-profiles"
       title="Profile keys"
-      description="With multi-agent routing on, a named agent (/p/<profile>/…) only accepts its own API_SERVER_KEY; the default key is rejected there. Add one key per profile Houston should dispatch to."
+      description="With multi-agent routing on, a named agent (/p/<profile>/…) only accepts its own API_SERVER_KEY; the default key is rejected there. Add one key per profile Houston should dispatch to. Hermes doesn't report profiles yet, so these keyed profiles are the agents Houston offers (each is checked live), and the description is what pickers show for it."
     >
       {cfg.profileKeys.length > 0 && (
         <ul className="m-0 flex list-none flex-col p-0">
           {cfg.profileKeys.map((p) => (
-            <li key={p.profile} className="border-line flex items-center gap-3 border-t py-2 first:border-t-0">
-              <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{p.profile}</span>
-              <span className="num text-muted text-[13px]">{p.mask}</span>
-              <PillButton type="button" size="sm" variant="ghost" onClick={() => void remove(p.profile)}>
-                Remove
-              </PillButton>
+            <li key={p.profile} className="border-line flex flex-col gap-1.5 border-t py-2.5 first:border-t-0">
+              <div className="flex items-center gap-3">
+                <span translate="no" className="min-w-0 flex-1 truncate font-mono text-[13px]">
+                  {p.profile}
+                </span>
+                <span className="num text-muted text-[13px]">{p.mask}</span>
+                <PillButton type="button" size="sm" variant="ghost" onClick={() => void remove(p.profile)}>
+                  Remove
+                </PillButton>
+              </div>
+              <label htmlFor={`hermes-desc-${p.profile}`} className="sr-only">
+                Description of {p.profile}
+              </label>
+              <input
+                id={`hermes-desc-${p.profile}`}
+                key={`${p.profile}-${p.description}`}
+                name={`description-${p.profile}`}
+                className={cn(fieldClass, "h-9 text-[13px]")}
+                defaultValue={p.description}
+                maxLength={300}
+                autoComplete="off"
+                placeholder="What it does, e.g. finds leads on LinkedIn…"
+                onBlur={(e) => e.target.value.trim() !== p.description && void saveDesc(p.profile, e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              />
             </li>
           ))}
         </ul>
@@ -330,6 +373,19 @@ function ProfileKeys({ cfg, onChange }: { cfg: HermesPublic; onChange: (c: Herme
           {cfg.profileKeys.some((p) => p.profile === name.trim()) ? "Replace" : "Add"}
         </PillButton>
       </div>
+      <label htmlFor="hermes-profile-desc" className="sr-only">
+        Profile description (optional)
+      </label>
+      <input
+        id="hermes-profile-desc"
+        name="profile-description"
+        className={fieldClass}
+        maxLength={300}
+        autoComplete="off"
+        placeholder="Description (optional), e.g. finds leads on LinkedIn…"
+        value={desc}
+        onChange={(e) => setDesc(e.target.value)}
+      />
       {msg && (msg.ok ? <OkNote>{msg.text}</OkNote> : <ErrorNote>{msg.text}</ErrorNote>)}
     </SettingsBlock>
   );
