@@ -76,7 +76,7 @@ export function Segmented<T extends string>({
       ref={ref}
       role="tablist"
       aria-label={label}
-      className={cn("bg-inner border-border rounded-inner inline-flex shrink-0 flex-nowrap gap-0.5 border p-0.5", className)}
+      className={cn("bg-inner border-border inline-flex shrink-0 flex-nowrap gap-0.5 rounded-full border p-0.5", className)}
       onKeyDown={(e) => {
         const n = nextIndex(e, current, options.length);
         if (n == null) return;
@@ -87,9 +87,9 @@ export function Segmented<T extends string>({
       {options.map((o, i) => {
         const selected = i === current;
         const cls = cn(
-          "rounded-chip inline-flex cursor-pointer items-center border font-medium whitespace-nowrap no-underline transition-colors duration-150",
+          "inline-flex cursor-pointer items-center rounded-full border font-medium whitespace-nowrap no-underline transition-colors duration-150",
           size === "md" ? "h-8 px-3 text-[13px]" : "h-7 px-2.5 text-[12px]",
-          selected ? "bg-card border-border-strong text-text" : "text-muted hover:text-text border-transparent",
+          selected ? "bg-chip-hover border-border text-text" : "text-muted hover:text-text border-transparent",
         );
         return o.href ? (
           <Link
@@ -299,10 +299,10 @@ export function FilterChips({
             title={o.title}
             onClick={() => select(o.value)}
             className={cn(
-              "rounded-inner inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 border px-3 text-[13px] font-medium whitespace-nowrap transition-colors duration-150",
+              "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-150",
               selected
                 ? "bg-accent-soft border-accent/50 text-text"
-                : "bg-card border-border text-text-soft hover:border-border-strong hover:text-text",
+                : "bg-chip border-border text-text-soft hover:border-border-strong hover:text-text",
             )}
           >
             {o.label}

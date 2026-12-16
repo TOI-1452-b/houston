@@ -1,4 +1,25 @@
-# Houston design system: Mission
+# Houston design system: Mission Glass
+
+> **Current direction (2026-12-16, by the user): Mission Glass.** The user asked to keep the current layout and content
+> (greeting sentence, widget cards, page frames) and give it an Apple-style frosted-glass material over a slow field of
+> floating matte shapes. This section wins wherever the older Mission sections below disagree.
+>
+> - **Material:** every panel (`bg-card`, `bg-card-hover`, `[data-card]`, `[data-glass]`) is translucent and frosts what is
+>   behind it (`backdrop-filter: blur(28px) saturate(1.5)` from globals.css), with a 1px light edge (`border-border`) and a
+>   top glint plus a soft drop (`--shadow-glass`, applied to `[data-card]`/`[data-glass]`). Nested panels don't frost twice.
+>   Use `bg-card` for any surface so it frosts; never an opaque literal colour.
+> - **Ambient field:** `shell/Ambient.tsx` draws four matte blurred shapes in `--color-field-1..4` (slate blue, clay, sage,
+>   dusk) that drift over 60 to 95s, under a fine grain. Decorative, `aria-hidden`, still under reduced motion. It is the one
+>   place soft colour fields are allowed (the user asked for it); never a purple-to-blue sweep, never behind text inside a panel.
+> - **Modes:** dark (deep night ground, smoked glass) is the default; light is frosted white glass over a pale field.
+> - **Type:** the system face (`-apple-system`, SF Pro on Apple devices; Host Grotesk elsewhere) and `ui-monospace`
+>   (SF Mono; Atkinson Hyperlegible Mono elsewhere). Mono still only for measured values.
+> - **Shape:** `rounded-card` 22px, `rounded-inner` 12px, `rounded-chip` 999px (capsules). Buttons, segmented controls,
+>   filter chips and icon buttons are capsules (`rounded-full`). Wells (`bg-inner`) are a faint light veil, not dark holes.
+> - **Signals unchanged:** amber is you (primary action, needs-you, focus), blue is the machine.
+> - **Layout:** unchanged from main (VITA-118), including the overview greeting.
+
+## Base system (Mission)
 
 Hallmark redesign (restyle depth, app screens). Theme: **Mission**, from Hallmark's Console material, chosen by the user on 2026-12-16.
 Proposal sheet: `docs/design/hallmark/themes.html`. Before screenshots: `docs/design/hallmark/before/`.

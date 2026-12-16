@@ -13,7 +13,7 @@ export function OpenPaletteButton() {
         onClick={openPalette}
         aria-label="Search everything (⌘K or /)"
         aria-keyshortcuts="Meta+K /"
-        className="bg-inner border-border text-muted hover:border-border-strong hover:text-text-soft rounded-inner hidden h-9 min-w-0 flex-auto cursor-pointer items-center gap-2.5 border pr-1.5 pl-3 text-left transition-colors duration-150 sm:flex"
+        className="bg-chip border-border text-muted hover:border-border-strong hover:text-text-soft hidden h-9 rounded-full min-w-0 flex-auto cursor-pointer items-center gap-2.5 border pr-1.5 pl-3.5 text-left transition-colors duration-150 sm:flex"
       >
         <Search size={15} aria-hidden className="shrink-0" />
         <span className="flex-1 truncate">Search or jump to…</span>
@@ -23,7 +23,7 @@ export function OpenPaletteButton() {
         onClick={openPalette}
         aria-label="Search everything"
         title="Search (⌘K or /)"
-        className="bg-card border-border hover:bg-card-hover hover:border-border-strong rounded-inner grid h-9 w-9 shrink-0 cursor-pointer place-items-center border transition-colors duration-150 sm:hidden"
+        className="bg-card border-border hover:bg-card-hover hover:border-border-strong grid h-9 w-9 rounded-full shrink-0 cursor-pointer place-items-center border transition-colors duration-150 sm:hidden"
       >
         <Search size={17} className="text-text-soft" aria-hidden />
       </button>

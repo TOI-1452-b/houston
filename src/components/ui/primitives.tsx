@@ -57,6 +57,7 @@ export function TileSurface({
   return (
     <Link
       href={href}
+      data-glass=""
       className={cn(
         "bg-card border-border text-text rounded-card flex min-w-0 flex-col gap-4 border p-5 no-underline",
         "transition-[background-color,border-color] duration-150 ease-out",
@@ -86,6 +87,7 @@ export function KpiCard({
 }) {
   return (
     <div
+      data-glass=""
       className={cn(
         "rounded-card flex flex-col gap-2.5 border px-5 py-4",
         "max-sm:rounded-chip max-sm:shrink-0 max-sm:flex-row-reverse max-sm:items-baseline max-sm:justify-end max-sm:gap-1.5 max-sm:px-3 max-sm:py-1.5",
@@ -151,7 +153,7 @@ export function Chip({
 type PillVariant = "primary" | "outline" | "soft" | "ghost" | "danger";
 const pillClass: Record<PillVariant, string> = {
   primary: "bg-accent border border-accent text-accent-ink hover:bg-accent/90",
-  outline: "bg-card border border-border-strong text-text hover:bg-card-hover",
+  outline: "bg-chip border border-border text-text hover:bg-chip-hover",
   soft: "bg-chip text-text hover:bg-chip-hover",
   ghost: "text-muted hover:text-text hover:bg-card-hover",
   danger: "bg-bad-soft border border-bad/40 text-bad hover:bg-bad/15",
@@ -166,8 +168,8 @@ export function PillButton({
   return (
     <button
       className={cn(
-        "rounded-inner inline-flex cursor-pointer items-center justify-center gap-2 font-medium whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 ease-out active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0",
-        size === "md" ? "h-9 px-3.5 text-[13px]" : "h-8 px-3 text-[12px]",
+        "inline-flex cursor-pointer items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 ease-out active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0",
+        size === "md" ? "h-9 px-4 text-[13px]" : "h-8 px-3 text-[12px]",
         pillClass[variant],
         className,
       )}
@@ -186,8 +188,8 @@ export function PillLink({
   return (
     <Link
       className={cn(
-        "rounded-inner inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap no-underline transition-[background-color,border-color,color,transform] duration-150 ease-out active:translate-y-px",
-        size === "md" ? "h-9 px-3.5 text-[13px]" : "h-8 px-3 text-[12px]",
+        "inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap no-underline transition-[background-color,border-color,color,transform] duration-150 ease-out active:translate-y-px",
+        size === "md" ? "h-9 px-4 text-[13px]" : "h-8 px-3 text-[12px]",
         pillClass[variant],
         className,
       )}
@@ -201,7 +203,7 @@ export function IconButton({ className, ...rest }: React.ButtonHTMLAttributes<HT
   return (
     <button
       className={cn(
-        "bg-card border-border hover:bg-card-hover hover:border-border-strong rounded-inner text-text-soft hover:text-text grid h-9 w-9 shrink-0 cursor-pointer place-items-center border transition-colors duration-150",
+        "bg-card border-border hover:bg-card-hover hover:border-border-strong text-text-soft hover:text-text grid h-9 w-9 rounded-full shrink-0 cursor-pointer place-items-center border transition-colors duration-150",
         className,
       )}
       {...rest}

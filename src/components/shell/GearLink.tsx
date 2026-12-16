@@ -10,7 +10,7 @@ export function GearLink() {
       aria-label="Settings"
       title="Settings (⌘,)"
       aria-keyshortcuts="Meta+Comma Control+Comma"
-      className="group bg-card border-border hover:bg-card-hover hover:border-border-strong rounded-inner grid h-9 w-9 shrink-0 place-items-center border transition-colors duration-150"
+      className="group bg-card border-border hover:bg-card-hover hover:border-border-strong grid h-9 w-9 rounded-full shrink-0 place-items-center border transition-colors duration-150"
     >
       <Settings
         size={18}

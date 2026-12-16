@@ -4,6 +4,7 @@ import { mcpCalls } from "@/db/schema";
 import { OpenPaletteButton } from "./OpenPaletteButton";
 import { VoiceButton } from "./VoiceButton";
 import { GearLink } from "./GearLink";
+import { Ambient } from "./Ambient";
 import { getSetting } from "@/lib/settings";
 import { Breadcrumb, type Crumb } from "@/components/ui/breadcrumb";
 import { ContentScrollRestorer } from "@/components/ui/layout";
@@ -48,14 +49,15 @@ export async function Shell({ crumbs = [], children }: { crumbs?: Crumb[]; child
   const overview = crumbs.length === 0;
   const [connected, initials, datePrefs] = await Promise.all([mcpConnected(), markInitials(), getDatePrefs()]);
   return (
-    <div className="bg-ground text-text flex h-dvh flex-col overflow-hidden">
+    <div className="bg-ground text-text relative isolate flex h-dvh flex-col overflow-hidden">
+      <Ambient />
       <a
         href="#content"
         className="bg-accent text-accent-ink rounded-inner sr-only z-30 px-4 py-2 text-[13px] font-medium no-underline focus:not-sr-only focus:absolute focus:top-4 focus:left-4"
       >
         Skip to content
       </a>
-      <header className="px-edge bg-ground border-line relative z-20 flex h-16 shrink-0 flex-nowrap items-center gap-3 border-b md:gap-6">
+      <header className="px-edge bg-card border-line relative z-20 flex h-16 shrink-0 flex-nowrap items-center gap-3 border-b md:gap-6">
         <div className="flex min-w-0 shrink items-center gap-3">
           {overview ? (
             <>
@@ -86,7 +88,7 @@ export async function Shell({ crumbs = [], children }: { crumbs?: Crumb[]; child
       </header>
       {/* Overlays lock scroll with an inline overflow style on #content (ui/scroll-lock); a dialog
           that opens on load (`?new=1`) can do that before this node hydrates (QA SHELL-9). */}
-      <div id="content" tabIndex={-1} suppressHydrationWarning className="min-h-0 flex-1 overflow-y-auto outline-none">
+      <div id="content" tabIndex={-1} suppressHydrationWarning className="relative z-10 min-h-0 flex-1 overflow-y-auto outline-none">
         <DatePrefsProvider prefs={datePrefs}>{children}</DatePrefsProvider>
       </div>
       <ContentScrollRestorer />
