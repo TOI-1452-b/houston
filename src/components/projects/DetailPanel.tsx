@@ -217,7 +217,7 @@ export function PickValue({
             setManual(true);
           }
         }}
-        className={cn(quiet, "num inline-flex items-center truncate", tone === "accent" ? "text-accent-text" : value ? "text-text" : "text-muted")}
+        className={cn(quiet, "num inline-flex items-center truncate", value && "font-mono", tone === "accent" ? "text-accent-text" : value ? "text-text" : "text-muted")}
       >
         {value ? text : empty}
       </button>
@@ -371,7 +371,7 @@ export function PanelShell({
       aria-label={`${kind} ${code}`}
       onKeyDown={trap}
       className={cn(
-        "bg-card flex flex-col overflow-y-auto overscroll-contain outline-none",
+        "bg-card flex flex-col overflow-y-auto overscroll-contain outline-none!",
         // phone: bottom sheet
         "border-border-strong rounded-t-card shadow-overlay fixed inset-x-0 bottom-0 z-40 max-h-[85dvh] border-t",
         // desktop: card column next to the board, same radius as the page cards
