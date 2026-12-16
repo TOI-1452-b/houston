@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Notice } from "@/components/auth/AuthFrame";
 import { PillButton, fieldClass } from "@/components/ui/primitives";
+import { ModeSwitch } from "@/components/ui/mode";
 import { SettingRow } from "./rows";
 import { changeEmail, saveProfile, type ProfileInput } from "@/server/auth/actions";
 import { cn } from "@/lib/cn";
@@ -67,8 +68,7 @@ export function ProfileForm({
         description={
           email ? (
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className={cn("inline-flex items-center gap-1.5", verified ? "text-ok" : "text-accent")}>
-                <span className="size-1.5 rounded-full bg-current" aria-hidden />
+              <span className={cn("font-medium", verified ? "text-ok" : "text-accent-text")}>
                 {verified ? "Verified" : "Not verified"}
               </span>
               <span>Changing it needs a new verification by mail.</span>
@@ -164,6 +164,14 @@ export function ProfileForm({
           <option value="monday">Monday</option>
           <option value="sunday">Sunday</option>
         </select>
+      </SettingRow>
+      {/* Per device, applied at once (localStorage), so it is not part of the section's Save. */}
+      <SettingRow
+        id="profile-colour-mode"
+        title="Colour mode"
+        description="Dark, light, or follow this device. Saved on this device only."
+      >
+        <ModeSwitch />
       </SettingRow>
     </div>
   );

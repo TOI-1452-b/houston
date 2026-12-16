@@ -1,4 +1,5 @@
 // Provider marks for connection cards and "Continue with" buttons (VITA-153). Flat, no gradients.
+// Google and Microsoft keep their brand colours (identity, like data colours); iCloud and Proton are line marks in ink.
 import { cn } from "@/lib/cn";
 
 export type LogoProvider = "google" | "microsoft" | "icloud" | "proton";
@@ -25,12 +26,12 @@ export function ProviderLogo({ provider, size = 20, className }: { provider: Log
     );
   if (provider === "icloud")
     return (
-      <svg viewBox="0 0 24 24" {...common} fill="none" stroke="#7FA6D9" strokeWidth="1.8" strokeLinejoin="round">
+      <svg viewBox="0 0 24 24" {...common} fill="none" stroke="var(--color-text-soft)" strokeWidth="1.8" strokeLinejoin="round">
         <path d="M7 18.5h10.5a4 4 0 0 0 .6-7.96A5.5 5.5 0 0 0 7.5 9.1 4.75 4.75 0 0 0 7 18.5z" />
       </svg>
     );
   return (
-    <svg viewBox="0 0 24 24" {...common} fill="none" stroke="#A89BE0" strokeWidth="1.8" strokeLinejoin="round">
+    <svg viewBox="0 0 24 24" {...common} fill="none" stroke="var(--color-text-soft)" strokeWidth="1.8" strokeLinejoin="round">
       <path d="M6 20V4h7.5a4.5 4.5 0 0 1 0 9H9" />
       <path d="M6 13h3v7" />
     </svg>

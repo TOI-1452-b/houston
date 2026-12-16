@@ -345,8 +345,10 @@ export function SettingsModal({ sections, children }: { sections: SettingsSectio
           aria-current={current ? "page" : undefined}
           onClick={() => pick({ section: s.id })}
           className={cn(
-            "flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left text-[14px] transition-colors",
-            current ? "md:bg-inner text-text" : "text-text-soft hover:bg-inner hover:text-text",
+            "rounded-inner flex min-h-10 w-full cursor-pointer items-center gap-3 border-l-2 px-3 py-2 text-left text-[14px] transition-colors duration-150",
+            current
+              ? "md:bg-card-hover md:border-accent text-text border-transparent"
+              : "text-text-soft hover:bg-card-hover hover:text-text border-transparent",
           )}
         >
           <Icon size={17} className={cn("shrink-0", current ? "text-text" : "text-muted")} aria-hidden />
@@ -360,7 +362,7 @@ export function SettingsModal({ sections, children }: { sections: SettingsSectio
   const nav = (
     <nav aria-label="Settings sections" onKeyDown={onNavKey} className="flex min-h-0 flex-1 flex-col">
       <div className="px-3 pt-3 pb-2">
-        <label data-field="" className="bg-ground border-line focus-within:border-border-strong flex h-10 items-center gap-2 rounded-xl border px-3">
+        <label data-field="" className="bg-inner border-border hover:border-border-strong rounded-inner flex h-9 items-center gap-2 border px-3 transition-colors duration-150">
           <Search size={16} className="text-muted shrink-0" aria-hidden />
           <span className="sr-only">Search settings</span>
           <input
@@ -397,7 +399,7 @@ export function SettingsModal({ sections, children }: { sections: SettingsSectio
                         pick({ section: s.id, row: r?.id });
                         setQuery("");
                       }}
-                      className="text-text-soft hover:bg-inner hover:text-text flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors"
+                      className="text-text-soft hover:bg-card-hover hover:text-text rounded-inner flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left transition-colors duration-150"
                     >
                       <Icon size={17} className="text-muted shrink-0" aria-hidden />
                       <span className="flex min-w-0 flex-1 flex-col">
@@ -420,7 +422,7 @@ export function SettingsModal({ sections, children }: { sections: SettingsSectio
             if (!list.length) return null;
             return (
               <div key={g.id} className={cn("flex flex-col", gi > 0 && "border-line mt-2 border-t pt-2")}>
-                <h3 className="text-muted m-0 px-3 pt-2 pb-1 text-[12px] font-normal">{g.label}</h3>
+                <h3 className="text-muted m-0 px-3 pt-2 pb-1 text-[12px] font-medium">{g.label}</h3>
                 <ul className="m-0 flex list-none flex-col gap-0.5 p-0">{list.map(navItem)}</ul>
               </div>
             );
@@ -449,7 +451,7 @@ export function SettingsModal({ sections, children }: { sections: SettingsSectio
               onClick={() => select(null)}
               aria-label="All settings"
               title="All settings"
-              className="text-muted hover:text-text hover:bg-inner grid size-9 shrink-0 cursor-pointer place-items-center rounded-full md:hidden"
+              className="text-muted hover:text-text hover:bg-card-hover grid size-9 shrink-0 rounded-full cursor-pointer place-items-center transition-colors duration-150 md:hidden"
             >
               <ChevronLeft size={20} aria-hidden />
             </button>
@@ -483,7 +485,7 @@ export function SettingsModal({ sections, children }: { sections: SettingsSectio
               aria-label={activeDef?.name}
               className="settings-pane min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-6 pb-10 outline-none focus-visible:outline-none md:px-8"
             >
-              <h3 className="font-display m-0 hidden pb-5 text-[24px] leading-tight font-light tracking-[-0.01em] md:block">
+              <h3 className="font-display m-0 hidden pb-5 text-[20px] leading-tight font-medium tracking-[-0.02em] md:block">
                 {activeDef?.name}
               </h3>
               <ActiveCtx.Provider value={active}>{children}</ActiveCtx.Provider>
@@ -494,7 +496,7 @@ export function SettingsModal({ sections, children }: { sections: SettingsSectio
 
         {ask && (
           <div
-            className="absolute inset-0 z-10 grid place-items-center bg-black/50 p-4"
+            className="bg-scrim absolute inset-0 z-10 grid place-items-center p-4"
             onMouseDown={(e) => e.target === e.currentTarget && setAsk(false)}
           >
             <div
@@ -502,7 +504,7 @@ export function SettingsModal({ sections, children }: { sections: SettingsSectio
               aria-modal="true"
               aria-labelledby="settings-ask-title"
               aria-describedby="settings-ask-text"
-              className="bg-card border-border-strong flex w-full max-w-[420px] flex-col gap-4 rounded-3xl border p-6"
+              className="bg-card border-border-strong rounded-card shadow-overlay flex w-full max-w-[420px] flex-col gap-4 border p-6"
             >
               <h3 id="settings-ask-title" className="m-0 text-[17px] font-medium">
                 Save your changes?
@@ -511,7 +513,7 @@ export function SettingsModal({ sections, children }: { sections: SettingsSectio
                 {unsavedLabel(dirtyIds)}. Closing without saving drops them.
               </p>
               {askError && (
-                <p role="alert" className="text-accent m-0 text-[13px]">
+                <p role="alert" className="text-bad m-0 text-[13px]">
                   {askError}
                 </p>
               )}

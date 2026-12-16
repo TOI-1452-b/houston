@@ -36,7 +36,7 @@ function Found({ calendars, folders }: { calendars?: string[] | null; folders?: 
 function ModulePicker({ value, onChange, active }: { value: Mod[]; onChange: (v: Mod[]) => void; active: Mod[] }) {
   const set = (m: Mod, on: boolean) => onChange(on ? [...new Set([...value, m])] : value.filter((x) => x !== m));
   return (
-    <div className="bg-inner flex flex-col gap-3 rounded-2xl px-4 py-3.5">
+    <div className="bg-inner border-line rounded-inner flex flex-col gap-3 border px-4 py-3.5">
       {(["calendar", "mail"] as Mod[]).map((m) => (
         <Toggle
           key={m}

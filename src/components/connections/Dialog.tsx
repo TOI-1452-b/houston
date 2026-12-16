@@ -44,17 +44,17 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
     };
   }, []);
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="bg-scrim fixed inset-0 z-50 grid place-items-center p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={cn("bg-card border-border-strong flex max-h-[90dvh] w-full flex-col gap-4 overflow-y-auto overscroll-contain rounded-3xl border p-6", wide ? "max-w-[600px]" : "max-w-[480px]")}
+        className={cn("bg-card border-border-strong flex max-h-[90dvh] w-full flex-col gap-4 rounded-card shadow-overlay overflow-y-auto overscroll-contain border p-6", wide ? "max-w-[600px]" : "max-w-[480px]")}
       >
         <div className="flex items-center justify-between gap-3">
           <h2 className="m-0 text-[17px] font-medium">{title}</h2>
-          <button type="button" aria-label="Close" title="Close" onClick={onClose} className="text-muted hover:text-text hover:bg-inner grid h-8 w-8 cursor-pointer place-items-center rounded-full">
+          <button type="button" aria-label="Close" title="Close" onClick={onClose} className="text-muted hover:text-text hover:bg-card-hover grid h-9 w-9 rounded-full cursor-pointer place-items-center transition-colors duration-150">
             <X size={16} aria-hidden />
           </button>
         </div>
@@ -71,7 +71,7 @@ export function Steps({ children }: { children: React.ReactNode }) {
 
 export function ErrorNote({ children }: { children: React.ReactNode }) {
   return (
-    <p role="alert" className="text-accent m-0 rounded-xl bg-[rgba(240,138,110,.1)] px-3.5 py-2.5 text-[13px]">
+    <p role="alert" className="text-bad bg-bad-soft rounded-inner m-0 px-3.5 py-2.5 text-[13px]">
       {children}
     </p>
   );
@@ -79,10 +79,10 @@ export function ErrorNote({ children }: { children: React.ReactNode }) {
 
 export function OkNote({ children }: { children: React.ReactNode }) {
   return (
-    <div role="status" className="text-ok m-0 rounded-xl bg-[rgba(141,184,169,.1)] px-3.5 py-2.5 text-[13px]">
+    <div role="status" className="text-ok bg-ok-soft rounded-inner m-0 px-3.5 py-2.5 text-[13px]">
       {children}
     </div>
   );
 }
 
-export const code = "bg-ground rounded px-1 font-mono text-[12px] text-text";
+export const code = "bg-inner border-line rounded-chip border px-1 font-mono text-[12px] text-text";
