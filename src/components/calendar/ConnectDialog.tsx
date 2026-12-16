@@ -73,8 +73,8 @@ export function ConnectDialog({
 
 function GuidedRow({ provider, title, sub, onClick }: { provider: P; title: string; sub: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="hover:bg-inner flex w-full cursor-pointer items-center gap-3 rounded-2xl px-3 py-2.5 text-left">
-      <span className="bg-inner grid h-8 w-8 shrink-0 place-items-center rounded-lg">
+    <button type="button" onClick={onClick} className="hover:bg-card-hover rounded-inner flex w-full cursor-pointer items-center gap-3 px-3 py-2.5 text-left transition-colors duration-150">
+      <span className="bg-inner border-line rounded-inner grid h-8 w-8 shrink-0 place-items-center border">
         <ProviderLogo provider={provider} size={16} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">

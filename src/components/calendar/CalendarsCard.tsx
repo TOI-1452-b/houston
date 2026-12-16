@@ -11,6 +11,7 @@ import { useRef, useState } from "react";
 import { Settings2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { ScrollArea } from "@/components/ui/layout";
+import { PillButton } from "@/components/ui/primitives";
 import { SettingsLink } from "@/components/settings/SettingsLink";
 import { openSettings } from "@/components/settings/settings-nav";
 import { Menu, menuItem } from "./Menu";
@@ -60,12 +61,12 @@ export function CalendarsCard(p: CalendarsCardProps) {
               aria-pressed={shown}
               title={c.fullName + (c.canWrite ? "" : " (read-only)")}
               className={cn(
-                "bg-card border-border flex max-w-[180px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px]",
+                "bg-card border-border hover:bg-card-hover rounded-inner flex max-w-[180px] shrink-0 cursor-pointer items-center gap-1.5 border px-3 py-1.5 text-[12px] transition-colors duration-150",
                 !shown && "text-muted",
               )}
             >
               <span
-                className="h-2.5 w-2.5 shrink-0 rounded-[3px] border"
+                className="rounded-xs h-2.5 w-2.5 shrink-0 border"
                 style={{ background: shown ? c.color : "transparent", borderColor: c.color }}
               />
               <span className="truncate">{calendarName(c)}</span>
@@ -74,7 +75,7 @@ export function CalendarsCard(p: CalendarsCardProps) {
         })}
         <button
           onClick={() => setMobileOpen((o) => !o)}
-          className="bg-chip shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-[12px]"
+          className="bg-chip hover:bg-chip-hover rounded-inner shrink-0 cursor-pointer px-3 py-1.5 text-[12px] font-medium transition-colors duration-150"
           aria-expanded={mobileOpen}
         >
           {mobileOpen ? "Close" : "Manage"}
@@ -84,7 +85,7 @@ export function CalendarsCard(p: CalendarsCardProps) {
       <aside
         aria-label="Calendars"
         className={cn(
-          "bg-card border-border min-h-0 min-w-0 shrink-0 flex-col gap-3 rounded-[24px] border px-4 pt-5 pb-4 md:flex md:w-[264px] xl:w-[296px]",
+          "bg-card border-border rounded-card min-h-0 min-w-0 shrink-0 flex-col gap-3 border px-4 pt-5 pb-4 md:flex md:w-[264px] xl:w-[296px]",
           mobileOpen ? "flex max-h-[60%]" : "hidden",
         )}
       >
@@ -107,7 +108,7 @@ export function CalendarsCard(p: CalendarsCardProps) {
           )}
           <button
             onClick={p.onConnect}
-            className="text-muted hover:text-text hover:bg-inner flex w-full shrink-0 cursor-pointer items-center gap-2.5 rounded-xl px-1 py-2 text-left text-[13px] transition-colors"
+            className="text-muted hover:text-text hover:bg-card-hover rounded-inner flex w-full shrink-0 cursor-pointer items-center gap-2.5 px-1 py-2 text-left text-[13px] transition-colors duration-150"
           >
             <span aria-hidden className="grid h-4 w-4 place-items-center">
               <svg viewBox="0 0 16 16" width="14" height="14">
@@ -124,7 +125,7 @@ export function CalendarsCard(p: CalendarsCardProps) {
               ? `Work hours, rules, busy blockers. New events go to ${target.fullName} unless a rule says otherwise.`
               : "Work hours, rules, busy blockers"
           }
-          className="text-muted hover:text-text hover:bg-inner flex w-full shrink-0 items-center gap-2.5 rounded-xl px-1 py-2 text-[13px] no-underline transition-colors"
+          className="text-muted hover:text-text hover:bg-card-hover rounded-inner flex w-full shrink-0 items-center gap-2.5 px-1 py-2 text-[13px] no-underline transition-colors duration-150"
         >
           <Settings2 size={14} className="shrink-0" aria-hidden />
           Calendar settings
@@ -160,19 +161,16 @@ function AccountBlock({ account, cals, ...p }: { account: CalendarView; cals: Ca
           {address}
         </span>
         {problem && (
-          <span className="text-accent shrink-0 text-[12px]" title={account.lastError ?? undefined}>
+          <span className="text-accent-text shrink-0 text-[12px]" title={account.lastError ?? undefined}>
             {problem}
           </span>
         )}
         <AccountMenu account={account} {...p} />
       </div>
       {status === "reconnect" && account.provider !== "proton" && (
-        <button
-          onClick={() => p.onReconnect(account)}
-          className="bg-text text-ground mx-1 my-1 w-fit cursor-pointer rounded-full px-3 py-1 text-[12px] font-medium"
-        >
+        <PillButton size="sm" variant="outline" onClick={() => p.onReconnect(account)} className="mx-1 my-1 w-fit">
           Reconnect
-        </button>
+        </PillButton>
       )}
       {own.length > 0 && (
         <ul className="m-0 flex list-none flex-col p-0">
@@ -237,9 +235,9 @@ function CalendarRow({ c, ...p }: { c: CalendarView } & CalendarsCardProps) {
   return (
     <li
       className={cn(
-        "group hover:bg-inner/70 relative flex min-h-9 items-center gap-1 rounded-xl transition-colors",
-        dropOver && "ring-text bg-inner ring-1",
-        p.solo === c.id && "bg-inner",
+        "group hover:bg-card-hover rounded-inner relative flex min-h-9 items-center gap-1 transition-colors duration-150",
+        dropOver && "ring-accent bg-card-hover ring-1",
+        p.solo === c.id && "bg-card-hover",
       )}
       onMouseEnter={() => p.onHover(c.id)}
       onMouseLeave={() => p.onHover(null)}
@@ -262,7 +260,7 @@ function CalendarRow({ c, ...p }: { c: CalendarView } & CalendarsCardProps) {
             autoFocus
             defaultValue={c.alias ?? c.name}
             aria-label={`Rename ${name}`}
-            className="bg-ground border-line min-w-0 flex-1 rounded-md border px-1.5 py-0.5 text-[14px] outline-none"
+            className="bg-inner border-border rounded-chip min-w-0 flex-1 border px-1.5 py-0.5 text-[14px]"
             onKeyDown={(e) => {
               if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur();
               if (e.key === "Escape") setRenaming(false);
@@ -287,7 +285,7 @@ function CalendarRow({ c, ...p }: { c: CalendarView } & CalendarsCardProps) {
           onPointerUp={() => press.current && clearTimeout(press.current)}
           onPointerLeave={() => press.current && clearTimeout(press.current)}
           title={`${c.fullName}${c.canWrite ? "" : " (read-only)"}\n${shown ? "Click to hide" : "Click to show"}, Alt-click to show only this one`}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl py-1.5 pl-1 text-left"
+          className="rounded-inner flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-1.5 pl-1 text-left"
         >
           <Swatch color={c.color} shown={shown} />
           <span className={cn("line-clamp-2 min-w-0 text-[14px] leading-snug break-words", !shown && "text-muted")}>
@@ -305,12 +303,13 @@ function Swatch({ color, shown }: { color: string; shown: boolean }) {
   return (
     <span
       aria-hidden
-      className="grid h-4 w-4 shrink-0 place-items-center rounded-[5px] border-[1.5px] transition-colors"
+      className="rounded-chip grid h-4 w-4 shrink-0 place-items-center border-[1.5px] transition-colors duration-150"
       style={{ background: shown ? color : "transparent", borderColor: color }}
     >
       {shown && (
         <svg viewBox="0 0 12 12" width="10" height="10">
-          <path d="M2.5 6.2 5 8.5l4.5-5" stroke="#141413" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          {/* Dark tick on the calendar's own (data) colour, which does not change with the mode. */}
+          <path d="M2.5 6.2 5 8.5l4.5-5" stroke="black" strokeOpacity={0.85} strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       )}
     </span>
@@ -322,7 +321,7 @@ function CalendarMenu({ c, onRename, ...p }: { c: CalendarView; onRename: () => 
     <Menu
       label={`${calendarName(c)} options`}
       trigger={<Dots />}
-      triggerClassName={cn("text-muted hover:text-text grid h-8 w-8 shrink-0 place-items-center rounded-full", revealOnHover)}
+      triggerClassName={cn("text-muted hover:text-text hover:bg-chip rounded-inner grid h-8 w-8 shrink-0 place-items-center transition-colors duration-150", revealOnHover)}
       width={232}
       align="right"
     >
@@ -346,8 +345,8 @@ function CalendarMenu({ c, onRename, ...p }: { c: CalendarView; onRename: () => 
                 aria-label={`Color ${col}`}
                 onClick={() => p.onPatch(c.id, { color: col })}
                 className={cn(
-                  "h-5 w-5 cursor-pointer rounded-md",
-                  col === c.color && "ring-text ring-2 ring-offset-2 ring-offset-[#161615]",
+                  "rounded-chip h-5 w-5 cursor-pointer",
+                  col === c.color && "ring-text ring-offset-card ring-2 ring-offset-2",
                 )}
                 style={{ background: col }}
               />
@@ -379,7 +378,7 @@ function AccountMenu({ account, ...p }: { account: CalendarView } & CalendarsCar
     <Menu
       label={`${account.accountName ?? account.accountLabel} options`}
       trigger={<Dots />}
-      triggerClassName={cn("text-muted hover:text-text grid h-8 w-8 shrink-0 place-items-center rounded-full", revealOnHover)}
+      triggerClassName={cn("text-muted hover:text-text hover:bg-chip rounded-inner grid h-8 w-8 shrink-0 place-items-center transition-colors duration-150", revealOnHover)}
       align="right"
       width={232}
     >
@@ -390,7 +389,7 @@ function AccountMenu({ account, ...p }: { account: CalendarView } & CalendarsCar
             {p.syncing === account.accountId ? "Syncing…" : `${status[0].toUpperCase()}${status.slice(1)}`}
           </span>
           {account.lastError && (
-            <span className="text-accent px-3 pb-1.5 text-[12px] leading-snug">{account.lastError}</span>
+            <span className="text-bad px-3 pb-1.5 text-[12px] leading-snug">{account.lastError}</span>
           )}
           <button className={menuItem} onClick={() => (close(), p.onSyncNow(account.accountId))}>
             Sync now
@@ -420,7 +419,7 @@ function ProviderMark({ provider }: { provider: CalendarView["provider"] }) {
       role="img"
       aria-label={name}
       title={name}
-      className="bg-chip text-muted grid h-5 w-5 shrink-0 place-items-center rounded-md text-[11px] font-medium"
+      className="bg-chip text-muted rounded-chip grid h-5 w-5 shrink-0 place-items-center text-[11px] font-medium"
     >
       {LETTER[provider]}
     </span>

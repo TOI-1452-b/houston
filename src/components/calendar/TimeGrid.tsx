@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 import { hhmm, isoWeek, parseYmd, zonedParts } from "@/server/calendar/time";
 import type { FreeSlot } from "@/server/calendar/pure";
 import type { CalendarView, Occurrence, TaskBar } from "./types";
-import { calendarName, dayMinuteToIso, formatRange, tint } from "./format";
+import { calendarName, dayMinuteToIso, formatRange } from "./format";
 import { MorePopover } from "./MorePopover";
 
 export const HOUR_H = 48;
@@ -258,11 +258,11 @@ export function TimeGrid({
               return (
                 <div
                   key={d.ymd}
-                  className={cn("rounded-xl py-1.5 text-center text-[13px]", isToday ? "bg-text text-ground" : "text-muted")}
+                  className={cn("rounded-inner py-1.5 text-center text-[13px]", isToday ? "bg-accent-soft text-accent-text" : "text-muted")}
                   aria-current={isToday ? "date" : undefined}
                 >
                   {DAY_NAMES[d.weekday]}{" "}
-                  <span className={cn("num text-[15px]", isToday ? "text-ground" : "text-[#C9C6BE]")}>{d.num}</span>
+                  <span className={cn("num font-mono text-[15px]", isToday ? "text-accent-text" : "text-text-soft")}>{d.num}</span>
                 </div>
               );
             })}
@@ -297,7 +297,7 @@ export function TimeGrid({
                           const rect = e.currentTarget.getBoundingClientRect();
                           setAllDayMore((cur) => (cur?.day === di ? null : { day: di, list, rect }));
                         }}
-                        className="text-muted hover:text-text w-fit cursor-pointer rounded-md px-1.5 py-0.5 text-left text-[11px]"
+                        className="text-muted hover:text-text hover:bg-card-hover rounded-inner w-fit cursor-pointer px-1.5 py-0.5 text-left text-[11px] transition-colors duration-150"
                       >
                         +{extra + 1} more
                       </button>
@@ -315,7 +315,7 @@ export function TimeGrid({
               <span
                 key={h}
                 className={cn(
-                  "num absolute left-0 text-[11px] leading-none",
+                  "num absolute left-0 font-mono text-[11px] leading-none",
                   h * 60 >= workHours.start && h * 60 < workHours.end ? "text-muted" : "text-faint",
                 )}
                 style={{ top: h * HOUR_H - 5 }}
@@ -335,11 +335,11 @@ export function TimeGrid({
               className="group absolute right-0 w-2 cursor-pointer"
               style={{ top: (workHours.start / 60) * HOUR_H, height: ((workHours.end - workHours.start) / 60) * HOUR_H }}
             >
-              <span className="bg-border-strong group-hover:bg-text-soft absolute inset-y-0 right-0.5 w-[2px] rounded-full transition-colors" />
+              <span className="bg-border-strong group-hover:bg-text-soft absolute inset-y-0 right-0.5 w-0.5 rounded-full transition-colors duration-150" />
             </button>
             {showsToday && nowMin != null && (
               <span
-                className="bg-accent text-ground num pointer-events-none absolute left-0 z-[6] -translate-y-1/2 rounded px-1 text-[10px] leading-[14px]"
+                className="bg-accent text-accent-ink num rounded-chip pointer-events-none absolute left-0 z-[6] -translate-y-1/2 px-1 font-mono text-[10px] leading-[14px]"
                 style={{ top: (nowMin / 60) * HOUR_H }}
               >
                 {fmtMin(nowMin)}
@@ -352,10 +352,11 @@ export function TimeGrid({
               <div
                 key={d.ymd}
                 ref={di === 0 ? firstCol : undefined}
-                className={cn("relative cursor-crosshair touch-none rounded-xl select-none", isToday && "bg-[#1A1A19]")}
+                className={cn("rounded-inner relative cursor-crosshair touch-none select-none", isToday && "bg-card-hover")}
                 style={{
                   height: 24 * HOUR_H,
-                  backgroundImage: `repeating-linear-gradient(to bottom, #232321 0 1px, transparent 1px ${HOUR_H}px)`,
+                  // Hour rules: 1px `line` every hour (a line pattern, not a visible gradient).
+                  backgroundImage: `repeating-linear-gradient(to bottom, var(--color-line) 0 1px, transparent 1px ${HOUR_H}px)`,
                 }}
                 onPointerDown={(e) => onPointerDown(e, di)}
                 onPointerMove={onPointerMove}
@@ -373,16 +374,16 @@ export function TimeGrid({
                 {wh(d.weekday) ? (
                   <>
                     <div
-                      className="pointer-events-none absolute inset-x-0 top-0 rounded-t-xl bg-black/25"
+                      className="pointer-events-none absolute inset-x-0 top-0 rounded-t-inner bg-ground/60"
                       style={{ height: (workHours.start / 60) * HOUR_H }}
                     />
                     <div
-                      className="pointer-events-none absolute inset-x-0 bottom-0 rounded-b-xl bg-black/25"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 rounded-b-inner bg-ground/60"
                       style={{ top: (workHours.end / 60) * HOUR_H }}
                     />
                   </>
                 ) : (
-                  <div className="pointer-events-none absolute inset-0 rounded-xl bg-black/25" />
+                  <div className="pointer-events-none rounded-inner bg-ground/60 absolute inset-0" />
                 )}
 
                 {/* Free slots from "Find time" */}
@@ -396,12 +397,12 @@ export function TimeGrid({
                         key={s.gapStart}
                         data-slot
                         onClick={() => onSlotClick(s)}
-                        className="border-ok/60 bg-ok/10 hover:bg-ok/20 absolute inset-x-1 z-[1] cursor-pointer rounded-[10px] border border-dashed text-left transition-colors"
+                        className="border-ok/60 bg-ok-soft/60 hover:bg-ok-soft rounded-inner absolute inset-x-1 z-[1] cursor-pointer border border-dashed text-left transition-colors duration-150"
                         style={{
                           top: ((a - d.start.getTime()) / 3600000) * HOUR_H,
                           height: ((b - a) / 3600000) * HOUR_H,
                         }}
-                        title={`Free ${hhmm(new Date(a), tz)}–${hhmm(new Date(b), tz)} · click to book ${hhmm(new Date(s.start), tz)}`}
+                        title={`Free ${hhmm(new Date(a), tz)}–${hhmm(new Date(b), tz)}, click to book ${hhmm(new Date(s.start), tz)}`}
                       >
                         <span className="text-ok px-2 text-[11px]">
                           Free <span className="num font-mono">{hhmm(new Date(s.start), tz)}</span>
@@ -422,7 +423,7 @@ export function TimeGrid({
                     >
                       <span
                         data-slot
-                        className="bg-ground border-border-strong text-text-soft pointer-events-auto flex min-w-0 items-center gap-1 rounded-md border px-1.5 py-px text-[11px] leading-[1.3]"
+                        className="bg-inner border-border-strong text-text-soft rounded-chip pointer-events-auto flex min-w-0 items-center gap-1 border px-1.5 py-px text-[11px] leading-[1.3]"
                       >
                         <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden className="text-muted shrink-0">
                           <rect
@@ -439,7 +440,7 @@ export function TimeGrid({
                         <span className="sr-only">Task due: </span>
                         <span className="truncate">{t.title}</span>
                       </span>
-                      <span className="h-[2px] min-w-2 flex-1 rounded-full bg-[#C9C6BE]/70" />
+                      <span className="bg-border-strong h-0.5 min-w-2 flex-1 rounded-full" />
                     </div>
                   ))}
 
@@ -468,7 +469,7 @@ export function TimeGrid({
                       const rect = e.currentTarget.getBoundingClientRect();
                       setMore((cur) => (cur?.day === di && cur.m.cluster === m.cluster ? null : { day: di, m, rect }));
                     }}
-                    className="bg-chip hover:bg-card-hover text-text-soft absolute right-[2px] z-[2] flex cursor-pointer flex-col items-center justify-start rounded-[10px] pt-1 text-[11px] leading-[1.25] font-medium transition-colors"
+                    className="bg-chip hover:bg-card-hover text-text-soft rounded-inner absolute right-0.5 z-[2] flex cursor-pointer flex-col items-center justify-start pt-1 text-[11px] leading-[1.25] font-medium transition-colors duration-150"
                     style={{ top: m.top + 1, height: Math.max(m.height - 3, 34), width: m.width - 4 }}
                   >
                     <span className="num">+{m.hidden.length}</span>
@@ -478,10 +479,10 @@ export function TimeGrid({
 
                 {draft && draft.day === di && (
                   <div
-                    className="border-text/70 bg-text/10 pointer-events-none absolute inset-x-1 z-[4] rounded-[10px] border px-2 py-1"
+                    className="border-accent bg-accent-soft/70 rounded-inner pointer-events-none absolute inset-x-1 z-[4] border px-2 py-1"
                     style={{ top: (draft.a / 60) * HOUR_H, height: ((draft.b - draft.a) / 60) * HOUR_H }}
                   >
-                    <span className="font-mono text-[10px]">
+                    <span className="text-accent-text num font-mono text-[10px]">
                       {fmtMin(draft.a)}–{fmtMin(draft.b)}
                     </span>
                   </div>
@@ -491,7 +492,7 @@ export function TimeGrid({
                     className="bg-accent pointer-events-none absolute inset-x-0 z-[4] h-0.5"
                     style={{ top: (dropAt.m / 60) * HOUR_H }}
                   >
-                    <span className="bg-accent text-ground absolute -top-2.5 left-1 rounded px-1 font-mono text-[9px]">
+                    <span className="bg-accent text-accent-ink rounded-chip num absolute -top-2.5 left-1 px-1 font-mono text-[10px]">
                       {fmtMin(dropAt.m)}
                     </span>
                   </div>
@@ -561,7 +562,7 @@ function EventBlock({
   tz: string;
 }) {
   const o = seg.occ;
-  const color = cal?.color ?? "#9B9890";
+  const color = cal?.color ?? "var(--color-muted)";
   const conflict = o.conflictWith.length > 0;
   const blocker = o.busyBlockerOf != null;
   const declined = o.myResponse === "declined";
@@ -591,19 +592,19 @@ function EventBlock({
       onBlur={handlers.onLeave}
       aria-label={`${o.title}, ${formatRange(o.start, o.end, tz, false)}, ${cal?.fullName ?? ""}${conflict ? ", conflict" : ""}${!o.canWrite ? ", read-only" : ""}`}
       className={cn(
-        "absolute z-[2] box-border flex cursor-pointer flex-col gap-px overflow-hidden rounded-[10px] py-1 pr-1.5 pl-2 transition-opacity duration-200",
+        "bg-inner hover:bg-card-hover rounded-inner absolute z-[2] box-border flex cursor-pointer flex-col gap-px overflow-hidden py-1 pr-1.5 pl-2 transition-[background-color,opacity] duration-200",
         dim && "opacity-35",
-        selected && "ring-text ring-2",
+        selected && "bg-card-hover ring-accent ring-2",
         conflict && !selected && "outline-accent outline outline-[1.5px] -outline-offset-1",
         blocker && "border border-dashed",
-        declined && "line-through decoration-[#9B9890]",
+        declined && "text-muted decoration-muted line-through",
       )}
       style={{
         top: seg.top + 1,
         height: seg.height - 3,
         left: `calc(${usable} * ${seg.slot / seg.slots} + 2px)`,
         width: `calc(${usable} * ${1 / seg.slots} - 4px)`,
-        background: blocker ? "transparent" : tint(color, declined ? 0.1 : 0.22),
+        background: blocker ? "transparent" : undefined,
         borderColor: blocker ? color : undefined,
         borderLeft: blocker ? undefined : `3px solid ${color}`,
       }}
@@ -612,7 +613,7 @@ function EventBlock({
         <span className={cn("min-w-0 break-words", twoLines ? "line-clamp-2" : "truncate")}>{o.title}</span>
       </span>
       {seg.height > 34 && (
-        <span className="truncate text-[11px] text-[#C9C6BE]">
+        <span className="text-muted truncate text-[11px]">
           <span className="num font-mono">{formatRange(o.start, o.end, tz, false)}</span>{" "}
           {o.syncState === "pending"
             ? "saving…"
@@ -630,11 +631,11 @@ function EventBlock({
               <span
                 key={s.calendarId}
                 title={calMap.get(s.calendarId)?.fullName}
-                className="h-2 w-2 rounded-[2px]"
+                className="h-2 w-2 rounded-xs"
                 style={{ background: calMap.get(s.calendarId)?.color }}
               />
             ))}
-          {conflict && <span className="text-accent text-[11px]">Overlaps</span>}
+          {conflict && <span className="text-accent-text text-[11px]">Overlaps</span>}
         </span>
       )}
     </div>
@@ -660,7 +661,7 @@ export function EventChip({
   tz: string;
   compact?: boolean;
 }) {
-  const color = cal?.color ?? "#9B9890";
+  const color = cal?.color ?? "var(--color-muted)";
   return (
     <button
       data-event
@@ -675,13 +676,14 @@ export function EventChip({
       onMouseLeave={handlers.onLeave}
       aria-label={`${o.title}${o.allDay ? ", all day" : `, ${hhmm(new Date(o.start), tz)}`}${o.canWrite ? "" : ", read-only"}`}
       className={cn(
-        "flex w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-[11px] transition-opacity duration-200",
+        "hover:bg-card-hover rounded-chip flex w-full min-w-0 cursor-pointer items-center gap-1.5 px-1.5 py-0.5 text-left text-[11px] transition-[background-color,opacity] duration-200",
         dim && "opacity-35",
-        selected && "ring-text ring-1",
+        selected && "ring-accent ring-1",
         o.conflictWith.length > 0 && "outline-accent outline outline-1",
         o.myResponse === "declined" && "text-muted line-through",
+        o.allDay && "bg-inner",
       )}
-      style={{ background: o.allDay ? tint(color, 0.22) : undefined }}
+      style={o.allDay ? { borderLeft: `3px solid ${color}` } : undefined}
     >
       {!o.allDay && <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} />}
       {!compact && !o.allDay && (

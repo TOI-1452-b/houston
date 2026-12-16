@@ -3,7 +3,7 @@
 // Placed beside the strip that opened it (never over it), closes on Esc and outside click.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CalendarView, Occurrence } from "./types";
-import { calendarName, formatRange, tint } from "./format";
+import { calendarName, formatRange } from "./format";
 
 const W = 260;
 const GAP = 8;
@@ -68,21 +68,21 @@ export function MorePopover({
       ref={ref}
       role="dialog"
       aria-label={`More events, ${title}`}
-      className="bg-card border-border-strong fixed z-50 flex flex-col gap-1 rounded-2xl border p-2 shadow-[0_8px_24px_rgba(0,0,0,.45)]"
+      className="bg-card border-border-strong rounded-card shadow-overlay fixed z-50 flex flex-col gap-1 border p-2"
       style={{ width: W, left: pos?.left ?? -9999, top: pos?.top ?? -9999 }}
     >
       <span className="text-muted px-2 pt-1 pb-0.5 text-[12px]">
         {events.length} more on {title}
       </span>
       {events.map((o) => {
-        const color = cal(o.calendarId)?.color ?? "#9B9890";
+        const color = cal(o.calendarId)?.color ?? "var(--color-muted)";
         return (
           <button
             key={o.key}
             type="button"
             onClick={() => onOpen(o)}
-            className="hover:bg-inner flex min-w-0 cursor-pointer flex-col gap-0.5 rounded-xl px-2.5 py-2 text-left transition-colors"
-            style={{ boxShadow: `inset 3px 0 0 ${color}`, background: tint(color, 0.08) }}
+            className="bg-inner hover:bg-card-hover rounded-inner flex min-w-0 cursor-pointer flex-col gap-0.5 px-2.5 py-2 text-left transition-colors duration-150"
+            style={{ borderLeft: `3px solid ${color}` }}
           >
             <span className="line-clamp-2 text-[13px] leading-snug" title={o.title}>
               {o.title}
@@ -97,7 +97,7 @@ export function MorePopover({
                 const c = cal(o.calendarId);
                 return c ? calendarName(c) : "";
               })()}
-              {o.conflictWith.length > 0 && <span className="text-accent"> (overlaps)</span>}
+              {o.conflictWith.length > 0 && <span className="text-accent-text"> (overlaps)</span>}
             </span>
           </button>
         );

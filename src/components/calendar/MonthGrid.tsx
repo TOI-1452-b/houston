@@ -83,11 +83,11 @@ export function MonthGrid({
           const show =
             33 + c.list.length * 23 - 2 <= cellH ? c.list.length : Math.max(0, Math.floor((cellH - 31) / 23));
           return (
-          <div key={c.d} className={cn("flex min-h-0 min-w-0 flex-col gap-0.5 overflow-hidden rounded-xl p-1.5", c.d === today ? "bg-[#1A1A19]" : "bg-inner/40", !c.inMonth && "opacity-50")}>
+          <div key={c.d} className={cn("rounded-inner flex min-h-0 min-w-0 flex-col gap-0.5 overflow-hidden border p-1.5", c.d === today ? "bg-card-hover border-accent/45" : "border-line", !c.inMonth && "opacity-50")}>
             <span className="flex shrink-0 items-center justify-between gap-1">
               <button
                 onClick={() => onOpenDay(c.d)}
-                className={cn("num hover:text-text w-fit cursor-pointer rounded-full px-1.5 text-[12px]", c.d === today ? "bg-text text-ground" : "text-[#C9C6BE]")}
+                className={cn("num rounded-chip w-fit cursor-pointer px-1.5 font-mono text-[12px]", c.d === today ? "bg-accent-soft text-accent-text" : "text-text-soft hover:text-text")}
                 aria-label={`Open ${dayLabel(c.d)} in day view`}
                 title="Open this day"
               >

@@ -80,7 +80,7 @@ function Section({ id, title, info, action, children }: { id: string; title: str
 }
 
 const dayPill = (on: boolean) =>
-  cn("cursor-pointer rounded-full px-2.5 py-1 text-[12px] transition-colors", on ? "bg-text text-ground" : "bg-chip text-muted hover:text-text");
+  cn("rounded-chip h-7 min-w-9 cursor-pointer border px-2 text-[12px] font-medium transition-colors duration-150", on ? "bg-accent-soft border-accent/45 text-accent-text" : "bg-chip border-border text-muted hover:text-text hover:bg-chip-hover");
 
 function TargetRulesCard({ calendars, rules, notify, onSaved, onPatch }: { calendars: CalendarView[]; rules: TargetRule[]; notify: Notify; onSaved: () => void; onPatch: Patch }) {
   const writable = calendars.filter((c) => c.canWrite && c.enabled);
@@ -141,7 +141,7 @@ function TargetRulesCard({ calendars, rules, notify, onSaved, onPatch }: { calen
       </div>
       <div className="flex flex-col gap-2">
         {list.map((r, i) => (
-          <div key={i} className="bg-inner flex flex-col gap-2 rounded-xl p-3">
+          <div key={i} className="bg-inner rounded-inner flex flex-col gap-2 p-3">
             <div className="flex flex-wrap gap-1">
               {DAYS.map((d, k) => (
                 <button
@@ -168,7 +168,7 @@ function TargetRulesCard({ calendars, rules, notify, onSaved, onPatch }: { calen
                   </option>
                 ))}
               </select>
-              <button type="button" onClick={() => (setList((l) => l.filter((_, j) => j !== i)), setDirty(true))} aria-label="Remove rule" title="Remove rule" className="text-muted hover:text-accent cursor-pointer px-1 text-[16px]">
+              <button type="button" onClick={() => (setList((l) => l.filter((_, j) => j !== i)), setDirty(true))} aria-label="Remove rule" title="Remove rule" className="text-muted hover:text-bad hover:bg-card-hover rounded-inner grid h-8 w-8 cursor-pointer place-items-center text-[16px] transition-colors duration-150">
                 ×
               </button>
             </div>
@@ -214,7 +214,7 @@ function BlockersCard({ calendars, rules, notify, onSaved }: { calendars: Calend
     >
       <div className="flex flex-col gap-2">
         {adding && (
-          <div className="bg-inner flex flex-col gap-2 rounded-xl p-3 text-[12px]">
+          <div className="bg-inner rounded-inner flex flex-col gap-2 p-3 text-[12px]">
             <select value={src} onChange={(e) => setSrc(Number(e.target.value))} className={cn(fieldClass, "px-2 py-1.5")} aria-label="Source calendar">
               <option value="">Copy busy times from…</option>
               {enabled.map((c) => (
@@ -247,7 +247,7 @@ function BlockersCard({ calendars, rules, notify, onSaved }: { calendars: Calend
           </div>
         )}
         {rules.map((r) => (
-          <div key={r.id} className="bg-inner flex flex-col gap-2 rounded-xl p-3">
+          <div key={r.id} className="bg-inner rounded-inner flex flex-col gap-2 p-3">
             <div className="flex items-center gap-2 text-[13px]">
               <Toggle
                 className="flex-1"
@@ -271,7 +271,7 @@ function BlockersCard({ calendars, rules, notify, onSaved }: { calendars: Calend
               onChange={(on) => run(() => setBlockerRuleAction({ ...r, skipAllDay: on }), "Saved")}
             />
             <button
-              className="text-muted hover:text-accent w-fit cursor-pointer text-[12px]"
+              className="text-muted hover:text-bad w-fit cursor-pointer text-[12px] transition-colors duration-150"
               onClick={() => confirm("Remove this rule and delete the busy blocks it made?") && run(() => deleteBlockerRuleAction(r.id), "Rule removed, blockers deleted")}
             >
               Remove rule
@@ -395,7 +395,7 @@ export function CalendarSettingsPanel(p: {
       {status && (
         <p
           role={status.tone === "error" ? "alert" : "status"}
-          className={cn("m-0 text-[13px]", status.tone === "error" ? "text-accent" : "text-ok")}
+          className={cn("m-0 text-[13px]", status.tone === "error" ? "text-bad" : "text-ok")}
         >
           {status.msg}
         </p>
