@@ -17,6 +17,7 @@
   --color-border-strong: oklch(100% 0 0 / 0.2);
   --color-glint: oklch(100% 0 0 / 0.09);
   --color-scrim: oklch(6% 0 0 / 0.55);
+  --color-overlay: oklch(17% 0.002 260); /* opaque sheet for menus, popovers, canvases nested in glass */
   --color-text: oklch(96% 0.002 260);
   --color-text-soft: oklch(86% 0.003 260);
   --color-muted: oklch(74% 0.004 260);
@@ -67,6 +68,7 @@
   --color-border-strong: oklch(30% 0.02 255 / 0.22);
   --color-glint: oklch(100% 0 0 / 0.9);
   --color-scrim: oklch(30% 0.02 255 / 0.25);
+  --color-overlay: oklch(98.5% 0.001 260);
   --color-text: oklch(20% 0.012 255);
   --color-text-soft: oklch(33% 0.012 255);
   --color-muted: oklch(44% 0.012 255);
@@ -92,21 +94,36 @@
   color-scheme: light;
 }
 
-/* Glass: every panel surface frosts what lies behind it (spec § 4). */
-.bg-card,
-.bg-card-hover,
-[data-glass] {
-  -webkit-backdrop-filter: blur(var(--blur-glass)) saturate(1.5);
-  backdrop-filter: blur(var(--blur-glass)) saturate(1.5);
-}
-[data-card],
-[data-glass] {
-  box-shadow: var(--shadow-glass);
-}
-/* Panels inside panels do not frost twice. */
-:is(.bg-card, [data-glass]) :is(.bg-card, .bg-card-hover) {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+/* Glass: every panel surface frosts what lies behind it (spec, Mission Glass). The blur sits on a pseudo-element behind
+   the panel, not on the panel: a backdrop-filter on the panel itself would make it the containing block for
+   position:fixed descendants and trap overlays, toasts and popovers inside the card. In the components layer, so a
+   panel's own utilities (fixed, absolute, sticky, before:*) still win. */
+@layer components {
+  .bg-card,
+  [data-glass] {
+    position: relative;
+    isolation: isolate;
+  }
+  .bg-card::before,
+  [data-glass]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(var(--blur-glass)) saturate(1.5);
+    backdrop-filter: blur(var(--blur-glass)) saturate(1.5);
+  }
+  [data-card],
+  [data-glass] {
+    box-shadow: var(--shadow-glass);
+  }
+  /* Panels inside panels do not frost twice. */
+  :is(.bg-card, [data-glass]) .bg-card::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 /* Ambient field behind the app (shell/Ambient.tsx): matte blurred shapes drifting slowly, under a fine grain. */
