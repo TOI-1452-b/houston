@@ -325,7 +325,7 @@ export function Reader({
         </span>
       </div>
 
-      <div ref={wrap} className="bg-inner border-line rounded-inner relative overflow-auto border px-3 py-6 sm:px-6 sm:py-8">
+      <div ref={wrap} className={cn(styles.sheet, "border-line rounded-inner relative overflow-auto border px-3 py-6 sm:px-6 sm:py-8")}>
         {error ? (
           <div role="alert" className="flex flex-col items-center gap-3 px-4 py-16 text-center">
             <span className="text-sm">Couldn&apos;t open this PDF.</span>
@@ -349,14 +349,14 @@ export function Reader({
           <button
             onMouseDown={(e) => e.preventDefault()}
             onClick={saveHighlight}
-            className="bg-card border-border-strong text-text hover:bg-card-hover rounded-inner shadow-overlay absolute z-10 h-8 -translate-x-1/2 -translate-y-[calc(100%+8px)] cursor-pointer border px-3 text-[12px] font-medium transition-colors duration-150"
+            className="bg-card border-border-strong text-text hover:bg-card-hover shadow-overlay absolute z-10 h-8 rounded-full -translate-x-1/2 -translate-y-[calc(100%+8px)] cursor-pointer border px-3 text-[12px] font-medium transition-colors duration-150"
             style={{ left: sel.x, top: sel.y }}
           >
             Save highlight
           </button>
         )}
         {note && (
-          <div role="status" className="bg-card border-border-strong text-text rounded-inner shadow-overlay absolute bottom-3 left-1/2 -translate-x-1/2 border px-3 py-1.5 text-[12px]">
+          <div role="status" className="bg-card border-border-strong text-text shadow-overlay absolute bottom-3 rounded-full left-1/2 -translate-x-1/2 border px-3 py-1.5 text-[12px]">
             {note}
           </div>
         )}
@@ -408,7 +408,7 @@ function RoundBtn({
       disabled={disabled}
       className={cn(
         hideOnPhone ? "hidden sm:grid" : "grid",
-        "text-text-soft hover:text-text hover:bg-card-hover aria-pressed:bg-chip aria-pressed:text-accent-text rounded-inner h-9 w-9 cursor-pointer place-items-center transition-colors duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent",
+        "text-text-soft hover:text-text hover:bg-card-hover aria-pressed:bg-chip aria-pressed:text-accent-text h-9 w-9 rounded-full cursor-pointer place-items-center transition-colors duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent",
       )}
     >
       {children}

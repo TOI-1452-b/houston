@@ -82,7 +82,7 @@ export function ReaderSection({ book, initialPage, savedAt }: { book: SectionBoo
         </section>
       )}
       {notice && (
-        <div role="status" className="bg-card border-border-strong text-text rounded-card shadow-overlay fixed bottom-6 left-1/2 z-30 -translate-x-1/2 border px-4 py-2 text-[13px]">
+        <div role="status" className="bg-card border-border-strong text-text shadow-overlay fixed bottom-6 rounded-full left-1/2 z-30 -translate-x-1/2 border px-4 py-2 text-[13px]">
           {notice}
         </div>
       )}

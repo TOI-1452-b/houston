@@ -42,7 +42,7 @@ const TIER_LABEL = { urgent: "Urgent", important: "Important", normal: "Normal" 
 const num = new Intl.NumberFormat("en");
 const inlineInput =
   "placeholder:text-faint hover:bg-inner focus:bg-inner rounded-chip -mx-1 min-w-0 bg-transparent px-1 transition-colors duration-150";
-const smallSelect = "bg-inner border-border text-text hover:border-border-strong rounded-inner h-8 border px-2.5 text-[12px] transition-colors duration-150";
+const smallSelect = "bg-inner border-border text-text hover:border-border-strong h-8 rounded-full border px-3 text-[12px] transition-colors duration-150";
 
 const toDraft = (r: RuleRow): Draft => ({
   ...r,
@@ -177,7 +177,7 @@ export function NewsRulesForm({
                     type="button"
                     aria-label={`Delete rule ${label}`}
                     onClick={() => patch(r.key, { deleted: true })}
-                    className="text-faint hover:text-bad hover:bg-card-hover rounded-inner grid h-8 w-8 shrink-0 cursor-pointer place-items-center transition-colors duration-150"
+                    className="text-faint hover:text-bad hover:bg-card-hover grid h-8 w-8 rounded-full shrink-0 cursor-pointer place-items-center transition-colors duration-150"
                   >
                     <Trash2 size={14} aria-hidden />
                   </button>

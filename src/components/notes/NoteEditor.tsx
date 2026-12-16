@@ -514,7 +514,7 @@ export function NoteEditor({ note: initial, folders = [], compact, onChange, onD
 /* ---------- meta line: date and folder as text, tag and folder pickers as small buttons ---------- */
 
 const metaBtn =
-  "border-border text-muted hover:text-text hover:border-border-strong hover:bg-card-hover rounded-inner inline-flex h-7 cursor-pointer items-center gap-1 border bg-transparent px-2.5 text-[12px] font-medium transition-colors duration-150";
+  "border-border text-muted hover:text-text hover:border-border-strong hover:bg-card-hover inline-flex h-7 rounded-full cursor-pointer items-center gap-1 border bg-transparent px-2.5 text-[12px] font-medium transition-colors duration-150";
 
 function MetaLine({
   note,
@@ -604,7 +604,7 @@ function MetaLine({
               }}
               placeholder="Tag name"
               aria-label="New tag"
-              className="bg-inner border-border-strong text-text placeholder:text-faint rounded-inner h-7 w-28 border px-2.5 text-[12px]"
+              className="bg-inner border-border-strong text-text placeholder:text-faint h-7 w-28 rounded-full border px-2.5 text-[12px]"
             />
           ) : (
             <button type="button" className={metaBtn} onClick={() => setAdding(true)}>
@@ -628,7 +628,7 @@ function MetaLine({
                   }}
                   placeholder="Folder name"
                   aria-label="New folder"
-                  className="bg-inner border-border-strong text-text placeholder:text-faint rounded-inner h-7 w-32 border px-2.5 text-[12px]"
+                  className="bg-inner border-border-strong text-text placeholder:text-faint h-7 w-32 rounded-full border px-2.5 text-[12px]"
                 />
               ) : (
                 <button

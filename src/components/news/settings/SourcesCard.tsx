@@ -156,7 +156,7 @@ export function SourcesCard({ sources, className }: { sources: Source[]; classNa
                       type="button"
                       aria-label={s.active ? `Pause ${s.name}` : `Resume ${s.name}`}
                       onClick={() => start(async () => void (await setSourceActiveAction(s.id, !s.active)))}
-                      className="text-faint hover:text-text hover:bg-card-hover rounded-inner grid h-8 w-8 cursor-pointer place-items-center opacity-60 transition-[background-color,color,opacity] duration-150 group-hover:opacity-100 focus-visible:opacity-100"
+                      className="text-faint hover:text-text hover:bg-card-hover grid h-8 w-8 rounded-full cursor-pointer place-items-center opacity-60 transition-[background-color,color,opacity] duration-150 group-hover:opacity-100 focus-visible:opacity-100"
                     >
                       {s.active ? <Pause size={13} aria-hidden /> : <Play size={13} aria-hidden />}
                     </button>
@@ -164,7 +164,7 @@ export function SourcesCard({ sources, className }: { sources: Source[]; classNa
                       type="button"
                       aria-label={`Delete ${s.name}`}
                       onClick={() => setConfirmDelete(s.id)}
-                      className="text-faint hover:text-bad hover:bg-card-hover rounded-inner grid h-8 w-8 cursor-pointer place-items-center opacity-60 transition-[background-color,color,opacity] duration-150 group-hover:opacity-100 focus-visible:opacity-100"
+                      className="text-faint hover:text-bad hover:bg-card-hover grid h-8 w-8 rounded-full cursor-pointer place-items-center opacity-60 transition-[background-color,color,opacity] duration-150 group-hover:opacity-100 focus-visible:opacity-100"
                     >
                       <Trash2 size={13} aria-hidden />
                     </button>

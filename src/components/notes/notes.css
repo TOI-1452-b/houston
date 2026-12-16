@@ -1,6 +1,18 @@
-/* Notes editor styles (VITA-133). Mission theme: every colour is a token from globals.css, so dark and light both work.
+/* Notes editor styles (VITA-133). Mission Glass: panels frost, but what you write or draw on sits on a calm
+   near-opaque sheet mixed from the ground token (--notes-sheet), so ink and text stay crisp over the ambient field. Mission theme: every colour is a token from globals.css, so dark and light both work.
    Highlight colours are the user's pick (data) but mixed from token hues so they read in both modes. */
 @layer components {
+
+.notes-shell,
+.notes-menu,
+.note-editor,
+.note-block {
+  --notes-sheet: color-mix(in oklab, var(--color-ground) 90%, transparent);
+  --notes-paper: color-mix(in oklab, var(--color-ground) 55%, transparent);
+}
+.notes-editor-card .notes-editor-scroll {
+  background: var(--notes-paper);
+}
 
 .note-editor .ProseMirror {
   outline: none;
@@ -393,7 +405,7 @@
   border: 1px solid var(--color-line);
   border-radius: var(--radius-inner);
   overflow: hidden;
-  background: var(--color-inner);
+  background: var(--notes-sheet);
 }
 .note-block-bar {
   display: flex;
@@ -410,7 +422,7 @@
   height: 30px;
   padding: 0 6px;
   box-sizing: border-box;
-  border-radius: var(--radius-inner);
+  border-radius: 999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -440,7 +452,7 @@
 
 /* React Flow: canvas ground and chrome from tokens (dark and light). */
 .notes-flow {
-  --xy-background-color: var(--color-inner);
+  --xy-background-color: transparent;
   --xy-edge-stroke: var(--color-muted);
   --xy-edge-stroke-selected: var(--color-text);
   --xy-edge-stroke-width: 1.5;
@@ -449,15 +461,15 @@
   --xy-handle-border-color: var(--color-muted);
   --xy-selection-background-color: color-mix(in oklab, var(--color-accent) 10%, transparent);
   --xy-selection-border: 1px dashed var(--color-accent);
-  --xy-minimap-background-color: var(--color-card);
+  --xy-minimap-background-color: var(--notes-sheet);
   --xy-minimap-mask-background-color: var(--color-scrim);
   --xy-minimap-node-background-color: var(--color-chip);
-  --xy-controls-button-background-color: var(--color-card);
+  --xy-controls-button-background-color: var(--notes-sheet);
   --xy-controls-button-background-color-hover: var(--color-card-hover);
   --xy-controls-button-border-color: var(--color-border);
   --xy-controls-button-color: var(--color-text-soft);
   --xy-controls-button-color-hover: var(--color-text);
-  --xy-node-background-color: var(--color-card);
+  --xy-node-background-color: var(--notes-sheet);
   --xy-node-color: var(--color-text);
 }
 .notes-flow .react-flow__handle {
@@ -499,8 +511,8 @@
   max-width: 320px;
   max-height: 320px;
   overflow-y: auto;
-  /* --color-overlay (an opaque overlay surface) is requested from the theme; until it exists this is the card. */
-  background: var(--color-overlay, var(--color-card));
+  /* Menus float over the frosted editor, whose blur they cannot borrow: a near-opaque sheet keeps them legible. */
+  background: var(--color-overlay, var(--notes-sheet));
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-card);
   padding: 4px;

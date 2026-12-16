@@ -2,6 +2,7 @@
 // In-app PDF reader for note attachments (VITA-133: "PDF opens in the reader").
 // pdf.js renders one page at a time; arrows / PageUp / PageDown turn pages, Esc closes.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { ChevronLeft, ChevronRight, Download, Minus, Plus, X } from "lucide-react";
 
@@ -101,9 +102,11 @@ export function PdfViewer({ url, name, onClose }: { url: string; name: string; o
   }, [go, onClose]);
 
   const sep = url.includes("?") ? "&" : "?";
-  return (
+  // Portalled to <body>: the frosted editor panel (backdrop-filter) would otherwise be the containing block of this
+  // fixed overlay and clip it to the panel.
+  return createPortal(
     <div className="note-noprint fixed inset-0 z-50 flex flex-col bg-scrim p-[clamp(8px,3vw,32px)]" role="dialog" aria-modal="true" aria-label={`PDF: ${name}`} onClick={onClose}>
-      <div className="bg-card border-border-strong rounded-card shadow-overlay mx-auto flex min-h-0 w-full max-w-[980px] flex-1 flex-col overflow-hidden border" onClick={(e) => e.stopPropagation()}>
+      <div data-glass="" className="border-border-strong rounded-card shadow-overlay mx-auto bg-(--color-card) flex min-h-0 w-full max-w-[980px] flex-1 flex-col overflow-hidden border" onClick={(e) => e.stopPropagation()}>
         <div className="border-border flex shrink-0 items-center gap-1 border-b px-3 py-2">
           <span className="min-w-0 flex-1 truncate px-2 text-[14px] font-medium">{name}</span>
           <button type="button" className="tb" aria-label="Previous page" disabled={page <= 1} onClick={() => go(-1)}>
@@ -132,10 +135,11 @@ export function PdfViewer({ url, name, onClose }: { url: string; name: string; o
           {error ? (
             <p className="text-muted self-center text-[13px]">{error}</p>
           ) : (
-            <canvas ref={canvasRef} className="rounded-inner h-fit bg-white" aria-label={`Page ${page}`} />
+            <canvas ref={canvasRef} className="h-fit rounded-sm bg-white" aria-label={`Page ${page}`} />
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

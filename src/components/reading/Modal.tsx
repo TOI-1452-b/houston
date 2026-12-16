@@ -39,14 +39,15 @@ export function Modal({
       }}
       onClick={(e) => e.target === ref.current && onClose()}
       aria-label={title}
-      className="bg-card border-border-strong text-text rounded-card shadow-overlay backdrop:bg-scrim m-auto w-[calc(100%-32px)] border p-0"
+      data-glass=""
+      className="border-border-strong text-text rounded-card shadow-overlay backdrop:bg-scrim bg-(--color-card) m-auto w-[calc(100%-32px)] border p-0"
       style={{ maxWidth: width }}
     >
       {open && (
         <div className="flex flex-col gap-5 px-4 py-4 sm:px-5">
           <div className="flex items-center justify-between gap-3">
             <span className="text-text text-[17px] font-medium tracking-[-0.02em]">{title}</span>
-            <button onClick={onClose} aria-label="Close" className="text-muted hover:text-text hover:bg-card-hover rounded-inner grid h-9 w-9 cursor-pointer place-items-center transition-colors duration-150">
+            <button onClick={onClose} aria-label="Close" className="text-muted hover:text-text hover:bg-card-hover grid h-9 w-9 rounded-full cursor-pointer place-items-center transition-colors duration-150">
               <X size={16} aria-hidden="true" />
             </button>
           </div>

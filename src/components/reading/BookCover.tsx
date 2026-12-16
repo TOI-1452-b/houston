@@ -18,7 +18,7 @@ export function BookCover({ book, width = 60, className }: { book: CoverBook; wi
   if (book.coverSource === "page1" && book.coverUrl) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- private, auth-protected image route
-      <img src={book.coverUrl} alt={`Cover of ${book.title}`} width={width} height={height} className={`border-border rounded-chip shrink-0 border object-cover ${className ?? ""}`} style={style} />
+      <img src={book.coverUrl} alt={`Cover of ${book.title}`} width={width} height={height} className={`border-border rounded-sm shrink-0 border object-cover ${className ?? ""}`} style={style} />
     );
   }
   const spec = book.coverSpec ?? autoCoverSpec(book.title, book.author);
@@ -51,7 +51,7 @@ export function BookCover({ book, width = 60, className }: { book: CoverBook; wi
     <div
       role="img"
       aria-label={`Cover of ${book.title}`}
-      className={`border-border rounded-chip flex shrink-0 flex-col justify-between overflow-hidden border ${className ?? ""}`}
+      className={`border-border rounded-sm flex shrink-0 flex-col justify-between overflow-hidden border ${className ?? ""}`}
       style={{ ...style, background: spec.bg, padding: `${8 * k}px ${7 * k}px` }}
     >
       {!tiny && (

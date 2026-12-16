@@ -321,7 +321,7 @@ export function NotesApp({
         )}
       >
         <div className="border-border flex shrink-0 flex-col gap-2 border-b p-3">
-          <label data-field="" className="bg-inner border-border hover:border-border-strong rounded-inner flex h-9 items-center gap-2 border px-3 transition-colors duration-150">
+          <label data-field="" className="bg-inner border-border hover:border-border-strong flex h-9 items-center rounded-full gap-2 border px-3 transition-colors duration-150">
             <Search size={14} className="text-muted shrink-0" aria-hidden="true" />
             <input
               ref={searchRef}
@@ -489,7 +489,8 @@ export function NotesApp({
         {undo && (
           <div
             role="status"
-            className="bg-card border-border-strong rounded-card shadow-overlay pointer-events-auto flex max-w-full items-center gap-4 border px-4 py-2.5 text-[13px]"
+            data-glass=""
+            className="border-border-strong shadow-overlay pointer-events-auto rounded-full bg-(--color-card) flex max-w-full items-center gap-4 border px-4 py-2.5 text-[13px]"
           >
             <span className="min-w-0 truncate">
               {undo.title ? `“${undo.title}” moved to Recently deleted` : "Note moved to Recently deleted"}
@@ -532,7 +533,7 @@ function FilterSelect({
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
         className={cn(
-          "rounded-inner h-8 w-full min-w-0 cursor-pointer appearance-none truncate border pr-6 pl-2.5 text-[13px] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50",
+          "h-8 w-full min-w-0 cursor-pointer appearance-none truncate rounded-full border pr-6 pl-3 text-[13px] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50",
           active ? "bg-accent-soft border-accent/45 text-accent-text font-medium" : "bg-inner border-border text-text-soft hover:border-border-strong hover:text-text",
         )}
       >

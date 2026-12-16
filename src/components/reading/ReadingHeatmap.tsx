@@ -39,7 +39,7 @@ export function ReadingHeatmap({ days, prefs }: { days: { date: string; pages: n
           return (
             <li
               key={d.date}
-              className="rounded-chip h-4"
+              className="h-4 rounded-sm"
               style={{ background: LEVELS[level(d.pages)] }}
               title={label}
               aria-label={label}
@@ -51,7 +51,7 @@ export function ReadingHeatmap({ days, prefs }: { days: { date: string; pages: n
         {legend.map((l) => (
           <span key={l.t} className="inline-flex items-center gap-1.5">
             <span
-              className="rounded-chip inline-block h-2.5 w-2.5"
+              className="inline-block h-2.5 w-2.5 rounded-sm"
               style={{ background: l.c }}
             />
             <span className="num">{l.t}</span>

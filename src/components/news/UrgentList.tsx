@@ -61,7 +61,7 @@ export function UrgentList({ items, projects }: { items: FeedRow[]; projects: { 
             </button>
           )}
           <button
-            className="text-muted hover:text-text hover:bg-card-hover rounded-inner ml-auto grid h-8 w-8 cursor-pointer place-items-center transition-colors duration-150"
+            className="text-muted hover:text-text hover:bg-card-hover ml-auto grid h-8 w-8 rounded-full cursor-pointer place-items-center transition-colors duration-150"
             aria-label="Close message"
             title="Close"
             onClick={() => setNotice(null)}
@@ -137,7 +137,7 @@ function RowAction({ label, onClick, children }: { label: string; onClick: () =>
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="text-muted hover:text-text hover:bg-card-hover rounded-inner grid h-9 w-9 cursor-pointer place-items-center transition-colors duration-150 active:translate-y-px"
+      className="text-muted hover:text-text hover:bg-card-hover grid h-9 w-9 rounded-full cursor-pointer place-items-center transition-colors duration-150 active:translate-y-px"
     >
       {children}
     </button>
@@ -170,8 +170,9 @@ export function MakeTaskDialog({
       onClose={onClose}
       onClick={(e) => e.target === ref.current && ref.current?.close()}
       aria-labelledby="make-task-title"
+      data-glass=""
       className={cn(
-        "bg-card border-border-strong text-text rounded-card shadow-overlay m-auto w-[min(520px,calc(100vw-32px))] border p-0",
+        "border-border-strong text-text rounded-card shadow-overlay m-auto bg-(--color-card) w-[min(520px,calc(100vw-32px))] border p-0",
         "backdrop:bg-scrim",
       )}
     >
