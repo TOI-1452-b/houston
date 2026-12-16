@@ -71,7 +71,7 @@ export function SmartBoxesSection({ boxes, accounts }: { boxes: BoxRow[]; accoun
     <SettingsCard id="smart" label="Smart boxes">
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-2">
-          <span className="lbl text-text">Smart boxes and rules</span>
+          <span className="tile-title">Smart boxes and rules</span>
           <InfoTip label="How smart boxes work">
             A mail lands in the <b>first</b> box whose rules match (drag to reorder). Boxes with &quot;also show&quot;
             collect matching mail in addition. AND binds tighter than OR. Wildcards: <code>*</code>, several patterns
@@ -92,7 +92,7 @@ export function SmartBoxesSection({ boxes, accounts }: { boxes: BoxRow[]; accoun
             className={cn("border-line flex flex-col border-t", drag === i && "opacity-50")}
           >
             <div className="flex items-center gap-3 py-2.5">
-              <span className="text-faint cursor-grab font-mono select-none" aria-hidden="true">
+              <span className="text-faint cursor-grab select-none" aria-hidden="true">
                 ⋮⋮
               </span>
               <span className="flex flex-col">
@@ -101,7 +101,7 @@ export function SmartBoxesSection({ boxes, accounts }: { boxes: BoxRow[]; accoun
                   aria-label={`Move ${b.name} up`}
                   disabled={i === 0}
                   onClick={() => move(i, i - 1)}
-                  className="text-muted hover:text-text cursor-pointer text-[10px] leading-none disabled:opacity-30"
+                  className="text-muted hover:text-text hover:bg-card-hover rounded-chip grid h-4 w-5 cursor-pointer place-items-center text-[10px] leading-none transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-30"
                 >
                   ▲
                 </button>
@@ -110,7 +110,7 @@ export function SmartBoxesSection({ boxes, accounts }: { boxes: BoxRow[]; accoun
                   aria-label={`Move ${b.name} down`}
                   disabled={i === order.length - 1}
                   onClick={() => move(i, i + 1)}
-                  className="text-muted hover:text-text cursor-pointer text-[10px] leading-none disabled:opacity-30"
+                  className="text-muted hover:text-text hover:bg-card-hover rounded-chip grid h-4 w-5 cursor-pointer place-items-center text-[10px] leading-none transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-30"
                 >
                   ▼
                 </button>
@@ -120,7 +120,7 @@ export function SmartBoxesSection({ boxes, accounts }: { boxes: BoxRow[]; accoun
                 {b.description}
                 {b.alsoShow && <span className="text-faint"> (also shown elsewhere)</span>}
               </span>
-              <span className="num shrink-0 text-[12px] text-text-soft" title="Mails in the last 30 days">
+              <span className="num text-text-soft w-8 shrink-0 text-right font-mono text-[12px]" title="Mails in the last 30 days">
                 {b.count30}
               </span>
               <Switch
@@ -132,7 +132,7 @@ export function SmartBoxesSection({ boxes, accounts }: { boxes: BoxRow[]; accoun
                 }}
               />
               <SoftButton
-                className="px-3 py-1.5"
+                className="h-8 px-3"
                 onClick={() => setEditing(editing === b.id ? null : b.id)}
                 aria-expanded={editing === b.id}
               >
@@ -200,7 +200,7 @@ function SmartBoxEditor({ box, accounts, onDone }: { box: BoxRow | null; account
         onChange={(e) => setName(e.target.value)}
         placeholder="Box name"
         aria-label="Box name"
-        className={cn(fld, "max-w-[280px] py-[7px]")}
+        className={cn(fld, "max-w-[280px]")}
       />
       {rules.map((c, i) => (
         <div key={i} className="flex flex-wrap items-center gap-2">
@@ -211,7 +211,7 @@ function SmartBoxEditor({ box, accounts, onDone }: { box: BoxRow | null; account
               aria-label="Join"
               value={c.op}
               onChange={(e) => set(i, { op: e.target.value as RuleCondition["op"] })}
-              className={cn(fld, "w-[68px] px-2 py-[7px] text-[12px]")}
+              className={cn(fld, "w-[68px] px-2 text-[12px]")}
             >
               <option value="AND">AND</option>
               <option value="OR">OR</option>
@@ -221,7 +221,7 @@ function SmartBoxEditor({ box, accounts, onDone }: { box: BoxRow | null; account
             aria-label="Field"
             value={c.field}
             onChange={(e) => set(i, { field: e.target.value as RuleCondition["field"] })}
-            className={cn(fld, "py-[7px]")}
+            className={fld}
           >
             {Object.entries(FIELD_LABELS).map(([k, v]) => (
               <option key={k} value={k}>
@@ -233,7 +233,7 @@ function SmartBoxEditor({ box, accounts, onDone }: { box: BoxRow | null; account
             aria-label="Operator"
             value={c.cmp}
             onChange={(e) => set(i, { cmp: e.target.value as RuleCondition["cmp"] })}
-            className={cn(fld, "py-[7px]")}
+            className={fld}
           >
             {FIELD_CMPS[c.field].map((k) => (
               <option key={k} value={k}>
@@ -247,7 +247,7 @@ function SmartBoxEditor({ box, accounts, onDone }: { box: BoxRow | null; account
                 aria-label="Account"
                 value={c.value ?? ""}
                 onChange={(e) => set(i, { value: e.target.value })}
-                className={cn(fld, "flex-[1_1_160px] py-[7px]")}
+                className={cn(fld, "flex-[1_1_160px]")}
               >
                 <option value="">Pick an account</option>
                 {accounts.map((a) => (
@@ -267,7 +267,7 @@ function SmartBoxEditor({ box, accounts, onDone }: { box: BoxRow | null; account
                     : undefined
                 }
                 placeholder={placeholderFor(c)}
-                className={cn(fld, "flex-[1_1_160px] py-[7px]")}
+                className={cn(fld, "flex-[1_1_160px]")}
               />
             ))}
           {rules.length > 1 && (
@@ -277,7 +277,7 @@ function SmartBoxEditor({ box, accounts, onDone }: { box: BoxRow | null; account
               onClick={() =>
                 setRules((rs) => rs.filter((_, j) => j !== i).map((r, j) => (j === 0 ? { ...r, op: "IF" } : r)))
               }
-              className="text-muted hover:text-text cursor-pointer px-1"
+              className="text-muted hover:text-text hover:bg-card-hover rounded-inner grid h-8 w-8 cursor-pointer place-items-center transition-colors duration-150"
             >
               ×
             </button>
@@ -290,7 +290,7 @@ function SmartBoxEditor({ box, accounts, onDone }: { box: BoxRow | null; account
       </datalist>
       <div className="flex flex-wrap items-center gap-3">
         <SoftButton
-          className="px-3 py-1.5"
+          className="h-8 px-3"
           onClick={() => setRules((rs) => [...rs, { op: "AND", field: "subject", cmp: "contains", value: "" }])}
         >
           + Condition
@@ -315,7 +315,7 @@ function SmartBoxEditor({ box, accounts, onDone }: { box: BoxRow | null; account
         <SoftButton onClick={onDone}>Cancel</SoftButton>
         {box && box.key !== "focus" && (
           <SoftButton
-            className="text-accent ml-auto"
+            className="bg-bad-soft border-bad/40 text-bad hover:bg-bad/15 ml-auto"
             onClick={async () => {
               if (!window.confirm(`Delete the box "${box.name}"? Mail stays where it is.`)) return;
               const r = await deleteBoxAction(box.id);
@@ -372,7 +372,7 @@ export function PromptBoxesSection({
     <SettingsCard id="ai" label="Prompt boxes">
       <div className="flex items-center gap-3.5">
         <span className="flex flex-1 flex-col">
-          <span className="text-base">✦ Group mail by prompts</span>
+          <span className="text-[15px] font-medium">✦ Group mail by prompts</span>
           <span className="text-muted text-[13px]">
             Describe a box in your own words. Claude sorts new mail into it. Off by default.
           </span>
@@ -387,7 +387,7 @@ export function PromptBoxesSection({
         />
       </div>
       {!ai && (
-        <p className="text-accent m-0 text-[13px]">
+        <p className="text-accent-text m-0 text-[13px]">
           Needs your Anthropic API key:{" "}
           <SettingsLink to="email.anthropic" className="underline underline-offset-2">
             add it in Email and API keys
@@ -405,7 +405,7 @@ export function PromptBoxesSection({
           + New prompt box
         </SoftButton>
       )}
-      <span className="text-faint text-xs">
+      <span className="text-faint text-[12px]">
         Only sender, subject and the first 500 characters are sent to Claude. Excluded accounts are never sent. Daily
         cost limit is shared with the urgency engine.
       </span>
@@ -460,10 +460,14 @@ function PromptBoxEditor({ box, accounts, onDone }: { box: BoxRow | null; accoun
           onChange={(e) => setName(e.target.value)}
           aria-label="Box name"
           placeholder="Box name"
-          className={cn(fld, "w-[220px] py-[7px]")}
+          className={cn(fld, "w-[220px] max-w-full")}
         />
         <span className="flex items-center gap-2">
-          {box && <span className="text-muted text-[12px]">{box.count30} in 30 days</span>}
+          {box && (
+            <span className="text-muted text-[12px]">
+              <span className="num font-mono">{box.count30}</span> in 30 days
+            </span>
+          )}
           {box && (
             <Switch
               checked={box.enabled}
@@ -491,8 +495,8 @@ function PromptBoxEditor({ box, accounts, onDone }: { box: BoxRow | null; accoun
           onClick={() => setAccIds([])}
           aria-pressed={accIds.length === 0}
           className={cn(
-            "cursor-pointer rounded-full px-2.5 py-[3px] text-xs",
-            accIds.length === 0 ? "bg-text text-ground" : "bg-line text-text-soft",
+            "rounded-chip h-7 cursor-pointer border px-2 text-[12px] font-medium transition-colors duration-150",
+            accIds.length === 0 ? "bg-accent-soft border-accent/50 text-text" : "bg-card border-border text-text-soft hover:border-border-strong",
           )}
         >
           All
@@ -504,25 +508,25 @@ function PromptBoxEditor({ box, accounts, onDone }: { box: BoxRow | null; accoun
             onClick={() => toggleAcc(a.id)}
             aria-pressed={accIds.includes(a.id)}
             className={cn(
-              "cursor-pointer rounded-full px-2.5 py-[3px] text-xs",
-              accIds.includes(a.id) ? "bg-text text-ground" : "bg-line text-text-soft",
+              "rounded-chip h-7 cursor-pointer border px-2 text-[12px] font-medium transition-colors duration-150",
+              accIds.includes(a.id) ? "bg-accent-soft border-accent/50 text-text" : "bg-card border-border text-text-soft hover:border-border-strong",
             )}
           >
             {a.address}
           </button>
         ))}
         <span className="ml-auto flex gap-1.5">
-          <SoftButton className="px-3 py-1.5" disabled={!!busy} onClick={() => void runTest()}>
+          <SoftButton className="h-8 px-3" disabled={!!busy} onClick={() => void runTest()}>
             {busy === "test" ? "Testing…" : "Test on last 30 days"}
           </SoftButton>
           {(dirty || test) && (
-            <SoftButton primary className="px-3 py-1.5" disabled={!!busy} onClick={() => void save()}>
+            <SoftButton primary className="h-8 px-3" disabled={!!busy} onClick={() => void save()}>
               {box ? "Save" : "Create"}
             </SoftButton>
           )}
           {box && (
             <SoftButton
-              className="text-accent px-3 py-1.5"
+              className="bg-bad-soft border-bad/40 text-bad hover:bg-bad/15 h-8 px-3"
               onClick={async () => {
                 if (!window.confirm(`Delete the prompt box "${box.name}"?`)) return;
                 const r = await deleteBoxAction(box.id);
@@ -538,7 +542,8 @@ function PromptBoxEditor({ box, accounts, onDone }: { box: BoxRow | null; accoun
       {test && (
         <div className="border-line flex flex-col gap-1 border-t pt-2">
           <span className="text-muted text-[12px]">
-            {test.matches.length} of {test.tested} mails match ({(test.ms / 1000).toFixed(1)} s). Not saved yet.
+            <span className="num">{test.matches.length}</span> of <span className="num">{test.tested}</span> mails match (
+            <span className="num font-mono">{(test.ms / 1000).toFixed(1)} s</span>). Not saved yet.
           </span>
           <ul className="m-0 flex max-h-[240px] list-none flex-col gap-1 overflow-y-auto overscroll-contain p-0 text-[13px]">
             {test.matches.slice(0, 50).map((m) => (
@@ -546,7 +551,7 @@ function PromptBoxEditor({ box, accounts, onDone }: { box: BoxRow | null; accoun
                 <span className="min-w-0 flex-1 truncate">
                   <span className="text-text">{m.from}</span> {m.subject}
                 </span>
-                <span className="text-muted max-w-[45%] truncate text-xs" title={m.reason}>
+                <span className="text-muted max-w-[45%] truncate text-[12px]" title={m.reason}>
                   {m.reason}
                 </span>
               </li>

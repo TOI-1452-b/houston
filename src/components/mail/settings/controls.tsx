@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 /* Small controls for the mail settings page (design: MailSettings.dc.html). */
 
 export const fld =
-  "bg-ground border border-line rounded-xl text-text px-3.5 py-2.5 text-sm outline-none focus:border-border-strong placeholder:text-faint";
+  "bg-inner border border-border rounded-inner text-text min-h-9 px-3 py-2 text-[14px] hover:border-border-strong focus:border-border-strong focus-visible:outline-none focus-visible:border-focus placeholder:text-faint transition-colors duration-150";
 
 export function SettingsCard({ id, label, children, className }: { id: string; label: string; children: React.ReactNode; className?: string }) {
   return (
@@ -13,7 +13,7 @@ export function SettingsCard({ id, label, children, className }: { id: string; l
       id={id}
       data-card=""
       aria-label={label}
-      className={cn("bg-card border-border flex scroll-mt-4 flex-col gap-4 rounded-3xl border px-7 py-6", className)}
+      className={cn("bg-card border-border rounded-card flex scroll-mt-4 flex-col gap-4 border px-4 py-4 sm:px-5", className)}
     >
       {children}
     </section>
@@ -21,7 +21,7 @@ export function SettingsCard({ id, label, children, className }: { id: string; l
 }
 
 export function Inner({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("bg-inner flex flex-col gap-2 rounded-2xl px-4 py-3.5", className)}>{children}</div>;
+  return <div className={cn("bg-inner border-line rounded-inner flex flex-col gap-2 border px-4 py-3", className)}>{children}</div>;
 }
 
 export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
@@ -33,9 +33,18 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={cn("relative h-[22px] w-[38px] shrink-0 cursor-pointer rounded-full transition-colors disabled:opacity-50", checked ? "bg-text" : "bg-border-strong")}
+      className={cn(
+        "relative inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50",
+        checked ? "bg-accent border-accent" : "bg-inner border-border-strong",
+      )}
     >
-      <span className={cn("bg-ground absolute top-[3px] h-4 w-4 rounded-full transition-[left] motion-reduce:transition-none", checked ? "left-[19px]" : "left-[3px]")} />
+      <span
+        aria-hidden
+        className={cn(
+          "inline-block h-[18px] w-[18px] rounded-full transition-transform duration-150",
+          checked ? "bg-accent-ink translate-x-[18px]" : "bg-muted translate-x-[2px]",
+        )}
+      />
     </button>
   );
 }
@@ -43,7 +52,7 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
 export function Check({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: React.ReactNode }) {
   return (
     <label className="flex cursor-pointer items-center gap-2.5">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="accent-text h-4 w-4" />
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="accent-blue h-4 w-4 cursor-pointer" />
       <span>{children}</span>
     </label>
   );
@@ -73,14 +82,14 @@ export function InfoTip({ label, children }: { label: string; children: React.Re
   }, [open]);
   return (
     <span ref={ref} className="relative inline-flex" onMouseEnter={show} onMouseLeave={hide}>
-      <button type="button" aria-label={label} aria-expanded={open} onClick={() => (open ? setOpen(false) : show())} className="text-muted hover:text-text grid h-5 w-5 cursor-pointer place-items-center rounded-full text-[13px]">
+      <button type="button" aria-label={label} aria-expanded={open} onClick={() => (open ? setOpen(false) : show())} className="text-muted hover:text-text grid h-5 w-5 cursor-pointer place-items-center rounded-full text-[13px] transition-colors duration-150">
         ⓘ
       </button>
       {open && (
         <span
           role="tooltip"
           className={cn(
-            "bg-inner border-border-strong text-text-soft absolute top-6 z-50 flex w-[360px] max-w-[80vw] flex-col gap-1.5 rounded-2xl border p-4 text-[13px] leading-relaxed shadow-[0_12px_40px_rgba(0,0,0,.5)]",
+            "bg-card border-border-strong text-text-soft rounded-card shadow-overlay absolute top-6 z-50 flex w-[360px] max-w-[80vw] flex-col gap-1.5 border p-4 text-[13px] leading-relaxed",
             flip ? "right-0" : "left-0",
           )}
         >
@@ -125,11 +134,11 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
     };
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className={cn("bg-card border-border-strong flex max-h-[90dvh] w-full flex-col gap-4 overflow-y-auto rounded-3xl border p-6", wide ? "max-w-[720px]" : "max-w-[520px]")}>
+    <div className="bg-scrim fixed inset-0 z-50 grid place-items-center p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className={cn("bg-card border-border-strong rounded-card shadow-overlay flex max-h-[90dvh] w-full flex-col gap-4 overflow-y-auto border p-5 sm:p-6", wide ? "max-w-[720px]" : "max-w-[520px]")}>
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[17px] font-medium">{title}</h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="text-muted hover:text-text hover:bg-inner grid h-8 w-8 cursor-pointer place-items-center rounded-full">
+          <h2 className="m-0 text-[17px] font-medium tracking-[-0.02em]">{title}</h2>
+          <button type="button" aria-label="Close" onClick={onClose} className="text-muted hover:text-text hover:bg-card-hover rounded-inner grid h-9 w-9 cursor-pointer place-items-center text-[18px] transition-colors duration-150">
             ×
           </button>
         </div>

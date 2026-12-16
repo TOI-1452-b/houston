@@ -31,7 +31,7 @@ export function PersonalSection({ settings }: { settings: MailSettings }) {
     <SettingsCard id="personal" label="Personal filter">
       <div className="flex items-center gap-3.5">
         <span className="flex flex-1 flex-col">
-          <span className="text-base">Only show mail addressed to me personally</span>
+          <span className="text-[15px] font-medium">Only show mail addressed to me personally</span>
           <span className="text-muted text-[13px]">Applies to the inbox, the chat view and the overview tile. Everything else stays in &quot;Everything&quot;.</span>
         </span>
         <Switch checked={pf.enabled} label="Only personal mail" onChange={(v) => void save({ personalFilter: { enabled: v } }, { ...s, personalFilter: { ...pf, enabled: v } })} />
@@ -45,8 +45,8 @@ export function PersonalSection({ settings }: { settings: MailSettings }) {
             disabled={!pf.enabled}
             onClick={() => void save({ personalFilter: { [k]: !pf[k] } }, { ...s, personalFilter: { ...pf, [k]: !pf[k] } })}
             className={cn(
-              "cursor-pointer rounded-full px-3 py-[5px] text-xs disabled:cursor-not-allowed disabled:opacity-50",
-              pf[k] ? "bg-inner text-text-soft" : "text-faint border border-border-strong line-through",
+              "rounded-chip h-7 cursor-pointer border px-2 text-[12px] font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50",
+              pf[k] ? "bg-accent-soft border-accent/50 text-text" : "text-faint border-border bg-card line-through hover:border-border-strong",
             )}
             title={pf[k] ? "Click to switch this part off" : "Click to switch this part on"}
           >
@@ -70,7 +70,7 @@ export function ViewSection({ settings }: { settings: MailSettings }) {
   ];
   return (
     <SettingsCard id="view" label="Sorting and chat view">
-      <span className="lbl text-text">Sorting &amp; chat view</span>
+      <span className="tile-title">Sorting &amp; chat view</span>
       <div className="flex flex-wrap gap-3.5">
         <label className="flex flex-[1_1_200px] flex-col gap-1.5">
           <span className="lbl">Default sort</span>
@@ -110,7 +110,7 @@ export function SendingSection({ settings }: { settings: MailSettings }) {
   ];
   return (
     <SettingsCard id="sending" label="Sending">
-      <span className="lbl text-text">Sending</span>
+      <span className="tile-title">Sending</span>
       {opts.map(([k, label]) => (
         <Check key={k} checked={snd[k]} onChange={(v) => void save({ sending: { [k]: v } }, { ...s, sending: { ...snd, [k]: v } })}>
           {label}
