@@ -11,6 +11,7 @@ import { notesApi, notesChannel, relTime, type NoteFull, type VersionSummary } f
 import { PdfViewer } from "./PdfViewer";
 import { deriveKey, seal, unseal, unsealWithKey, type LockKey } from "./lock";
 import { useFormatDate } from "@/components/ui/date";
+import { PillButton } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 
 const SAVE_DELAY = 1000;
@@ -339,7 +340,7 @@ export function NoteEditor({ note: initial, folders = [], compact, onChange, onD
     const el = document.querySelector<HTMLElement>(`[data-note-print="${initial.id}"]`);
     if (!el) return;
     const { toPng } = await import("html-to-image");
-    const url = await toPng(el, { backgroundColor: "#161615", pixelRatio: 2, filter: (n) => !(n instanceof HTMLElement && n.classList.contains("note-block-bar")) });
+    const url = await toPng(el, { backgroundColor: getComputedStyle(document.body).backgroundColor, pixelRatio: 2, filter: (n) => !(n instanceof HTMLElement && n.classList.contains("note-block-bar")) });
     const a = document.createElement("a");
     a.href = url;
     a.download = `${(titleRef.current || "note").replace(/[^\w\- ]+/g, "")}.png`;
@@ -439,7 +440,7 @@ export function NoteEditor({ note: initial, folders = [], compact, onChange, onD
         >
           <div className="note-print" data-note-print={initial.id}>
             {note.deletedAt && (
-              <div className="note-noprint bg-inner text-muted mb-4 flex flex-wrap items-center gap-3 rounded-[14px] px-4 py-3 text-[13px]">
+              <div className="note-noprint bg-inner border-line text-muted rounded-inner mb-4 flex flex-wrap items-center gap-3 border px-4 py-3 text-[13px]">
                 In Recently deleted since {fmtDate(note.deletedAt, { year: "always" })}. It is removed after 30 days.
                 <button
                   type="button"
@@ -484,7 +485,7 @@ export function NoteEditor({ note: initial, folders = [], compact, onChange, onD
                     editor.view.focus();
                   }
                 }}
-                className="font-display placeholder:text-faint mt-3 mb-4 field-sizing-content w-full resize-none border-0 bg-transparent p-0 text-[32px] leading-[1.2] font-normal tracking-[-0.01em] outline-none"
+                className="font-display placeholder:text-faint mt-3 mb-4 field-sizing-content w-full resize-none border-0 bg-transparent p-0 text-[32px] leading-[1.15] font-medium tracking-[-0.03em] outline-none"
               />
             )}
             <div className={cn("note-editor", compact && "compact")}>
@@ -513,7 +514,7 @@ export function NoteEditor({ note: initial, folders = [], compact, onChange, onD
 /* ---------- meta line: date and folder as text, tag and folder pickers as small buttons ---------- */
 
 const metaBtn =
-  "border-border text-muted hover:text-text hover:border-border-strong inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border bg-transparent px-2.5 text-[12px] transition-colors";
+  "border-border text-muted hover:text-text hover:border-border-strong hover:bg-card-hover rounded-inner inline-flex h-7 cursor-pointer items-center gap-1 border bg-transparent px-2.5 text-[12px] font-medium transition-colors duration-150";
 
 function MetaLine({
   note,
@@ -565,17 +566,17 @@ function MetaLine({
         <time dateTime={note.createdAt} className="num" title="Created">
           {fmt(note.createdAt, { time: true })}
         </time>
-        {note.folder && <> · {note.folder}</>}
+        {note.folder && <>, {note.folder}</>}
       </span>
       {note.tags.map((t) => (
-        <span key={t} className="bg-chip text-blue inline-flex h-7 items-center gap-0.5 rounded-full pr-1 pl-2.5 text-[12px]">
+        <span key={t} className="bg-chip border-border text-text-soft rounded-chip inline-flex h-7 items-center gap-0.5 border pr-1 pl-2 text-[12px] font-medium">
           #{t}
           {!readOnly && (
             <button
               type="button"
               aria-label={`Remove tag ${t}`}
               title={`Remove #${t}`}
-              className="text-faint hover:text-text inline-flex cursor-pointer rounded-full border-0 bg-transparent p-1"
+              className="text-faint hover:text-text rounded-chip inline-flex cursor-pointer border-0 bg-transparent p-1 transition-colors duration-150"
               onClick={() => onTags(note.tags.filter((x) => x !== t))}
             >
               <X size={11} />
@@ -603,7 +604,7 @@ function MetaLine({
               }}
               placeholder="Tag name"
               aria-label="New tag"
-              className="bg-inner border-border-strong text-text h-7 w-28 rounded-full border px-2.5 text-[12px] outline-none"
+              className="bg-inner border-border-strong text-text placeholder:text-faint rounded-inner h-7 w-28 border px-2.5 text-[12px]"
             />
           ) : (
             <button type="button" className={metaBtn} onClick={() => setAdding(true)}>
@@ -627,7 +628,7 @@ function MetaLine({
                   }}
                   placeholder="Folder name"
                   aria-label="New folder"
-                  className="bg-inner border-border-strong text-text h-7 w-32 rounded-full border px-2.5 text-[12px] outline-none"
+                  className="bg-inner border-border-strong text-text placeholder:text-faint rounded-inner h-7 w-32 border px-2.5 text-[12px]"
                 />
               ) : (
                 <button
@@ -717,13 +718,13 @@ function LockScreen({ title, onUnlock, compact }: { title: string; onUnlock: (p:
           onChange={(e) => setPass(e.target.value)}
           placeholder="Passphrase"
           aria-label="Passphrase"
-          className="bg-ground border-line text-text rounded-full border px-4 py-2 text-[13px] outline-none"
+          className="bg-inner border-border text-text placeholder:text-faint hover:border-border-strong rounded-inner h-9 border px-3 text-[13px] transition-colors duration-150"
         />
-        <button type="submit" disabled={!pass || busy} className="bg-text text-ground cursor-pointer rounded-full border-0 px-4 py-2 text-[13px] font-medium disabled:opacity-50">
+        <PillButton type="submit" disabled={!pass || busy} aria-busy={busy || undefined}>
           {busy ? "Unlocking…" : "Unlock"}
-        </button>
+        </PillButton>
       </form>
-      {err && <span className="text-accent text-[13px]">{err}</span>}
+      {err && <span className="text-bad text-[13px]">{err}</span>}
     </div>
   );
 }
@@ -746,14 +747,14 @@ function LockPanel({
   const [busy, setBusy] = useState(false);
   const mismatch = b.length > 0 && a !== b;
   return (
-    <div className="note-noprint border-border bg-inner/60 flex items-start gap-3 border-b px-4 py-3 text-[13px]">
+    <div className="note-noprint border-border bg-inner flex items-start gap-3 border-b px-4 py-3 text-[13px]">
       {locked ? (
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
           <span className="text-muted">Locked with a passphrase. Unlocked in this tab only.</span>
           <button type="button" className="tb text-text gap-1.5 text-[12px]" onClick={() => void onLockNow()}>
             <Lock size={13} /> Lock now
           </button>
-          <button type="button" className="tb text-accent text-[12px]" onClick={() => void onRemove()}>
+          <button type="button" className="tb text-bad! text-[12px]" onClick={() => void onRemove()}>
             Remove lock
           </button>
         </div>
@@ -780,7 +781,7 @@ function LockPanel({
             onChange={(e) => setA(e.target.value)}
             placeholder="Passphrase"
             aria-label="Passphrase"
-            className="bg-ground border-line text-text rounded-full border px-3 py-1.5 text-[13px] outline-none"
+            className="bg-inner border-border text-text placeholder:text-faint hover:border-border-strong rounded-inner h-9 border px-3 text-[13px] transition-colors duration-150"
           />
           <input
             type="password"
@@ -789,11 +790,11 @@ function LockPanel({
             onChange={(e) => setB(e.target.value)}
             placeholder="Repeat"
             aria-label="Repeat passphrase"
-            className={cn("bg-ground text-text rounded-full border px-3 py-1.5 text-[13px] outline-none", mismatch ? "border-accent" : "border-line")}
+            className={cn("bg-inner text-text placeholder:text-faint hover:border-border-strong rounded-inner h-9 border px-3 text-[13px] transition-colors duration-150", mismatch ? "border-bad" : "border-border")}
           />
-          <button type="submit" disabled={!a || a !== b || busy} className="bg-text text-ground cursor-pointer rounded-full border-0 px-3.5 py-1.5 text-[12px] font-medium disabled:opacity-50">
+          <PillButton type="submit" disabled={!a || a !== b || busy} aria-busy={busy || undefined}>
             {busy ? "Locking…" : "Lock note"}
-          </button>
+          </PillButton>
         </form>
       )}
       <button type="button" className="tb shrink-0" aria-label="Close" onClick={onClose}>
@@ -827,9 +828,9 @@ function HistoryPanel({ noteId, stamp, onClose, onRestored }: { noteId: number; 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3" style={{ scrollbarWidth: "thin" }}>
         {!versions && <div className="text-muted px-2 text-[13px]">Loading…</div>}
         {versions?.map((v, i) => (
-          <div key={v.id} className="hover:bg-inner flex flex-col gap-1 rounded-[12px] px-2.5 py-2">
+          <div key={v.id} className="hover:bg-card-hover rounded-inner flex flex-col gap-1 px-2.5 py-2 transition-colors duration-150">
             <div className="flex items-center justify-between gap-2">
-              <time dateTime={v.createdAt} className="num text-[13px]">
+              <time dateTime={v.createdAt} className="num font-mono text-[12px]">
                 {fmt(v.createdAt, { time: true })}
               </time>
               {i === 0 ? (
@@ -837,7 +838,7 @@ function HistoryPanel({ noteId, stamp, onClose, onRestored }: { noteId: number; 
               ) : (
                 <button
                   type="button"
-                  className="tb text-[11px]"
+                  className="tb text-[12px]"
                   disabled={busy !== null}
                   onClick={async () => {
                     setBusy(v.id);
@@ -850,7 +851,7 @@ function HistoryPanel({ noteId, stamp, onClose, onRestored }: { noteId: number; 
                 </button>
               )}
             </div>
-            <span className={cn("text-[12px]", v.createdBy === "claude_mcp" ? "text-violet" : "text-faint")}>
+            <span className={cn("text-[12px]", v.createdBy === "claude_mcp" ? "text-blue" : "text-faint")}>
               Edited by {actorLabel(v.createdBy).replace(/^You$/, "you")}
             </span>
             <span className="text-muted line-clamp-2 text-[12px]">{v.snippet || "Empty"}</span>

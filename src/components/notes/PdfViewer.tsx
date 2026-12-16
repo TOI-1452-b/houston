@@ -102,14 +102,14 @@ export function PdfViewer({ url, name, onClose }: { url: string; name: string; o
 
   const sep = url.includes("?") ? "&" : "?";
   return (
-    <div className="note-noprint fixed inset-0 z-50 flex flex-col bg-[rgba(10,10,9,.82)] p-[clamp(8px,3vw,32px)]" role="dialog" aria-modal="true" aria-label={`PDF: ${name}`} onClick={onClose}>
-      <div className="bg-card border-border mx-auto flex min-h-0 w-full max-w-[980px] flex-1 flex-col overflow-hidden rounded-[24px] border" onClick={(e) => e.stopPropagation()}>
+    <div className="note-noprint fixed inset-0 z-50 flex flex-col bg-scrim p-[clamp(8px,3vw,32px)]" role="dialog" aria-modal="true" aria-label={`PDF: ${name}`} onClick={onClose}>
+      <div className="bg-card border-border-strong rounded-card shadow-overlay mx-auto flex min-h-0 w-full max-w-[980px] flex-1 flex-col overflow-hidden border" onClick={(e) => e.stopPropagation()}>
         <div className="border-border flex shrink-0 items-center gap-1 border-b px-3 py-2">
           <span className="min-w-0 flex-1 truncate px-2 text-[14px] font-medium">{name}</span>
           <button type="button" className="tb" aria-label="Previous page" disabled={page <= 1} onClick={() => go(-1)}>
             <ChevronLeft size={15} />
           </button>
-          <span className="text-muted font-mono text-[11px] tabular-nums">
+          <span className="text-muted num font-mono text-[12px]">
             {page} / {pages || "…"}
           </span>
           <button type="button" className="tb" aria-label="Next page" disabled={!pages || page >= pages} onClick={() => go(1)}>
@@ -132,7 +132,7 @@ export function PdfViewer({ url, name, onClose }: { url: string; name: string; o
           {error ? (
             <p className="text-muted self-center text-[13px]">{error}</p>
           ) : (
-            <canvas ref={canvasRef} className="h-fit rounded-[6px] bg-white" aria-label={`Page ${page}`} />
+            <canvas ref={canvasRef} className="rounded-inner h-fit bg-white" aria-label={`Page ${page}`} />
           )}
         </div>
       </div>

@@ -29,11 +29,12 @@ declare module "@tiptap/core" {
 }
 
 export const HIGHLIGHT_COLORS = [
-  { name: "yellow", label: "Yellow", css: "rgba(224,181,103,.55)" },
-  { name: "coral", label: "Coral", css: "rgba(240,138,110,.55)" },
-  { name: "green", label: "Green", css: "rgba(141,184,169,.55)" },
-  { name: "blue", label: "Blue", css: "rgba(127,166,217,.55)" },
-  { name: "violet", label: "Violet", css: "rgba(168,155,224,.55)" },
+  // Swatch colours, mixed from token hues so they follow the mode (the marks themselves are styled in notes.css).
+  { name: "yellow", label: "Yellow", css: "color-mix(in oklab, var(--color-accent) 55%, transparent)" },
+  { name: "coral", label: "Coral", css: "color-mix(in oklab, var(--color-bad) 55%, transparent)" },
+  { name: "green", label: "Green", css: "color-mix(in oklab, var(--color-ok) 55%, transparent)" },
+  { name: "blue", label: "Blue", css: "color-mix(in oklab, var(--color-blue) 55%, transparent)" },
+  { name: "violet", label: "Violet", css: "color-mix(in oklab, var(--color-violet) 55%, transparent)" },
 ] as const;
 
 /* ---------- lists ---------- */
@@ -174,9 +175,9 @@ export const FileAttachment = Node.create({
       [
         "a",
         { class: "file-chip", href: a.href, target: "_blank", rel: "noopener" },
-        ["span", { class: "font-mono text-[10px] text-muted" }, kind],
+        ["span", { class: "text-[12px] font-medium text-muted" }, kind],
         ["span", { class: "truncate" }, a.name],
-        ["span", { class: "font-mono text-[11px] text-faint ml-auto" }, fmtSize(a.size)],
+        ["span", { class: "num font-mono text-[12px] text-faint ml-auto" }, fmtSize(a.size)],
       ],
     ];
   },

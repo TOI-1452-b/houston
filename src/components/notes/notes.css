@@ -1,4 +1,5 @@
-/* Notes editor styles (VITA-133). Dark tokens from globals.css. */
+/* Notes editor styles (VITA-133). Mission theme: every colour is a token from globals.css, so dark and light both work.
+   Highlight colours are the user's pick (data) but mixed from token hues so they read in both modes. */
 @layer components {
 
 .note-editor .ProseMirror {
@@ -26,22 +27,26 @@
 }
 .note-editor .ProseMirror h1 {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 500;
   font-size: 28px;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
   color: var(--color-text);
   margin-top: 8px;
 }
 .note-editor .ProseMirror h2 {
-  font-size: 19px;
+  font-size: 20px;
+  line-height: 1.3;
   font-weight: 500;
+  letter-spacing: -0.02em;
   color: var(--color-text);
   margin-top: 6px;
 }
 .note-editor .ProseMirror h3 {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: -0.02em;
   color: var(--color-text);
 }
 .note-editor .ProseMirror h1,
@@ -59,12 +64,12 @@
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
   background: transparent;
   color: var(--color-faint);
   cursor: pointer;
   opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity 0.15s ease-out;
   padding: 0;
 }
 .note-editor .ProseMirror :is(h1, h2, h3):hover .heading-toggle,
@@ -93,14 +98,18 @@
 .note-editor .ProseMirror a:not(.item-chip) {
   color: var(--color-text);
   text-decoration: underline;
-  text-decoration-color: var(--color-faint);
+  text-decoration-color: var(--color-border-strong);
   text-underline-offset: 3px;
+  transition: text-decoration-color 0.15s ease-out;
+}
+.note-editor .ProseMirror a:not(.item-chip):hover {
+  text-decoration-color: var(--color-accent);
 }
 .note-editor .ProseMirror code {
   font-family: var(--font-mono);
   font-size: 0.88em;
   background: var(--color-inner);
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   padding: 1px 5px;
 }
 .note-editor .ProseMirror pre {
@@ -108,7 +117,7 @@
   font-size: 13px;
   background: var(--color-inner);
   border: 1px solid var(--color-line);
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   padding: 12px 14px;
   white-space: pre-wrap;
   color: var(--color-text);
@@ -130,24 +139,24 @@
 }
 .note-editor .ProseMirror mark {
   color: inherit;
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
   padding: 0 3px;
-  background: rgba(224, 181, 103, 0.24);
+  background: color-mix(in oklab, var(--color-accent) 28%, transparent);
 }
 .note-editor .ProseMirror mark[data-color="yellow"] {
-  background: rgba(224, 181, 103, 0.24);
+  background: color-mix(in oklab, var(--color-accent) 28%, transparent);
 }
 .note-editor .ProseMirror mark[data-color="coral"] {
-  background: rgba(240, 138, 110, 0.22);
+  background: color-mix(in oklab, var(--color-bad) 26%, transparent);
 }
 .note-editor .ProseMirror mark[data-color="green"] {
-  background: rgba(141, 184, 169, 0.22);
+  background: color-mix(in oklab, var(--color-ok) 26%, transparent);
 }
 .note-editor .ProseMirror mark[data-color="blue"] {
-  background: rgba(127, 166, 217, 0.24);
+  background: color-mix(in oklab, var(--color-blue) 26%, transparent);
 }
 .note-editor .ProseMirror mark[data-color="violet"] {
-  background: rgba(168, 155, 224, 0.24);
+  background: color-mix(in oklab, var(--color-violet) 28%, transparent);
 }
 .note-editor .ProseMirror .hashtag {
   color: var(--color-blue);
@@ -186,7 +195,7 @@
   color: var(--color-muted);
 }
 
-/* Checklist: round checkboxes */
+/* Checklist: 16px square checkboxes, 4px radius; checked = blue fill (the system recorded it). */
 .note-editor .ProseMirror ul[data-type="taskList"] {
   list-style: none;
   padding-left: 0;
@@ -215,41 +224,41 @@
 .note-editor .ProseMirror ul[data-type="taskList"] > li input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   margin: 0;
-  border-radius: 999px;
-  border: 1.5px solid var(--color-faint);
+  border-radius: var(--radius-chip);
+  border: 1.5px solid var(--color-border-strong);
   background: transparent;
   cursor: pointer;
   display: grid;
   place-items: center;
   flex-shrink: 0;
   transition:
-    background 0.15s,
-    border-color 0.15s;
+    background-color 0.15s ease-out,
+    border-color 0.15s ease-out;
 }
 .round-check:hover,
 .note-editor .ProseMirror ul[data-type="taskList"] > li input[type="checkbox"]:hover {
-  border-color: var(--color-text);
+  border-color: var(--color-muted);
 }
 .round-check:checked,
 .note-editor .ProseMirror ul[data-type="taskList"] > li input[type="checkbox"]:checked {
-  background: var(--color-text);
-  border-color: var(--color-text);
+  background: var(--color-blue);
+  border-color: var(--color-blue);
 }
 .round-check:checked::after,
 .note-editor .ProseMirror ul[data-type="taskList"] > li input[type="checkbox"]:checked::after {
   content: "";
   width: 8px;
   height: 4px;
-  border-left: 1.6px solid var(--color-ground);
-  border-bottom: 1.6px solid var(--color-ground);
+  border-left: 1.6px solid var(--color-card);
+  border-bottom: 1.6px solid var(--color-card);
   transform: translateY(-1px) rotate(-45deg);
 }
 .round-check:focus-visible,
 .note-editor .ProseMirror ul[data-type="taskList"] > li input[type="checkbox"]:focus-visible {
-  outline: 2px solid var(--color-blue);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 .note-editor .ProseMirror ul[data-type="taskList"] > li[data-checked="true"] > div {
@@ -261,7 +270,7 @@
 .note-editor .ProseMirror .tableWrapper {
   overflow-x: auto;
   border: 1px solid var(--color-line);
-  border-radius: 16px;
+  border-radius: var(--radius-inner);
   margin: 0;
 }
 .note-editor .ProseMirror table {
@@ -290,7 +299,7 @@
   border-right: 0;
 }
 .note-editor .ProseMirror th {
-  background: #1c1c1b;
+  background: var(--color-inner);
   color: var(--color-muted);
   font-weight: 500;
 }
@@ -298,7 +307,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: rgba(127, 166, 217, 0.14);
+  background: color-mix(in oklab, var(--color-accent) 16%, transparent);
   pointer-events: none;
 }
 .note-editor .ProseMirror .column-resize-handle {
@@ -307,7 +316,7 @@
   top: 0;
   bottom: 0;
   width: 4px;
-  background: var(--color-blue);
+  background: var(--color-accent);
   pointer-events: none;
 }
 .note-editor .ProseMirror.resize-cursor {
@@ -321,20 +330,21 @@
   width: auto;
   height: auto;
   max-width: 100%;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--color-line);
 }
 .note-editor .ProseMirror img.ProseMirror-selectednode,
 .note-editor .ProseMirror .ProseMirror-selectednode > .note-block {
-  outline: 2px solid var(--color-blue);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 .item-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 1px 10px;
-  border-radius: 999px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-chip);
   background: var(--color-chip);
   color: var(--color-text);
   font-size: 0.9em;
@@ -345,11 +355,12 @@
 }
 .item-chip::before {
   content: attr(data-kind);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--color-muted);
 }
 .item-chip:hover {
-  background: #2a2a28;
+  background: var(--color-chip-hover);
+  border-color: var(--color-border-strong);
 }
 .file-chip {
   display: flex;
@@ -357,7 +368,7 @@
   gap: 10px;
   padding: 10px 14px;
   border: 1px solid var(--color-line);
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   background: var(--color-inner);
   color: var(--color-text);
   text-decoration: none;
@@ -380,9 +391,9 @@
 /* Blocks (diagram, sketch) */
 .note-block {
   border: 1px solid var(--color-line);
-  border-radius: 16px;
+  border-radius: var(--radius-inner);
   overflow: hidden;
-  background: #121211;
+  background: var(--color-inner);
 }
 .note-block-bar {
   display: flex;
@@ -399,15 +410,19 @@
   height: 30px;
   padding: 0 6px;
   box-sizing: border-box;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 13px;
-  color: #c9c6be;
+  font-weight: 500;
+  color: var(--color-text-soft);
+  transition:
+    background-color 0.15s ease-out,
+    color 0.15s ease-out;
 }
 .tb:hover {
-  background: var(--color-chip);
+  background: var(--color-card-hover);
   color: var(--color-text);
 }
 .tb[aria-pressed="true"] {
@@ -415,59 +430,41 @@
   color: var(--color-text);
 }
 .tb:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-focus);
   outline-offset: 1px;
 }
-/* Small pill buttons in empty states ("New note", "Clear filter"). */
-.notes-pill {
-  all: unset;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid var(--color-border-strong);
-  font-size: 13px;
-  color: var(--color-text);
-  cursor: pointer;
-}
-.notes-pill:hover {
-  background: var(--color-chip);
-}
-.notes-pill:focus-visible {
-  outline: 2px solid var(--color-accent);
-}
 .tb:disabled {
-  opacity: 0.4;
-  cursor: default;
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
-/* React Flow, dark */
+/* React Flow: canvas ground and chrome from tokens (dark and light). */
 .notes-flow {
-  color-scheme: dark;
-  --xy-background-color: #121211;
-  --xy-edge-stroke: #9b9890;
-  --xy-edge-stroke-selected: #edebe6;
+  --xy-background-color: var(--color-inner);
+  --xy-edge-stroke: var(--color-muted);
+  --xy-edge-stroke-selected: var(--color-text);
   --xy-edge-stroke-width: 1.5;
-  --xy-connectionline-stroke: #9b9890;
-  --xy-handle-background-color: #34342f;
-  --xy-handle-border-color: #9b9890;
-  --xy-selection-background-color: rgba(127, 166, 217, 0.1);
-  --xy-selection-border: 1px dashed #7fa6d9;
-  --xy-minimap-background-color: #161615;
-  --xy-minimap-mask-background-color: rgba(15, 15, 14, 0.6);
-  --xy-minimap-node-background-color: #34342f;
-  --xy-controls-button-background-color: #1e1e1c;
-  --xy-controls-button-border-color: #262624;
-  --xy-controls-button-color: #c9c6be;
+  --xy-connectionline-stroke: var(--color-muted);
+  --xy-handle-background-color: var(--color-chip);
+  --xy-handle-border-color: var(--color-muted);
+  --xy-selection-background-color: color-mix(in oklab, var(--color-accent) 10%, transparent);
+  --xy-selection-border: 1px dashed var(--color-accent);
+  --xy-minimap-background-color: var(--color-card);
+  --xy-minimap-mask-background-color: var(--color-scrim);
+  --xy-minimap-node-background-color: var(--color-chip);
+  --xy-controls-button-background-color: var(--color-card);
+  --xy-controls-button-background-color-hover: var(--color-card-hover);
+  --xy-controls-button-border-color: var(--color-border);
+  --xy-controls-button-color: var(--color-text-soft);
+  --xy-controls-button-color-hover: var(--color-text);
+  --xy-node-background-color: var(--color-card);
+  --xy-node-color: var(--color-text);
 }
 .notes-flow .react-flow__handle {
   width: 8px;
   height: 8px;
   opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity 0.15s ease-out;
 }
 .notes-flow .react-flow__node:hover .react-flow__handle,
 .notes-flow .react-flow__node.selected .react-flow__handle,
@@ -481,7 +478,8 @@
   outline: none;
 }
 .notes-flow .react-flow__node:focus-visible > div {
-  box-shadow: 0 0 0 2px var(--color-blue);
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 /* Sketch */
@@ -501,11 +499,11 @@
   max-width: 320px;
   max-height: 320px;
   overflow-y: auto;
-  background: #1a1a19;
+  background: var(--color-card);
   border: 1px solid var(--color-border-strong);
-  border-radius: 14px;
-  padding: 6px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  border-radius: var(--radius-card);
+  padding: 4px;
+  box-shadow: var(--shadow-overlay);
   font-size: 13px;
   color: var(--color-text);
   scrollbar-width: thin;
@@ -515,8 +513,9 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 7px 10px;
-  border-radius: 9px;
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: var(--radius-inner);
   cursor: pointer;
   text-align: left;
   border: 0;
@@ -527,10 +526,14 @@
 .notes-menu-item[aria-selected="true"],
 .notes-menu-item[aria-checked="true"],
 .notes-menu-item:hover {
-  background: var(--color-chip);
+  background: var(--color-card-hover);
+}
+.notes-menu-item:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
 }
 
-/* Print / PDF export: only the note content. */
+/* Print / PDF export: only the note content, black on paper whatever the screen mode. */
 @media print {
   @page {
     margin: 16mm;
@@ -544,7 +547,7 @@
   .notes-editor-scroll {
     height: auto !important;
     overflow: visible !important;
-    background: #fff !important;
+    background: white !important;
     border: 0 !important;
   }
   header,
@@ -557,10 +560,10 @@
   }
   .note-print,
   .note-print * {
-    color: #111 !important;
+    color: black !important;
   }
   .note-print .note-block {
-    background: #fff !important;
+    background: white !important;
     break-inside: avoid;
   }
 }

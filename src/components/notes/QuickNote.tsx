@@ -14,7 +14,7 @@ type Op = { action: "add"; text: string } | { action: "toggle"; index: number; c
 
 const without = (o: Record<number, string>, k: number) => Object.fromEntries(Object.entries(o).filter(([x]) => Number(x) !== k));
 
-const tileCls = "bg-card border-border text-text flex h-full min-w-0 flex-col gap-3.5 rounded-[24px] border p-7";
+const tileCls = "bg-card border-border text-text rounded-card flex h-full min-w-0 flex-col gap-3.5 border px-5 py-4";
 
 /** Quick note on the overview (S and M). Typing saves; Enter adds a checklist line. */
 export function QuickNoteTile({ initial, recent, lines = 3 }: { initial: QuickState; recent?: NoteSummary[]; lines?: number }) {
@@ -142,7 +142,7 @@ export function QuickNoteTile({ initial, recent, lines = 3 }: { initial: QuickSt
             <div key={it.index} className="flex items-start gap-2 text-[13px] leading-[1.4]">
               <input
                 type="checkbox"
-                className="round-check mt-px h-[15px]! w-[15px]!"
+                className="round-check mt-px"
                 checked={it.checked}
                 aria-label={`Done: ${it.text}`}
                 onChange={(e) => void send({ action: "toggle", index: it.index, checked: e.target.checked })}
@@ -171,9 +171,9 @@ export function QuickNoteTile({ initial, recent, lines = 3 }: { initial: QuickSt
       {recent && recent.length > 0 && (
         <div className="border-line flex flex-col gap-1 border-t pt-3">
           {recent.map((n) => (
-            <Link key={n.id} href={`/notes/${n.id}`} className="hover:text-text flex items-baseline justify-between gap-3 text-[13px] text-[#C9C6BE] no-underline">
+            <Link key={n.id} href={`/notes/${n.id}`} className="text-text-soft hover:text-text flex items-baseline justify-between gap-3 text-[13px] no-underline transition-colors duration-150">
               <span className="truncate">{n.title}</span>
-              <span className="text-faint shrink-0 text-[12px]">{relTime(n.updatedAt)}</span>
+              <span className="text-faint num shrink-0 font-mono text-[12px]">{relTime(n.updatedAt)}</span>
             </Link>
           ))}
         </div>
@@ -191,7 +191,7 @@ export function QuickNoteTile({ initial, recent, lines = 3 }: { initial: QuickSt
           onBlur={() => text.trim() && commitJot()}
           placeholder="+ Jot something…"
           aria-label="Add to quick note"
-          className="bg-inner text-text placeholder:text-muted rounded-[12px] border-0 px-3 py-[9px] text-[13px] outline-none"
+          className="bg-inner border-border text-text placeholder:text-faint hover:border-border-strong rounded-inner h-9 border px-3 text-[13px] transition-colors duration-150"
         />
       )}
     </section>
