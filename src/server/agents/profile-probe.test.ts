@@ -1,5 +1,5 @@
-// No-roster fallback (no DB): each keyed profile is checked directly on /p/<name>/ with its own key.
-// Every Hermes release so far lacks features.profile_roster, so this is the path users hit today.
+// Per-agent availability (no DB): each keyed agent is checked directly on /p/<name>/ with its own key.
+// Hermes v1.0.4 has no agent-list endpoint, so this is the only availability path (dispatch v2).
 import { describe, expect, it } from "vitest";
 import { probeProfile, probeProfiles, runConnectionTest, PROFILE_CHECK_REASON } from "./connection";
 import { fakeHermes } from "./fake-hermes";
@@ -38,7 +38,7 @@ describe("probeProfile", () => {
 
   it("401 → key rejected", async () => {
     const r = await probeProfile({ baseUrl: BASE, name: "old-key", key: KEYS["old-key"] }, gateway().fetch);
-    expect(r).toMatchObject({ status: "key_rejected", reason: "Key rejected by Hermes" });
+    expect(r).toMatchObject({ status: "key_rejected", reason: PROFILE_CHECK_REASON.key_rejected });
   });
 
   it("404 on capabilities and health → not served", async () => {
@@ -57,7 +57,7 @@ describe("probeProfile", () => {
 
   it("timeout → could not reach it", async () => {
     const r = await probeProfile({ baseUrl: BASE, name: "slow", key: KEYS.slow }, gateway().fetch, 50);
-    expect(r).toMatchObject({ status: "unreachable", reason: "Could not reach it" });
+    expect(r).toMatchObject({ status: "unreachable", reason: PROFILE_CHECK_REASON.unreachable });
   });
 
   it("network error → could not reach it", async () => {
@@ -82,13 +82,13 @@ describe("probeProfiles", () => {
   });
 });
 
-describe("runConnectionTest without a roster", () => {
-  it("reports the per-profile result next to the roster note", async () => {
+describe("runConnectionTest", () => {
+  it("reports the per-agent result next to the registry note", async () => {
     const h = gateway();
     const keys: Record<string, string> = { researcher: KEYS.researcher, "old-key": KEYS["old-key"], ghost: KEYS.ghost };
     const t = await runConnectionTest({ baseUrl: BASE, apiKey: h.key, profileKeys: keys }, h.fetch);
     expect(t.roster).toBeNull();
-    expect(t.rosterNote).toMatch(/checks each profile you added a key for directly/);
+    expect(t.rosterNote).toMatch(/no endpoint that lists agents/);
     expect(t.profileChecks!.map((x) => [x.name, x.status])).toEqual([
       ["ghost", "not_served"],
       ["old-key", "key_rejected"],
@@ -97,10 +97,11 @@ describe("runConnectionTest without a roster", () => {
     expect(JSON.stringify(t)).not.toContain(KEYS.researcher);
   });
 
-  it("doesn't probe when a roster exists", async () => {
-    const h = fakeHermes({ features: { profile_roster: true }, profiles: { profiles: [{ name: "default" }] }, status: { gateway_shared_with: [] } });
+  it("ignores a roster flag: still checks each agent, never calls /v1/profiles", async () => {
+    const h = fakeHermes({ features: { profile_roster: true }, profileKeys: { writer: KEYS.writer } });
     const t = await runConnectionTest({ baseUrl: BASE, apiKey: h.key, profileKeys: { writer: KEYS.writer } }, h.fetch);
-    expect(t.roster).not.toBeNull();
-    expect(t.profileChecks).toBeNull();
+    expect(t.roster).toBeNull();
+    expect(t.profileChecks).toEqual([{ name: "writer", status: "ok", reason: null, description: null }]);
+    expect(h.calls.some((c) => c.path === "/v1/profiles")).toBe(false);
   });
 });

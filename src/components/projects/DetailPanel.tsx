@@ -54,6 +54,8 @@ import { AgentRuns } from "@/components/agents/AgentRuns";
 import { AgentMark } from "@/components/agents/AgentMark";
 import { AgentPicker } from "@/components/agents/AgentPicker";
 import { loadTeam } from "@/components/agents/useTeam";
+import { AgentRunState } from "@/components/agents/AgentRunState";
+import { announceRunsChanged } from "@/components/agents/runsChanged";
 import { assignAgentToTaskAction } from "@/server/agents/actions";
 import type { MilestoneItem, Option, Prefs, TaskDetail } from "./types";
 
@@ -645,6 +647,8 @@ export function TaskPanel({
                   setAgent(name);
                   const res = await assignAgentToTaskAction(task.id, name);
                   if (!res.ok) return toast({ text: res.error, tone: "error" });
+                  toast({ text: res.data.message, tone: res.data.run?.status === "failed" ? "error" : undefined });
+                  announceRunsChanged(task.id);
                   void loadTeam(task.projectId!, true);
                   router.refresh();
                 })
@@ -670,12 +674,14 @@ export function TaskPanel({
                     setAgent(null);
                     const res = await assignAgentToTaskAction(task.id, null);
                     if (!res.ok) return toast({ text: res.error, tone: "error" });
+                    announceRunsChanged(task.id);
                     void loadTeam(task.projectId!, true);
                     router.refresh();
                   })
                 }
               />
             )}
+            {agent && <AgentRunState taskId={task.id} />}
           </Prop>
         )}
         <Prop label="Start">

@@ -77,8 +77,11 @@ export function AgentPicker({
       if ((mode === "run" || value) && (!q || none.toLowerCase().includes(q)))
         out.push({ label: "", items: [{ kind: "none", key: "__none", label: none }] });
       const members = ranked(d.members.filter(hit));
-      if (members.length) out.push({ label: "Project team", items: members.map((a) => item(a)) });
-      if (others.length) out.push({ label: "Other agents", items: others.map((a) => item(a, mode === "assign" ? "Joins the team" : null)) });
+      // Hermes down / restarting is transient: a team member can still be picked, the run is queued and retried.
+      const transient = (a: AgentOption) => a.availability === "unreachable" || a.availability === "unknown";
+      if (members.length) out.push({ label: "Project team", items: members.map((a) => (transient(a) ? { ...item(a), disabled: false } : item(a))) });
+      // The team is the gate: other agents are shown but can't be picked until they join the team.
+      if (others.length) out.push({ label: "Other agents", items: others.map((a) => ({ ...item(a), hint: "Not on this project's team", disabled: true })) });
     } else if (others.length) out.push({ label: "Available", items: others.map((a) => item(a)) });
     if (unavailable.length) out.push({ label: "Unavailable", items: unavailable.map((a) => item(a)) });
     return out;

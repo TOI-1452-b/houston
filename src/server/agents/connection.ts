@@ -1,52 +1,48 @@
-// Connection test and roster ∩ live (VITA-154). No DB: callers pass URL and keys; tests pass a fake fetch.
-import {
-  HermesError,
-  featureOn,
-  getCapabilities,
-  getGatewayStatus,
-  getHealth,
-  getProfiles,
-  hermesRequest,
-  type FetchLike,
-  type HermesTarget,
-  type RosterProfile,
-} from "./hermes";
+// Connection test and per-agent availability (VITA-154, dispatch v2). No DB: callers pass URL and
+// keys; tests pass a fake fetch. Hermes v1.0.4 has no agent-list endpoint, so availability is:
+//   GET /health (gateway up, no auth) + per agent GET /v1/capabilities with that agent's own key
+//   (default unprefixed, every other agent under /p/<name>/).
+import { HermesError, featureOn, getCapabilities, getHealth, hermesRequest, type FetchLike, type HermesTarget } from "./hermes";
 
 export type ConnectionTest = {
   at: string;
   reachable: boolean;
   health: string | null;
-  /** null = not checked (unreachable or no capabilities route). */
+  /** The default agent's key. null = not checked (unreachable). */
   auth: "ok" | "rejected" | "no_key" | null;
   capabilitiesAvailable: boolean;
   platform: string | null;
   model: string | null;
   version: string | null;
   features: { name: string; on: boolean; value: string }[];
+  /** Always null since dispatch v2 (Hermes has no roster); kept so saved tests still render. */
   roster: RosterEntry[] | null;
   rosterNote: string | null;
-  /**
-   * Without a roster: each profile Houston holds a key for, checked directly on `/p/<name>/`.
-   * null = not checked (a roster exists, or no keys). Missing in tests saved before this field existed.
-   */
+  /** Each named agent Houston holds a key for, checked on `/p/<name>/` with its own key. */
   profileChecks?: ProfileCheck[] | null;
   error: string | null;
 };
 
-/* ---------------- Per-profile probe (no roster) ---------------- */
+/** Shape of results saved before dispatch v2 (roster era). Never produced any more. */
+export type RosterEntry = { name: string; description: string | null; served: boolean | null; hasKey: boolean };
 
-/** ok: it answers with its own key · key_rejected: 401/403 · not_served: 404 · unreachable: timeout / network / other. */
+/* ---------------- Per-agent check ---------------- */
+
+/** ok: answers with its own key · key_rejected: 401/403 · not_served: 404 · unreachable: timeout / network / other. */
 export type ProfileCheckStatus = "ok" | "key_rejected" | "not_served" | "unreachable";
 export type ProfileCheck = { name: string; status: ProfileCheckStatus; reason: string | null; description: string | null };
 
 export const PROFILE_CHECK_REASON: Record<Exclude<ProfileCheckStatus, "ok">, string> = {
-  key_rejected: "Key rejected by Hermes",
-  not_served: "Hermes doesn't serve this profile (multi-agent routing off, or the profile isn't set up)",
-  unreachable: "Could not reach it",
+  key_rejected: "Agent not authorised (key doesn't match this agent)",
+  not_served: "Agent unknown: is the Hermes gateway running with the right HERMES_HOME?",
+  unreachable: "Hermes not reachable",
 };
 
+export const REGISTRY_NOTE =
+  "Hermes has no endpoint that lists agents: the agents are \"default\" plus each one with a key in Settings › Hermes agents (or HERMES_KEY_<AGENT>), each checked with its own key.";
+
 let PROBE_TIMEOUT_MS = 4000;
-/** Tests shorten the per-profile check timeout. */
+/** Tests shorten the per-agent check timeout. */
 export function setProbeTimeout(ms: number) {
   PROBE_TIMEOUT_MS = ms;
 }
@@ -58,8 +54,9 @@ function descriptionOf(raw: Record<string, unknown>): string | null {
 }
 
 /**
- * Checks one named profile with its own key: `GET /p/<name>/v1/capabilities`, falling back to
- * `/p/<name>/health` when the capabilities route is missing. Never throws.
+ * Checks one agent with its own key: `GET …/v1/capabilities` ("default" unprefixed, others under
+ * `/p/<name>/`), falling back to an authenticated `…/health` when the capabilities route is missing.
+ * Never throws.
  */
 export async function probeProfile(
   input: { baseUrl: string; name: string; key: string },
@@ -83,7 +80,7 @@ export async function probeProfile(
     if (!(e instanceof HermesError && e.kind === "not_found")) return classify(e);
   }
   try {
-    // Sent with the profile's key, so a gateway that guards /health still verifies it.
+    // Sent with the agent's key, so a gateway that guards /health still verifies it.
     await hermesRequest(t, "GET", "/health");
     return { name: input.name, status: "ok", reason: null, description: null };
   } catch (e) {
@@ -91,7 +88,7 @@ export async function probeProfile(
   }
 }
 
-/** All keyed profiles, in parallel, sorted by name. "default" is never probed (it is always a target). */
+/** All keyed named agents, in parallel, sorted by name ("default" is checked by the caller). */
 export async function probeProfiles(baseUrl: string, profileKeys: Record<string, string>, f?: FetchLike): Promise<ProfileCheck[]> {
   const names = Object.keys(profileKeys)
     .filter((n) => n !== "default")
@@ -100,8 +97,37 @@ export async function probeProfiles(baseUrl: string, profileKeys: Record<string,
 }
 
 /**
- * GET /health (no auth) then GET /v1/capabilities (bearer); with `features.profile_roster` also the
- * roster and which profiles are served. Every step degrades on 404 / timeouts instead of throwing.
+ * Availability of every registry agent: `GET /health` once, then each agent's own authenticated
+ * capabilities check. Gateway down → every agent "unreachable" without further calls. Never throws.
+ */
+export async function probeAgents(
+  input: { baseUrl: string; apiKey: string; profileKeys: Record<string, string> },
+  f?: FetchLike,
+): Promise<{ gateway: "up" | "down"; checks: ProfileCheck[] }> {
+  const names = ["default", ...Object.keys(input.profileKeys).filter((n) => n !== "default").sort((a, b) => a.localeCompare(b))];
+  try {
+    await getHealth({ baseUrl: input.baseUrl, fetch: f, timeoutMs: PROBE_TIMEOUT_MS });
+  } catch (e) {
+    // A gateway without /health (404) or answering some other HTTP error is still up.
+    if (!(e instanceof HermesError) || e.kind === "unreachable" || e.kind === "timeout")
+      return {
+        gateway: "down",
+        checks: names.map((name) => ({ name, status: "unreachable" as const, reason: PROFILE_CHECK_REASON.unreachable, description: null })),
+      };
+  }
+  const checks = await Promise.all(
+    names.map((name) => {
+      const key = name === "default" ? input.apiKey : input.profileKeys[name];
+      if (!key) return Promise.resolve<ProfileCheck>({ name, status: "key_rejected", reason: "No key for this agent in Houston", description: null });
+      return probeProfile({ baseUrl: input.baseUrl, name, key }, f);
+    }),
+  );
+  return { gateway: "up", checks };
+}
+
+/**
+ * GET /health (no auth), GET /v1/capabilities with the default key, then each named agent on its own
+ * route with its own key. Every step degrades on 404 / timeouts instead of throwing.
  */
 export async function runConnectionTest(
   input: { baseUrl: string; apiKey: string; profileKeys: Record<string, string> },
@@ -119,7 +145,7 @@ export async function runConnectionTest(
     version: null,
     features: [],
     roster: null,
-    rosterNote: null,
+    rosterNote: REGISTRY_NOTE,
     profileChecks: null,
     error: null,
   };
@@ -131,7 +157,6 @@ export async function runConnectionTest(
     out.reachable = true;
   } catch (e) {
     if (e instanceof HermesError && e.kind === "not_found") {
-      // An old gateway without /health still answers: reachable, carry on.
       out.reachable = true;
       out.health = "no /health route";
     } else if (e instanceof HermesError && e.kind !== "unreachable" && e.kind !== "timeout") {
@@ -144,9 +169,9 @@ export async function runConnectionTest(
   }
   if (!input.apiKey) {
     out.auth = "no_key";
+    await probeKeyed();
     return out;
   }
-  let features: Record<string, unknown> = {};
   try {
     const caps = await getCapabilities(t);
     out.auth = "ok";
@@ -154,7 +179,6 @@ export async function runConnectionTest(
     out.platform = caps.platform ?? null;
     out.model = caps.model ?? null;
     out.version = caps.version ?? null;
-    features = caps.features;
     out.features = Object.entries(caps.features)
       .map(([name, v]) => ({
         name,
@@ -166,63 +190,13 @@ export async function runConnectionTest(
     if (e instanceof HermesError && e.kind === "auth") {
       out.auth = "rejected";
       out.error = e.message;
-      return out;
-    }
-    if (e instanceof HermesError && e.kind === "not_found") {
+    } else if (e instanceof HermesError && e.kind === "not_found") {
       out.error = "This gateway has no /v1/capabilities route (older Hermes). Dispatch may still work.";
-      await probeKeyed();
+    } else {
+      out.error = e instanceof Error ? e.message : String(e);
       return out;
     }
-    out.error = e instanceof Error ? e.message : String(e);
-    return out;
   }
-  const r = await rosterFor(t, features, input.profileKeys);
-  out.roster = r.roster;
-  out.rosterNote = r.note;
-  if (!r.roster) await probeKeyed();
+  await probeKeyed();
   return out;
 }
-
-export type RosterEntry = { name: string; description: string | null; served: boolean | null; hasKey: boolean };
-
-/** Roster ∩ live. Without `features.profile_roster` only the default agent (and profiles with keys, unverified) are known. */
-export async function rosterFor(
-  t: HermesTarget,
-  features: Record<string, unknown>,
-  profileKeys: Record<string, string>,
-): Promise<{ roster: RosterEntry[] | null; note: string | null }> {
-  if (!featureOn(features, "profile_roster"))
-    return {
-      roster: null,
-      note: "This gateway doesn't report a profile roster (features.profile_roster is off). Houston checks each profile you added a key for directly.",
-    };
-  let profiles: RosterProfile[];
-  try {
-    profiles = await getProfiles(t);
-  } catch (e) {
-    return { roster: null, note: `Profile roster unavailable: ${e instanceof Error ? e.message : String(e)}` };
-  }
-  let served: string[] | null = null;
-  let parked: string[] = [];
-  let note: string | null = null;
-  try {
-    const s = await getGatewayStatus(t);
-    served = s.served;
-    parked = s.parked;
-    if (served === null) note = "The gateway status doesn't list served profiles; which agents are live is unverified.";
-  } catch {
-    note = "Couldn't read /api/status; which agents are live is unverified.";
-  }
-  const roster = profiles.map((p) => {
-    const isParked = parked.includes(p.name);
-    const isServed = isParked ? false : served === null ? null : p.isDefault || served.includes(p.name);
-    return {
-      name: p.name,
-      description: p.description,
-      served: isServed,
-      hasKey: p.isDefault || !!profileKeys[p.name],
-    };
-  });
-  return { roster, note };
-}
-
