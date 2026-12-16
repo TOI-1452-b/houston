@@ -7,6 +7,7 @@ import { findConflicts, invalidReason, pageKeyClashes } from "@/lib/shortcuts/ma
 import { actionById, PAGE_KEYS } from "@/lib/shortcuts/registry";
 import { resetShortcutAction, saveShortcutAction } from "@/server/shortcuts/actions";
 import { Keys } from "@/components/ui/kbd";
+import { PillButton } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import { setOverrides, useBindings, useOverrides } from "./store";
 
@@ -111,7 +112,7 @@ export function ShortcutRecorder({ actionId, onDone, variant = "panel" }: { acti
         onKeyDown={onKeyDown}
         style={{ outline: "none" }}
         className={cn(
-          "border-border-strong bg-inner focus-within:border-accent focus:border-accent flex items-center justify-center rounded-[14px] border transition-colors",
+          "border-border-strong bg-inner focus-within:border-accent focus:border-accent rounded-inner flex items-center justify-center border transition-colors duration-150 ease-out",
           variant === "panel" ? "h-[88px]" : "h-[56px]",
         )}
       >
@@ -124,32 +125,32 @@ export function ShortcutRecorder({ actionId, onDone, variant = "panel" }: { acti
       <p
         id={`rec-note-${actionId}`}
         aria-live="polite"
-        className={cn("m-0 min-h-[2.6em] text-[13px] leading-snug text-pretty", note.tone === "warn" ? "text-accent" : note.tone === "info" ? "text-text-soft" : "text-muted")}
+        className={cn("m-0 min-h-[2.6em] text-[13px] leading-snug text-pretty", note.tone === "warn" ? "text-accent-text" : note.tone === "info" ? "text-text-soft" : "text-muted")}
       >
         {note.text}
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <button
+        <PillButton
           type="button"
+          variant="primary"
           disabled={!canSave}
           onClick={() => save(shortcutString(steps), conflicts.length > 0)}
-          className="bg-text text-ground inline-flex h-9 cursor-pointer items-center gap-2 rounded-full px-4 text-[13px] font-medium transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-40"
         >
           {conflicts.length ? "Save and move" : "Save"}
-        </button>
-        <button type="button" onClick={() => onDone()} className="bg-chip text-text-soft hover:text-text h-9 cursor-pointer rounded-full px-4 text-[13px]">
+        </PillButton>
+        <PillButton type="button" variant="soft" onClick={() => onDone()}>
           Cancel
-        </button>
+        </PillButton>
         <span className="flex-1" />
         {custom && (
-          <button type="button" disabled={pending} onClick={reset} className="text-muted hover:text-text h-9 cursor-pointer rounded-full px-3 text-[13px]">
+          <PillButton type="button" variant="ghost" disabled={pending} onClick={reset}>
             Reset to default
-          </button>
+          </PillButton>
         )}
         {current && (
-          <button type="button" disabled={pending} onClick={() => save(null)} className="text-muted hover:text-text h-9 cursor-pointer rounded-full px-3 text-[13px]">
+          <PillButton type="button" variant="ghost" disabled={pending} onClick={() => save(null)}>
             Turn off
-          </button>
+          </PillButton>
         )}
       </div>
     </div>

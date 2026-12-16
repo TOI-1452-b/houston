@@ -56,7 +56,7 @@ export function McpCard(p: McpCardProps) {
         <TileTitle>{p.title ?? "MCP server"}</TileTitle>
         {p.connected ? (
           <Chip tone="ok" dot>
-            Connected · {p.clientLabel ?? "Claude"}
+            Connected to {p.clientLabel ?? "Claude"}
           </Chip>
         ) : (
           <Chip tone="muted" dot>
@@ -132,7 +132,7 @@ export function McpCard(p: McpCardProps) {
             { value: "code", label: "Claude Code" },
           ]}
         />
-        <pre className="bg-ground text-muted m-0 overflow-x-auto rounded-[14px] p-4 font-mono text-xs leading-relaxed whitespace-pre">
+        <pre className="bg-inner border-line text-text-soft rounded-inner m-0 overflow-x-auto border p-4 font-mono text-xs leading-relaxed whitespace-pre">
           {config}
         </pre>
         <span className="text-faint text-xs">
@@ -146,7 +146,7 @@ export function McpCard(p: McpCardProps) {
           Copy config
         </PillButton>
         {copied && (
-          <span className="text-ok text-sm" role="status">
+          <span className="text-ok text-[13px]" role="status">
             {copied === "Copy failed" ? copied : `${copied} copied`}
           </span>
         )}

@@ -35,9 +35,9 @@ export function BriefingCaption({ snap, onStop, inline }: { snap: PlayerSnapshot
     snap.state === "thinking"
       ? "Claude is preparing your briefing"
       : snap.state === "speaking"
-        ? `Speaking · ${mmss(snap.elapsed)} / ${mmss(Math.max(snap.total, snap.elapsed))}${snap.cached ? " · replay" : ""}`
+        ? `Speaking, ${mmss(snap.elapsed)} / ${mmss(Math.max(snap.total, snap.elapsed))}${snap.cached ? ", replay" : ""}`
         : "Voice briefing";
-  const color = snap.state === "thinking" ? "text-violet" : snap.state === "speaking" ? "text-ok" : "text-accent";
+  const color = snap.state === "error" ? "text-bad" : "text-blue";
   const showText = snap.caption || snap.state === "error";
   return (
     <div

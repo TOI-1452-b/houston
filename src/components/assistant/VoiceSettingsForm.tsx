@@ -1,6 +1,7 @@
 "use client";
 // Settings › Voice briefing (VITA-139).
 import { useEffect, useMemo, useState } from "react";
+import { Play } from "lucide-react";
 import { Card, Chip, PillButton, PillLink, Segmented, fieldClass } from "@/components/ui/primitives";
 import { ScrollArea } from "@/components/ui/layout";
 import { cn } from "@/lib/cn";
@@ -93,12 +94,18 @@ export function VoiceSettingsForm({
             type="button"
             onClick={() => (busy ? stop() : void play({ preview: true, settings: s }))}
           >
-            {busy ? "Stop" : "▶ Preview"}
+            {busy ? (
+              "Stop"
+            ) : (
+              <>
+                <Play size={13} aria-hidden /> Preview
+              </>
+            )}
           </PillButton>
         </span>
       </div>
       {!anthropicKeySet && (
-        <span className="text-accent text-xs">
+        <span className="text-accent-text text-xs">
           Needs the Anthropic API key (Settings › Email and API keys). Claude writes the briefing; your browser or
           OpenAI TTS reads it.
         </span>
@@ -106,23 +113,23 @@ export function VoiceSettingsForm({
       <BriefingCaption snap={snap} onStop={stop} inline />
 
       <div id="voice-prompt" className="flex flex-col gap-1.5">
-        <span className="lbl flex justify-between gap-3">
-          Summary prompt <span className="tracking-normal normal-case">Sent to Claude with the data of the categories below</span>
+        <span className="lbl flex flex-wrap justify-between gap-x-3">
+          Summary prompt <span>Sent to Claude with the data of the categories below</span>
         </span>
         <textarea
           rows={6}
           value={s.prompt}
           onChange={(e) => setS({ ...s, prompt: e.target.value })}
-          className="bg-ground border-line text-text focus:border-border-strong resize-y rounded-xl border px-3.5 py-3 text-sm leading-[1.55] outline-none"
+          className={cn(fieldClass, "h-auto resize-y py-3 leading-[1.55]")}
         />
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-muted py-1 font-mono text-[11px]">Insert:</span>
+          <span className="text-muted py-1 text-[12px]">Insert:</span>
           {PROMPT_VARIABLES.map((v) => (
             <button
               key={v}
               type="button"
               onClick={() => setS({ ...s, prompt: `${s.prompt.trimEnd()} ${v}` })}
-              className="bg-chip cursor-pointer rounded-full px-2.5 py-1 font-mono text-[11px] text-[#C9C6BE] hover:bg-[#2A2A28]"
+              className="bg-chip border-border text-text-soft hover:bg-chip-hover hover:text-text rounded-chip cursor-pointer border px-2 py-0.5 font-mono text-[11px] transition-colors duration-150"
             >
               {v}
             </button>
@@ -134,8 +141,8 @@ export function VoiceSettingsForm({
       </div>
 
       <div id="voice-categories" className="flex flex-col gap-2">
-        <span className="lbl flex justify-between gap-3">
-          Categories <span className="tracking-normal normal-case">Only widgets on your dashboard can be used</span>
+        <span className="lbl flex flex-wrap justify-between gap-x-3">
+          Categories <span>Only widgets on your dashboard can be used</span>
         </span>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2">
           {categories.map((c) => {
@@ -150,19 +157,19 @@ export function VoiceSettingsForm({
                 title={c.available ? c.desc : "Not on dashboard: add the widget in Edit dashboard to use it."}
                 onClick={() => toggleCat(c)}
                 className={cn(
-                  "flex items-center gap-3 rounded-2xl px-3.5 py-3 text-left",
-                  c.available ? "cursor-pointer bg-[#1C1C1B] hover:bg-[#222220]" : "cursor-not-allowed border border-dashed border-[#2A2A28]",
+                  "rounded-inner flex items-center gap-3 border px-3.5 py-3 text-left transition-[background-color,border-color] duration-150 ease-out",
+                  c.available ? "bg-inner border-line hover:border-border-strong cursor-pointer" : "border-border cursor-not-allowed border-dashed",
                 )}
               >
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className={cn("text-sm", c.available ? "text-text" : "text-faint")}>{c.label}</span>
                   <span className={cn("text-xs", c.available ? "text-muted" : "text-faint")}>{c.available ? c.desc : "Not on dashboard"}</span>
                 </span>
-                <span className={cn("relative h-5 w-[34px] shrink-0 rounded-[10px]", c.available && on ? "bg-ok" : "bg-[#2A2A28]")}>
+                <span className={cn("relative inline-flex h-6 w-10 shrink-0 items-center rounded-full border transition-colors duration-150", c.available && on ? "bg-accent border-accent" : "bg-inner border-border-strong")}>
                   <span
                     className={cn(
-                      "absolute top-[3px] h-3.5 w-3.5 rounded-full transition-[left] duration-150",
-                      c.available && on ? "bg-ground left-[17px]" : "left-[3px] bg-[#6E6D68]",
+                      "inline-block h-[18px] w-[18px] rounded-full transition-transform duration-150",
+                      c.available && on ? "bg-accent-ink translate-x-[18px]" : "bg-muted translate-x-[2px]",
                     )}
                   />
                 </span>
@@ -241,7 +248,9 @@ export function VoiceSettingsForm({
           </select>
         </label>
         <label className="flex flex-[1_1_120px] flex-col gap-1.5">
-          <span className="lbl">Speed · {s.speed.toFixed(1)}×</span>
+          <span className="lbl">
+            Speed, <span className="num font-mono">{s.speed.toFixed(1)}×</span>
+          </span>
           <input
             type="range"
             min={0.7}
@@ -249,7 +258,7 @@ export function VoiceSettingsForm({
             step={0.1}
             value={s.speed}
             onChange={(e) => setS({ ...s, speed: Number(e.target.value) })}
-            className="accent-text mt-3"
+            className="accent-accent mt-3"
           />
         </label>
         <label className="flex flex-[1_1_140px] flex-col gap-1.5">
@@ -262,12 +271,12 @@ export function VoiceSettingsForm({
       </div>
 
       <label className="flex items-center gap-2.5">
-        <input type="checkbox" checked={s.caption} onChange={(e) => setS({ ...s, caption: e.target.checked })} className="accent-text h-4 w-4" />
+        <input type="checkbox" checked={s.caption} onChange={(e) => setS({ ...s, caption: e.target.checked })} className="accent-blue h-4 w-4" />
         <span>Show the text as live caption while it speaks</span>
       </label>
 
       {msg && (
-        <span role="alert" className="text-accent text-sm">
+        <span role="alert" className="text-bad text-[13px]">
           {msg}
         </span>
       )}
@@ -275,7 +284,7 @@ export function VoiceSettingsForm({
       <div id="voice-recent" className="flex flex-col">
         <span className="lbl pb-2">Recent briefings</span>
         {recent.length === 0 ? (
-          <span className="text-muted border-line border-t py-3 text-sm">None yet. Press the microphone or ▶ Preview.</span>
+          <span className="text-muted border-line border-t py-3 text-sm">None yet. Press the microphone or Preview.</span>
         ) : (
           <ScrollArea maxHeight={240} label="Recent briefings" className="pb-4">
             {recent.map((b) => (
@@ -283,13 +292,13 @@ export function VoiceSettingsForm({
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
                   <span className="min-w-0 truncate text-sm">{b.text}</span>
                   <span className="text-muted shrink-0 font-mono text-[11px]">
-                    {new Date(b.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {b.durationSec ?? "?"} s ·{" "}
-                    {b.engine === "openai" ? "OpenAI TTS" : "browser"} · ${(b.costUsd ?? 0).toFixed(4)}
+                    {new Date(b.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}, {b.durationSec ?? "?"} s,{" "}
+                    {b.engine === "openai" ? "OpenAI TTS" : "browser"}, ${(b.costUsd ?? 0).toFixed(4)}
                   </span>
                 </summary>
                 <p className="text-text-soft mt-2 mb-0 text-sm">{b.text}</p>
                 <span className="text-faint font-mono text-[11px]">
-                  {b.model} · {b.categories.join(", ")}
+                  {b.model}, {b.categories.join(", ")}
                 </span>
               </details>
             ))}

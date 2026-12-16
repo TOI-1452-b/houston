@@ -40,7 +40,7 @@ export function McpToolList({ tools }: { tools: Tool[] }) {
   return (
     <section aria-label="Tools Claude can use" className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="lbl text-text">Tools Claude can use</span>
+        <span className="text-text text-[13px] font-medium">Tools Claude can use</span>
         <span className="text-muted text-xs">
           <span className="num font-mono">{tools.length}</span> tools in{" "}
           <span className="num font-mono">{groups.length}</span> modules
@@ -82,8 +82,8 @@ export function McpToolList({ tools }: { tools: Tool[] }) {
               aria-controls={listId}
               onClick={() => setModule(selected ? null : g.id)}
               className={cn(
-                "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12px] transition-colors duration-150",
-                selected ? "bg-text text-ground" : "bg-chip text-muted hover:text-text",
+                "rounded-chip inline-flex h-7 cursor-pointer items-center gap-1.5 border px-2.5 text-[12px] font-medium transition-[background-color,border-color,color] duration-150 ease-out",
+                selected ? "bg-accent-soft border-accent/45 text-accent-text" : "bg-chip border-border text-muted hover:text-text hover:border-border-strong",
               )}
             >
               {g.label}
@@ -95,7 +95,7 @@ export function McpToolList({ tools }: { tools: Tool[] }) {
 
       <div id={listId}>
         {open && (
-          <div className="bg-inner flex flex-col gap-2 rounded-2xl p-3">
+          <div className="bg-inner rounded-inner flex flex-col gap-2 p-3">
             <div className="flex items-center justify-between gap-3">
               <span className="text-muted text-xs" role="status">
                 {matchCount === 0
@@ -108,7 +108,7 @@ export function McpToolList({ tools }: { tools: Tool[] }) {
                   setQuery("");
                   setModule(null);
                 }}
-                className="text-muted hover:text-text inline-flex cursor-pointer items-center gap-1 text-xs"
+                className="text-muted hover:text-text hover:bg-card-hover rounded-inner inline-flex h-7 cursor-pointer items-center gap-1 px-2 text-xs transition-colors duration-150"
               >
                 <X size={12} aria-hidden />
                 Collapse
