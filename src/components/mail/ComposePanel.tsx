@@ -381,7 +381,7 @@ export function ComposePanel({
                 key={u.key}
                 className="bg-chip border-border text-text-soft inline-flex items-center gap-1.5 rounded-full border py-1 pr-1 pl-3 text-[12px]"
               >
-                {u.filename}
+                {u.filename}{" "}
                 <span className="text-muted num font-mono">{fileSize(u.size)}</span>
                 <button
                   type="button"

@@ -20,7 +20,7 @@ export function ProgressRing({
   const v = Math.max(0, Math.min(100, value));
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${Math.round(v)} percent`}>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-line)" strokeWidth={stroke} />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" style={{ stroke: "var(--color-line)" }} strokeWidth={stroke} />
       {/* No arc at 0 %: a round cap alone draws a stray knob at 12 o'clock; tiny values get butt caps for the same reason. */}
       {v > 0 && (
         <circle
@@ -28,7 +28,7 @@ export function ProgressRing({
           cy={size / 2}
           r={r}
           fill="none"
-          stroke={color}
+          style={{ stroke: color }}
           strokeWidth={stroke}
           strokeLinecap={v < 8 ? "butt" : "round"}
           strokeDasharray={`${(c * v) / 100} ${c}`}
@@ -39,8 +39,7 @@ export function ProgressRing({
         x={size / 2}
         y={sublabel ? size / 2 - 2 : size / 2 + 6}
         textAnchor="middle"
-        fill="var(--color-text)"
-        fontFamily="var(--font-mono)"
+        style={{ fill: "var(--color-text)", fontFamily: "var(--font-mono)" }}
         fontSize={size / 5.5}
         fontWeight={400}
         letterSpacing="-0.04em"
@@ -52,8 +51,7 @@ export function ProgressRing({
           x={size / 2}
           y={size / 2 + size / 7}
           textAnchor="middle"
-          fill="var(--color-muted)"
-          fontFamily="var(--font-sans)"
+          style={{ fill: "var(--color-muted)", fontFamily: "var(--font-sans)" }}
           fontSize={10}
           fontWeight={500}
         >
@@ -123,7 +121,7 @@ export function MiniBars({
       {bars.map((b) => (
         <div key={b.label} className="flex flex-col items-center gap-1.5">
           <span
-            className="w-6 rounded-t-[2px]"
+            className="w-6 rounded-t-xs"
             style={{ height: Math.max(4, (b.value / max) * (height - 22)), background: b.color ?? "var(--color-border-strong)" }}
             title={`${b.label}: ${b.value}`}
           />

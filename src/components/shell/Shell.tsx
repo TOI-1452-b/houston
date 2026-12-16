@@ -78,7 +78,7 @@ export async function Shell({ crumbs = [], children }: { crumbs?: Crumb[]; child
           {overview && (
             <span className="hidden xl:contents">
               <span className="text-muted flex items-center gap-2 text-[12px]">
-                <span className={connected ? "text-blue" : "text-faint"}>MCP</span>
+                <span className={connected ? "text-blue" : "text-faint"}>MCP</span>{" "}
                 <span className="text-text-soft">{connected ? "connected" : "idle"}</span>
               </span>
             </span>

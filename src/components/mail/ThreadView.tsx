@@ -303,7 +303,7 @@ export const ThreadView = forwardRef<
         <div className="flex flex-wrap gap-1.5">
           {account && (
             <span className="rounded-chip bg-chip border-border text-text-soft inline-flex items-center gap-1.5 border px-1.5 py-px text-[11px] font-medium">
-              <Dot color={account.color} size={7} />
+              <Dot color={account.color} size={7} />{" "}
               {accChip}
             </span>
           )}

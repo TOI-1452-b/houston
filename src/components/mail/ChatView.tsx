@@ -416,7 +416,7 @@ function Bubble({
     acc ? (m.fromMe ? `Sent from ${acc.label.split(" · ")[0]}` : acc.label.split(" · ")[0]) : null,
     m.pending ? "Sending…" : m.sentBy === "claude_mcp" ? "Sent by Claude" : null,
   ].filter(Boolean);
-  // One "·" per line (ux-rules 3.3): time + the single most useful fact; hidden quote/signature show as the expand button.
+  // One meta line (ux-rules 3.3): time + the single most useful fact; hidden quote/signature show as the expand button.
   const metaLine = [time, meta[meta.length - 1]].filter(Boolean).join(", ");
   const attachments = (m.attachments ?? []).filter((a) => !a.inline);
   const canExpand = hideQuotes && (m.hasQuote || m.hasSignature);

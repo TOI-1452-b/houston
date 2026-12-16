@@ -102,8 +102,7 @@ export function PdfViewer({ url, name, onClose }: { url: string; name: string; o
   }, [go, onClose]);
 
   const sep = url.includes("?") ? "&" : "?";
-  // Portalled to <body>: the frosted editor panel (backdrop-filter) would otherwise be the containing block of this
-  // fixed overlay and clip it to the panel.
+  // Portalled to <body> so the full-screen overlay never depends on its ancestors' stacking or containing block.
   return createPortal(
     <div className="note-noprint fixed inset-0 z-50 flex flex-col bg-scrim p-[clamp(8px,3vw,32px)]" role="dialog" aria-modal="true" aria-label={`PDF: ${name}`} onClick={onClose}>
       <div data-glass="" className="border-border-strong rounded-card shadow-overlay mx-auto bg-(--color-card) flex min-h-0 w-full max-w-[980px] flex-1 flex-col overflow-hidden border" onClick={(e) => e.stopPropagation()}>

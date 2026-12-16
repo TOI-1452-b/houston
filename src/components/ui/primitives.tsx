@@ -140,7 +140,7 @@ export function Chip({
   return (
     <span
       className={cn(
-        "rounded-chip inline-flex items-center gap-1.5 border px-2 py-0.5 text-[12px] leading-[1.35] font-medium whitespace-nowrap",
+        "rounded-full inline-flex items-center gap-1.5 border px-2 py-0.5 text-[12px] leading-[1.35] font-medium whitespace-nowrap",
         toneClass[tone],
         className,
       )}
@@ -247,7 +247,7 @@ export function ScoreBadge({ score, size = 26 }: { score: number; size?: number 
   return (
     <span
       className={cn(
-        "num rounded-chip grid shrink-0 place-items-center border font-mono text-[11px]",
+        "num rounded-full grid shrink-0 place-items-center border font-mono text-[11px]",
         urgent ? "text-accent-text bg-accent-soft border-accent/45" : "bg-chip border-border text-text-soft",
       )}
       style={{ width: size, height: size }}
