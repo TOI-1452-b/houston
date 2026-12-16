@@ -198,7 +198,7 @@ export function AgentPicker({
       {open && (
         <div
           ref={pop}
-          className="bg-card border-border-strong rounded-card shadow-overlay fixed z-50 flex max-h-[min(420px,70vh)] flex-col overflow-hidden border text-[13px]"
+          className="bg-overlay border-border-strong rounded-card shadow-overlay fixed z-50 flex max-h-[min(420px,70vh)] flex-col overflow-hidden border text-[13px]"
           style={{ left: -9999, top: -9999, width: WIDTH }}
           onKeyDown={onKey}
         >

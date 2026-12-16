@@ -76,7 +76,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {items.map((t) => (
           <div
             key={t.id}
-            className="bg-card border-border-strong rounded-full shadow-overlay pointer-events-auto flex items-center gap-4 border px-5 py-2.5 text-[13px]"
+            className="bg-overlay border-border-strong rounded-full shadow-overlay pointer-events-auto flex items-center gap-4 border px-5 py-2.5 text-[13px]"
           >
             <span className={t.tone === "error" ? "text-bad" : undefined}>{t.text}</span>
             {t.action && (

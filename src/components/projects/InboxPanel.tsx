@@ -181,7 +181,7 @@ function ContactsSection({
           className="bg-inner border-border text-text placeholder:text-faint hover:border-border-strong rounded-full h-9 w-full border px-3.5 text-[13px] transition-colors duration-150"
         />
         {shown.length > 0 && (
-          <ul className="bg-card border-border-strong rounded-card shadow-overlay absolute inset-x-0 top-10 z-20 m-0 flex list-none flex-col border p-1">
+          <ul className="bg-overlay border-border-strong rounded-card shadow-overlay absolute inset-x-0 top-10 z-20 m-0 flex list-none flex-col border p-1">
             {shown.map((h) => (
               <li key={h.id}>
                 <button

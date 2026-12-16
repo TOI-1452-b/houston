@@ -376,11 +376,11 @@ export function PanelShell({
         // phone: bottom sheet
         "border-border-strong rounded-t-card shadow-overlay fixed inset-x-0 bottom-0 z-40 max-h-[85dvh] border-t",
         // desktop: card column next to the board, same radius as the page cards
-        "md:rounded-card md:border-border md:static md:z-auto md:ml-3 md:max-h-full md:self-start md:w-[400px] md:shrink-0 md:border",
+        "md:rounded-card md:border-border md:relative md:z-auto md:ml-3 md:max-h-full md:self-start md:w-[400px] md:shrink-0 md:border",
       )}
     >
       <span aria-hidden className="bg-border-strong mx-auto mt-2 h-1 w-10 shrink-0 rounded-full md:hidden" />
-      <div data-glass className="bg-(--color-card) shadow-none! sticky top-0 z-10 flex items-center justify-between px-5 pt-4 pb-2">
+      <div data-glass className="bg-(--color-card) shadow-none sticky top-0 z-10 flex items-center justify-between px-5 pt-4 pb-2">
         <span className="text-muted text-[12px]">
           {kind} <span className="num text-blue font-mono">{code}</span>
         </span>
