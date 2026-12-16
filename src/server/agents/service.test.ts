@@ -3,6 +3,7 @@
 //   AGENTS_TEST_DATABASE_URL=postgres://houston:houston@localhost:5433/houston_hermes_test pnpm test
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeHermes } from "./fake-hermes";
+import "./team.db-cases"; // teams and assignees: same database, so they must not run in parallel
 vi.mock("server-only", () => ({}));
 
 const url = process.env.AGENTS_TEST_DATABASE_URL;
@@ -183,16 +184,18 @@ describe.skipIf(!url)("agents service (db)", () => {
     const r = await svc.listAgents();
     expect(r.agents.map((a) => a.name)).toEqual(["default", "linkedin-sourcer"]);
     expect(r.unavailable).toEqual([
-      { name: "inbox-triage", reason: expect.stringMatching(/parked/) },
-      { name: "pr-reviewer", reason: expect.stringMatching(/no API key/) },
+      { name: "inbox-triage", description: null, kind: "parked", reason: expect.stringMatching(/parked/) },
+      { name: "pr-reviewer", description: null, kind: "no_key", reason: expect.stringMatching(/no API key/) },
     ]);
   });
 
-  it("list_agents degrades to the default agent on gateways without a roster", async () => {
-    await configure(fakeHermes({ missing: ["/v1/capabilities"] }));
+  it("list_agents without a roster: default plus each keyed profile, checked directly", async () => {
+    // Old gateway: no /v1/capabilities anywhere, so the profile is checked via /p/<name>/health.
+    await configure(fakeHermes({ missing: ["/v1/capabilities"], servedProfiles: ["linkedin-sourcer"] }));
     const r = await svc.listAgents();
-    expect(r.agents).toEqual([{ name: "default", description: expect.any(String), isDefault: true }]);
-    expect(r.unavailable[0]).toMatchObject({ name: "linkedin-sourcer" });
+    expect(r.agents.map((a) => a.name)).toEqual(["default", "linkedin-sourcer"]);
+    expect(r.unavailable).toEqual([]);
+    expect(r.note).toMatch(/no profile roster/);
   });
 
   it("MCP tools: stop_agent is destructive, results carry links and never keys", async () => {

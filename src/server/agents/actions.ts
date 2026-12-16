@@ -11,6 +11,7 @@ import {
   saveApiKey,
   saveBaseUrl,
   saveEnabled,
+  saveProfileDescription,
   saveProfileKey,
   type ConnectionTest,
   type HermesPublic,
@@ -24,6 +25,7 @@ import {
   testConnection,
   type RunView,
 } from "./service";
+import { addAgentToProject, assignAgentToTask, removeAgentFromProject } from "./team";
 
 type Result<T = unknown> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -81,11 +83,22 @@ export async function testHermesAction(input: { baseUrl: string; apiKey?: string
   return run(async () => testConnection({ baseUrl: normalizeBaseUrl(input.baseUrl), apiKey: input.apiKey?.trim() || undefined }));
 }
 
-export async function saveProfileKeyAction(profile: string, key: string): Promise<Result<HermesPublic>> {
+export async function saveProfileKeyAction(profile: string, key: string, description?: string): Promise<Result<HermesPublic>> {
   await assertOwnerOrDevBypass();
   return run(async () => {
     await saveProfileKey(profile.trim(), key);
+    if (description?.trim()) await saveProfileDescription(profile.trim(), description);
     await logSettingsChange([`Hermes key for ${profile.trim()}`]);
+    return getHermesPublic();
+  }, true);
+}
+
+/** The routing label shown for a profile when Hermes reports no description. Empty clears it. */
+export async function saveProfileDescriptionAction(profile: string, description: string): Promise<Result<HermesPublic>> {
+  await assertOwnerOrDevBypass();
+  return run(async () => {
+    await saveProfileDescription(profile.trim(), description);
+    await logSettingsChange([`Description for Hermes profile ${profile.trim()}`]);
     return getHermesPublic();
   }, true);
 }
@@ -104,7 +117,8 @@ export async function removeProfileKeyAction(profile: string): Promise<Result<He
 export async function dispatchAgentAction(input: {
   projectId: number;
   taskId?: number | null;
-  work: string;
+  work?: string | null;
+  /** Omit to use the task's assigned agent. */
   profile?: string | null;
   skill?: string | null;
 }): Promise<Result<{ run: RunView; message: string }>> {
@@ -127,4 +141,34 @@ export async function stopAgentAction(id: number): Promise<Result<{ run: RunView
 export async function listAgentsAction(): Promise<Result<Awaited<ReturnType<typeof listAgents>>>> {
   await assertOwnerOrDevBypass();
   return run(() => listAgents());
+}
+
+/* ---------------- Team and assignees ---------------- */
+
+export async function addAgentToProjectAction(projectId: number, agent: string): Promise<Result<{ agent: string; message: string }>> {
+  await assertOwnerOrDevBypass();
+  return run(async () => {
+    const r = await addAgentToProject(projectId, agent, { actor: "user" });
+    revalidatePath(`/projects/${projectId}`);
+    return { agent: r.agent, message: r.message };
+  });
+}
+
+export async function removeAgentFromProjectAction(projectId: number, agent: string): Promise<Result<{ agent: string; message: string }>> {
+  await assertOwnerOrDevBypass();
+  return run(async () => {
+    const r = await removeAgentFromProject(projectId, agent, { actor: "user" });
+    revalidatePath(`/projects/${projectId}`);
+    return { agent: r.agent, message: r.message };
+  });
+}
+
+/** `agent: null` unassigns. Never dispatches. */
+export async function assignAgentToTaskAction(taskId: number, agent: string | null): Promise<Result<{ agent: string | null; message: string }>> {
+  await assertOwnerOrDevBypass();
+  return run(async () => {
+    const r = await assignAgentToTask(taskId, agent, { actor: "user" });
+    if (r.task.projectId) revalidatePath(`/projects/${r.task.projectId}`);
+    return { agent: r.agent, message: r.message };
+  });
 }

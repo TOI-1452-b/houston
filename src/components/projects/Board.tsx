@@ -7,6 +7,7 @@ import { STATUS_LABEL, TASK_STATUSES, dueInfo, type TaskStatus } from "@/server/
 import { useFormatDate, useFormatTime } from "@/components/ui/date";
 import { PRIORITY_COLOR, PRIORITY_LABEL, dueChipText } from "./format";
 import type { BoardTask } from "./types";
+import { AgentMark } from "@/components/agents/AgentMark";
 
 type Drag = {
   id: number;
@@ -47,7 +48,10 @@ export function Board({
   onMove,
   onAdd,
   yearAlways = false,
+  agentAssignees,
 }: {
+  /** taskId → assigned agent name (VITA-154 teams), shown as a small mark on the card. */
+  agentAssignees?: Record<number, string>;
   /** Print the year on every date (the view spans more than the current year). */
   yearAlways?: boolean;
   tasks: BoardTask[];
@@ -366,6 +370,7 @@ export function Board({
                       {showIndicator && <Indicator />}
                       <Card
                         t={t}
+                        agent={agentAssignees?.[t.id] ?? null}
                         tz={tz}
                         now={now}
                         yearAlways={yearAlways}
@@ -412,7 +417,7 @@ export function Board({
           className="pointer-events-none fixed z-50"
           style={{ left: ptr.x - ptr.offX, top: ptr.y - ptr.offY, width: ptr.w }}
         >
-          <CardBody t={dragged} tz={tz} now={now} yearAlways={yearAlways} className="scale-[1.03] rotate-[1.5deg] border-[#5E5D59] shadow-[0_18px_40px_rgba(0,0,0,.55)]" />
+          <CardBody t={dragged} agent={agentAssignees?.[dragged.id] ?? null} tz={tz} now={now} yearAlways={yearAlways} className="scale-[1.03] rotate-[1.5deg] border-[#5E5D59] shadow-[0_18px_40px_rgba(0,0,0,.55)]" />
         </div>
       )}
     </>
@@ -425,6 +430,7 @@ function Indicator() {
 
 function Card({
   t,
+  agent,
   tz,
   now,
   yearAlways,
@@ -436,6 +442,7 @@ function Card({
   onClick,
 }: {
   t: BoardTask;
+  agent: string | null;
   tz: string;
   now: Date;
   yearAlways: boolean;
@@ -456,7 +463,7 @@ function Card({
       aria-roledescription="draggable task"
       aria-describedby="board-dnd-help"
       aria-pressed={lifted || undefined}
-      aria-label={`${t.title}${t.status === "done" ? ", done" : ""}`}
+      aria-label={`${t.title}${t.status === "done" ? ", done" : ""}${agent ? `, agent ${agent}` : ""}`}
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
       onClick={onClick}
@@ -465,6 +472,7 @@ function Card({
     >
       <CardBody
         t={t}
+        agent={agent}
         tz={tz}
         now={now}
         yearAlways={yearAlways}
@@ -480,12 +488,14 @@ function Card({
 
 function CardBody({
   t,
+  agent,
   tz,
   now,
   yearAlways,
   className,
 }: {
   t: BoardTask;
+  agent?: string | null;
   tz: string;
   now: Date;
   yearAlways: boolean;
@@ -538,9 +548,18 @@ function CardBody({
             {t.checklistDone}/{t.checklistTotal}
           </span>
         )}
-        {t.createdBy === "claude_mcp" && (
-          <span className="text-faint ml-auto text-[11px]" title="Created by Claude">
-            By Claude
+        {(t.createdBy === "claude_mcp" || agent) && (
+          <span className="ml-auto flex items-center gap-1.5">
+            {t.createdBy === "claude_mcp" && (
+              <span className="text-faint text-[11px]" title="Created by Claude">
+                By Claude
+              </span>
+            )}
+            {agent && (
+              <span className="inline-flex" title={`Agent: ${agent}`} data-card-agent={agent}>
+                <AgentMark name={agent} size={16} />
+              </span>
+            )}
           </span>
         )}
       </span>

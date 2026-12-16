@@ -16,6 +16,8 @@ const K = {
   apiKey: "hermes.apiKey",
   lastTest: "hermes.lastTest",
   profilePrefix: "hermes.profileApiKey.",
+  /** Plain text (not secret): the user's routing label for a profile, used when Hermes gives none. */
+  descriptionPrefix: "hermes.profileDescription.",
 } as const;
 
 export type HermesConfig = {
@@ -24,6 +26,8 @@ export type HermesConfig = {
   apiKey: string;
   /** profile → its own API_SERVER_KEY (for `/p/<profile>/` routes). */
   profileKeys: Record<string, string>;
+  /** profile → the user's own description (Settings › Hermes agents), the fallback routing label. */
+  profileDescriptions: Record<string, string>;
 };
 
 /** What the settings page may see: never a key, only masks. */
@@ -31,7 +35,7 @@ export type HermesPublic = {
   enabled: boolean;
   baseUrl: string;
   keyMask: string | null;
-  profileKeys: { profile: string; mask: string }[];
+  profileKeys: { profile: string; mask: string; description: string }[];
   lastTest: ConnectionTest | null;
 };
 
@@ -41,11 +45,12 @@ export function maskKey(v: string | null | undefined): string | null {
 }
 
 export async function getHermesConfig(): Promise<HermesConfig> {
-  const [enabled, baseUrl, apiKey, rows] = await Promise.all([
+  const [enabled, baseUrl, apiKey, rows, descRows] = await Promise.all([
     getSetting<boolean>(K.enabled, false),
     getSetting<string>(K.baseUrl, DEFAULT_BASE_URL),
     getSetting<string>(K.apiKey, ""),
     db.select().from(settings).where(like(settings.key, `${K.profilePrefix}%`)),
+    db.select().from(settings).where(like(settings.key, `${K.descriptionPrefix}%`)),
   ]);
   const profileKeys: Record<string, string> = {};
   for (const r of rows) {
@@ -53,7 +58,9 @@ export async function getHermesConfig(): Promise<HermesConfig> {
       profileKeys[r.key.slice(K.profilePrefix.length)] = decrypt(String(r.value));
     } catch {}
   }
-  return { enabled: !!enabled, baseUrl: baseUrl || DEFAULT_BASE_URL, apiKey: apiKey || "", profileKeys };
+  const profileDescriptions: Record<string, string> = {};
+  for (const r of descRows) if (typeof r.value === "string" && r.value.trim()) profileDescriptions[r.key.slice(K.descriptionPrefix.length)] = r.value;
+  return { enabled: !!enabled, baseUrl: baseUrl || DEFAULT_BASE_URL, apiKey: apiKey || "", profileKeys, profileDescriptions };
 }
 
 export async function getHermesPublic(): Promise<HermesPublic> {
@@ -63,7 +70,7 @@ export async function getHermesPublic(): Promise<HermesPublic> {
     baseUrl: c.baseUrl,
     keyMask: maskKey(c.apiKey),
     profileKeys: Object.entries(c.profileKeys)
-      .map(([profile, key]) => ({ profile, mask: maskKey(key)! }))
+      .map(([profile, key]) => ({ profile, mask: maskKey(key)!, description: c.profileDescriptions[profile] ?? "" }))
       .sort((a, b) => a.profile.localeCompare(b.profile)),
     lastTest,
   };
@@ -101,4 +108,13 @@ export async function saveProfileKey(profile: string, key: string) {
 
 export async function removeProfileKey(profile: string) {
   await db.delete(settings).where(and(eq(settings.key, `${K.profilePrefix}${profile}`)));
+  await db.delete(settings).where(eq(settings.key, `${K.descriptionPrefix}${profile}`));
+}
+
+/** The user's routing label for a profile (shown when Hermes reports none). Empty clears it. */
+export async function saveProfileDescription(profile: string, description: string) {
+  if (!isValidProfileName(profile) || profile === "default") throw new Error("Use the profile's name, e.g. linkedin-sourcer.");
+  const d = description.trim().replace(/\s+/g, " ").slice(0, 300);
+  if (d) await setSetting(`${K.descriptionPrefix}${profile}`, d);
+  else await db.delete(settings).where(eq(settings.key, `${K.descriptionPrefix}${profile}`));
 }

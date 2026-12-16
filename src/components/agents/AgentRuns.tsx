@@ -1,15 +1,22 @@
 "use client";
-// Agent runs inline on a task or project (VITA-154, Link 3): status, assigned profile, output,
-// stop, and a small form to dispatch a new run. No separate logs page. Polls only while a run
-// is active and the tab is visible.
+// Agent runs inline on a task or project (VITA-154, Link 3): a composer to start work, then the runs
+// with status, agent, output and stop. No separate logs page. Polls only while a run is active and
+// the tab is visible.
+//
+// Task panel: the run goes to the task's assigned agent (picked in the Agent row above). Assigning
+// never starts anything; the composer's Start button does (explicit start).
+// Project panel: pick who runs it (team first, default agent otherwise); a task is created for it.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bot, Square } from "lucide-react";
-import { Chip, PillButton } from "@/components/ui/primitives";
+import { ChevronDown, Square } from "lucide-react";
+import { Chip, PillButton, Skeleton } from "@/components/ui/primitives";
 import { SettingsLink } from "@/components/settings/SettingsLink";
 import { cn } from "@/lib/cn";
-import { dispatchAgentAction, listAgentsAction, stopAgentAction } from "@/server/agents/actions";
+import { dispatchAgentAction, stopAgentAction } from "@/server/agents/actions";
 import type { RunView } from "@/server/agents/service";
+import { AgentMark } from "./AgentMark";
+import { AgentPicker } from "./AgentPicker";
+import { loadTeam } from "./useTeam";
 
 const ACTIVE = new Set(["queued", "running", "stopping", "waiting", "unknown"]);
 
@@ -34,7 +41,7 @@ async function fetchRuns(q: { projectId?: number; taskId?: number; refresh: bool
   if (q.refresh) p.set("refresh", "1");
   const res = await fetch(`/api/agents/runs?${p}`, { cache: "no-store" });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+  if (!res.ok) throw new Error(body.error ?? `Couldn't load agent runs (HTTP ${res.status}).`);
   return body as RunsState;
 }
 
@@ -52,19 +59,25 @@ function when(iso: string) {
 export function AgentRuns({
   projectId,
   taskId,
+  assignee,
   showTask,
   hideWhenEmpty,
   frame = (b) => b,
+  runsHeading,
 }: {
   projectId: number;
-  /** Task panel: only this task's runs; dispatch attaches to it. */
+  /** Task panel: only this task's runs; Start runs the task's assignee on it. */
   taskId?: number;
+  /** Task panel: the task's agent assignee (null = none yet). */
+  assignee?: string | null;
   /** Project panel: show which task each run belongs to. */
   showTask?: boolean;
   /** Task panel: render nothing while Hermes is off and the task has no runs. */
   hideWhenEmpty?: boolean;
   /** Wraps the content (e.g. with a section heading); not called when nothing is rendered. */
   frame?: (body: React.ReactNode) => React.ReactNode;
+  /** Project panel: heading above the run list. */
+  runsHeading?: string;
 }) {
   const router = useRouter();
   const [state, setState] = useState<RunsState | null>(null);
@@ -72,7 +85,7 @@ export function AgentRuns({
   const load = useCallback(
     (refresh: boolean) =>
       fetchRuns({ projectId, taskId, refresh }).then(
-        (d) => setState(d),
+        (d) => (setState(d), setError(null)),
         (e: Error) => setError(e.message),
       ),
     [projectId, taskId],
@@ -90,6 +103,15 @@ export function AgentRuns({
   }, [projectId, taskId]);
 
   const anyActive = !!state?.runs.some((r) => ACTIVE.has(r.status));
+  // The last active run ended: refresh the header count and the roster's run counts.
+  const wasActive = useRef(false);
+  useEffect(() => {
+    if (wasActive.current && !anyActive) {
+      void loadTeam(projectId, true);
+      router.refresh();
+    }
+    wasActive.current = anyActive;
+  }, [anyActive, projectId, router]);
   useEffect(() => {
     if (!anyActive) return;
     const id = setInterval(() => {
@@ -98,99 +120,156 @@ export function AgentRuns({
     return () => clearInterval(id);
   }, [anyActive, load]);
 
-  if (!state) return error && !hideWhenEmpty ? <p className="text-accent m-0 text-[13px]">{error}</p> : null;
+  if (!state) {
+    if (error)
+      return hideWhenEmpty
+        ? null
+        : frame(
+            <div role="alert" className="flex flex-wrap items-center gap-2 text-[13px]">
+              <span className="text-accent">{error}</span>
+              <button type="button" onClick={() => void load(true)} className="text-text cursor-pointer underline-offset-2 hover:underline">
+                Try again
+              </button>
+            </div>,
+          );
+    return hideWhenEmpty ? null : frame(<Skeleton className="h-24 rounded-xl" />);
+  }
   if (hideWhenEmpty && !state.enabled && state.runs.length === 0) return null;
 
+  const onStarted = (run: RunView) => {
+    setState((s) => (s ? { ...s, runs: [run, ...s.runs.filter((x) => x.id !== run.id)] } : s));
+    void loadTeam(projectId, true); // active run counts on the roster
+    router.refresh(); // the Agents button count; a new task on the board (project panel)
+  };
+
   return frame(
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {state.enabled ? (
-        <DispatchForm
-          projectId={projectId}
-          taskId={taskId}
-          onDone={(run) => {
-            setState((s) => (s ? { ...s, runs: [run, ...s.runs.filter((x) => x.id !== run.id)] } : s));
-            if (!taskId) router.refresh(); // a new task was created on the board
-          }}
-        />
+        taskId ? (
+          <TaskComposer projectId={projectId} taskId={taskId} assignee={assignee ?? null} onDone={onStarted} />
+        ) : (
+          <ProjectComposer projectId={projectId} onDone={onStarted} />
+        )
       ) : (
         <p className="text-muted m-0 text-[13px]">
-          Hermes is off. <SettingsLink to="hermes" className="text-text underline-offset-2 hover:underline">Set it up in Settings</SettingsLink> to dispatch agents.
+          Hermes is off.{" "}
+          <SettingsLink to="hermes" className="text-text underline-offset-2 hover:underline">
+            Set it up in Settings › Hermes agents
+          </SettingsLink>{" "}
+          to start agents.
         </p>
       )}
-      {state.runs.length === 0 ? (
-        <p className="text-muted m-0 text-[13px]">No agent runs yet.</p>
-      ) : (
-        <ol className="m-0 flex max-h-[480px] list-none flex-col overflow-y-auto overscroll-contain p-0">
-          {state.runs.map((r) => (
-            <RunItem
-              key={r.id}
-              run={r}
-              showTask={showTask}
-              onChange={(run) => setState((s) => (s ? { ...s, runs: s.runs.map((x) => (x.id === run.id ? { ...run, taskTitle: x.taskTitle } : x)) } : s))}
-            />
-          ))}
-        </ol>
-      )}
+      <div className="flex flex-col gap-2">
+        {runsHeading && (
+          <h3 className="text-muted m-0 text-[12px] font-medium">
+            {runsHeading}
+            {state.runs.length > 0 && <span className="num text-faint"> · {state.runs.length}</span>}
+          </h3>
+        )}
+        {state.runs.length === 0 ? (
+          <p className="text-muted m-0 text-[13px]">{taskId ? "No runs on this task yet." : "No agent runs in this project yet."}</p>
+        ) : (
+          <ol className="m-0 flex max-h-[480px] list-none flex-col overflow-y-auto overscroll-contain p-0" aria-live="polite">
+            {state.runs.map((r) => (
+              <RunItem
+                key={r.id}
+                run={r}
+                showTask={showTask}
+                onChange={(run) => setState((s) => (s ? { ...s, runs: s.runs.map((x) => (x.id === run.id ? { ...run, taskTitle: x.taskTitle } : x)) } : s))}
+              />
+            ))}
+          </ol>
+        )}
+      </div>
     </div>,
   );
 }
 
 function RunItem({ run, showTask, onChange }: { run: RunView; showTask?: boolean; onChange: (r: RunView) => void }) {
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const st = STATUS[run.status] ?? { label: run.status, tone: "neutral" as const };
   const active = ACTIVE.has(run.status);
 
   async function stop() {
-    if (!confirm(`Stop run #${run.id} (${run.profile})?`)) return;
     setBusy(true);
     const r = await stopAgentAction(run.id);
     setBusy(false);
+    setConfirming(false);
     if (!r.ok) return setNote(r.error);
     setNote(r.data.message);
     onChange(r.data.run);
   }
 
   return (
-    <li className="border-line flex flex-col gap-1.5 border-t py-3 first:border-t-0 first:pt-0" data-agent-run={run.id}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Chip tone={st.tone} dot>
-          {st.label}
-        </Chip>
-        <span className="inline-flex items-center gap-1 font-mono text-[12px]" title="Hermes profile (agent)">
-          <Bot size={13} aria-hidden className="text-muted" />
+    <li className="border-line flex flex-col gap-2 border-t py-3 first:border-t-0 first:pt-0" data-agent-run={run.id}>
+      <div className="flex min-w-0 items-center gap-2">
+        <AgentMark name={run.profile} size={20} />
+        <span translate="no" className="text-text truncate text-[13px] font-medium" title="Agent (Hermes profile)">
           {run.profile}
         </span>
-        {run.skill && <span className="text-muted text-[12px]">skill {run.skill}</span>}
-        <span className="text-muted num ml-auto text-[12px]">
+        <Chip tone={st.tone} dot className="py-0.5">
+          {st.label}
+        </Chip>
+        <span className="text-faint num ml-auto shrink-0 text-[12px]" title={new Date(run.createdAt).toLocaleString()}>
           #{run.id} · {when(run.createdAt)}
         </span>
       </div>
       {showTask && run.taskTitle && run.taskId && (
-        <a href={`/projects/${run.projectId}?task=${run.taskId}`} className="text-text text-[13px] font-medium hover:underline">
+        <a
+          href={`/projects/${run.projectId}?task=${run.taskId}`}
+          className="text-text focus-visible:outline-accent rounded text-[13px] break-words underline-offset-2 hover:underline focus-visible:outline-2"
+        >
           {run.taskTitle}
         </a>
       )}
       {!(showTask && run.work.trim() === run.taskTitle?.trim()) && (
         <p className="text-muted m-0 line-clamp-2 text-[13px] break-words">{run.work}</p>
       )}
-      {run.error && <p className={cn("m-0 text-[12px]", run.status === "queued" ? "text-muted" : "text-accent")}>{run.error}</p>}
+      {run.skill && <span className="text-faint text-[12px]">Skill: {run.skill}</span>}
+      {run.error && (
+        <p className={cn("m-0 text-[12px] break-words", run.status === "queued" ? "text-muted" : "text-accent")}>{run.error}</p>
+      )}
       {run.draining && !run.error && <p className="text-accent m-0 text-[12px]">Hermes is shutting down; this run will likely end interrupted.</p>}
       {run.output && (
         <details className="group" open={!active && run.status === "completed"}>
-          <summary className="text-muted hover:text-text cursor-pointer text-[12px]">Output</summary>
-          <div className={cn(box, "mt-1.5 max-h-[240px] overflow-y-auto overscroll-contain whitespace-pre-wrap")}>{run.output}</div>
+          <summary className="text-muted hover:text-text focus-visible:outline-accent inline-flex cursor-pointer list-none items-center gap-1 rounded text-[12px] focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
+            <ChevronDown size={13} aria-hidden className="-rotate-90 transition-transform duration-150 group-open:rotate-0 motion-reduce:transition-none" />
+            Output
+          </summary>
+          <div className={cn(box, "mt-1.5 max-h-[240px] overflow-y-auto overscroll-contain break-words whitespace-pre-wrap")}>{run.output}</div>
         </details>
       )}
       {(active || note || run.usage?.totalTokens) && (
         <div className="flex flex-wrap items-center gap-2">
-          {active && run.status !== "stopping" && (
-            <PillButton type="button" size="sm" variant="ghost" onClick={() => void stop()} disabled={busy}>
+          {active && run.status !== "stopping" && !confirming && (
+            <PillButton type="button" size="sm" variant="ghost" onClick={() => setConfirming(true)} className="-ml-3">
               <Square size={12} aria-hidden />
-              {busy ? "Stopping…" : "Stop"}
+              Stop
             </PillButton>
           )}
-          {run.usage?.totalTokens ? <span className="text-muted num text-[12px]">{run.usage.totalTokens.toLocaleString()} tokens</span> : null}
+          {confirming && (
+            <span
+              className="flex items-center gap-1"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setConfirming(false);
+                }
+              }}
+            >
+              <span className="text-muted text-[12px]">Stop this run?</span>
+              <PillButton type="button" size="sm" variant="danger" autoFocus disabled={busy} onClick={() => void stop()}>
+                {busy ? "Stopping…" : "Stop run"}
+              </PillButton>
+              <PillButton type="button" size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+                Keep running
+              </PillButton>
+            </span>
+          )}
+          {run.usage?.totalTokens ? <span className="text-faint num text-[12px]">{run.usage.totalTokens.toLocaleString()} tokens</span> : null}
           {note && <span className="text-muted text-[12px]">{note}</span>}
         </div>
       )}
@@ -198,73 +277,150 @@ function RunItem({ run, showTask, onChange }: { run: RunView; showTask?: boolean
   );
 }
 
-function DispatchForm({ projectId, taskId, onDone }: { projectId: number; taskId?: number; onDone: (r: RunView) => void }) {
+/** Shared: instructions field + Start button. Cmd/Ctrl+Enter starts. */
+function Composer({
+  id,
+  label,
+  placeholder,
+  agentLine,
+  startLabel,
+  canStart,
+  needsText,
+  onStart,
+}: {
+  id: string;
+  label: string;
+  placeholder: string;
+  agentLine: React.ReactNode;
+  startLabel: string;
+  canStart: boolean;
+  /** Empty instructions not allowed (project composer: the text becomes the task). */
+  needsText: boolean;
+  onStart: (work: string) => Promise<{ ok: boolean; text: string }>;
+}) {
   const [work, setWork] = useState("");
-  const [profile, setProfile] = useState("");
-  const [agents, setAgents] = useState<{ name: string; description: string | null }[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const loading = useRef(false);
+  const hintId = `${id}-hint`;
 
-  const loadAgents = async () => {
-    if (agents || loading.current) return;
-    loading.current = true;
-    const r = await listAgentsAction();
-    setAgents(r.ok ? r.data.agents.filter((a) => a.name !== "default") : []);
-  };
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!work.trim()) return;
+  async function submit(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (busy || !canStart || (needsText && !work.trim())) return;
     setBusy(true);
     setMsg(null);
-    const r = await dispatchAgentAction({ projectId, taskId, work, profile: profile || null });
+    const r = await onStart(work);
     setBusy(false);
-    if (!r.ok) return setMsg({ ok: false, text: r.error });
-    setMsg({ ok: true, text: r.data.message });
-    setWork("");
-    onDone(r.data.run);
+    setMsg(r);
+    if (r.ok) setWork("");
   }
 
-  const id = `dispatch-${taskId ?? `p${projectId}`}`;
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2" onFocus={() => void loadAgents()}>
+    <form onSubmit={submit} className="border-line bg-inner flex flex-col gap-2 rounded-xl border p-3">
+      {agentLine}
       <label htmlFor={id} className="sr-only">
-        What should the agent do?
+        {label}
       </label>
       <textarea
         id={id}
-        rows={2}
-        className={cn(box, "resize-y")}
-        placeholder={taskId ? "What should the agent do on this task?" : "What should the agent do? A task is created for it."}
+        name="instructions"
+        rows={3}
+        autoComplete="off"
+        className={cn(box, "resize-y leading-[1.5]")}
+        placeholder={placeholder}
         value={work}
+        aria-describedby={hintId}
         onChange={(e) => setWork(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void submit(e);
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void submit();
         }}
       />
       <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor={`${id}-profile`} className="text-muted text-[12px]">
-          Agent
-        </label>
-        <select
-          id={`${id}-profile`}
-          className="bg-ground border-line text-text h-8 rounded-lg border px-2 text-[13px]"
-          value={profile}
-          onChange={(e) => setProfile(e.target.value)}
-        >
-          <option value="">default</option>
-          {agents?.map((a) => (
-            <option key={a.name} value={a.name} title={a.description ?? undefined}>
-              {a.name}
-            </option>
-          ))}
-        </select>
-        <PillButton type="submit" size="sm" className="ml-auto" disabled={busy || !work.trim()}>
-          {busy ? "Dispatching…" : "Dispatch agent"}
+        <span id={hintId} className="text-faint text-[12px]">
+          {needsText ? "A task is created for the run." : "The task’s title and description are sent along."}
+        </span>
+        <PillButton type="submit" size="sm" variant="primary" className="ml-auto" disabled={busy || !canStart || (needsText && !work.trim())}>
+          {busy ? "Starting…" : startLabel}
         </PillButton>
       </div>
-      {msg && <p className={cn("m-0 text-[12px]", msg.ok ? "text-muted" : "text-accent")}>{msg.text}</p>}
+      <p aria-live="polite" className={cn("m-0 text-[12px] empty:hidden", msg?.ok ? "text-muted" : "text-accent")}>
+        {msg?.text}
+      </p>
     </form>
+  );
+}
+
+function TaskComposer({ projectId, taskId, assignee, onDone }: { projectId: number; taskId: number; assignee: string | null; onDone: (r: RunView) => void }) {
+  const id = `compose-${taskId}`;
+  if (!assignee)
+    return (
+      <p className="border-line text-muted m-0 rounded-xl border border-dashed px-3 py-3 text-[13px] leading-[1.5]">
+        Assign an agent in the <span className="text-text">Agent</span> row above, then tell it what to do here. Assigning doesn’t start anything.
+      </p>
+    );
+  return (
+    <Composer
+      id={id}
+      label={`Instructions for ${assignee}`}
+      placeholder={`What should ${assignee} do on this task? Optional…`}
+      agentLine={
+        <span className="flex items-center gap-2 text-[12px]">
+          <AgentMark name={assignee} size={18} />
+          <span className="text-muted">
+            Runs as <span translate="no" className="text-text font-medium">{assignee}</span>
+          </span>
+        </span>
+      }
+      startLabel={`Start ${assignee}`}
+      canStart
+      needsText={false}
+      onStart={async (work) => {
+        const r = await dispatchAgentAction({ projectId, taskId, work: work.trim() || null });
+        if (!r.ok) return { ok: false, text: r.error };
+        onDone(r.data.run);
+        return { ok: true, text: r.data.message };
+      }}
+    />
+  );
+}
+
+function ProjectComposer({ projectId, onDone }: { projectId: number; onDone: (r: RunView) => void }) {
+  const [agent, setAgent] = useState<string | null>(null);
+  const id = `compose-p${projectId}`;
+  const name = agent ?? "default";
+  return (
+    <Composer
+      id={id}
+      label="What should the agent do?"
+      placeholder="What should the agent do? For example: research three competitors…"
+      agentLine={
+        <span className="flex items-center gap-2 text-[12px]">
+          <span className="text-muted">Runs as</span>
+          <AgentPicker
+            projectId={projectId}
+            mode="run"
+            value={agent}
+            onPick={setAgent}
+            label="Agent that runs it"
+            triggerClassName="hover:bg-chip focus-visible:outline-accent -ml-1 inline-flex h-7 max-w-full cursor-pointer items-center gap-1.5 rounded-lg px-1.5 focus-visible:outline-2"
+            renderTrigger={() => (
+              <>
+                <AgentMark name={name} size={18} />
+                <span translate="no" className="text-text font-medium whitespace-nowrap">{agent ?? "Default agent"}</span>
+                <ChevronDown size={13} aria-hidden className="text-faint" />
+              </>
+            )}
+          />
+        </span>
+      }
+      startLabel="Start agent"
+      canStart
+      needsText
+      onStart={async (work) => {
+        const r = await dispatchAgentAction({ projectId, work, profile: agent ?? "default" });
+        if (!r.ok) return { ok: false, text: r.error };
+        onDone(r.data.run);
+        return { ok: true, text: r.data.message };
+      }}
+    />
   );
 }
