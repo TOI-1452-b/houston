@@ -43,7 +43,7 @@ function render(widget: string, size: Size, cols: number, rows: number) {
   const Comp = def.component;
   return (
     <TileBoundary title={def.title}>
-      <Suspense fallback={<Skeleton className="h-full min-h-[160px] rounded-[24px]" />}>
+      <Suspense fallback={<Skeleton className="rounded-card h-full min-h-[160px]" />}>
         <Comp size={size} cols={cols} rows={rows} />
       </Suspense>
     </TileBoundary>
@@ -124,13 +124,13 @@ export default async function OverviewPage({
           infos={infos}
           intro={
             <div className="flex min-w-0 flex-col gap-2">
-              <time className="lbl num" dateTime={now.toISOString()}>
+              <time className="text-muted num font-mono text-[12px] leading-4" dateTime={now.toISOString()}>
                 {dateLine}
               </time>
-              <h1 className="font-display m-0 text-[clamp(28px,4.2vw,44px)] leading-[1.15] font-light tracking-[-0.02em] text-balance">
+              <h1 className="font-display text-text-soft m-0 text-[clamp(30px,3.6vw,40px)] leading-[1.2] font-normal tracking-[-0.03em] text-balance">
                 {greeting(hour)}
                 {name ? `, ${name.split(" ")[0]}` : ""}.{" "}
-                <span className="text-muted">
+                <span>
                   {phrases.length === 0
                     ? "Nothing needs you right now."
                     : phrases.map((p, i) => (
@@ -138,7 +138,7 @@ export default async function OverviewPage({
                           {listSeparator(i, phrases.length)}
                           <Link
                             href={p.href}
-                            className="text-text decoration-faint hover:decoration-text underline decoration-1 underline-offset-[6px] transition-colors"
+                            className="text-text decoration-border-strong hover:text-accent-text hover:decoration-accent underline decoration-1 underline-offset-[6px] transition-[color,text-decoration-color] duration-150 ease-out"
                           >
                             {p.text}
                           </Link>

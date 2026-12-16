@@ -75,7 +75,7 @@ async function ReadingTile({ size }: WidgetProps) {
           {goalLine && <span className="text-muted">{goalLine}</span>}
         </div>
       </div>
-      <div className="bg-inner mt-auto flex items-center gap-3.5 rounded-2xl p-3">
+      <div className="bg-inner rounded-inner mt-auto flex items-center gap-3 p-3">
         <BookCover book={b} width={48} />
         <div className="flex min-w-0 flex-col gap-1">
           <ClampText text={b.title} className="text-[13px] leading-snug" />

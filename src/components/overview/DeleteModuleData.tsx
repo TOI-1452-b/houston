@@ -35,7 +35,7 @@ export function DeleteModuleData({
         label={`Delete ${label} data`}
       >
         <form
-          className="flex flex-col gap-4 p-6"
+          className="flex flex-col gap-4 p-6 max-sm:p-4"
           onSubmit={(e) => {
             e.preventDefault();
             if (typed.trim().toLowerCase() !== word) return;
@@ -46,7 +46,7 @@ export function DeleteModuleData({
             });
           }}
         >
-          <span className="lbl">Delete {label} data</span>
+          <span className="text-text text-[17px] leading-6 font-medium tracking-[-0.02em]">Delete {label} data</span>
           <p className="text-text-soft m-0 text-[15px] leading-relaxed">
             This permanently deletes {what}. It cannot be undone. Type <span className="font-mono">{word}</span> to
             confirm.

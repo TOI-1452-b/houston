@@ -51,13 +51,13 @@ async function CalendarTile({ size }: WidgetProps) {
     );
 
   const next = s.next && (
-    <div className="bg-inner flex min-w-0 flex-[1_1_220px] items-center gap-3.5 rounded-2xl px-4 py-3.5">
-      <span className="w-1 self-stretch rounded-sm" style={{ background: s.next.color }} />
+    <div className="bg-inner rounded-inner flex min-w-0 flex-[1_1_220px] items-center gap-3 px-4 py-3">
+      <span className="w-[3px] self-stretch" style={{ background: s.next.color }} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-accent text-[12px]">Next, {relativeIn(s.next.start)}</span>
+        <span className="text-accent-text text-[12px]">Next, {relativeIn(s.next.start)}</span>
         <ClampText text={s.next.title} className="text-[15px] leading-snug" />
         <span className="text-muted truncate text-[12px]" title={s.next.calendarName}>
-          <span className="num">{formatRange(s.next.start, s.next.end, s.tz, false)}</span> in{" "}
+          <span className="num font-mono">{formatRange(s.next.start, s.next.end, s.tz, false)}</span> in{" "}
           {s.next.calendarName.split(" · ").pop()}
         </span>
       </span>
@@ -109,19 +109,19 @@ async function CalendarTile({ size }: WidgetProps) {
               <li
                 key={o.key}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-[13px]",
+                  "rounded-inner flex items-center gap-2.5 px-2 py-1.5 text-[13px]",
                   Date.parse(o.end) < Date.parse(s.now) && "opacity-50",
                 )}
               >
-                <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ background: o.color }} />
-                <span className="text-muted num w-[48px] shrink-0 text-[12px]">
+                <span className="h-2 w-2 shrink-0" style={{ background: o.color }} />
+                <span className="text-muted num w-[52px] shrink-0 font-mono text-[12px]">
                   {o.allDay ? "All day" : hhmm(new Date(o.start), s.tz)}
                 </span>
                 <span className={cn("min-w-0 truncate", o.myResponse === "declined" && "line-through")} title={o.title}>
                   {o.title}
                 </span>
                 {o.conflictWith.length > 0 && (
-                  <span className="text-accent ml-auto shrink-0 text-[12px]">Conflict</span>
+                  <span className="text-accent-text ml-auto shrink-0 text-[12px]">Conflict</span>
                 )}
               </li>
             ))}
@@ -147,7 +147,7 @@ function Value({ n, free }: { n: number; free?: number }) {
     <div className="flex min-w-0 flex-col gap-2">
       <div className="big num text-[40px]">
         {n}
-        <span className="text-muted ml-1.5 text-lg">{n === 1 ? "event today" : "events today"}</span>
+        <span className="text-muted ml-1.5 font-sans text-[15px] tracking-normal">{n === 1 ? "event today" : "events today"}</span>
       </div>
       {free != null && (
         <p className="text-muted m-0 -mt-2 text-[13px]">{formatDuration(free)} free in today&apos;s work hours</p>
@@ -166,7 +166,7 @@ function DayBar({ s }: { s: DaySummary }) {
   return (
     <figure className="m-0 flex flex-col gap-1.5">
       <div
-        className="bg-inner relative h-7 rounded-[10px]"
+        className="bg-inner rounded-inner relative h-7"
         role="img"
         aria-label={`Your events today between 08:00 and 20:00: ${blocks.length}`}
       >
@@ -179,7 +179,7 @@ function DayBar({ s }: { s: DaySummary }) {
               key={o.key}
               title={`${hhmm(new Date(o.start), s.tz)} ${o.title}`}
               className={cn(
-                "absolute top-1 bottom-1 rounded-md",
+                "rounded-chip absolute top-1 bottom-1",
                 o.conflictWith.length > 0 && "outline-accent outline outline-1",
               )}
               style={{
@@ -193,12 +193,12 @@ function DayBar({ s }: { s: DaySummary }) {
         })}
         {now >= START && now <= START + SPAN && (
           <span
-            className="bg-accent absolute -top-[3px] -bottom-[3px] w-0.5 rounded-[1px]"
+            className="bg-accent absolute -top-[3px] -bottom-[3px] w-0.5"
             style={{ left: pct(now) }}
           />
         )}
       </div>
-      <div className="text-faint num flex justify-between text-[11px]">
+      <div className="text-faint num flex justify-between font-mono text-[11px]">
         <span>08:00</span>
         <span>11:00</span>
         <span>14:00</span>
@@ -207,7 +207,7 @@ function DayBar({ s }: { s: DaySummary }) {
       </div>
       <figcaption className="text-muted text-[12px]">
         {now >= START && now <= START + SPAN
-          ? "Today from 08:00 to 20:00; the red line is now."
+          ? "Today from 08:00 to 20:00; the amber line is now."
           : "Today from 08:00 to 20:00; hover a block for details."}
       </figcaption>
     </figure>

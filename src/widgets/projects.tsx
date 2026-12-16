@@ -55,7 +55,7 @@ async function ProjectsTile({ size }: WidgetProps) {
                     value={p.progress ?? 0}
                     color={p.status === "at_risk" ? "var(--color-accent)" : undefined}
                   />
-                  <span className="num text-muted text-right">{p.progress == null ? "–" : `${p.progress}%`}</span>
+                  <span className="num text-muted text-right font-mono">{p.progress == null ? "–" : `${p.progress}%`}</span>
                 </div>
               ))}
             </figure>

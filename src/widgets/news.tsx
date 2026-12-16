@@ -52,12 +52,12 @@ async function NewsTile({ size }: WidgetProps) {
               {sample && <span className="text-faint shrink-0 text-[12px]">Sample data</span>}
             </span>
             {topRows.map((n) => (
-              <div key={n.id} className="bg-inner flex items-center gap-3 rounded-[14px] px-3 py-2.5">
+              <div key={n.id} className="bg-inner rounded-inner flex items-center gap-3 px-3 py-2.5">
                 <ScoreBadge score={n.score ?? 0} />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <ClampText text={clean(n.title)} className="text-[13px] leading-snug" />
                   <span className="text-muted min-w-0 truncate text-[12px]" title={n.source ?? undefined}>
-                    {n.source} <span className="num">· {n.time}</span>
+                    {n.source}, <span className="num font-mono">{n.time}</span>
                   </span>
                 </span>
               </div>
@@ -75,13 +75,13 @@ async function NewsTile({ size }: WidgetProps) {
                 title={`${c.label}: ${c.count} new today`}
               >
                 <span className="truncate">{c.label}</span>
-                <span className="bg-line block h-1.5 rounded-[3px]">
+                <span className="bg-line block h-1 overflow-hidden rounded-full">
                   <span
-                    className="bg-text-soft block h-1.5 rounded-[3px]"
+                    className="bg-text-soft block h-1"
                     style={{ width: `${(c.count / catMax) * 100}%` }}
                   />
                 </span>
-                <span className="num text-muted text-right">{c.count}</span>
+                <span className="num text-muted text-right font-mono">{c.count}</span>
               </div>
             ))}
           </figure>
