@@ -13,6 +13,7 @@ import type { TeamMember } from "@/server/agents/team";
 import { AgentMark, AvailabilityLabel } from "./AgentMark";
 import { AgentPicker } from "./AgentPicker";
 import { useTeam } from "./useTeam";
+import { ProjectManagerToggle } from "./ProjectManagerToggle";
 
 export function AgentTeam({ projectId, headingId }: { projectId: number; headingId: string }) {
   const team = useTeam(projectId);
@@ -88,7 +89,7 @@ export function AgentTeam({ projectId, headingId }: { projectId: number; heading
         <div className="border-line flex flex-col items-start gap-3 rounded-inner border border-dashed px-4 py-4">
           <p className="text-text m-0 text-[13px] leading-[1.5]">No agents on this project yet.</p>
           <p className="text-muted m-0 text-[13px] leading-[1.5]">
-            Add the Hermes agents that should work here. They show up first when you assign a task, and nothing runs until you press Start.
+            Add the Hermes agents that should work here. Only team agents can take this project&apos;s tasks; assigning a task to one starts its work.
           </p>
           {d.directory.error ? (
             <p className="text-muted m-0 text-[13px]">
@@ -122,7 +123,22 @@ export function AgentTeam({ projectId, headingId }: { projectId: number; heading
           )}
           <ul className="border-line m-0 flex max-h-[320px] list-none flex-col overflow-y-auto overscroll-contain rounded-inner border p-0">
             {d.members.map((m) => (
-              <MemberRow key={m.name} m={m} onRemove={() => remove(m.name)} />
+              <MemberRow
+                key={m.name}
+                m={m}
+                onRemove={() => remove(m.name)}
+                pm={
+                  <ProjectManagerToggle
+                    projectId={projectId}
+                    agent={m.name}
+                    isPm={m.role === "project_manager"}
+                    onDone={(r) => {
+                      setNote(r);
+                      if (r.ok) void team.reload();
+                    }}
+                  />
+                }
+              />
             ))}
           </ul>
         </>
@@ -134,7 +150,7 @@ export function AgentTeam({ projectId, headingId }: { projectId: number; heading
   );
 }
 
-function MemberRow({ m, onRemove }: { m: TeamMember; onRemove: () => Promise<void> }) {
+function MemberRow({ m, onRemove, pm }: { m: TeamMember; onRemove: () => Promise<void>; pm?: React.ReactNode }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const counts = [
@@ -160,6 +176,7 @@ function MemberRow({ m, onRemove }: { m: TeamMember; onRemove: () => Promise<voi
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
           <AvailabilityLabel availability={m.availability} reason={m.reason} />
           {counts.length > 0 && <span className="text-faint num text-[12px]">{counts.join(", ")}</span>}
+          {pm}
         </div>
       </div>
       {confirming ? (

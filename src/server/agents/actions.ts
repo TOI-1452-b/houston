@@ -25,7 +25,8 @@ import {
   testConnection,
   type RunView,
 } from "./service";
-import { addAgentToProject, assignAgentToTask, removeAgentFromProject } from "./team";
+import { addAgentToProject, assignAgentToTask, removeAgentFromProject, setProjectManager } from "./team";
+import { createAgentMcpToken, listAgentMcpTokens, revokeAgentMcpToken } from "./mcp-tokens";
 
 type Result<T = unknown> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -107,6 +108,8 @@ export async function removeProfileKeyAction(profile: string): Promise<Result<He
   await assertOwnerOrDevBypass();
   return run(async () => {
     await removeProfileKey(profile);
+    // The agent left the registry: its own MCP token stops working too.
+    await revokeAgentMcpToken(profile);
     await logSettingsChange([`Hermes key for ${profile} removed`]);
     return getHermesPublic();
   }, true);
@@ -163,12 +166,51 @@ export async function removeAgentFromProjectAction(projectId: number, agent: str
   });
 }
 
-/** `agent: null` unassigns. Never dispatches. */
-export async function assignAgentToTaskAction(taskId: number, agent: string | null): Promise<Result<{ agent: string | null; message: string }>> {
+/** Assigning starts the work (dispatches the ticket); `agent: null` unassigns and stops its run. */
+export async function assignAgentToTaskAction(
+  taskId: number,
+  agent: string | null,
+): Promise<Result<{ agent: string | null; message: string; run: RunView | null }>> {
   await assertOwnerOrDevBypass();
   return run(async () => {
     const r = await assignAgentToTask(taskId, agent, { actor: "user" });
     if (r.task.projectId) revalidatePath(`/projects/${r.task.projectId}`);
-    return { agent: r.agent, message: r.message };
+    return { agent: r.agent, message: r.message, run: r.run };
+  });
+}
+
+/** The project's one project manager (must be on the team); null clears it. */
+export async function setProjectManagerAction(projectId: number, agent: string | null): Promise<Result<{ projectManager: string | null; message: string }>> {
+  await assertOwnerOrDevBypass();
+  return run(async () => {
+    const r = await setProjectManager(projectId, agent, { actor: "user" });
+    revalidatePath(`/projects/${projectId}`);
+    return { projectManager: r.projectManager, message: r.message };
+  });
+}
+
+/* ---------------- Agent MCP tokens (caller identity) ---------------- */
+
+export async function listAgentMcpTokensAction(): Promise<Result<Awaited<ReturnType<typeof listAgentMcpTokens>>>> {
+  await assertOwnerOrDevBypass();
+  return run(() => listAgentMcpTokens());
+}
+
+/** Creates (or replaces) an agent's own Houston MCP token. The plain token is returned once. */
+export async function createAgentMcpTokenAction(agent: string): Promise<Result<{ agent: string; token: string }>> {
+  await assertOwnerOrDevBypass();
+  return run(async () => {
+    const token = await createAgentMcpToken(agent);
+    await logSettingsChange([`Houston MCP token for agent ${agent.trim()}`]);
+    return { agent: agent.trim(), token };
+  });
+}
+
+export async function revokeAgentMcpTokenAction(agent: string): Promise<Result<{ agent: string }>> {
+  await assertOwnerOrDevBypass();
+  return run(async () => {
+    await revokeAgentMcpToken(agent);
+    await logSettingsChange([`Houston MCP token for agent ${agent.trim()} revoked`]);
+    return { agent: agent.trim() };
   });
 }

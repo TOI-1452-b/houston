@@ -21,11 +21,17 @@ import {
 } from "./guardrails";
 import type { ToolDef, ToolResult } from "./types";
 import { registerReadingResources } from "./tools/reading-resources";
+import { OWNER, withCaller, type McpCaller } from "./caller";
+import { agentMayUseTool, agentScope, recordAgentCall } from "@/server/agents/scope";
+import { agentForMcpToken } from "@/server/agents/mcp-tokens";
 
 const appUrl = () => (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
 
-/** Tools exposed right now: core + tools of active modules, minus anything the guardrails forbid. */
-export async function exposedTools(): Promise<{ module: string; tool: ToolDef }[]> {
+/**
+ * Tools exposed right now: core + tools of active modules, minus anything the guardrails forbid.
+ * An agent's own token sees only the agent tool set (src/server/agents/scope.ts).
+ */
+export async function exposedTools(caller: McpCaller = OWNER): Promise<{ module: string; tool: ToolDef }[]> {
   const active = await getActiveModules();
   const out: { module: string; tool: ToolDef }[] = [];
   const seen = new Set<string>();
@@ -38,6 +44,7 @@ export async function exposedTools(): Promise<{ module: string; tool: ToolDef }[
         continue;
       }
       if (seen.has(t.name)) continue; // names are unique (enforced by secrets.test.ts); first one wins
+      if (caller.kind === "agent" && !agentMayUseTool(t.name)) continue;
       seen.add(t.name);
       out.push({ module: g.module, tool: t });
     }
@@ -46,7 +53,7 @@ export async function exposedTools(): Promise<{ module: string; tool: ToolDef }[
 }
 
 /** Builds a fresh MCP server exposing only tools of active modules. */
-export async function buildMcpServer() {
+export async function buildMcpServer(caller: McpCaller = OWNER) {
   const server = new McpServer(
     { name: "command-center", version: "0.2.0" },
     {
@@ -55,8 +62,8 @@ export async function buildMcpServer() {
         "Deletes need confirm: true (ask the user first). Responses include `link` to open the item in the dashboard.",
     },
   );
-  for (const { tool } of await exposedTools()) register(server, tool);
-  if ((await getActiveModules()).has("reading")) registerReadingResources(server);
+  for (const { tool } of await exposedTools(caller)) register(server, tool, caller);
+  if (caller.kind === "owner" && (await getActiveModules()).has("reading")) registerReadingResources(server);
   return server;
 }
 
@@ -72,16 +79,24 @@ export type ToolCallOutcome = { payload: Record<string, unknown>; isError: boole
  * Runs one tool through every guardrail: rate limit, confirm-on-delete (preview), redaction,
  * secret scrubbing, deep links and the mcp_calls log. Used by the MCP server and the secrets test.
  */
-export async function runTool(t: ToolDef, args: Record<string, unknown>): Promise<ToolCallOutcome> {
+export async function runTool(t: ToolDef, args: Record<string, unknown>, caller: McpCaller = OWNER): Promise<ToolCallOutcome> {
+  return withCaller(caller, () => runToolAs(t, args, caller));
+}
+
+async function runToolAs(t: ToolDef, args: Record<string, unknown>, caller: McpCaller): Promise<ToolCallOutcome> {
   const secrets = await collectSecretValues();
   const finish = async (payload: Record<string, unknown>, status: "ok" | "error" | "denied", usage?: ToolResult["usage"]) => {
-    await log(t.name, args, status, secrets, usage);
+    await log(t.name, args, status, secrets, usage, caller);
     const clean = JSON.parse(scrubSecrets(JSON.stringify(payload), secrets)) as Record<string, unknown>;
     return { payload: clean, isError: status !== "ok" };
   };
 
   const wait = rateLimit();
   if (wait) return finish({ error: `Rate limit: ${RATE_LIMIT_PER_MINUTE} calls per minute. Try again in ${wait} s.` }, "denied");
+
+  // An agent's own token: only its tools, only in its projects (PM powers only where it is the PM).
+  const scope = caller.kind === "agent" ? await agentScope(caller.agent, t.name, args) : null;
+  if (scope && !scope.ok) return finish({ error: scope.error }, "denied");
 
   if (t.destructive && args.confirm !== true) {
     let preview: unknown = undefined;
@@ -113,6 +128,7 @@ export async function runTool(t: ToolDef, args: Record<string, unknown>): Promis
     const payload: Record<string, unknown> = { ...(res.error ? { error: res.error } : {}), data: absoluteLinks(redact(res.data)) };
     if (res.link) payload.link = absolute(res.link);
     if (!res.error && res.activity) await logActivity(scrubSecrets(res.activity, secrets));
+    if (!res.error && scope?.ok && caller.kind === "agent" && !t.readOnly) await recordAgentCall(caller.agent, t.name, scope);
     return finish(payload, res.error ? "error" : "ok", res.usage);
   } catch (e) {
     return finish(errorPayload(e), "error");
@@ -133,7 +149,7 @@ async function logActivity(text: string) {
   } catch {}
 }
 
-function register(server: McpServer, t: ToolDef) {
+function register(server: McpServer, t: ToolDef, caller: McpCaller) {
   server.registerTool(
     t.name,
     {
@@ -142,7 +158,7 @@ function register(server: McpServer, t: ToolDef) {
       annotations: { readOnlyHint: !!t.readOnly, destructiveHint: !!t.destructive },
     },
     async (args: Record<string, unknown>) => {
-      const { payload, isError } = await runTool(t, args ?? {});
+      const { payload, isError } = await runTool(t, args ?? {}, caller);
       return text(payload, isError);
     },
   );
@@ -158,11 +174,13 @@ async function log(
   status: "ok" | "error" | "denied",
   secrets: string[],
   usage?: ToolResult["usage"],
+  caller: McpCaller = OWNER,
 ) {
   try {
+    const summary = summarizeArgs(args, secrets);
     await db.insert(mcpCalls).values({
       tool,
-      argsSummary: summarizeArgs(args, secrets),
+      argsSummary: caller.kind === "agent" ? `[agent ${caller.agent}] ${summary}`.slice(0, 1000) : summary,
       resultStatus: status,
       ...(usage ? { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, costUsd: usage.costUsd } : {}),
     });
@@ -179,6 +197,17 @@ export async function verifyMcpToken(header: string | null): Promise<boolean> {
     .from(mcpTokens)
     .where(and(eq(mcpTokens.tokenHash, hash), isNull(mcpTokens.revokedAt)));
   return !!row;
+}
+
+/**
+ * Who a bearer header belongs to: the owner's MCP token, or an agent's own token (Settings › Hermes
+ * agents), or nobody (null).
+ */
+export async function resolveMcpCaller(header: string | null): Promise<McpCaller | null> {
+  if (await verifyMcpToken(header)) return OWNER;
+  if (!header?.startsWith("Bearer ")) return null;
+  const agent = await agentForMcpToken(header.slice(7).trim());
+  return agent ? { kind: "agent", agent } : null;
 }
 
 /** Revokes all existing tokens and returns a new plain token (show once). */

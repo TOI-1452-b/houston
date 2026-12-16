@@ -21,6 +21,7 @@ import {
   testHermesAction,
 } from "@/server/agents/actions";
 import type { ConnectionTest, HermesPublic } from "@/server/agents/config";
+import { AgentMcpTokens } from "./AgentMcpTokens";
 
 const DEFAULT_URL = "http://127.0.0.1:8642";
 
@@ -181,6 +182,7 @@ export function HermesSettings({ initial, mcpUrl }: { initial: HermesPublic; mcp
       </SettingsBlock>
 
       <ProfileKeys cfg={cfg} onChange={setCfg} />
+      <AgentMcpTokens agents={["default", ...cfg.profileKeys.map((p) => p.profile)]} />
       <Link2Help mcpUrl={mcpUrl} />
     </div>
   );
@@ -321,9 +323,13 @@ function ProfileKeys({ cfg, onChange }: { cfg: HermesPublic; onChange: (c: Herme
                   {p.profile}
                 </span>
                 <span className="num text-muted font-mono text-[12px]">{p.mask}</span>
-                <PillButton type="button" size="sm" variant="ghost" onClick={() => void remove(p.profile)}>
-                  Remove
-                </PillButton>
+                {p.source === "env" ? (
+                  <span className="text-muted text-[12px]">from HERMES_KEY_*</span>
+                ) : (
+                  <PillButton type="button" size="sm" variant="ghost" onClick={() => void remove(p.profile)}>
+                    Remove
+                  </PillButton>
+                )}
               </div>
               <label htmlFor={`hermes-desc-${p.profile}`} className="sr-only">
                 Description of {p.profile}

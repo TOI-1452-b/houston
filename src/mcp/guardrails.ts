@@ -53,6 +53,7 @@ export function isSecretSettingKey(k: string) {
 export function isSecretEnvName(name: string) {
   if (SECRET_ENV_NAMES.has(name)) return true;
   if (/^(__)?NEXT/.test(name)) return false; // Next.js internals (origins, flags)
+  if (/^HERMES_KEY_/.test(name)) return true; // per-agent Hermes keys (dispatch v2)
   return /(SECRET|PASSWORD|PASSWD|TOKEN|API_KEY|ACCESS_KEY|PRIVATE_KEY|DATABASE_URL)/i.test(name);
 }
 

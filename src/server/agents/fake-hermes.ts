@@ -37,6 +37,8 @@ export type FakeHermesOptions = {
   profileCapabilities?: Record<string, Record<string, unknown>>;
   /** Named profiles whose routes never answer (honours the abort signal). */
   hangProfiles?: string[];
+  /** resolve-unknown answers 503. */
+  resolveFails?: boolean;
 };
 
 export type Call = { method: string; path: string; profile: string | null; auth: string | null; headers: Record<string, string>; body: unknown };
@@ -97,17 +99,25 @@ export function fakeHermes(o: FakeHermesOptions = {}) {
       runs.set(run_id, { run_id, status: "running", profile, key: k, body: body as Record<string, unknown> });
       return json(202, { run_id, status: "started" });
     }
-    const r = /^\/v1\/runs\/([^/]+)(\/stop|\/resolve-unknown)?$/.exec(path);
+    const r = /^\/v1\/runs\/([^/]+)(\/stop|\/resolve-unknown|\/steer|\/approval|\/clarify|\/events)?$/.exec(path);
     if (r) {
       const run = runs.get(r[1]);
       if (!run || run.profile !== profile) return json(404, { error: { message: "run not found" } });
+      if (r[2] === "/steer" || r[2] === "/approval" || r[2] === "/clarify") return json(200, { status: "accepted" });
+      if (r[2] === "/events")
+        return new Response(
+          `event: run.progress\ndata: {"text":"working"}\n\n: keep-alive\n\nevent: run.completed\ndata: {"status":"completed"}\n\n`,
+          { status: 200, headers: { "content-type": "text/event-stream" } },
+        );
       if (r[2] === "/stop") {
         run.status = "cancelled";
         return json(200, { status: "stopping" });
       }
       if (r[2] === "/resolve-unknown") {
         const b = body as { admission_id?: string; execution_generation?: number };
-        if (b.admission_id !== run.admission_id || b.execution_generation !== run.execution_generation)
+        if (o.resolveFails) return json(503, { error: { message: "store unavailable" } });
+        // With admission fields they must match; without, Hermes resolves the latest generation.
+        if (b.admission_id !== undefined && (b.admission_id !== run.admission_id || b.execution_generation !== run.execution_generation))
           return json(409, { error: { code: "stale_generation" } });
         run.status = "interrupted";
         return json(200, { outcome: "interrupted", run_id: run.run_id });

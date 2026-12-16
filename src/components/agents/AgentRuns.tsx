@@ -3,8 +3,8 @@
 // with status, agent, output and stop. No separate logs page. Polls only while a run is active and
 // the tab is visible.
 //
-// Task panel: the run goes to the task's assigned agent (picked in the Agent row above). Assigning
-// never starts anything; the composer's Start button does (explicit start).
+// Task panel: assigning an agent (Agent row above) already starts a run with the ticket (dispatch v2);
+// the composer here is an optional extra run with added instructions.
 // Project panel: pick who runs it (team first, default agent otherwise); a task is created for it.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -17,10 +17,11 @@ import type { RunView } from "@/server/agents/service";
 import { AgentMark } from "./AgentMark";
 import { AgentPicker } from "./AgentPicker";
 import { loadTeam } from "./useTeam";
+import { useRunsChanged } from "./runsChanged";
 
 const ACTIVE = new Set(["queued", "running", "stopping", "waiting", "unknown"]);
 
-const STATUS: Record<string, { label: string; tone: "ok" | "accent" | "muted" | "neutral" }> = {
+export const STATUS: Record<string, { label: string; tone: "ok" | "accent" | "muted" | "neutral" }> = {
   queued: { label: "Queued", tone: "neutral" },
   running: { label: "Running", tone: "ok" },
   stopping: { label: "Stopping", tone: "neutral" },
@@ -91,6 +92,7 @@ export function AgentRuns({
     [projectId, taskId],
   );
 
+  useRunsChanged(taskId, useCallback(() => void load(false), [load]));
   useEffect(() => {
     let alive = true;
     fetchRuns({ projectId, taskId, refresh: true }).then(

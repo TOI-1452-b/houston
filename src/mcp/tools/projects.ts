@@ -7,7 +7,7 @@ import * as svc from "@/server/projects";
 import { db } from "@/db";
 import { milestones, taskChecklistItems, tasks } from "@/db/schema";
 import { notify, processQueue } from "@/server/notify";
-import { getTaskAgent, projectAssignees, teamNames } from "@/server/agents/team";
+import { projectAssignees, taskAgentInfo, teamWithRoles } from "@/server/agents/team";
 import type { ToolDef } from "../types";
 
 const ctx = { actor: "claude_mcp" as const };
@@ -104,12 +104,12 @@ export const projectsTools: ToolDef[] = [
   t({
     name: "get_project",
     description:
-      "Project detail: KPIs (progress, open, behind, due), milestones with state, task board (with each task's agent assignee), the project's agent team, last 20 activity entries.",
+      "Project detail: KPIs (progress, open, behind, due), milestones with state, task board (with each task's agent assignee), the project's agent team with roles and its project manager, last 20 activity entries.",
     input: { project: projectRef },
     readOnly: true,
     handler: async (a) => {
       const id = await svc.resolveProjectId(a.project);
-      const [d, agentTeam, assignees] = await Promise.all([svc.getProject(id), teamNames(id), projectAssignees(id)]);
+      const [d, agentTeam, assignees] = await Promise.all([svc.getProject(id), teamWithRoles(id), projectAssignees(id)]);
       const board = Object.fromEntries(
         svc.TASK_STATUSES.map((s) => [
           s,
@@ -144,8 +144,9 @@ export const projectsTools: ToolDef[] = [
             tasks: `${m.tasksDone}/${m.tasksTotal}`,
           })),
           board,
-          // Hermes agents on the project (VITA-154); availability and run counts: list_project_agents.
+          // Hermes agents on the project (VITA-154); availability and run counts: get_project_agents.
           agent_team: agentTeam,
+          project_manager: agentTeam.find((m) => m.role === "project_manager")?.name ?? null,
           activity: d.activity.map((x) => ({ at: x.createdAt, text: x.text, actor: x.actorLabel })),
         },
         link: `/projects/${id}`,
@@ -346,13 +347,17 @@ export const projectsTools: ToolDef[] = [
   t({
     name: "get_task",
     description:
-      "All task fields incl. created at/by, updated at/by, started at, completed at, checklist, links, the agent assignee and the project's agent team.",
+      "All task fields incl. created at/by, updated at/by, started at, completed at, checklist, links, the agent assignee with its current or last run, the project's agent team with roles and its project manager.",
     input: { task: taskRef },
     readOnly: true,
     handler: async (a) => {
       const task = await svc.getTask(await svc.resolveTaskId(a.task));
-      const [agent, agentTeam] = await Promise.all([getTaskAgent(task.id), task.projectId ? teamNames(task.projectId) : []]);
-      return { data: { ...task, agent, agent_team: agentTeam }, link: task.link };
+      const [info, agentTeam] = await Promise.all([taskAgentInfo(task.id), task.projectId ? teamWithRoles(task.projectId) : []]);
+      const run = info.run && { run_id: info.run.id, status: info.run.status, active: info.runIsActive, trigger: info.run.trigger, error: info.run.error, finished_at: info.run.finishedAt };
+      return {
+        data: { ...task, agent: info.agent, agent_run: run, agent_team: agentTeam, project_manager: info.projectManager },
+        link: task.link,
+      };
     },
   }),
   t({

@@ -2,8 +2,10 @@
 // URL and key, tests pass a fake `fetch`. The key goes only into the Authorization header; it is
 // never put into an error message, a log line or a return value.
 //
-// Shapes follow hermesagent.com/docs (api-server, programmatic-integration, cron). `/v1/profiles`
-// and `/api/status` are not documented there, so their parsing is deliberately lenient.
+// Shapes follow hermesagent.com/docs (api-server, programmatic-integration, cron) for Hermes Agent
+// v1.0.4. Routing: the default agent is unprefixed (`/v1/runs`), every other agent is served under
+// `/p/<name>/v1/runs` and accepts ONLY its own API_SERVER_KEY (another agent's key answers 401).
+// There is no endpoint that lists agents, so the registry is static (see config.ts).
 
 import type { AgentRunStatus } from "@/db/schema/agents";
 
@@ -46,6 +48,15 @@ export class HermesError extends Error {
 }
 
 export const DEFAULT_BASE_URL = "http://127.0.0.1:8642";
+
+/** The user-facing messages of the dispatch ticket (English UI). Every HermesError starts with one. */
+export const MSG = {
+  auth: "Agent not authorised (key doesn't match this agent)",
+  notFound: "Agent unknown: is the Hermes gateway running with the right HERMES_HOME?",
+  unreachable: "Hermes not reachable",
+} as const;
+
+const agentLabel = (profile?: string | null) => `agent "${profile && profile !== "default" ? profile : "default"}"`;
 
 /** Trims, drops trailing slashes, adds http:// when no scheme is given. Throws on garbage. */
 export function normalizeBaseUrl(raw: string): string {
@@ -114,8 +125,8 @@ export async function hermesRequest<T = unknown>(
   } catch (e) {
     const name = (e as { name?: string }).name;
     if (name === "TimeoutError" || name === "AbortError")
-      throw new HermesError("timeout", `Hermes did not answer within ${Math.round((t.timeoutMs ?? 8000) / 1000)} s.`);
-    throw new HermesError("unreachable", `Hermes is not reachable at ${t.baseUrl}.`);
+      throw new HermesError("timeout", `${MSG.unreachable}: no answer from ${t.baseUrl} within ${Math.round((t.timeoutMs ?? 8000) / 1000)} s.`);
+    throw new HermesError("unreachable", `${MSG.unreachable} at ${t.baseUrl} (connection refused or DNS).`);
   }
   const text = await res.text().catch(() => "");
   let body: unknown = text;
@@ -128,20 +139,12 @@ export async function hermesRequest<T = unknown>(
   const retryAfter = parseRetryAfter(res.headers.get("retry-after"));
   const detail = message ? ` Hermes said: ${message}` : "";
   const s = res.status;
-  if (s === 401 || s === 403)
-    throw new HermesError(
-      "auth",
-      t.profile && t.profile !== "default"
-        ? `Hermes rejected the key for profile "${t.profile}". Named profiles need their own API_SERVER_KEY.`
-        : "Hermes rejected the API key (API_SERVER_KEY).",
-      s,
-      undefined,
-      code,
-    );
-  if (s === 404) throw new HermesError("not_found", `Not found on this Hermes gateway (${path}).`, s, undefined, code);
+  const who = agentLabel(t.profile);
+  if (s === 401 || s === 403) throw new HermesError("auth", `${MSG.auth} (${who}).`, s, undefined, code);
+  if (s === 404) throw new HermesError("not_found", `${MSG.notFound} (${who}, ${path})`, s, undefined, code);
   if (s === 429)
     throw new HermesError("rate_limited", `Hermes is at its concurrent-run limit.${detail}`, s, retryAfter, code);
-  if (s === 503) throw new HermesError("unavailable", `Hermes is temporarily unavailable.${detail}`, s, retryAfter, code);
+  if (s === 503) throw new HermesError("unavailable", `${MSG.unreachable}: the gateway is draining or restarting.${detail}`, s, retryAfter, code);
   if (s === 409) throw new HermesError("conflict", `Hermes refused the request (${code ?? "conflict"}).${detail}`, s, undefined, code);
   if (s === 400 || s === 422) throw new HermesError("bad_request", `Hermes rejected the request.${detail}`, s, undefined, code);
   throw new HermesError("http", `Hermes answered HTTP ${s}.${detail}`, s, retryAfter, code);
@@ -182,67 +185,11 @@ export function featureOn(features: Record<string, unknown>, name: string): bool
   return false;
 }
 
-export type RosterProfile = { name: string; description: string | null; isDefault: boolean };
-
-const nameOf = (x: unknown): string | null => {
-  if (typeof x === "string") return x;
-  if (x && typeof x === "object") {
-    const o = x as Record<string, unknown>;
-    const n = o.name ?? o.id ?? o.profile;
-    return typeof n === "string" ? n : null;
-  }
-  return null;
-};
-
-const listOf = (body: unknown, keys: string[]): unknown[] => {
-  if (Array.isArray(body)) return body;
-  if (body && typeof body === "object") {
-    for (const k of keys) {
-      const v = (body as Record<string, unknown>)[k];
-      if (Array.isArray(v)) return v;
-      if (v && typeof v === "object") return Object.entries(v).map(([name, o]) => ({ name, ...(o as object) }));
-    }
-  }
-  return [];
-};
-
-/** `GET /v1/profiles` (only when `features.profile_roster`). Installed agents, not necessarily served. */
-export async function getProfiles(t: HermesTarget): Promise<RosterProfile[]> {
-  const r = await hermesRequest(t, "GET", "/v1/profiles");
-  return listOf(r.body, ["profiles", "data", "items"])
-    .map((p) => {
-      const name = nameOf(p);
-      if (!name) return null;
-      const o = (p && typeof p === "object" ? p : {}) as Record<string, unknown>;
-      return {
-        name,
-        description: typeof o.description === "string" ? o.description : null,
-        isDefault: o.default === true || o.is_default === true || name === "default",
-      };
-    })
-    .filter((x): x is RosterProfile => !!x);
-}
-
-export type GatewayStatus = { served: string[] | null; parked: string[] };
-
-/** `GET /api/status`: which profiles the gateway actually serves (`gateway_shared_with`) and which are parked. */
-export async function getGatewayStatus(t: HermesTarget): Promise<GatewayStatus> {
-  const r = await hermesRequest<Record<string, unknown>>(t, "GET", "/api/status");
-  const b = (r.body && typeof r.body === "object" ? r.body : {}) as Record<string, unknown>;
-  const gw = (b.gateway && typeof b.gateway === "object" ? b.gateway : {}) as Record<string, unknown>;
-  const pick = (k: string) => (k in b ? b[k] : gw[k]);
-  const names = (v: unknown) => listOf(Array.isArray(v) ? v : { v }, ["v"]).map(nameOf).filter((x): x is string => !!x);
-  const shared = pick("gateway_shared_with");
-  return { served: shared === undefined ? null : names(shared), parked: names(pick("parked_profiles") ?? []) };
-}
-
 export type RunCreated = { runId: string; status: string; replayed: boolean };
 
-export async function createRun(
-  t: HermesTarget,
-  body: { input: string; session_id: string; instructions?: string },
-  idempotencyKey: string,
-): Promise<RunCreated> {
+/** `POST …/v1/runs` with body `{input}` and a mandatory, unique `Idempotency-Key`. Never polls. */
+export async function createRun(t: HermesTarget, body: { input: string }, idempotencyKey: string): Promise<RunCreated> {
+  if (!idempotencyKey) throw new HermesError("bad_request", "An Idempotency-Key is required.");
   const r = await hermesRequest<Record<string, unknown>>(t, "POST", "/v1/runs", {
     body,
     headers: { "Idempotency-Key": idempotencyKey },
@@ -321,19 +268,122 @@ export async function stopRun(t: HermesTarget, runId: string): Promise<{ status:
   return { status: typeof r.body?.status === "string" ? r.body.status : "stopping" };
 }
 
-/** Acknowledges an `unknown` run so later turns of its session are not blocked. Settles as `interrupted`. */
+/**
+ * Acknowledges an `unknown` run (Hermes lost it, e.g. the gateway restarted mid-turn). Settles as
+ * `interrupted`. Sends `admission_id` / `execution_generation` when the run GET exposed them, else
+ * an empty body (Hermes then resolves the latest generation).
+ */
 export async function resolveUnknown(
   t: HermesTarget,
   runId: string,
-  admission: { admissionId: string; executionGeneration: number },
+  admission: { admissionId: string; executionGeneration: number } | null,
 ): Promise<{ outcome: string }> {
   const r = await hermesRequest<Record<string, unknown>>(
     t,
     "POST",
     `/v1/runs/${encodeURIComponent(runId)}/resolve-unknown`,
-    { body: { admission_id: admission.admissionId, execution_generation: admission.executionGeneration } },
+    { body: admission ? { admission_id: admission.admissionId, execution_generation: admission.executionGeneration } : {} },
   );
   return { outcome: typeof r.body?.outcome === "string" ? r.body.outcome : "interrupted" };
+}
+
+/* ---- Interactive run controls (modelled for later wiring; the dashboard doesn't use them yet) ---- */
+
+const runPath = (runId: string, action: string) => `/v1/runs/${encodeURIComponent(runId)}/${action}`;
+
+/** `POST …/runs/{id}/steer`: adds guidance to a running turn. */
+export async function steerRun(t: HermesTarget, runId: string, text: string): Promise<{ status: string }> {
+  const r = await hermesRequest<Record<string, unknown>>(t, "POST", runPath(runId, "steer"), { body: { input: text } });
+  return { status: typeof r.body?.status === "string" ? r.body.status : "accepted" };
+}
+
+/** `POST …/runs/{id}/approval`: answers a `waiting_for_approval` run. */
+export async function answerApproval(
+  t: HermesTarget,
+  runId: string,
+  answer: { approved: boolean; approvalId?: string; reason?: string },
+): Promise<{ status: string }> {
+  const r = await hermesRequest<Record<string, unknown>>(t, "POST", runPath(runId, "approval"), {
+    body: { approved: answer.approved, ...(answer.approvalId ? { approval_id: answer.approvalId } : {}), ...(answer.reason ? { reason: answer.reason } : {}) },
+  });
+  return { status: typeof r.body?.status === "string" ? r.body.status : "accepted" };
+}
+
+/** `POST …/runs/{id}/clarify`: answers a `waiting_for_clarification` run. */
+export async function answerClarify(t: HermesTarget, runId: string, text: string, clarifyId?: string): Promise<{ status: string }> {
+  const r = await hermesRequest<Record<string, unknown>>(t, "POST", runPath(runId, "clarify"), {
+    body: { answer: text, ...(clarifyId ? { clarify_id: clarifyId } : {}) },
+  });
+  return { status: typeof r.body?.status === "string" ? r.body.status : "accepted" };
+}
+
+export type RunEvent = { event: string; data: unknown; id?: string };
+
+/** Parses a Server-Sent-Events chunk stream into events (`event:`, `data:`, `id:`; blank line ends one). */
+export function parseSse(buffer: string): { events: RunEvent[]; rest: string } {
+  const events: RunEvent[] = [];
+  const blocks = buffer.split(/\r?\n\r?\n/);
+  const rest = blocks.pop() ?? "";
+  for (const block of blocks) {
+    let event = "message";
+    let id: string | undefined;
+    const data: string[] = [];
+    for (const line of block.split(/\r?\n/)) {
+      if (!line || line.startsWith(":")) continue;
+      const i = line.indexOf(":");
+      const field = i < 0 ? line : line.slice(0, i);
+      const value = i < 0 ? "" : line.slice(i + 1).replace(/^ /, "");
+      if (field === "event") event = value;
+      else if (field === "data") data.push(value);
+      else if (field === "id") id = value;
+    }
+    if (!data.length) continue;
+    const raw = data.join("\n");
+    let parsed: unknown = raw;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {}
+    events.push({ event, data: parsed, ...(id ? { id } : {}) });
+  }
+  return { events, rest };
+}
+
+/**
+ * `GET …/runs/{id}/events` (SSE): live progress for the dashboard only. Yields events until the
+ * stream ends or `signal` aborts. Never used for dispatch or the worker (they read `GET …/runs/{id}`).
+ */
+export async function* runEvents(t: HermesTarget, runId: string, signal?: AbortSignal): AsyncGenerator<RunEvent> {
+  const f = t.fetch ?? fetch;
+  const url = `${t.baseUrl}${routePath(runPath(runId, "events"), t.profile)}`;
+  let res: Response;
+  try {
+    res = await f(url, {
+      headers: { Accept: "text/event-stream", ...(t.key ? { Authorization: `Bearer ${t.key}` } : {}) },
+      signal,
+      cache: "no-store",
+    });
+  } catch {
+    throw new HermesError("unreachable", `${MSG.unreachable} at ${t.baseUrl}.`);
+  }
+  if (!res.ok || !res.body) {
+    const who = agentLabel(t.profile);
+    if (res.status === 401 || res.status === 403) throw new HermesError("auth", `${MSG.auth} (${who}).`, res.status);
+    if (res.status === 404) throw new HermesError("not_found", `${MSG.notFound} (${who})`, res.status);
+    throw new HermesError("http", `Hermes answered HTTP ${res.status} for the event stream.`, res.status);
+  }
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const { events, rest } = parseSse(buf);
+    buf = rest;
+    for (const e of events) yield e;
+  }
+  const { events } = parseSse(`${buf}\n\n`);
+  for (const e of events) yield e;
 }
 
 export type JobInput = {
