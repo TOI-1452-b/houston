@@ -21,7 +21,7 @@ export default async function MailChatPage({ searchParams }: { searchParams: Pro
       <Page full>
         <PageTitle title="Mail" actions={<MailHeaderActions view="chat" />} />
         <ChatLayout rows={rows} filters={filters} selected={null} accountColors={Object.fromEntries(base.accounts.map((a) => [a.id, a.color]))} tz={base.tz}>
-        <div className="bg-card border-border text-muted hidden min-w-0 flex-[1_1_560px] items-center justify-center rounded-3xl border p-8 text-sm md:flex">
+        <div className="bg-card text-muted hidden min-w-0 flex-[1_1_560px] items-center justify-center p-8 text-sm md:flex">
           {base.accounts.length ? "Pick a person to read your mail with them as one chat." : "Connect a mailbox in Mail settings to see your chats."}
         </div>
       </ChatLayout>

@@ -1,9 +1,8 @@
 // Owned by milestone "9 · Mail" (VITA-128). Design: docs/design/project/Mail.dc.html.
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Shell } from "@/components/shell/Shell";
 import { Page, PageTitle } from "@/components/ui/layout";
-import { Card, EmptyState } from "@/components/ui/primitives";
+import { Card, EmptyState, PillLink } from "@/components/ui/primitives";
 import { MailChrome } from "@/components/mail/MailChrome";
 import { MailHeaderActions } from "@/components/mail/MailHeaderActions";
 import { MailInbox } from "@/components/mail/MailInbox";
@@ -29,12 +28,9 @@ export default async function MailPage({ searchParams }: { searchParams: Promise
             <EmptyState
               text="No mailbox connected yet."
               action={
-                <Link
-                  href="/mail?settings=mail.mailboxes"
-                  className="bg-text text-ground rounded-full px-4 py-2 text-[13px] font-medium no-underline"
-                >
+                <PillLink href="/mail?settings=mail.mailboxes" variant="primary">
                   Connect your first mailbox
-                </Link>
+                </PillLink>
               }
             />
           </Card>

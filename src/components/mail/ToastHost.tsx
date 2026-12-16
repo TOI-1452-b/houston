@@ -29,10 +29,8 @@ export function ToastHost() {
     >
       <div
         className={cn(
-          "pointer-events-auto flex items-center gap-4 rounded-full border px-5 py-3 text-sm shadow-[0_8px_32px_rgba(0,0,0,.5)]",
-          t.error
-            ? "text-accent border-[rgba(240,138,110,.3)] bg-[#241815]"
-            : "bg-inner border-border-strong text-text",
+          "rounded-card shadow-overlay pointer-events-auto flex items-center gap-4 border px-4 py-2.5 text-sm",
+          t.error ? "bg-bad-soft border-bad/40 text-bad" : "bg-card border-border-strong text-text",
         )}
       >
         <span>{t.text}</span>
@@ -51,7 +49,7 @@ export function ToastHost() {
         <button
           type="button"
           aria-label="Dismiss"
-          className="text-muted hover:text-text cursor-pointer"
+          className="text-muted hover:text-text rounded-chip -mr-1 grid h-7 w-7 cursor-pointer place-items-center"
           onClick={() => setT(null)}
         >
           ×

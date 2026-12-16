@@ -178,12 +178,12 @@ export function ChatView({
   return (
     <section
       aria-label={`Chat with ${conv.title}`}
-      className="bg-card border-border flex min-h-0 min-w-0 flex-[1_1_560px] flex-col rounded-3xl border"
+      className="bg-card flex min-h-0 min-w-0 flex-[1_1_560px] flex-col"
     >
-      <div className="border-border relative flex items-center gap-3 border-b px-5 py-3.5">
+      <div className="border-line relative flex items-center gap-3 border-b px-5 py-3.5">
         <Link
           href={backHref}
-          className="text-muted hover:text-text -ml-1 grid h-8 w-8 shrink-0 place-items-center no-underline md:hidden"
+          className="text-muted hover:text-text hover:bg-card-hover rounded-inner -ml-1 grid h-9 w-9 shrink-0 place-items-center no-underline transition-colors duration-150 md:hidden"
           aria-label="Back to chats"
           title="Back to chats"
         >
@@ -201,22 +201,22 @@ export function ChatView({
             <path d="M15 6l-6 6 6 6" />
           </svg>
         </Link>
-        <Avatar name={conv.title} color={person?.avatarColor ?? contacts[0]?.avatarColor ?? "#3A3A37"} size={40} />
+        <Avatar name={conv.title} color={person?.avatarColor ?? contacts[0]?.avatarColor ?? undefined} size={40} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-medium">
             {conv.title}
-            {person?.vip && <span className="text-accent ml-2 text-[11px]">VIP</span>}
+            {person?.vip && <span className="rounded-chip bg-accent-soft border-accent/45 text-accent-text ml-2 border px-1.5 py-px align-[1px] text-[11px] font-medium">VIP</span>}
           </span>
           <span
             className="text-muted truncate text-[12px]"
             title={`${conv.kind === "person" ? addresses.join(", ") : `${contacts.length} people`}, via ${accLabels.join(" and ")}`}
           >
-            {conv.kind === "person" ? addresses.join(", ") : `${contacts.length} people`} · {threads.length}{" "}
+            {conv.kind === "person" ? addresses.join(", ") : `${contacts.length} people`}, {threads.length}{" "}
             {threads.length === 1 ? "thread" : "threads"}
           </span>
         </span>
         {data.waitingSince && (
-          <span className="text-accent hidden shrink-0 rounded-full bg-accent/14 px-2.5 py-[3px] text-[11px] sm:inline">
+          <span className="rounded-chip bg-accent-soft border-accent/45 text-accent-text hidden shrink-0 border px-2 py-0.5 text-[12px] font-medium sm:inline">
             Waiting on you for {since(data.waitingSince)}
           </span>
         )}
@@ -225,7 +225,7 @@ export function ChatView({
             href={`/mail?thread=${latestThreadForMail}`}
             aria-label="Open as mail"
             title="Open as mail"
-            className="bg-chip text-text hover:bg-border-strong grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full text-[13px] no-underline sm:flex sm:h-auto sm:w-auto sm:px-3 sm:py-[7px]"
+            className="bg-chip text-text hover:bg-chip-hover rounded-inner grid h-9 w-9 shrink-0 place-items-center text-[13px] font-medium no-underline transition-colors duration-150 sm:flex sm:h-8 sm:w-auto sm:px-3"
           >
             {/* Phones: an icon, so the person's name keeps the room (MAIL-24). */}
             <svg
@@ -251,7 +251,7 @@ export function ChatView({
           aria-label="Chat options"
           aria-expanded={menu}
           onClick={() => setMenu((v) => !v)}
-          className="bg-chip text-text grid h-[34px] w-[34px] shrink-0 cursor-pointer place-items-center rounded-full hover:bg-border-strong"
+          className="bg-chip text-text hover:bg-chip-hover rounded-inner grid h-9 w-9 shrink-0 cursor-pointer place-items-center transition-colors duration-150 sm:h-8 sm:w-8"
         >
           ⋯
         </button>
@@ -273,9 +273,9 @@ export function ChatView({
         aria-label="Messages"
       >
         {ai && chat.summary && messages.length >= 5 && !standFailed && (
-          <div className="bg-inner mb-1 flex flex-col gap-1 rounded-2xl px-4 py-3">
-            <span className="lbl text-text">✦ Where you stand</span>
-            <span className="text-text-soft text-[13px]">{stand ?? "Reading the conversation…"}</span>
+          <div className="bg-inner border-line rounded-inner mb-1 flex flex-col gap-1 border px-4 py-3">
+            <span className="lbl text-blue">✦ Where you stand</span>
+            <span className="text-text-soft text-[14px] leading-[1.55]">{stand ?? "Reading the conversation…"}</span>
           </div>
         )}
         {messages.map((m, i) => {
@@ -287,7 +287,7 @@ export function ChatView({
             <div key={m.id} className="contents">
               {newThread && threads.length > 1 ? (
                 <Divider>
-                  {subjectOf.replace(/^\s*(re|aw|fwd?|wg)\s*:\s*/i, "") || "(no subject)"} · {shortTime(m.date, tz)}
+                  {subjectOf.replace(/^\s*(re|aw|fwd?|wg)\s*:\s*/i, "") || "(no subject)"}, {shortTime(m.date, tz)}
                 </Divider>
               ) : newDay ? (
                 <Divider>{shortTime(m.date, tz).includes(":") ? "Today" : shortTime(m.date, tz)}</Divider>
@@ -304,7 +304,7 @@ export function ChatView({
         })}
       </div>
 
-      <div className="border-border flex flex-col gap-2 border-t px-4 pt-3 pb-4">
+      <div className="border-line flex flex-col gap-2 border-t px-4 pt-3 pb-4">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-muted text-[12px]">Reply in</span>
           <select
@@ -340,7 +340,7 @@ export function ChatView({
             onChange={(e) => setSubject(e.target.value)}
             placeholder="Subject of the new topic"
             aria-label="Subject"
-            className="bg-ground text-text placeholder:text-faint rounded-full border border-border-strong px-4 py-2 text-sm outline-none"
+            className="bg-inner text-text placeholder:text-faint hover:border-border-strong focus:border-border-strong focus-visible:border-focus rounded-inner border-border border transition-colors duration-150 focus-visible:outline-none h-9 px-3 text-[14px]"
           />
         )}
         <div className="flex flex-wrap gap-1.5">
@@ -366,13 +366,12 @@ export function ChatView({
                 void send();
               }
             }}
-            className="bg-ground text-text placeholder:text-faint focus:border-border-strong field-sizing-content max-h-60 min-h-[46px] flex-1 resize-none rounded-[20px] border border-border-strong px-4 py-[11px] text-sm outline-none"
+            className="bg-inner text-text placeholder:text-faint hover:border-border-strong focus:border-border-strong focus-visible:border-focus rounded-inner border-border border transition-colors duration-150 focus-visible:outline-none field-sizing-content max-h-60 min-h-9 flex-1 resize-none px-3 py-2 text-[14px] leading-[1.5]"
           />
           <SoftButton
-            primary
             onClick={() => void send()}
             disabled={busy === "send" || !text.trim()}
-            className="px-[18px] py-[11px]"
+            className="h-9 px-4"
             aria-keyshortcuts="Meta+Enter"
           >
             Send
@@ -386,7 +385,7 @@ export function ChatView({
 function Divider({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-2 self-center py-1.5">
-      <span className="text-muted rounded-full bg-[#1C1C1B] px-2.5 py-[3px] text-[11px]">{children}</span>
+      <span className="text-muted rounded-chip bg-inner border-line border px-2 py-0.5 text-[12px]">{children}</span>
     </div>
   );
 }
@@ -418,18 +417,18 @@ function Bubble({
     m.pending ? "Sending…" : m.sentBy === "claude_mcp" ? "Sent by Claude" : null,
   ].filter(Boolean);
   // One "·" per line (ux-rules 3.3): time + the single most useful fact; hidden quote/signature show as the expand button.
-  const metaLine = [time, meta[meta.length - 1]].filter(Boolean).join(" · ");
+  const metaLine = [time, meta[meta.length - 1]].filter(Boolean).join(", ");
   const attachments = (m.attachments ?? []).filter((a) => !a.inline);
   const canExpand = hideQuotes && (m.hasQuote || m.hasSignature);
   return (
     <div className={cn("flex flex-col gap-[3px]", m.fromMe ? "items-end" : "items-start")}>
-      {showName && !m.fromMe && <span className="text-muted px-1 text-[11px]">{m.fromName || m.fromAddress}</span>}
+      {showName && !m.fromMe && <span className="text-muted px-1 text-[12px]">{m.fromName || m.fromAddress}</span>}
       <div
         className={cn(
-          "max-w-[min(72%,640px)] px-3.5 py-2.5 text-sm leading-normal break-words whitespace-pre-wrap",
+          "rounded-card max-w-[min(72%,640px)] border px-3.5 py-2.5 text-[14px] leading-[1.55] break-words whitespace-pre-wrap",
           m.fromMe
-            ? "bg-text text-ground rounded-[18px_18px_6px_18px]"
-            : "bg-chip text-text rounded-[18px_18px_18px_6px]",
+            ? "bg-accent-soft border-accent/30 text-text rounded-br-chip"
+            : "bg-chip border-border text-text rounded-bl-chip",
         )}
       >
         {body.trim() || <span className="opacity-60">(no new text)</span>}
@@ -439,7 +438,7 @@ function Bubble({
             onClick={() => setFull(true)}
             className={cn(
               "mt-1 block cursor-pointer text-[12px] underline-offset-2 hover:underline",
-              m.fromMe ? "text-[#4A4A45]" : "text-muted",
+              m.fromMe ? "text-text-soft" : "text-muted",
             )}
           >
             {cut ? "Show full mail" : m.hasQuote ? "Show quoted text" : "Show signature"}
@@ -452,13 +451,13 @@ function Bubble({
           href={`/api/mail/attachments/${m.id}/${a.idx}`}
           target="_blank"
           rel="noopener"
-          className="bg-inner inline-flex max-w-full items-center gap-2 rounded-[10px] px-2.5 py-[5px] text-[12px] text-text-soft no-underline hover:bg-line"
+          className="bg-inner border-border text-text-soft hover:border-border-strong rounded-inner inline-flex max-w-full items-center gap-2 border px-2.5 py-1.5 text-[12px] no-underline transition-colors duration-150"
         >
           <span className="min-w-0 truncate">{a.filename}</span>
-          <span className="text-muted num shrink-0">{fileSize(a.size)}</span>
+          <span className="text-muted num shrink-0 font-mono">{fileSize(a.size)}</span>
         </a>
       ))}
-      <span className="text-faint text-[11px]">{metaLine}</span>
+      <span className="text-faint num text-[12px]">{metaLine}</span>
     </div>
   );
 }
@@ -494,12 +493,13 @@ function ChatMenu({
     onClose();
   };
 
-  const item = "text-text hover:bg-chip w-full cursor-pointer rounded-xl px-3 py-2 text-left text-[13px]";
+  const item =
+    "text-text hover:bg-card-hover focus-visible:bg-card-hover rounded-inner w-full cursor-pointer px-2.5 py-2 text-left text-[13px] transition-colors duration-150";
   return (
     <div
       ref={ref}
       role="menu"
-      className="bg-inner border-border-strong absolute top-full right-4 z-30 mt-1 flex w-[300px] flex-col gap-0.5 rounded-2xl border p-1.5 shadow-[0_12px_40px_rgba(0,0,0,.5)]"
+      className="bg-card border-border-strong rounded-card shadow-overlay absolute top-full right-4 z-30 mt-1 flex w-[300px] max-w-[calc(100vw-32px)] flex-col gap-0.5 border p-1"
     >
       <button
         role="menuitem"

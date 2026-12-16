@@ -1,6 +1,6 @@
 // Mail › Contacts: people synced from the mail accounts and address books, with project assignment.
 import { Shell } from "@/components/shell/Shell";
-import { Page, PageTitle } from "@/components/ui/layout";
+import { Page, PageTitle, Panels } from "@/components/ui/layout";
 import { ContactDetailView } from "@/components/contacts/ContactDetail";
 import { ContactList } from "@/components/contacts/ContactList";
 import { MailChrome } from "@/components/mail/MailChrome";
@@ -30,7 +30,8 @@ export default async function MailContactsPage({ searchParams }: { searchParams:
     <Shell crumbs={[{ label: "Mail", href: "/mail?box=focus" }, { label: "Contacts", href: detail ? "/mail/contacts" : undefined }, ...(detail ? [{ label: detail.name ?? detail.primaryAddress }] : [])]}>
       <Page full>
         <PageTitle title="Mail" actions={<MailHeaderActions view="contacts" />} />
-        <div className="flex min-h-[560px] flex-1 gap-3">
+        <Panels className="min-h-[560px] flex-1 grid-rows-[minmax(0,1fr)]">
+          <div className="flex min-h-0 min-w-0 gap-px">
           <ContactList
             rows={JSON.parse(JSON.stringify(list.contacts))}
             total={list.total}
@@ -43,13 +44,14 @@ export default async function MailContactsPage({ searchParams }: { searchParams:
           {detail ? (
             <ContactDetailView key={detail.id} contact={JSON.parse(JSON.stringify(detail))} projects={projects} tz={base.tz} />
           ) : (
-            <div className="bg-card border-border text-muted hidden min-w-0 flex-[1_1_560px] items-center justify-center rounded-3xl border p-8 text-center text-sm md:flex">
+            <div className="bg-card text-muted hidden min-w-0 flex-[1_1_560px] items-center justify-center p-8 text-center text-sm md:flex">
               {base.accounts.length
                 ? "Pick a contact to see their addresses, projects and recent mail."
                 : "Connect a mailbox in Mail settings to sync your contacts."}
             </div>
           )}
-        </div>
+          </div>
+        </Panels>
       </Page>
       <MailChrome accounts={base.composeAccounts} undoSeconds={base.undoSeconds} sendLater={base.settings.sending.sendLater} />
     </Shell>

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setThreadsSeen } from "@/app/(app)/mail/actions";
 import type { BoxCount, MailRow, MailSort, ThreadView as ThreadData } from "@/server/mail/list";
 import { cn } from "@/lib/cn";
+import { Panels } from "@/components/ui/layout";
 import { Dot, Pill, selectClass, Tag } from "./bits";
 import { focusMailSearch } from "./MailHeaderActions";
 import type { ComposeAccount } from "./ComposePanel";
@@ -266,8 +267,17 @@ export function MailInbox({
   // Below lg the sort is an icon (the native picker opens on tap), so the box picker gets the width (MAIL-16).
   const sortSelect = (
     <>
-      <span className="bg-ground relative grid h-[30px] w-[34px] shrink-0 place-items-center rounded-full border border-border-strong text-text-soft lg:hidden">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+      <span className="bg-inner border-border hover:border-border-strong rounded-inner text-text-soft focus-within:border-focus relative grid h-8 w-8 shrink-0 place-items-center border transition-colors duration-150 lg:hidden">
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
           <path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3" />
         </svg>
         <select
@@ -298,225 +308,231 @@ export function MailInbox({
   const shownBoxes = showEmpty ? counts.boxes : counts.boxes.filter((b) => !emptyBoxes.includes(b));
 
   return (
-    <div className="flex min-h-[560px] flex-1 gap-3">
-      <aside
-        aria-label="Boxes"
-        className={cn(
-          "bg-card border-border hidden min-h-0 w-[236px] shrink-0 flex-col gap-0.5 overflow-y-auto overscroll-contain rounded-3xl border px-2.5 py-4 lg:flex",
-        )}
-      >
-        <span className="lbl px-2.5 py-1.5">Smart boxes</span>
-        {shownBoxes.map((b) => (
-          <BoxLink
-            key={b.key}
-            href={`/mail?${toSearch({ box: b.key })}`}
-            active={activeBox?.key === b.key}
-            label={b.name}
-            count={b.count}
-            countTitle={b.key === "waiting" ? "Threads waiting for a reply" : "Unread threads"}
-            dim={b.total === 0}
-          />
-        ))}
-        {emptyBoxes.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setShowEmpty((v) => !v)}
-            aria-expanded={showEmpty}
-            className="text-faint hover:text-text w-fit cursor-pointer rounded-xl px-2.5 py-1.5 text-left text-[13px]"
-          >
-            {showEmpty ? "Hide empty boxes" : `Show empty (${emptyBoxes.length})`}
-          </button>
-        )}
-        <span className="lbl px-2.5 pt-4 pb-1.5">Accounts</span>
-        {counts.accounts.map((a) => {
-          const line = syncLine(a.progress, a.provider);
-          return (
-            <div key={a.id} className="flex flex-col">
-              <BoxLink
-                href={`/mail?${toSearch({ account: a.id, box: "everything" })}`}
-                active={state.account === a.id && !state.folder}
-                icon={<Dot color={a.color} />}
-                label={a.address}
-                title={a.label === a.address ? a.address : `${a.label} (${a.address})`}
-                count={a.unread}
-                countTitle="Unread threads"
-                warn={a.status === "error" || a.status === "needs_auth"}
-              />
-              {line && (
-                <span
-                  className="text-faint truncate pr-2.5 pb-1 pl-[38px] text-[12px]"
-                  role="status"
-                  title={line}
-                  suppressHydrationWarning
-                >
-                  {line}
-                </span>
-              )}
-            </div>
-          );
-        })}
-        <SettingsLink
-          to="mail.mailboxes"
-          className="text-muted hover:bg-card-hover hover:text-text flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm no-underline"
+    <Panels className="min-h-[560px] flex-1 grid-rows-[minmax(0,1fr)]">
+      {/* One flex row inside the seam surface: the panes keep their flex sizing and hide/show as before. */}
+      <div className="flex min-h-0 min-w-0 gap-px">
+        <aside
+          aria-label="Boxes"
+          className={cn(
+            "bg-card hidden min-h-0 w-[236px] shrink-0 flex-col gap-0.5 overflow-y-auto overscroll-contain px-2 py-3 lg:flex",
+          )}
         >
-          <span className="grid w-[18px] shrink-0 place-items-center" aria-hidden="true">
-            +
-          </span>
-          Connect mailbox
-        </SettingsLink>
-        <span className="lbl px-2.5 pt-4 pb-1.5">Folders</span>
-        {FOLDERS.map((f) => (
-          <BoxLink
-            key={f.key}
-            href={`/mail?${toSearch({ folder: f.key })}`}
-            active={state.folder === f.key}
-            label={f.label}
-            count={f.key === "drafts" ? counts.drafts : undefined}
-            countTitle="Drafts"
-          />
-        ))}
-      </aside>
-
-      <section
-        aria-label="Message list"
-        className={cn(
-          "bg-card border-border @container min-h-0 min-w-[280px] flex-[1_1_380px] flex-col rounded-3xl border md:max-w-[460px]",
-          threadId ? "hidden md:flex" : "flex",
-        )}
-      >
-        <div className="border-border flex flex-col gap-2.5 border-b px-4 pt-4 pb-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <h2
-              className={cn("m-0 min-w-0 flex-1 truncate text-[17px] font-medium", !state.q && "hidden lg:block")}
-              title={state.q ? `Search: ${state.q}` : list.title}
+          <span className="lbl px-2.5 py-1.5">Smart boxes</span>
+          {shownBoxes.map((b) => (
+            <BoxLink
+              key={b.key}
+              href={`/mail?${toSearch({ box: b.key })}`}
+              active={activeBox?.key === b.key}
+              label={b.name}
+              count={b.count}
+              countTitle={b.key === "waiting" ? "Threads waiting for a reply" : "Unread threads"}
+              dim={b.total === 0}
+            />
+          ))}
+          {emptyBoxes.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowEmpty((v) => !v)}
+              aria-expanded={showEmpty}
+              className="text-faint hover:text-text rounded-inner w-fit cursor-pointer px-2.5 py-1.5 text-left text-[13px] transition-colors duration-150"
             >
-              {state.q ? `Search: ${state.q}` : list.title}
-            </h2>
-            {!state.q && (
-              <select
-                aria-label="Box"
-                className={cn(selectClass, "min-w-0 flex-1 py-1.5 text-[13px] lg:hidden")}
-                value={
-                  state.folder ? `f:${state.folder}` : state.account ? `a:${state.account}` : (state.box ?? "focus")
-                }
-                onChange={(e) => {
-                  const v = e.target.value;
-                  if (v.startsWith("f:")) go({ folder: v.slice(2), box: null, account: null });
-                  else if (v.startsWith("a:")) go({ account: Number(v.slice(2)), box: "everything", folder: null });
-                  else go({ box: v, folder: null, account: null });
-                }}
-              >
-                <optgroup label="Boxes">
-                  {counts.boxes.map((b) => (
-                    <option key={b.key} value={b.key}>
-                      {b.count ? `${b.name} (${b.count})` : b.name}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Accounts">
-                  {counts.accounts.map((a) => (
-                    <option key={a.id} value={`a:${a.id}`}>
-                      {a.unread ? `${a.label} (${a.unread})` : a.label}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Folders">
-                  {FOLDERS.map((f) => (
-                    <option key={f.key} value={`f:${f.key}`}>
-                      {f.label}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-            )}
-            <span className="text-muted num hidden shrink-0 text-[12px] @sm:inline" title={subtitleTitle}>
-              {subtitle}
+              {showEmpty ? "Hide empty boxes" : `Show empty (${emptyBoxes.length})`}
+            </button>
+          )}
+          <span className="lbl px-2.5 pt-4 pb-1.5">Accounts</span>
+          {counts.accounts.map((a) => {
+            const line = syncLine(a.progress, a.provider);
+            return (
+              <div key={a.id} className="flex flex-col">
+                <BoxLink
+                  href={`/mail?${toSearch({ account: a.id, box: "everything" })}`}
+                  active={state.account === a.id && !state.folder}
+                  icon={<Dot color={a.color} />}
+                  label={a.address}
+                  title={a.label === a.address ? a.address : `${a.label} (${a.address})`}
+                  count={a.unread}
+                  countTitle="Unread threads"
+                  warn={a.status === "error" || a.status === "needs_auth"}
+                />
+                {line && (
+                  <span
+                    className="text-blue truncate pr-2.5 pb-1 pl-[38px] text-[12px]"
+                    role="status"
+                    title={line}
+                    suppressHydrationWarning
+                  >
+                    {line}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+          <SettingsLink
+            to="mail.mailboxes"
+            className="text-muted hover:bg-card-hover hover:text-text rounded-inner flex h-9 items-center gap-2.5 px-2.5 text-[13px] no-underline transition-colors duration-150"
+          >
+            <span className="grid w-[18px] shrink-0 place-items-center" aria-hidden="true">
+              +
             </span>
-            {sortSelect}
-          </div>
-          <div
-            role="group"
-            aria-label="Filters"
-            className="flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto [scrollbar-width:none]"
-          >
-            <Pill active={state.unread} onClick={() => go({ unread: !state.unread })}>
-              Unread
-            </Pill>
-            <Pill active={state.toMe} onClick={() => go({ toMe: !state.toMe })}>
-              To me
-            </Pill>
-            <Pill active={state.attachments} onClick={() => go({ attachments: !state.attachments })}>
-              Attachments
-            </Pill>
-            <Pill active={state.vip} onClick={() => go({ vip: !state.vip })}>
-              VIP
-            </Pill>
-          </div>
-        </div>
-        <VirtualRows
-          key={listKey}
-          rows={rows}
-          total={list.total}
-          selected={threadId}
-          accounts={counts.accounts}
-          tz={tz}
-          onOpen={open}
-          onEnd={loadMore}
-        />
-      </section>
+            Connect mailbox
+          </SettingsLink>
+          <span className="lbl px-2.5 pt-4 pb-1.5">Folders</span>
+          {FOLDERS.map((f) => (
+            <BoxLink
+              key={f.key}
+              href={`/mail?${toSearch({ folder: f.key })}`}
+              active={state.folder === f.key}
+              label={f.label}
+              count={f.key === "drafts" ? counts.drafts : undefined}
+              countTitle="Drafts"
+            />
+          ))}
+        </aside>
 
-      {thread && threadId ? (
-        <div className="flex min-h-0 min-w-0 flex-[2_1_480px] flex-col gap-2">
-          <button
-            type="button"
-            className="text-muted hover:text-text inline-flex w-fit cursor-pointer items-center gap-1 text-[13px] md:hidden"
-            onClick={closeThread}
-          >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+        <section
+          aria-label="Message list"
+          className={cn(
+            "bg-card @container min-h-0 min-w-[280px] flex-[1_1_380px] flex-col md:max-w-[460px]",
+            threadId ? "hidden md:flex" : "flex",
+          )}
+        >
+          <div className="border-line flex flex-col gap-2.5 border-b px-4 pt-4 pb-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <h2
+                className={cn(
+                  "m-0 min-w-0 flex-1 truncate text-[17px] font-medium tracking-[-0.02em]",
+                  !state.q && "hidden lg:block",
+                )}
+                title={state.q ? `Search: ${state.q}` : list.title}
+              >
+                {state.q ? `Search: ${state.q}` : list.title}
+              </h2>
+              {!state.q && (
+                <select
+                  aria-label="Box"
+                  className={cn(selectClass, "min-w-0 flex-1 text-[13px] lg:hidden")}
+                  value={
+                    state.folder ? `f:${state.folder}` : state.account ? `a:${state.account}` : (state.box ?? "focus")
+                  }
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v.startsWith("f:")) go({ folder: v.slice(2), box: null, account: null });
+                    else if (v.startsWith("a:")) go({ account: Number(v.slice(2)), box: "everything", folder: null });
+                    else go({ box: v, folder: null, account: null });
+                  }}
+                >
+                  <optgroup label="Boxes">
+                    {counts.boxes.map((b) => (
+                      <option key={b.key} value={b.key}>
+                        {b.count ? `${b.name} (${b.count})` : b.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Accounts">
+                    {counts.accounts.map((a) => (
+                      <option key={a.id} value={`a:${a.id}`}>
+                        {a.unread ? `${a.label} (${a.unread})` : a.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Folders">
+                    {FOLDERS.map((f) => (
+                      <option key={f.key} value={`f:${f.key}`}>
+                        {f.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+              )}
+              <span className="text-muted num hidden shrink-0 font-mono text-[12px] @sm:inline" title={subtitleTitle}>
+                {subtitle}
+              </span>
+              {sortSelect}
+            </div>
+            <div
+              role="group"
+              aria-label="Filters"
+              className="flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto [scrollbar-width:none]"
             >
-              <path d="M15 6l-6 6 6 6" />
-            </svg>
-            Back to list
-          </button>
-          <ThreadView
-            key={thread.thread.id}
-            ref={threadRef}
-            data={thread}
-            accounts={accounts}
-            mine={mine}
+              <Pill active={state.unread} onClick={() => go({ unread: !state.unread })}>
+                Unread
+              </Pill>
+              <Pill active={state.toMe} onClick={() => go({ toMe: !state.toMe })}>
+                To me
+              </Pill>
+              <Pill active={state.attachments} onClick={() => go({ attachments: !state.attachments })}>
+                Attachments
+              </Pill>
+              <Pill active={state.vip} onClick={() => go({ vip: !state.vip })}>
+                VIP
+              </Pill>
+            </div>
+          </div>
+          <VirtualRows
+            key={listKey}
+            rows={rows}
+            total={list.total}
+            selected={threadId}
+            accounts={counts.accounts}
             tz={tz}
-            undoSeconds={undoSeconds}
-            replyFromReceiving={replyFromReceiving}
-            onArchived={onArchived}
-            folder={state.folder}
-            unread={openUnread}
-            onToggleUnread={toggleUnread}
-            ai={ai}
+            onOpen={open}
+            onEnd={loadMore}
           />
-        </div>
-      ) : (
-        <Waiting
-          loading={!!threadId}
-          rows={rows}
-          title={state.q ? "Search results" : list.title}
-          mode={state.q ? "search" : state.folder ? "folder" : "box"}
-          emptyText={state.folder ? EMPTY_TEXT[state.folder] : undefined}
-          unread={activeBox && activeBox.key !== "everything" && activeBox.key !== "waiting" ? activeBox.count : null}
-          total={list.total}
-          tz={tz}
-          onOpen={open}
-        />
-      )}
-    </div>
+        </section>
+
+        {thread && threadId ? (
+          <div className="bg-card flex min-h-0 min-w-0 flex-[2_1_480px] flex-col">
+            <button
+              type="button"
+              className="text-muted hover:text-text hover:bg-card-hover border-line inline-flex h-10 w-full shrink-0 cursor-pointer items-center gap-1 border-b px-4 text-[13px] transition-colors duration-150 md:hidden"
+              onClick={closeThread}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M15 6l-6 6 6 6" />
+              </svg>
+              Back to list
+            </button>
+            <ThreadView
+              key={thread.thread.id}
+              ref={threadRef}
+              data={thread}
+              accounts={accounts}
+              mine={mine}
+              tz={tz}
+              undoSeconds={undoSeconds}
+              replyFromReceiving={replyFromReceiving}
+              onArchived={onArchived}
+              folder={state.folder}
+              unread={openUnread}
+              onToggleUnread={toggleUnread}
+              ai={ai}
+            />
+          </div>
+        ) : (
+          <Waiting
+            loading={!!threadId}
+            rows={rows}
+            title={state.q ? "Search results" : list.title}
+            mode={state.q ? "search" : state.folder ? "folder" : "box"}
+            emptyText={state.folder ? EMPTY_TEXT[state.folder] : undefined}
+            unread={activeBox && activeBox.key !== "everything" && activeBox.key !== "waiting" ? activeBox.count : null}
+            total={list.total}
+            tz={tz}
+            onOpen={open}
+          />
+        )}
+      </div>
+    </Panels>
   );
 }
 
@@ -547,9 +563,9 @@ function BoxLink({
       aria-current={active ? "page" : undefined}
       title={title ?? label}
       className={cn(
-        "flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm no-underline",
+        "rounded-inner flex h-9 items-center gap-2.5 px-2.5 text-[13px] no-underline transition-colors duration-150",
         active
-          ? "bg-chip text-text"
+          ? "bg-accent-soft text-text font-medium"
           : dim
             ? "text-faint hover:bg-card-hover hover:text-text"
             : "text-text-soft hover:bg-card-hover hover:text-text",
@@ -558,12 +574,15 @@ function BoxLink({
       {icon && <span className="grid w-[18px] shrink-0 place-items-center">{icon}</span>}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {warn && (
-        <span className="text-accent text-[12px]" title="Needs attention: open mail settings">
+        <span className="text-bad text-[12px] font-medium" title="Needs attention: open mail settings">
           Check
         </span>
       )}
       {count != null && count > 0 && (
-        <span className={cn("num text-[12px]", active ? "text-text" : "text-muted")} title={countTitle}>
+        <span
+          className={cn("num font-mono text-[12px]", active ? "text-accent-text" : "text-muted")}
+          title={countTitle}
+        >
           {count}
         </span>
       )}
@@ -610,6 +629,10 @@ function Flag() {
   );
 }
 
+/** Key cap (spec § 5): mono 11px, 4px, 1px border-strong edge on an inner well. */
+const KEY =
+  "rounded-chip border-border-strong bg-inner text-text-soft inline-grid h-5 min-w-5 place-items-center border px-1 font-mono text-[11px]";
+
 /**
  * Reading pane when no thread is open (VITA-147): what is waiting in this box, newest unread
  * first, each one click away. The keyboard hint is a footnote, never the only content.
@@ -647,7 +670,7 @@ function Waiting({
   return (
     <section
       aria-label="Reading pane"
-      className="bg-card border-border hidden min-h-0 min-w-0 flex-[2_1_480px] flex-col overflow-y-auto overscroll-contain rounded-3xl border px-6 py-6 md:flex"
+      className="bg-card hidden min-h-0 min-w-0 flex-[2_1_480px] flex-col overflow-y-auto overscroll-contain px-6 py-6 md:flex"
     >
       {loading ? (
         <p className="text-muted m-auto text-sm">Loading…</p>
@@ -661,12 +684,13 @@ function Waiting({
         <div className="flex max-w-[560px] flex-col gap-6">
           <div className="flex flex-col gap-1.5">
             <span className="tile-title">{title}</span>
-            <p className="font-display m-0 text-[26px] leading-tight font-light">
+            <p className="font-display m-0 text-[28px] leading-[1.15] font-medium tracking-[-0.02em]">
               {mode !== "box" ? (
                 totalLine
               ) : unreadCount ? (
                 <>
-                  <span className="num">{unreadCount}</span> unread {unreadCount === 1 ? "thread" : "threads"}
+                  <span className="num font-mono font-normal tracking-[-0.04em]">{unreadCount}</span> unread{" "}
+                  {unreadCount === 1 ? "thread" : "threads"}
                 </>
               ) : (
                 "All caught up"
@@ -691,12 +715,12 @@ function Waiting({
                 key={r.threadId}
                 type="button"
                 onClick={() => onOpen(r.threadId)}
-                className="hover:bg-card-hover -mx-3 flex min-w-0 cursor-pointer items-baseline gap-3 rounded-xl px-3 py-2.5 text-left"
+                className="hover:bg-card-hover rounded-inner -mx-3 flex min-w-0 cursor-pointer items-baseline gap-3 px-3 py-2.5 text-left transition-colors duration-150"
               >
                 <span
                   className={cn(
                     "w-[140px] shrink-0 truncate text-sm",
-                    r.unread > 0 ? "font-semibold" : "text-text-soft",
+                    r.unread > 0 ? "text-text font-medium" : "text-text-soft",
                   )}
                   title={r.fromName || r.fromAddress}
                 >
@@ -711,14 +735,15 @@ function Waiting({
                 >
                   {r.subject || "(no subject)"}
                 </span>
-                <span className="text-muted num shrink-0 text-[12px]">{shortTime(r.date, tz, now)}</span>
+                <span className="text-muted num shrink-0 text-right font-mono text-[12px]">
+                  {shortTime(r.date, tz, now)}
+                </span>
               </button>
             ))}
           </div>
-          <p className="text-faint m-0 text-[12px]">
-            Keys: <kbd className="font-mono">J</kbd> and <kbd className="font-mono">K</kbd> move,{" "}
-            <kbd className="font-mono">E</kbd> archives, <kbd className="font-mono">C</kbd> composes,{" "}
-            <kbd className="font-mono">/</kbd> searches.
+          <p className="text-faint m-0 text-[12px] leading-[1.9]">
+            Keys: <kbd className={KEY}>J</kbd> and <kbd className={KEY}>K</kbd> move, <kbd className={KEY}>E</kbd>{" "}
+            archives, <kbd className={KEY}>C</kbd> composes, <kbd className={KEY}>/</kbd> searches.
           </p>
         </div>
       )}
@@ -766,7 +791,9 @@ function VirtualRows({
   }, [end, rows.length, total, onEnd]);
 
   if (!rows.length)
-    return <div className="text-muted flex flex-1 items-center justify-center p-8 text-sm md:hidden">No mail here.</div>;
+    return (
+      <div className="text-muted flex flex-1 items-center justify-center p-8 text-sm md:hidden">No mail here.</div>
+    );
 
   return (
     <div
@@ -775,7 +802,7 @@ function VirtualRows({
       aria-label="Threads"
       tabIndex={0}
       onScroll={(e) => setTop(e.currentTarget.scrollTop)}
-      className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
     >
       <div style={{ height: rows.length * ROW + (rows.length < total ? ROW : 0), position: "relative" }}>
         {rows.slice(start, end).map((r, i) => {
@@ -794,30 +821,33 @@ function VirtualRows({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => onOpen(r.threadId)}
               className={cn(
-                "absolute right-0 left-0 flex cursor-pointer gap-3 overflow-hidden rounded-2xl px-4 py-3",
-                sel ? "bg-chip" : "hover:bg-card-hover",
+                "border-line absolute right-0 left-0 flex cursor-pointer gap-3 overflow-hidden border-b px-4 py-3 transition-colors duration-150",
+                // Spine: amber = unread (needs you), border-strong = the open row.
+                "before:absolute before:inset-y-0 before:left-0 before:w-0.5",
+                sel ? "bg-card-hover" : "hover:bg-card-hover",
+                unread ? "before:bg-accent" : sel && "before:bg-border-strong",
               )}
-              style={{ top: (start + i) * ROW, height: ROW - 4 }}
+              style={{ top: (start + i) * ROW, height: ROW }}
             >
               {unread && <span className="sr-only">Unread</span>}
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className={cn(
-                      "min-w-0 truncate",
-                      unread ? "text-text font-semibold" : "text-text-soft font-normal",
-                    )}
+                    className={cn("min-w-0 truncate", unread ? "text-text font-medium" : "text-text-soft font-normal")}
                   >
                     {r.fromMe ? `To: ${r.to[0]?.name || r.to[0]?.address || "…"}` : r.fromName || r.fromAddress}
                     {r.count > 1 && (
-                      <span className="text-muted num ml-1.5 text-[12px] font-normal" title={`${r.count} messages`}>
+                      <span
+                        className="text-muted num ml-1.5 font-mono text-[12px] font-normal"
+                        title={`${r.count} messages`}
+                      >
                         {r.count}
                       </span>
                     )}
                   </span>
                   <span className="text-muted flex shrink-0 items-center gap-2">
                     {r.flagged && (
-                      <span className="text-accent" title="Flagged">
+                      <span className="text-accent-text" title="Flagged">
                         <Flag />
                         <span className="sr-only">Flagged</span>
                       </span>
@@ -837,7 +867,9 @@ function VirtualRows({
                         <span className="sr-only">Account: {acc.label}</span>
                       </span>
                     )}
-                    <span className={cn("num text-[12px]", unread && "text-text")}>{shortTime(r.date, tz, now)}</span>
+                    <span className={cn("num text-right font-mono text-[12px]", unread && "text-text")}>
+                      {shortTime(r.date, tz, now)}
+                    </span>
                   </span>
                 </div>
                 <div className="flex min-w-0 items-center gap-2">
@@ -856,7 +888,7 @@ function VirtualRows({
                     </Tag>
                   )}
                 </div>
-                <span className={cn("truncate text-xs", unread ? "text-muted" : "text-faint")}>{r.snippet}</span>
+                <span className={cn("truncate text-[12px]", unread ? "text-muted" : "text-faint")}>{r.snippet}</span>
               </div>
             </div>
           );

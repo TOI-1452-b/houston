@@ -44,7 +44,7 @@ export function MailHtml({ html, loadImages, title }: { html: string; loadImages
       title={title}
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       srcDoc={mailHtmlDocument(html, loadImages)}
-      className="w-full rounded-xl border-0 bg-white"
+      className="rounded-inner border-border w-full border bg-white"
       style={{ height }}
     />
   );

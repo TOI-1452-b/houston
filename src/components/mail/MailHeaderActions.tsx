@@ -1,15 +1,15 @@
 "use client";
-import Link from "next/link";
 import { SettingsLink } from "@/components/settings/SettingsLink";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Segmented } from "@/components/ui/controls";
+import { PillLink } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import { openCompose } from "./events";
 import { SoftButton } from "./bits";
 
 const iconBtn =
-  "bg-chip hover:bg-border-strong text-text-soft hover:text-text grid h-[34px] w-[34px] shrink-0 cursor-pointer place-items-center rounded-full";
+  "bg-card border border-border hover:bg-card-hover hover:border-border-strong text-text-soft hover:text-text rounded-inner grid h-9 w-9 shrink-0 cursor-pointer place-items-center transition-colors duration-150";
 
 function SearchIcon({ size = 15 }: { size?: number }) {
   return (
@@ -79,7 +79,7 @@ export function MailHeaderActions({ view, search = true }: { view: "list" | "cha
           role="search"
           data-field=""
           className={cn(
-            "bg-card border-border focus-within:border-accent h-[38px] min-w-0 items-center gap-2.5 rounded-full border px-4",
+            "bg-inner border-border hover:border-border-strong focus-within:border-focus rounded-inner h-9 min-w-0 items-center gap-2 border px-3 transition-colors duration-150",
             open ? "flex w-[min(380px,calc(100vw-150px))]" : "hidden lg:flex lg:w-[340px] xl:w-[380px]",
           )}
         >
@@ -104,14 +104,14 @@ export function MailHeaderActions({ view, search = true }: { view: "list" | "cha
             enterKeyHint="search"
             // The form draws the focus state (accent border), so the field itself has no ring.
             style={{ outline: "none" }}
-            className="text-text placeholder:text-faint min-w-0 flex-1 bg-transparent text-sm [&::-webkit-search-cancel-button]:appearance-none"
+            className="text-text placeholder:text-faint min-w-0 flex-1 bg-transparent text-[14px] [&::-webkit-search-cancel-button]:appearance-none"
           />
           {(open || q) && (
             <button
               type="button"
               aria-label={q ? "Clear search" : "Close search"}
               title={q ? "Clear search" : "Close search"}
-              className={cn("text-muted hover:text-text -mr-1 cursor-pointer px-1", !q && "lg:hidden")}
+              className={cn("text-muted hover:text-text hover:bg-card-hover rounded-chip -mr-1 grid h-6 w-6 cursor-pointer place-items-center", !q && "lg:hidden")}
               onClick={() => {
                 if (q) {
                   setQ("");
@@ -131,19 +131,16 @@ export function MailHeaderActions({ view, search = true }: { view: "list" | "cha
           aria-label="Search mail"
           title="Search mail (/)"
           onClick={focusMailSearch}
-          className={cn(iconBtn, "lg:hidden", current && "ring-accent ring-1")}
+          className={cn(iconBtn, "lg:hidden", current && "border-accent text-accent-text")}
         >
           <SearchIcon />
         </button>
       )}
       <div className={cn("flex flex-nowrap items-center gap-2", open && "hidden lg:flex")}>
         {view === "settings" ? (
-          <Link
-            href="/mail?box=focus"
-            className="bg-chip text-text inline-flex h-[34px] items-center rounded-full px-3.5 text-[13px] no-underline hover:bg-border-strong"
-          >
+          <PillLink href="/mail?box=focus" variant="soft">
             Back to mail
-          </Link>
+          </PillLink>
         ) : (
           <Segmented
             label="View"
@@ -177,7 +174,7 @@ export function MailHeaderActions({ view, search = true }: { view: "list" | "cha
         {view !== "settings" && (
           <>
             <span className="hidden sm:contents">
-              <SoftButton primary onClick={() => openCompose()} aria-keyshortcuts="c" className="h-[34px]">
+              <SoftButton primary onClick={() => openCompose()} aria-keyshortcuts="c" className="h-9 px-3.5">
                 {composeLabel}
               </SoftButton>
             </span>
@@ -186,7 +183,7 @@ export function MailHeaderActions({ view, search = true }: { view: "list" | "cha
               onClick={() => openCompose()}
               aria-label={composeLabel}
               title={`${composeLabel} (C)`}
-              className="bg-text text-ground grid h-[34px] w-[34px] shrink-0 cursor-pointer place-items-center rounded-full hover:bg-white sm:hidden"
+              className="bg-accent border-accent text-accent-ink hover:bg-accent/90 rounded-inner grid h-9 w-9 shrink-0 cursor-pointer place-items-center border transition-colors duration-150 active:translate-y-px sm:hidden"
             >
               <svg
                 width="15"

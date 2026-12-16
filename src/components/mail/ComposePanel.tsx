@@ -255,16 +255,16 @@ export function ComposePanel({
     <aside
       ref={panel}
       aria-label="Compose"
-      className="bg-card border-border-strong fixed top-0 right-0 bottom-0 z-40 flex w-full max-w-[560px] flex-col border-l shadow-[-16px_0_48px_rgba(0,0,0,.45)]"
+      className="bg-card border-border-strong shadow-overlay fixed top-0 right-0 bottom-0 z-40 flex w-full max-w-[560px] flex-col border-l"
     >
-      <div className="border-border flex items-center justify-between border-b px-6 py-4">
-        <span className="text-[17px] font-medium">{replyTo ? "Reply" : "New message"}</span>
+      <div className="border-line flex items-center justify-between border-b px-4 py-3.5 sm:px-6">
+        <span className="text-[17px] font-medium tracking-[-0.02em]">{replyTo ? "Reply" : "New message"}</span>
         <div className="flex items-center gap-2">
           {savedAt && <span className="text-faint text-[12px]">Draft saved</span>}
           {draftId && (
             <button
               type="button"
-              className="text-muted hover:text-text cursor-pointer text-[12px] hover:underline"
+              className="text-muted hover:text-bad hover:bg-card-hover rounded-inner h-8 cursor-pointer px-2 text-[12px] font-medium transition-colors duration-150"
               onClick={async () => {
                 await discardDraftMail(draftId);
                 setOpen(false);
@@ -277,14 +277,14 @@ export function ComposePanel({
           <button
             type="button"
             aria-label="Close compose"
-            className="text-muted hover:text-text hover:bg-inner grid h-8 w-8 cursor-pointer place-items-center rounded-full"
+            className="text-muted hover:text-text hover:bg-card-hover rounded-inner grid h-9 w-9 cursor-pointer place-items-center text-[18px] transition-colors duration-150"
             onClick={() => void close()}
           >
             ×
           </button>
         </div>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-2" onInput={markDirty}>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-2 sm:px-6" onInput={markDirty}>
         <label className="border-line flex items-center gap-2 border-b py-2">
           <span className="text-muted w-9 shrink-0 text-[12px]">From</span>
           <select
@@ -326,7 +326,7 @@ export function ComposePanel({
           onChange={(e) => (setSubject(e.target.value), markDirty())}
           placeholder="Subject"
           aria-label="Subject"
-          className="border-line text-text placeholder:text-faint border-b bg-transparent py-3 text-[15px] outline-none"
+          className="border-line text-text placeholder:text-faint focus:border-focus border-b bg-transparent py-3 text-[15px] font-medium outline-none transition-colors duration-150"
         />
         <div className="flex gap-1 py-2" role="toolbar" aria-label="Formatting">
           <ToolButton label="Bold" onClick={() => cmd("bold")}>
@@ -359,7 +359,7 @@ export function ComposePanel({
           aria-multiline="true"
           aria-label="Message"
           suppressContentEditableWarning
-          className="text-text min-h-[220px] flex-1 py-2 text-sm leading-relaxed outline-none [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
+          className="text-text rounded-inner focus-visible:outline-focus min-h-[220px] flex-1 py-2 text-[15px] leading-[1.6] outline-none focus-visible:outline-1 focus-visible:outline-offset-4 [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
@@ -368,7 +368,7 @@ export function ComposePanel({
           }}
         />
         {account?.signature && (
-          <div className="text-faint border-line mb-2 border-t pt-2 text-xs whitespace-pre-line">
+          <div className="text-faint border-line mb-2 border-t pt-2 text-[12px] whitespace-pre-line">
             <span className="text-[11px]">Signature, added when you send</span>
             {"\n"}
             {account.signature}
@@ -379,13 +379,14 @@ export function ComposePanel({
             {uploads.map((u) => (
               <span
                 key={u.key}
-                className="bg-inner inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 text-[12px] text-text-soft"
+                className="bg-inner border-border text-text-soft rounded-inner inline-flex items-center gap-1.5 border py-1 pr-1 pl-2.5 text-[12px]"
               >
-                {u.filename} · {fileSize(u.size)}
+                {u.filename}
+                <span className="text-muted num font-mono">{fileSize(u.size)}</span>
                 <button
                   type="button"
                   aria-label={`Remove ${u.filename}`}
-                  className="text-muted hover:text-text cursor-pointer"
+                  className="text-muted hover:text-text hover:bg-card-hover rounded-chip grid h-6 w-6 cursor-pointer place-items-center"
                   onClick={() => (setUploads((x) => x.filter((y) => y.key !== u.key)), markDirty())}
                 >
                   ×
@@ -395,7 +396,7 @@ export function ComposePanel({
           </div>
         )}
       </div>
-      <div className="border-border flex flex-nowrap items-center gap-2 border-t px-4 py-4 sm:px-6">
+      <div className="border-line flex flex-nowrap items-center gap-2 border-t px-4 py-3.5 sm:px-6">
         <input ref={fileInput} type="file" multiple hidden onChange={(e) => void upload(e.target.files)} />
         <SoftButton onClick={() => fileInput.current?.click()}>Attach</SoftButton>
         {sendLater && (
@@ -407,12 +408,15 @@ export function ComposePanel({
               aria-label="Send later"
               value={later}
               onChange={(e) => (setLater(e.target.value), markDirty())}
-              className="bg-ground text-text border-border-strong min-w-0 rounded-full border px-2.5 py-1 text-xs [color-scheme:dark]"
+              className="bg-inner text-text border-border hover:border-border-strong rounded-inner h-8 min-w-0 border px-2 font-mono text-[12px] transition-colors duration-150"
             />
           </label>
         )}
-        <span className="text-faint ml-auto hidden text-[11px] sm:inline">⌘↵ to send</span>
-        <SoftButton primary disabled={busy} onClick={() => void send()} className={cn("ml-auto px-5 py-2.5 sm:ml-0")}>
+        <span className="text-faint ml-auto hidden text-[12px] sm:inline">
+          <kbd className="rounded-chip border-border-strong bg-inner text-muted mr-1 border px-1 font-mono text-[11px]">⌘↵</kbd>
+          to send
+        </span>
+        <SoftButton primary disabled={busy} onClick={() => void send()} className={cn("ml-auto h-9 px-4 sm:ml-0")}>
           {later ? "Schedule" : "Send"}
         </SoftButton>
       </div>
@@ -428,7 +432,7 @@ function ToolButton({ label, onClick, children }: { label: string; onClick: () =
       title={label}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      className="text-muted hover:text-text hover:bg-inner cursor-pointer rounded-lg px-2.5 py-1 text-xs"
+      className="text-muted hover:text-text hover:bg-card-hover rounded-inner h-8 min-w-8 cursor-pointer px-2.5 text-[12px] font-medium transition-colors duration-150"
     >
       {children}
     </button>

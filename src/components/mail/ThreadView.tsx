@@ -16,7 +16,7 @@ import type { MailFolder } from "@/db/schema/mail";
 import type { ThreadView as ThreadData } from "@/server/mail/list";
 import { summaryFinished } from "@/server/mail/quotes";
 import { cn } from "@/lib/cn";
-import { Avatar, Pill, selectClass, SoftButton, Tag } from "./bits";
+import { Avatar, Dot, Pill, selectClass, SoftButton, Tag } from "./bits";
 import { openCompose, toast } from "./events";
 import { fileSize, stampTime } from "./format";
 import { MailHtml } from "./MailHtml";
@@ -209,12 +209,12 @@ export const ThreadView = forwardRef<
   return (
     <article
       aria-label="Conversation"
-      className="bg-card border-border @container flex min-h-0 min-w-0 flex-[2_1_480px] flex-col rounded-3xl border"
+      className="bg-card @container flex min-h-0 min-w-0 flex-[2_1_480px] flex-col"
     >
-      <div className="border-border flex flex-col gap-2 border-b px-5 pt-5 pb-3.5 @lg:px-6">
+      <div className="border-line flex flex-col gap-2.5 border-b px-5 pt-5 pb-3.5 @lg:px-6">
         <div className="flex flex-col gap-3 @xl:flex-row @xl:items-start @xl:justify-between">
           <h2
-            className="font-display m-0 line-clamp-3 min-w-0 text-[22px] leading-tight font-light break-words @lg:text-[24px]"
+            className="font-display m-0 line-clamp-3 min-w-0 text-[20px] leading-[1.3] font-medium tracking-[-0.02em] break-words"
             title={thread.subject || undefined}
           >
             {thread.subject || "(no subject)"}
@@ -224,7 +224,7 @@ export const ThreadView = forwardRef<
               <Link
                 href={`/mail/chat/${thread.conversationId}`}
                 aria-label="Open as chat"
-                className="bg-chip text-text hover:bg-border-strong rounded-full px-3 py-[7px] text-[13px] whitespace-nowrap no-underline"
+                className="bg-chip text-text hover:bg-chip-hover rounded-inner inline-flex h-8 items-center px-3 text-[13px] font-medium whitespace-nowrap no-underline transition-colors duration-150"
               >
                 {/* Narrow pane: four actions must fit one row (ux-rules 4.6). */}
                 <span className="@md:hidden">Chat</span>
@@ -302,17 +302,15 @@ export const ThreadView = forwardRef<
         </div>
         <div className="flex flex-wrap gap-1.5">
           {account && (
-            <span
-              className="rounded-full px-2 py-0.5 text-[11px]"
-              style={{ background: `${account.color}2E`, color: account.color }}
-            >
+            <span className="rounded-chip bg-chip border-border text-text-soft inline-flex items-center gap-1.5 border px-1.5 py-px text-[11px] font-medium">
+              <Dot color={account.color} size={7} />
               {accChip}
             </span>
           )}
           {boxes.map((b) => (
             <span
               key={b.id}
-              className="bg-line inline-flex items-center gap-1 rounded-full py-0.5 pr-1 pl-2 text-[11px] text-text-soft"
+              className="rounded-chip bg-chip border-border text-text-soft inline-flex items-center gap-0.5 border py-px pr-0.5 pl-1.5 text-[11px] font-medium"
               title={b.reason ?? undefined}
             >
               {b.name}
@@ -320,7 +318,7 @@ export const ThreadView = forwardRef<
                 type="button"
                 aria-label={`Not ${b.name}`}
                 title="Not this box"
-                className="text-muted hover:text-text cursor-pointer px-1"
+                className="text-muted hover:text-text hover:bg-chip-hover rounded-chip grid h-4 w-4 cursor-pointer place-items-center"
                 onClick={async () => {
                   const r = await notThisBox(last.id, b.id);
                   if (!r.ok) return toast({ text: r.error, error: true });
@@ -338,14 +336,14 @@ export const ThreadView = forwardRef<
               </button>
             </span>
           ))}
-          <span className="bg-line num rounded-full px-2 py-0.5 text-[11px] text-text-soft">
-            {messages.length} {messages.length === 1 ? "message" : "messages"}
+          <span className="rounded-chip bg-inner border-line text-muted border px-1.5 py-px text-[11px] font-medium">
+            <span className="num font-mono">{messages.length}</span> {messages.length === 1 ? "message" : "messages"}
           </span>
           {anyRemote && !loadImages && (
             <button
               type="button"
               onClick={() => setLoadImages(true)}
-              className="text-accent cursor-pointer rounded-full bg-accent/14 px-2 py-0.5 text-[11px]"
+              className="rounded-chip bg-accent-soft border-accent/45 text-accent-text hover:border-accent cursor-pointer border px-1.5 py-px text-[11px] font-medium transition-colors duration-150"
             >
               Load images
             </button>
@@ -359,9 +357,9 @@ export const ThreadView = forwardRef<
         aria-label="Messages"
       >
         {(ai || summary) && messages.length >= 3 && !summaryFailed && (
-          <div className="bg-inner flex flex-col gap-1 rounded-2xl px-4 py-3.5">
-            <span className="lbl text-text">✦ Summary</span>
-            <span className="text-text-soft text-[13px]">{summary ?? "Summarizing…"}</span>
+          <div className="bg-inner border-line rounded-inner flex flex-col gap-1 border px-4 py-3">
+            <span className="lbl text-blue">✦ Summary</span>
+            <span className="text-text-soft text-[14px] leading-[1.55]">{summary ?? "Summarizing…"}</span>
           </div>
         )}
         {messages.map((m) =>
@@ -372,18 +370,18 @@ export const ThreadView = forwardRef<
               type="button"
               key={m.id}
               onClick={() => setExpanded((s) => new Set(s).add(m.id))}
-              className="border-border text-muted hover:text-text flex cursor-pointer justify-between gap-3 border-b py-2.5 text-left text-[13px]"
+              className="border-line text-muted hover:text-text flex cursor-pointer justify-between gap-3 border-b py-2.5 text-left text-[13px] transition-colors duration-150"
             >
               <span className="min-w-0 truncate">
-                {m.fromMe ? "You" : m.contactName || m.fromName || m.fromAddress} · {firstLine(m)}
+                {m.fromMe ? "You" : m.contactName || m.fromName || m.fromAddress}, {firstLine(m)}
               </span>
-              <span className="shrink-0 font-mono text-[11px]">{stampTime(m.date, tz)}</span>
+              <span className="num shrink-0 text-right font-mono text-[12px]">{stampTime(m.date, tz)}</span>
             </button>
           ),
         )}
       </div>
 
-      <div className="border-border flex flex-col gap-2 border-t px-4 pt-3 pb-4">
+      <div className="border-line flex flex-col gap-2 border-t px-4 pt-3 pb-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-muted text-[12px]">Reply as</span>
           <select
@@ -422,13 +420,12 @@ export const ThreadView = forwardRef<
               }
               if (e.key === "Escape") e.currentTarget.blur();
             }}
-            className="bg-ground text-text placeholder:text-faint focus:border-border-strong max-h-60 min-h-[52px] flex-1 resize-y rounded-2xl border border-border-strong px-3.5 py-3 text-sm outline-none field-sizing-content"
+            className="bg-inner text-text placeholder:text-faint hover:border-border-strong focus:border-border-strong focus-visible:border-focus rounded-inner border-border max-h-60 min-h-[52px] flex-1 resize-y border px-3 py-2.5 text-[14px] leading-[1.5] transition-colors duration-150 field-sizing-content focus-visible:outline-none"
           />
           <SoftButton
-            primary
             onClick={() => void send()}
             disabled={busy === "send" || !reply.trim()}
-            className="px-[18px] py-3"
+            className="h-9 px-4"
           >
             Send
           </SoftButton>
@@ -477,7 +474,7 @@ function ThreadMenu({
         const i = list.indexOf(document.activeElement as HTMLButtonElement);
         list[(i + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length]?.focus();
       }}
-      className="bg-inner border-border-strong absolute top-full right-0 z-30 mt-1 flex w-[200px] flex-col gap-0.5 rounded-2xl border p-1.5 shadow-[0_12px_40px_rgba(0,0,0,.5)]"
+      className="bg-card border-border-strong rounded-card shadow-overlay absolute top-full right-0 z-30 mt-1 flex w-[200px] flex-col gap-0.5 border p-1"
     >
       {items.map((it) => (
         <button
@@ -485,8 +482,8 @@ function ThreadMenu({
           role="menuitem"
           type="button"
           className={cn(
-            "hover:bg-chip focus-visible:bg-chip flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] outline-none",
-            it.danger ? "text-accent" : "text-text",
+            "hover:bg-card-hover focus-visible:bg-card-hover rounded-inner flex h-9 w-full cursor-pointer items-center justify-between px-2.5 text-left text-[13px] transition-colors duration-150",
+            it.danger ? "text-bad" : "text-text",
           )}
           onClick={() => {
             onClose();
@@ -494,7 +491,11 @@ function ThreadMenu({
           }}
         >
           {it.label}
-          {it.key && <kbd className="text-faint font-mono text-[11px]">{it.key}</kbd>}
+          {it.key && (
+            <kbd className="rounded-chip border-border-strong bg-inner text-muted inline-grid h-5 min-w-5 place-items-center border px-1 font-mono text-[11px]">
+              {it.key}
+            </kbd>
+          )}
         </button>
       ))}
     </div>
@@ -513,7 +514,7 @@ function MessageFull({ m, tz, loadImages, mine }: { m: Msg; tz: string; loadImag
     <div className="flex flex-col gap-2.5 pt-1.5 pb-2">
       <div className="flex justify-between gap-3">
         <span className="flex min-w-0 items-center gap-2.5">
-          <Avatar name={m.fromMe ? "You" : name} color={m.avatarColor ?? "#2C2C2A"} size={32} />
+          <Avatar name={m.fromMe ? "You" : name} color={m.avatarColor ?? undefined} size={32} />
           <span className="flex min-w-0 flex-col">
             <span className="truncate font-medium" title={m.fromAddress}>
               {name}
@@ -530,12 +531,12 @@ function MessageFull({ m, tz, loadImages, mine }: { m: Msg; tz: string; loadImag
             </span>
           </span>
         </span>
-        <span className="text-muted shrink-0 font-mono text-[11px]">{stampTime(m.date, tz)}</span>
+        <span className="text-muted num shrink-0 text-right font-mono text-[12px]">{stampTime(m.date, tz)}</span>
       </div>
       {m.html ? (
         <MailHtml html={m.html} loadImages={loadImages} title={`Message from ${name}`} />
       ) : (
-        <p className="text-text-soft m-0 max-w-[68ch] text-sm break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
+        <p className="text-text m-0 max-w-[68ch] text-[15px] leading-[1.6] break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
           {body}
         </p>
       )}
@@ -579,13 +580,13 @@ function MessageFull({ m, tz, loadImages, mine }: { m: Msg; tz: string; loadImag
               target="_blank"
               rel="noopener"
               className={cn(
-                "bg-inner inline-flex max-w-full items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-[12px] text-text-soft no-underline hover:bg-line",
+                "bg-inner border-border text-text-soft hover:border-border-strong rounded-inner inline-flex max-w-full items-center gap-2 border px-2.5 py-1.5 text-[12px] no-underline transition-colors duration-150",
                 !a.key && "opacity-60",
               )}
               title={a.key ? "Open" : "Not stored yet (too large or still syncing)"}
             >
               <span className="min-w-0 truncate">{a.filename}</span>
-              <span className="text-muted num shrink-0">{fileSize(a.size)}</span>
+              <span className="text-muted num shrink-0 font-mono">{fileSize(a.size)}</span>
             </a>
           ))}
         </div>
