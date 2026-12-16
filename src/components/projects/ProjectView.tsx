@@ -414,7 +414,6 @@ export function ProjectView({
               {titleActions}
             </>
           }
-          summary={project.description || undefined}
         />
 
         {/* Milestones: one row, scrolls sideways when there are more than fit. */}
