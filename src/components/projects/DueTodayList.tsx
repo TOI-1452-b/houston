@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/primitives";
 import { completeTaskAction } from "@/app/(app)/projects/actions";
 import { cn } from "@/lib/cn";
 import { useToast } from "./Toast";
+import { Checkbox } from "./Checkbox";
 
 export type DueRow = {
   id: number;
@@ -48,12 +49,10 @@ export function DueTodayList({ rows }: { rows: DueRow[] }) {
           const isDone = done.has(r.id);
           return (
             <li key={r.id} className="border-line flex items-center gap-3 border-t py-3 first:border-t-0">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={isDone}
                 onChange={(e) => toggle(r, e.target.checked)}
                 aria-label={`Mark "${r.title}" done`}
-                className="h-4 w-4 shrink-0 cursor-pointer accent-[#EDEBE6]"
               />
               <Link
                 href={r.href}
@@ -67,7 +66,7 @@ export function DueTodayList({ rows }: { rows: DueRow[] }) {
                 className={cn(
                   "shrink-0 text-right text-[12px]",
                   r.timeLabel !== "Today" && "num font-mono",
-                  r.overdue ? "text-accent" : "text-muted",
+                  r.overdue ? "text-accent-text" : "text-muted",
                 )}
               >
                 {r.timeLabel}

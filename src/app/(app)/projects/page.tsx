@@ -96,10 +96,10 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
             summary={
               <>
                 {active} active {active === 1 ? "project" : "projects"}
-                {atRisk > 0 && <span className="text-accent">, {atRisk} at risk</span>}
-                {" · "}
+                {atRisk > 0 && <span className="text-accent-text">, {atRisk} at risk</span>}
+                {", "}
                 {stats.openTasks} open {stats.openTasks === 1 ? "task" : "tasks"}
-                {overdueCount > 0 && <span className="text-accent">, {overdueCount} overdue</span>}
+                {overdueCount > 0 && <span className="text-accent-text">, {overdueCount} overdue</span>}
                 {todayCount > 0 && `, ${todayCount} due today`}
               </>
             }
@@ -114,7 +114,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
                 <span className="lbl text-right">Open tasks</span>
               </div>
               {projects.length === 0 && !showArchived ? (
-                <EmptyState text="No projects yet. Create one to plan milestones and tasks on a board." action={<NewProjectButton variant="primary" />} />
+                <EmptyState text="No projects yet. Create one to plan milestones and tasks on a board." action={<NewProjectButton />} />
               ) : (
                 <ScrollArea label="Projects list" className="-mx-3 px-3 xl:flex-1">
                   {projects.map((p, i) => (
@@ -151,7 +151,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
                         key={p.id}
                         href={p.link}
                         title={p.description ?? undefined}
-                        className="text-text hover:bg-card-hover focus-visible:outline-accent before:bg-line relative -mx-3 flex items-center gap-4 rounded-[14px] px-3 py-3 no-underline transition-colors duration-150 before:absolute before:inset-x-3 before:top-0 before:h-px first:before:hidden focus-visible:outline-2"
+                        className="text-text hover:bg-card-hover before:bg-line rounded-inner relative -mx-3 flex items-center gap-4 px-3 py-3 no-underline transition-colors duration-150 before:absolute before:inset-x-3 before:top-0 before:h-px first:before:hidden"
                       >
                         <span title={p.name} className="line-clamp-2 min-w-0 flex-1 text-[15px] break-words">
                           {p.name}
@@ -180,14 +180,14 @@ function ProjectRow({ p, fmt, first, archived }: { p: Row; fmt: (d: Date | strin
       href={p.link}
       className={cn(
         COLS,
-        "text-text hover:bg-card-hover focus-visible:outline-accent relative -mx-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-y-2 rounded-[14px] px-3 py-4 no-underline transition-colors duration-150 focus-visible:outline-2",
+        "text-text hover:bg-card-hover rounded-inner relative -mx-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-y-2 px-3 py-4 no-underline transition-colors duration-150",
         // Straight divider inset from the rounded hover shape.
         !first && "before:bg-line before:absolute before:inset-x-3 before:top-0 before:h-px",
         archived && "opacity-60",
       )}
     >
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span title={p.name} className="line-clamp-2 text-[16px] break-words">
+        <span title={p.name} className="line-clamp-2 text-[15px] font-medium break-words">
           {p.name}
         </span>
         {p.description && (
@@ -204,7 +204,7 @@ function ProjectRow({ p, fmt, first, archived }: { p: Row; fmt: (d: Date | strin
           </span>
         ) : (
           <>
-            <ProgressBar value={p.progress} color={p.status === "at_risk" && !archived ? "#F08A6E" : undefined} />
+            <ProgressBar value={p.progress} color={p.status === "at_risk" && !archived ? "var(--color-accent)" : undefined} />
             <span className="num w-10 shrink-0 text-right font-mono text-[12px]">{p.progress}%</span>
           </>
         )}

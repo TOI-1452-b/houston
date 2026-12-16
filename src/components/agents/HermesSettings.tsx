@@ -156,7 +156,7 @@ export function HermesSettings({ initial, mcpUrl }: { initial: HermesPublic; mcp
               </>
             ) : (
               <>
-                <span className="num text-muted text-[13px]" aria-label="Stored key, masked">
+                <span className="num text-muted font-mono text-[12px]" aria-label="Stored key, masked">
                   {cfg.keyMask}
                 </span>
                 <PillButton type="button" size="sm" onClick={() => setReplacing(true)}>
@@ -189,7 +189,7 @@ export function HermesSettings({ initial, mcpUrl }: { initial: HermesPublic; mcp
 function TestResult({ t }: { t: ConnectionTest }) {
   const when = new Date(t.at).toLocaleString();
   return (
-    <div className="border-line flex flex-col gap-3 rounded-xl border p-3.5" aria-label="Connection test result">
+    <div className="border-border bg-inner rounded-inner flex flex-col gap-3 border p-3.5" aria-label="Connection test result">
       <div className="flex flex-wrap items-center gap-2">
         <Chip tone={t.reachable ? "ok" : "accent"} dot>
           {t.reachable ? "Reachable" : "Not reachable"}
@@ -206,26 +206,26 @@ function TestResult({ t }: { t: ConnectionTest }) {
           </Chip>
         )}
         {t.health && t.health !== "ok" && <Chip tone="muted">health: {t.health}</Chip>}
-        <span className="text-muted ml-auto text-[12px]">Tested {when}</span>
+        <span className="text-muted ml-auto text-[12px]">Tested <span className="num text-blue font-mono">{when}</span></span>
       </div>
       {(t.platform || t.model || t.version) && (
         <p className="text-muted m-0 text-[13px]">
           {[t.platform && `Platform ${t.platform}`, t.version && `version ${t.version}`, t.model && `model ${t.model}`]
             .filter(Boolean)
-            .join(" · ")}
+            .join(", ")}
         </p>
       )}
-      {t.error && <p className="text-accent m-0 text-[13px]">{t.error}</p>}
+      {t.error && <p className="text-bad m-0 text-[13px]">{t.error}</p>}
       {t.capabilitiesAvailable && (
         <div className="flex flex-col gap-1.5">
-          <span className="text-muted text-[12px] font-medium">Feature flags reported by the gateway</span>
+          <span className="text-muted text-[13px] font-medium">Feature flags reported by the gateway</span>
           {t.features.length === 0 ? (
             <span className="text-muted text-[13px]">The gateway reported no feature flags.</span>
           ) : (
             <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
               {t.features.map((f) => (
                 <li key={f.name}>
-                  <Chip tone={f.on ? "ok" : "muted"} className="font-mono text-[11px]">
+                  <Chip tone={f.on ? "ok" : "muted"} className="font-mono">
                     {f.name}
                     {f.value !== "on" && f.value !== "off" ? `: ${f.value}` : f.on ? "" : " (off)"}
                   </Chip>
@@ -237,13 +237,13 @@ function TestResult({ t }: { t: ConnectionTest }) {
       )}
       {(t.roster || t.rosterNote || t.profileChecks) && (
         <div className="flex flex-col gap-1.5">
-          <span className="text-muted text-[12px] font-medium">Profiles (agents)</span>
+          <span className="text-muted text-[13px] font-medium">Profiles (agents)</span>
           {t.rosterNote && <span className="text-muted text-[13px]">{t.rosterNote}</span>}
           {t.profileChecks && t.profileChecks.length > 0 && (
             <ul className="m-0 flex max-h-[240px] list-none flex-col overflow-y-auto overscroll-contain p-0" aria-label="Profiles checked directly">
               {t.profileChecks.map((p) => (
                 <li key={p.name} className="border-line flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t py-2 first:border-t-0">
-                  <span translate="no" className="font-mono text-[13px]">
+                  <span translate="no" className="text-blue font-mono text-[13px]">
                     {p.name}
                   </span>
                   <Chip tone={p.status === "ok" ? "ok" : p.status === "not_served" ? "muted" : "accent"} dot>
@@ -258,7 +258,7 @@ function TestResult({ t }: { t: ConnectionTest }) {
             <ul className="m-0 flex max-h-[240px] list-none flex-col overflow-y-auto p-0">
               {t.roster.map((p) => (
                 <li key={p.name} className="border-line flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t py-2 first:border-t-0">
-                  <span className="font-mono text-[13px]">{p.name}</span>
+                  <span className="text-blue font-mono text-[13px]">{p.name}</span>
                   <Chip tone={p.served === true ? "ok" : p.served === false ? "accent" : "muted"} dot>
                     {p.served === true ? "Served" : p.served === false ? "Parked / not served" : "Unverified"}
                   </Chip>
@@ -317,10 +317,10 @@ function ProfileKeys({ cfg, onChange }: { cfg: HermesPublic; onChange: (c: Herme
           {cfg.profileKeys.map((p) => (
             <li key={p.profile} className="border-line flex flex-col gap-1.5 border-t py-2.5 first:border-t-0">
               <div className="flex items-center gap-3">
-                <span translate="no" className="min-w-0 flex-1 truncate font-mono text-[13px]">
+                <span translate="no" className="text-blue min-w-0 flex-1 truncate font-mono text-[13px]">
                   {p.profile}
                 </span>
-                <span className="num text-muted text-[13px]">{p.mask}</span>
+                <span className="num text-muted font-mono text-[12px]">{p.mask}</span>
                 <PillButton type="button" size="sm" variant="ghost" onClick={() => void remove(p.profile)}>
                   Remove
                 </PillButton>
@@ -445,7 +445,7 @@ function Link2Help({ mcpUrl }: { mcpUrl: string }) {
           If Hermes runs on another machine, the address must be reachable from there (not localhost).
         </li>
       </ol>
-      <pre className="bg-ground border-line m-0 max-h-[320px] overflow-auto rounded-xl border p-3 font-mono text-[12px] leading-relaxed">
+      <pre className="bg-inner border-border text-text-soft rounded-inner m-0 max-h-[320px] overflow-auto border p-3 font-mono text-[12px] leading-relaxed">
         {yaml}
       </pre>
     </SettingsBlock>

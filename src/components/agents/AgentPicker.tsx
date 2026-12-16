@@ -4,7 +4,7 @@
 // the team when picked), then unavailable ones, disabled, with the reason. "add" mode lists the agents
 // not on the team yet. Fixed-positioned so the panel's scroll area doesn't clip it.
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { Check, Search } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { SettingsLink } from "@/components/settings/SettingsLink";
 import type { AgentOption } from "@/server/agents/team";
@@ -198,7 +198,7 @@ export function AgentPicker({
       {open && (
         <div
           ref={pop}
-          className="bg-card border-border-strong fixed z-50 flex max-h-[min(420px,70vh)] flex-col overflow-hidden rounded-xl border text-[13px] shadow-[0_8px_24px_rgba(0,0,0,.45)]"
+          className="bg-card border-border-strong rounded-card shadow-overlay fixed z-50 flex max-h-[min(420px,70vh)] flex-col overflow-hidden border text-[13px]"
           style={{ left: -9999, top: -9999, width: WIDTH }}
           onKeyDown={onKey}
         >
@@ -229,13 +229,13 @@ export function AgentPicker({
               <div className="flex flex-col gap-1 p-1">
                 <span className="text-muted px-2 py-1 text-[12px]">Asking Hermes for agents…</span>
                 {[0, 1, 2].map((i) => (
-                  <span key={i} className="bg-inner block h-9 animate-pulse rounded-lg motion-reduce:animate-none" />
+                  <span key={i} className="bg-inner rounded-inner block h-9 animate-pulse motion-reduce:animate-none" />
                 ))}
               </div>
             )}
             {!d && team.error && (
               <div className="flex flex-col items-start gap-2 p-2">
-                <p className="text-accent m-0 text-[12px]">{team.error}</p>
+                <p className="text-bad m-0 text-[12px]">{team.error}</p>
                 <button type="button" onClick={() => void team.reload()} className="text-text cursor-pointer text-[12px] underline-offset-2 hover:underline">
                   Try again
                 </button>
@@ -259,7 +259,7 @@ export function AgentPicker({
               {groups.map((g, gi) => (
                 <li key={g.label || gi} role="presentation" className={cn(gi > 0 && "border-line mt-1 border-t pt-1")}>
                   {g.label && (
-                    <div role="presentation" className="text-faint px-2 pt-1.5 pb-1 text-[11px] font-medium">
+                    <div role="presentation" className="text-faint px-2 pt-1.5 pb-1 text-[12px] font-medium">
                       {g.label}
                     </div>
                   )}
@@ -278,14 +278,14 @@ export function AgentPicker({
                           onPointerMove={() => !disabled && setActive(i)}
                           onClick={() => pick(i)}
                           className={cn(
-                            "flex items-center gap-2.5 rounded-lg px-2 py-1.5",
+                            "rounded-inner flex items-center gap-2.5 px-2 py-1.5",
                             disabled ? "cursor-default" : "cursor-pointer",
-                            i === active && !disabled && "bg-inner",
+                            i === active && !disabled && "bg-card-hover",
                           )}
                         >
                           {it.kind === "none" ? (
                             <>
-                              <span aria-hidden className="border-line size-6 shrink-0 rounded-md border border-dashed" />
+                              <span aria-hidden className="border-border-strong rounded-chip size-6 shrink-0 border border-dashed" />
                               <span className="text-muted">{it.label}</span>
                             </>
                           ) : (
@@ -301,11 +301,11 @@ export function AgentPicker({
                                 )}
                               </span>
                               {disabled ? (
-                                <span className="text-muted shrink-0 text-[11px]">{AVAILABILITY[it.agent.availability].label}</span>
+                                <span className="text-muted shrink-0 text-[12px]">{AVAILABILITY[it.agent.availability].label}</span>
                               ) : it.hint ? (
-                                <span className="text-faint shrink-0 text-[11px]">{it.hint}</span>
+                                <span className="text-faint shrink-0 text-[12px]">{it.hint}</span>
                               ) : selected ? (
-                                <span aria-hidden className="bg-text size-1.5 shrink-0 rounded-full" />
+                                <Check size={14} aria-hidden className="text-accent-text shrink-0" />
                               ) : null}
                             </>
                           )}

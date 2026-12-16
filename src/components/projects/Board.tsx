@@ -1,11 +1,11 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, SignalHigh, SignalLow, SignalMedium } from "lucide-react";
 import { ClampText } from "@/components/ui/text";
 import { cn } from "@/lib/cn";
 import { STATUS_LABEL, TASK_STATUSES, dueInfo, type TaskStatus } from "@/server/projects/rules";
 import { useFormatDate, useFormatTime } from "@/components/ui/date";
-import { PRIORITY_COLOR, PRIORITY_LABEL, dueChipText } from "./format";
+import { PRIORITY_LABEL, PRIORITY_TONE, dueChipText } from "./format";
 import type { BoardTask } from "./types";
 import { AgentMark } from "@/components/agents/AgentMark";
 
@@ -344,13 +344,13 @@ export function Board({
                 colRefs.current[s] = el;
               }}
               className={cn(
-                "@container flex min-w-0 flex-col gap-2 rounded-[18px] border border-dashed p-2.5 transition-colors duration-150 md:min-h-0",
-                isOver ? "border-[#5E5D59] bg-[#1C1C1B]" : "border-transparent bg-[#121211]",
+                "@container bg-inner rounded-inner flex min-w-0 flex-col gap-2 border border-dashed p-2.5 transition-colors duration-150 md:min-h-0",
+                isOver ? "border-border-strong" : "border-transparent",
               )}
             >
               <div className="flex min-h-8 items-center gap-2 pl-1">
-                <span className="truncate text-[13px] font-medium whitespace-nowrap text-[#C9C6BE]">{STATUS_LABEL[s]}</span>
-                <span className="text-muted num shrink-0 text-[12px]">{cards.filter((c) => !(ptr && c.id === ptr.id && ptr.status !== s)).length}</span>
+                <span className="truncate text-text-soft text-[13px] font-medium whitespace-nowrap">{STATUS_LABEL[s]}</span>
+                <span className="text-muted num shrink-0 font-mono text-[12px]">{cards.filter((c) => !(ptr && c.id === ptr.id && ptr.status !== s)).length}</span>
               </div>
               <ul
                 role="list"
@@ -401,7 +401,7 @@ export function Board({
                   type="button"
                   onClick={() => setAdding(s)}
                   aria-label={`Add task to ${STATUS_LABEL[s]}`}
-                  className="text-muted hover:text-text hover:bg-chip focus-visible:outline-accent flex h-8 shrink-0 cursor-pointer items-center gap-1.5 self-start rounded-full px-2 text-[12px] transition-colors focus-visible:outline-2"
+                  className="text-muted hover:text-text hover:bg-chip rounded-inner flex h-8 shrink-0 cursor-pointer items-center gap-1.5 self-start px-2 text-[12px] transition-colors duration-150"
                 >
                   <Plus size={14} aria-hidden />
                   <span className="whitespace-nowrap">Add task</span>
@@ -417,7 +417,7 @@ export function Board({
           className="pointer-events-none fixed z-50"
           style={{ left: ptr.x - ptr.offX, top: ptr.y - ptr.offY, width: ptr.w }}
         >
-          <CardBody t={dragged} agent={agentAssignees?.[dragged.id] ?? null} tz={tz} now={now} yearAlways={yearAlways} className="scale-[1.03] rotate-[1.5deg] border-[#5E5D59] shadow-[0_18px_40px_rgba(0,0,0,.55)]" />
+          <CardBody t={dragged} agent={agentAssignees?.[dragged.id] ?? null} tz={tz} now={now} yearAlways={yearAlways} className="border-border-strong bg-card-hover shadow-overlay" />
         </div>
       )}
     </>
@@ -425,7 +425,7 @@ export function Board({
 }
 
 function Indicator() {
-  return <span aria-hidden className="bg-text block h-0.5 rounded-full opacity-80" />;
+  return <span aria-hidden className="bg-accent block h-0.5 rounded-full" />;
 }
 
 function Card({
@@ -468,7 +468,7 @@ function Card({
       onKeyDown={onKeyDown}
       onClick={onClick}
       onContextMenu={(e) => e.preventDefault()}
-      className="cursor-grab touch-manipulation outline-none select-none [-webkit-touch-callout:none] focus-visible:rounded-[14px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EDEBE6] active:cursor-grabbing"
+      className="cursor-grab touch-manipulation outline-none select-none [-webkit-touch-callout:none] focus-visible:rounded-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:cursor-grabbing"
     >
       <CardBody
         t={t}
@@ -477,9 +477,8 @@ function Card({
         now={now}
         yearAlways={yearAlways}
         className={cn(
-          selected ? "border-text" : "border-transparent",
+          lifted ? "border-accent bg-card-hover" : selected ? "border-accent" : "border-border hover:border-border-strong",
           dragging && "opacity-45",
-          lifted && "-translate-y-0.5 scale-[1.02] border-[#5E5D59] shadow-[0_14px_32px_rgba(0,0,0,.5)]",
         )}
       />
     </div>
@@ -512,46 +511,48 @@ function CardBody({
   return (
     <div
       className={cn(
-        "bg-inner flex w-full flex-col gap-2 rounded-[14px] border px-3.5 py-3 transition-[transform,border-color,opacity] duration-150 ease-out hover:-translate-y-px hover:border-[#34342F]",
+        "bg-card rounded-inner flex w-full flex-col gap-2 border px-3.5 py-3 transition-[background-color,border-color,opacity] duration-150 ease-out",
         className,
       )}
     >
       <ClampText text={t.title} className="text-text text-[13px] leading-[1.4]" />
       <span className="flex flex-wrap items-center gap-1.5">
         <span
-          className="h-[7px] w-[7px] rounded-full"
-          style={{ background: PRIORITY_COLOR[t.priority] }}
+          role="img"
+          className={cn("inline-flex", PRIORITY_TONE[t.priority])}
           title={`Priority: ${PRIORITY_LABEL[t.priority]}`}
           aria-label={`Priority ${PRIORITY_LABEL[t.priority]}`}
-        />
+        >
+          {t.priority === "high" ? <SignalHigh size={14} aria-hidden /> : t.priority === "medium" ? <SignalMedium size={14} aria-hidden /> : <SignalLow size={14} aria-hidden />}
+        </span>
         {dueText && (
           <span
             className={cn(
-              "num rounded-full px-[7px] py-px text-[11px]",
+              "num rounded-chip border px-1.5 py-px font-mono text-[11px]",
               due.kind === "overdue"
-                ? "text-accent bg-[rgba(229,96,63,.16)]"
+                ? "bg-accent-soft border-accent/45 text-accent-text"
                 : due.kind === "today"
-                  ? "bg-[rgba(224,181,103,.16)] text-[#E0B567]"
-                  : "text-muted bg-line",
+                  ? "border-accent/45 text-accent-text"
+                  : "bg-chip border-border text-muted",
             )}
           >
             {dueText}
           </span>
         )}
         {t.milestoneName && (
-          <span title={t.milestoneName} className="bg-line text-muted max-w-[140px] truncate rounded-full px-[7px] py-px text-[11px]">
+          <span title={t.milestoneName} className="bg-chip border-border text-muted rounded-chip max-w-[140px] truncate border px-1.5 py-px text-[12px]">
             {t.milestoneName}
           </span>
         )}
         {t.checklistTotal > 0 && (
-          <span className="text-faint num text-[11px]" title={`Checklist: ${t.checklistDone} of ${t.checklistTotal} done`}>
+          <span className="text-faint num font-mono text-[11px]" title={`Checklist: ${t.checklistDone} of ${t.checklistTotal} done`}>
             {t.checklistDone}/{t.checklistTotal}
           </span>
         )}
         {(t.createdBy === "claude_mcp" || agent) && (
           <span className="ml-auto flex items-center gap-1.5">
             {t.createdBy === "claude_mcp" && (
-              <span className="text-faint text-[11px]" title="Created by Claude">
+              <span className="text-blue text-[12px]" title="Created by Claude">
                 By Claude
               </span>
             )}
@@ -603,7 +604,7 @@ function AddInline({
           requestAnimationFrame(() => ref.current?.focus());
         }
       }}
-      className="bg-ground border-line text-text w-full rounded-xl border px-3 py-2 text-[13px] outline-none focus:border-[#34342F]"
+      className="bg-card border-border text-text rounded-inner hover:border-border-strong w-full border px-3 py-2 text-[13px] transition-colors duration-150"
     />
   );
 }

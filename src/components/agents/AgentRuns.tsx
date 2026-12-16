@@ -46,7 +46,7 @@ async function fetchRuns(q: { projectId?: number; taskId?: number; refresh: bool
 }
 
 const box =
-  "bg-ground border border-line rounded-xl text-text px-3 py-2 text-[13px] w-full outline-none focus:border-border-strong focus-visible:border-accent";
+  "bg-card border border-border rounded-inner text-text px-3 py-2 text-[13px] w-full hover:border-border-strong transition-colors duration-150";
 
 function when(iso: string) {
   const d = new Date(iso);
@@ -126,13 +126,13 @@ export function AgentRuns({
         ? null
         : frame(
             <div role="alert" className="flex flex-wrap items-center gap-2 text-[13px]">
-              <span className="text-accent">{error}</span>
+              <span className="text-bad">{error}</span>
               <button type="button" onClick={() => void load(true)} className="text-text cursor-pointer underline-offset-2 hover:underline">
                 Try again
               </button>
             </div>,
           );
-    return hideWhenEmpty ? null : frame(<Skeleton className="h-24 rounded-xl" />);
+    return hideWhenEmpty ? null : frame(<Skeleton className="h-24" />);
   }
   if (hideWhenEmpty && !state.enabled && state.runs.length === 0) return null;
 
@@ -161,9 +161,9 @@ export function AgentRuns({
       )}
       <div className="flex flex-col gap-2">
         {runsHeading && (
-          <h3 className="text-muted m-0 text-[12px] font-medium">
+          <h3 className="text-muted m-0 text-[13px] font-medium">
             {runsHeading}
-            {state.runs.length > 0 && <span className="num text-faint"> · {state.runs.length}</span>}
+            {state.runs.length > 0 && <span className="num text-faint font-mono"> {state.runs.length}</span>}
           </h3>
         )}
         {state.runs.length === 0 ? (
@@ -212,14 +212,14 @@ function RunItem({ run, showTask, onChange }: { run: RunView; showTask?: boolean
         <Chip tone={st.tone} dot className="py-0.5">
           {st.label}
         </Chip>
-        <span className="text-faint num ml-auto shrink-0 text-[12px]" title={new Date(run.createdAt).toLocaleString()}>
-          #{run.id} · {when(run.createdAt)}
+        <span className="text-blue num ml-auto shrink-0 font-mono text-[12px]" title={new Date(run.createdAt).toLocaleString()}>
+          #{run.id}, {when(run.createdAt)}
         </span>
       </div>
       {showTask && run.taskTitle && run.taskId && (
         <a
           href={`/projects/${run.projectId}?task=${run.taskId}`}
-          className="text-text focus-visible:outline-accent rounded text-[13px] break-words underline-offset-2 hover:underline focus-visible:outline-2"
+          className="text-text rounded-chip text-[13px] break-words underline-offset-2 hover:underline"
         >
           {run.taskTitle}
         </a>
@@ -229,16 +229,16 @@ function RunItem({ run, showTask, onChange }: { run: RunView; showTask?: boolean
       )}
       {run.skill && <span className="text-faint text-[12px]">Skill: {run.skill}</span>}
       {run.error && (
-        <p className={cn("m-0 text-[12px] break-words", run.status === "queued" ? "text-muted" : "text-accent")}>{run.error}</p>
+        <p className={cn("m-0 text-[12px] break-words", run.status === "queued" ? "text-muted" : "text-bad")}>{run.error}</p>
       )}
-      {run.draining && !run.error && <p className="text-accent m-0 text-[12px]">Hermes is shutting down; this run will likely end interrupted.</p>}
+      {run.draining && !run.error && <p className="text-accent-text m-0 text-[12px]">Hermes is shutting down; this run will likely end interrupted.</p>}
       {run.output && (
         <details className="group" open={!active && run.status === "completed"}>
-          <summary className="text-muted hover:text-text focus-visible:outline-accent inline-flex cursor-pointer list-none items-center gap-1 rounded text-[12px] focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
+          <summary className="text-muted hover:text-text rounded-chip inline-flex cursor-pointer list-none items-center gap-1 text-[12px] [&::-webkit-details-marker]:hidden">
             <ChevronDown size={13} aria-hidden className="-rotate-90 transition-transform duration-150 group-open:rotate-0 motion-reduce:transition-none" />
             Output
           </summary>
-          <div className={cn(box, "mt-1.5 max-h-[240px] overflow-y-auto overscroll-contain break-words whitespace-pre-wrap")}>{run.output}</div>
+          <div className={cn(box, "mt-1.5 max-h-[240px] overflow-y-auto overscroll-contain font-mono text-[12px] break-words whitespace-pre-wrap")}>{run.output}</div>
         </details>
       )}
       {(active || note || run.usage?.totalTokens) && (
@@ -269,7 +269,7 @@ function RunItem({ run, showTask, onChange }: { run: RunView; showTask?: boolean
               </PillButton>
             </span>
           )}
-          {run.usage?.totalTokens ? <span className="text-faint num text-[12px]">{run.usage.totalTokens.toLocaleString()} tokens</span> : null}
+          {run.usage?.totalTokens ? <span className="text-blue text-[12px]"><span className="num font-mono">{run.usage.totalTokens.toLocaleString()}</span> tokens</span> : null}
           {note && <span className="text-muted text-[12px]">{note}</span>}
         </div>
       )}
@@ -315,7 +315,7 @@ function Composer({
   }
 
   return (
-    <form onSubmit={submit} className="border-line bg-inner flex flex-col gap-2 rounded-xl border p-3">
+    <form onSubmit={submit} className="border-border bg-inner rounded-inner flex flex-col gap-2 border p-3">
       {agentLine}
       <label htmlFor={id} className="sr-only">
         {label}
@@ -338,11 +338,11 @@ function Composer({
         <span id={hintId} className="text-faint text-[12px]">
           {needsText ? "A task is created for the run." : "The task’s title and description are sent along."}
         </span>
-        <PillButton type="submit" size="sm" variant="primary" className="ml-auto" disabled={busy || !canStart || (needsText && !work.trim())}>
+        <PillButton type="submit" size="sm" variant="outline" className="ml-auto" disabled={busy || !canStart || (needsText && !work.trim())}>
           {busy ? "Starting…" : startLabel}
         </PillButton>
       </div>
-      <p aria-live="polite" className={cn("m-0 text-[12px] empty:hidden", msg?.ok ? "text-muted" : "text-accent")}>
+      <p aria-live="polite" className={cn("m-0 text-[12px] empty:hidden", msg?.ok ? "text-muted" : "text-bad")}>
         {msg?.text}
       </p>
     </form>
@@ -353,7 +353,7 @@ function TaskComposer({ projectId, taskId, assignee, onDone }: { projectId: numb
   const id = `compose-${taskId}`;
   if (!assignee)
     return (
-      <p className="border-line text-muted m-0 rounded-xl border border-dashed px-3 py-3 text-[13px] leading-[1.5]">
+      <p className="border-border text-muted rounded-inner m-0 border border-dashed px-3 py-3 text-[13px] leading-[1.5]">
         Assign an agent in the <span className="text-text">Agent</span> row above, then tell it what to do here. Assigning doesn’t start anything.
       </p>
     );
@@ -401,7 +401,7 @@ function ProjectComposer({ projectId, onDone }: { projectId: number; onDone: (r:
             value={agent}
             onPick={setAgent}
             label="Agent that runs it"
-            triggerClassName="hover:bg-chip focus-visible:outline-accent -ml-1 inline-flex h-7 max-w-full cursor-pointer items-center gap-1.5 rounded-lg px-1.5 focus-visible:outline-2"
+            triggerClassName="hover:bg-chip rounded-inner -ml-1 inline-flex h-7 max-w-full cursor-pointer items-center gap-1.5 px-1.5 transition-colors duration-150"
             renderTrigger={() => (
               <>
                 <AgentMark name={name} size={18} />

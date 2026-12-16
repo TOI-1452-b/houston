@@ -17,7 +17,7 @@ export function LooseTaskPanel({ task, projects, prefs }: { task: TaskDetail; pr
   return (
     // Desktop: floats over the list at the page edge, starting below the title row (header 73 px +
     // 40 px + title block + 24 px) so it never covers "New task" (ux-rules 5.4).
-    <div className="md:fixed md:top-[191px] md:right-[clamp(20px,5vw,64px)] md:bottom-6 md:z-30 md:flex md:items-start md:[&>aside]:ml-0 md:[&>aside]:shadow-[0_24px_60px_rgba(0,0,0,.55)]">
+    <div className="md:fixed md:top-[191px] md:right-[clamp(20px,5vw,64px)] md:bottom-6 md:z-30 md:flex md:items-start md:[&>aside]:ml-0 md:[&>aside]:shadow-overlay">
       <TaskPanel key={task.id} task={task} milestones={[]} projects={projects} prefs={prefs} onClose={close} />
     </div>
   );

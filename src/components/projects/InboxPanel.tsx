@@ -30,7 +30,7 @@ export type InboxContact = { id: number; name: string | null; primaryAddress: st
 export type InboxData = { items: InboxItem[]; total: number; unread: number; contacts: InboxContact[] };
 
 const btn =
-  "text-muted hover:text-text hover:bg-chip focus-visible:outline-accent cursor-pointer rounded-lg px-2 text-[12px] focus-visible:outline-2";
+  "text-muted hover:text-text hover:bg-chip rounded-inner cursor-pointer px-2 text-[12px] transition-colors duration-150";
 
 export function InboxPanel({
   projectId,
@@ -62,7 +62,7 @@ export function InboxPanel({
     <PanelShell kind="Inbox" code={String(data.total)} onClose={onClose}>
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
-          <h3 className="text-muted m-0 text-[12px] font-medium">From outside</h3>
+          <h3 className="text-muted m-0 text-[13px] font-medium">From outside</h3>
           {data.unread > 0 && (
             <button type="button" disabled={pending} className={cn(btn, "h-7")} onClick={() => run(() => markInboundReadAction({ projectId, read: true }))}>
               Mark all read
@@ -79,11 +79,10 @@ export function InboxPanel({
               const unread = !it.readAt;
               return (
                 <li key={it.id} className="border-line group flex items-start gap-2 border-t py-2.5 first:border-t-0">
-                  <span aria-hidden className={cn("mt-[7px] size-2 shrink-0 rounded-full", unread ? "bg-accent" : "bg-transparent")} />
-                  <button type="button" onClick={() => open(it)} className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 text-left">
+                  <button type="button" onClick={() => open(it)} className={cn("rounded-inner flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 border-l-2 pl-2 text-left", unread ? "border-accent" : "border-transparent")}>
                     <span className="text-muted flex items-baseline justify-between gap-2 text-[12px]">
                       <span className="truncate">{it.actorName || it.actorAddress}</span>
-                      <span className="num shrink-0">{fmtWhen(it.occurredAt)}</span>
+                      <span className="num shrink-0 font-mono">{fmtWhen(it.occurredAt)}</span>
                     </span>
                     <span className={cn("truncate text-[13px]", unread ? "text-text font-medium" : "text-text-soft")}>{it.title}</span>
                     {it.snippet && <span className="text-muted line-clamp-2 text-[12px]">{it.snippet}</span>}
@@ -94,7 +93,7 @@ export function InboxPanel({
                     title={unread ? "Mark read" : "Mark unread"}
                     aria-label={`${unread ? "Mark read" : "Mark unread"}: ${it.title}`}
                     onClick={() => run(() => markInboundReadAction({ ids: [it.id], read: unread }))}
-                    className="text-muted hover:text-text hover:bg-chip focus-visible:outline-accent grid size-7 shrink-0 cursor-pointer place-items-center rounded-full focus-visible:outline-2"
+                    className="text-muted hover:text-text hover:bg-chip rounded-inner grid size-7 shrink-0 cursor-pointer place-items-center transition-colors duration-150"
                   >
                     <Mail size={13} aria-hidden className={cn(!unread && "opacity-50")} />
                   </button>
@@ -145,7 +144,7 @@ function ContactsSection({
 
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-muted m-0 text-[12px] font-medium">Contacts</h3>
+      <h3 className="text-muted m-0 text-[13px] font-medium">Contacts</h3>
       {contacts.length === 0 ? (
         <p className="text-muted m-0 text-[13px]">No contacts assigned.</p>
       ) : (
@@ -165,7 +164,7 @@ function ContactsSection({
                 aria-label={`Remove ${c.name || c.primaryAddress}`}
                 title="Remove from project (existing items stay)"
                 onClick={() => run(() => unassignContactAction(c.id, projectId))}
-                className="text-muted hover:text-text hover:bg-chip grid size-7 shrink-0 cursor-pointer place-items-center rounded-full"
+                className="text-muted hover:text-text hover:bg-chip rounded-inner grid size-7 shrink-0 cursor-pointer place-items-center transition-colors duration-150"
               >
                 <X size={13} aria-hidden />
               </button>
@@ -179,17 +178,17 @@ function ContactsSection({
           onChange={(e) => setQ(e.target.value)}
           placeholder="Add a contact: name or address"
           aria-label="Add a contact"
-          className="bg-ground border-border-strong text-text placeholder:text-faint focus:border-accent h-9 w-full rounded-full border px-3.5 text-[13px] outline-none"
+          className="bg-inner border-border text-text placeholder:text-faint hover:border-border-strong rounded-inner h-9 w-full border px-3 text-[13px] transition-colors duration-150"
         />
         {shown.length > 0 && (
-          <ul className="bg-card border-border absolute inset-x-0 top-10 z-20 m-0 flex list-none flex-col rounded-2xl border p-1 shadow-[0_16px_40px_rgba(0,0,0,.45)]">
+          <ul className="bg-card border-border-strong rounded-card shadow-overlay absolute inset-x-0 top-10 z-20 m-0 flex list-none flex-col border p-1">
             {shown.map((h) => (
               <li key={h.id}>
                 <button
                   type="button"
                   disabled={pending}
                   onClick={() => run(() => assignContactAction(h.id, projectId), () => setQ(""))}
-                  className="hover:bg-chip flex w-full cursor-pointer flex-col rounded-xl px-3 py-1.5 text-left"
+                  className="hover:bg-card-hover rounded-inner flex w-full cursor-pointer flex-col px-3 py-1.5 text-left transition-colors duration-150"
                 >
                   <span className="truncate text-[13px]">{h.name || h.address}</span>
                   <span className="text-muted truncate text-[12px]">{h.address}</span>
