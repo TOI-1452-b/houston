@@ -8,9 +8,11 @@
 >   behind it (`backdrop-filter: blur(28px) saturate(1.5)` from globals.css), with a 1px light edge (`border-border`) and a
 >   top glint plus a soft drop (`--shadow-glass`, applied to `[data-card]`/`[data-glass]`). Nested panels don't frost twice.
 >   Use `bg-card` for any surface so it frosts; never an opaque literal colour.
-> - **Ambient field:** `shell/Ambient.tsx` draws four matte blurred shapes in `--color-field-1..4` (slate blue, clay, sage,
->   dusk) that drift over 60 to 95s, under a fine grain. Decorative, `aria-hidden`, still under reduced motion. It is the one
->   place soft colour fields are allowed (the user asked for it); never a purple-to-blue sweep, never behind text inside a panel.
+> - **Ambient field:** `shell/Ambient.tsx` draws four thick graphite tubes that bend at soft right angles, shaded with a
+>   brushed-metal sheen (`--color-tube-lo/mid/hi/shadow`), drifting over 90s under a fine grain. Monochrome on purpose (the
+>   user's reference: graphite, silver, near-black): the only colour in the app is its signals. Decorative, `aria-hidden`,
+>   still under reduced motion. The sheen is the one gradient allowed.
+> - **Palette:** near-black neutral ground (dark) or pale silver (light), neutral glass, no tinted greys.
 > - **Modes:** dark (deep night ground, smoked glass) is the default; light is frosted white glass over a pale field.
 > - **Type:** the system face (`-apple-system`, SF Pro on Apple devices; Host Grotesk elsewhere) and `ui-monospace`
 >   (SF Mono; Atkinson Hyperlegible Mono elsewhere). Mono still only for measured values.

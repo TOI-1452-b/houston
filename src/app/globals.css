@@ -1,14 +1,14 @@
 @import "tailwindcss";
 
 /* Hallmark · theme: Mission Glass (Console meanings in a frosted-glass material, by request) · shape: app screen · redesign: restyle · modes: dark (default) + light
-   critique: the layout stays; the material is translucent frosted panels over a slow ambient field of matte, blurred shapes with a fine grain.
-   Amber is you, blue is the machine. The ambient field is the one place soft colour fields are allowed (the user asked for it).
+   critique: the layout stays; the material is translucent frosted panels over a slow monochrome field of graphite tubes with a brushed sheen and a fine grain.
+   Amber is you, blue is the machine. The tube sheen is the one gradient in the app (the user asked for this look).
    Spec: docs/design/hallmark-theme.md. No emoji. */
 @theme {
   /* Dark (default): deep night ground, smoked glass. */
-  --color-ground: oklch(15% 0.012 255);
-  --color-card: oklch(23% 0.012 255 / 0.55);
-  --color-card-hover: oklch(27% 0.012 255 / 0.62);
+  --color-ground: oklch(10.5% 0.002 260);
+  --color-card: oklch(22% 0.003 260 / 0.5);
+  --color-card-hover: oklch(26% 0.003 260 / 0.6);
   --color-inner: oklch(100% 0 0 / 0.05);
   --color-chip: oklch(100% 0 0 / 0.08);
   --color-chip-hover: oklch(100% 0 0 / 0.13);
@@ -16,11 +16,11 @@
   --color-border: oklch(100% 0 0 / 0.1);
   --color-border-strong: oklch(100% 0 0 / 0.2);
   --color-glint: oklch(100% 0 0 / 0.09);
-  --color-scrim: oklch(8% 0.01 255 / 0.55);
-  --color-text: oklch(96% 0.004 255);
-  --color-text-soft: oklch(86% 0.006 255);
-  --color-muted: oklch(74% 0.008 255);
-  --color-faint: oklch(69% 0.008 255); /* 4.5:1 on glass over the darkest field */
+  --color-scrim: oklch(6% 0 0 / 0.55);
+  --color-text: oklch(96% 0.002 260);
+  --color-text-soft: oklch(86% 0.003 260);
+  --color-muted: oklch(74% 0.004 260);
+  --color-faint: oklch(69% 0.004 260); /* 4.5:1 on glass over the darkest field */
   --color-accent: oklch(82% 0.15 80);
   --color-accent-ink: oklch(18% 0.04 75);
   --color-accent-soft: oklch(82% 0.15 80 / 0.16);
@@ -33,11 +33,11 @@
   --color-bad-soft: oklch(74% 0.15 25 / 0.15);
   --color-violet: oklch(77% 0.09 295);
   --color-focus: oklch(82% 0.15 80);
-  /* Ambient field: matte shapes, one colour each, never blended into a purple-to-blue sweep. */
-  --color-field-1: oklch(46% 0.07 245);
-  --color-field-2: oklch(52% 0.08 55);
-  --color-field-3: oklch(48% 0.05 165);
-  --color-field-4: oklch(40% 0.04 280);
+  /* Ambient field: graphite tubes with a brushed-metal sheen (shell/Ambient.tsx). Monochrome. */
+  --color-tube-lo: oklch(17% 0.002 260);
+  --color-tube-mid: oklch(48% 0.003 260);
+  --color-tube-hi: oklch(88% 0.002 260);
+  --color-tube-shadow: oklch(0% 0 0 / 0.85);
 
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-host), system-ui, sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", var(--font-host), system-ui, sans-serif;
@@ -56,7 +56,7 @@
 
 /* Light: frosted white glass over a pale field. Same meanings. */
 :root[data-mode="light"] {
-  --color-ground: oklch(95% 0.008 250);
+  --color-ground: oklch(94% 0.002 260);
   --color-card: oklch(100% 0 0 / 0.58);
   --color-card-hover: oklch(100% 0 0 / 0.75);
   --color-inner: oklch(30% 0.02 255 / 0.05);
@@ -83,10 +83,10 @@
   --color-bad-soft: oklch(51% 0.17 27 / 0.1);
   --color-violet: oklch(50% 0.13 295);
   --color-focus: oklch(50% 0.14 62);
-  --color-field-1: oklch(82% 0.06 245);
-  --color-field-2: oklch(86% 0.07 60);
-  --color-field-3: oklch(85% 0.05 165);
-  --color-field-4: oklch(84% 0.04 290);
+  --color-tube-lo: oklch(84% 0.002 260);
+  --color-tube-mid: oklch(97% 0.001 260);
+  --color-tube-hi: oklch(100% 0 0);
+  --color-tube-shadow: oklch(40% 0.004 260 / 0.35);
   --shadow-glass: inset 0 1px 0 var(--color-glint), 0 1px 2px oklch(30% 0.02 255 / 0.06), 0 18px 40px -24px oklch(30% 0.03 255 / 0.25);
   --shadow-overlay: inset 0 1px 0 var(--color-glint), 0 0 0 1px var(--color-border-strong), 0 24px 60px -20px oklch(30% 0.03 255 / 0.35);
   color-scheme: light;
@@ -117,35 +117,32 @@
   overflow: hidden;
   pointer-events: none;
 }
-.ambient > span {
+.ambient > .tubes {
   position: absolute;
-  border-radius: 50%;
-  filter: blur(56px);
-  opacity: 0.62;
-  will-change: transform;
-  animation: drift var(--drift, 60s) ease-in-out infinite alternate;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+}
+.ambient .tubes-drift {
+  animation: drift 90s ease-in-out infinite alternate;
+  transform-origin: 50% 50%;
 }
 .ambient > .grain {
+  position: absolute;
   inset: 0;
-  border-radius: 0;
-  filter: none;
-  opacity: 0.07;
-  animation: none;
+  opacity: 0.06;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-:root[data-mode="light"] .ambient > span:not(.grain) {
-  opacity: 0.8;
 }
 @keyframes drift {
   from {
     transform: translate3d(0, 0, 0) scale(1);
   }
   to {
-    transform: translate3d(var(--dx, 6vw), var(--dy, 4vh), 0) scale(var(--ds, 1.12));
+    transform: translate3d(-40px, 30px, 0) scale(1.04);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ambient > span {
+  .ambient .tubes-drift {
     animation: none;
   }
 }
