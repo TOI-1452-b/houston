@@ -13,10 +13,10 @@ export function PlaceholderTile({ title, href }: { title: string; href: string |
   const cls =
     "bg-card border-border text-text rounded-card flex h-full min-w-0 flex-col gap-4 border p-5 transition-[background-color,border-color] duration-150 ease-out hover:bg-card-hover hover:border-border-strong";
   return href ? (
-    <Link href={href} className={cls}>
+    <Link href={href} data-card="" className={cls}>
       {body}
     </Link>
   ) : (
-    <section className={cls}>{body}</section>
+    <section data-card="" className={cls}>{body}</section>
   );
 }

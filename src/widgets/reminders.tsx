@@ -86,7 +86,7 @@ async function RemindersTile({ size }: WidgetProps) {
   const nowPct = ((np.h * 60 + np.mi - 360) / (18 * 60)) * 100;
 
   return (
-    <div className="group bg-card border-border text-text hover:bg-card-hover hover:border-border-strong rounded-card relative flex h-full min-w-0 flex-col gap-4 border p-5 transition-[background-color,border-color] duration-150 ease-out">
+    <div data-card="" className="group bg-card border-border text-text hover:bg-card-hover hover:border-border-strong rounded-card relative flex h-full min-w-0 flex-col gap-4 border p-5 transition-[background-color,border-color] duration-150 ease-out">
       <Link href="/reminders" className="rounded-card absolute inset-0" aria-label="Open Reminders" />
       <div className="pointer-events-none flex shrink-0 items-center justify-between gap-3">
         <TileTitle>Reminders</TileTitle>

@@ -73,7 +73,7 @@ export function BriefingCaption({ snap, onStop, inline }: { snap: PlayerSnapshot
       <button
         type="button"
         onClick={onStop}
-        className="text-text rounded-inner bg-chip hover:bg-chip-hover shrink-0 cursor-pointer px-3 py-1.5 text-xs font-medium"
+        className="text-text bg-chip hover:bg-chip-hover rounded-full shrink-0 cursor-pointer px-3 py-1.5 text-xs font-medium"
       >
         {snap.state === "error" ? "Close" : "Stop"}
       </button>

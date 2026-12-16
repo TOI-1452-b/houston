@@ -907,7 +907,7 @@ function CopyBlock({ label, value, pre }: { label: string; value: string; pre?: 
           type="button"
           onClick={copy}
           aria-label={`Copy ${label}`}
-          className="text-muted hover:text-text hover:bg-card-hover rounded-inner -mr-2 flex h-8 cursor-pointer items-center gap-1.5 px-2 text-[12px] transition-colors duration-150"
+          className="text-muted hover:text-text hover:bg-chip-hover -mr-2 flex h-8 rounded-full cursor-pointer items-center gap-1.5 px-2 text-[12px] transition-colors duration-150"
         >
           {state === "copied" ? <Check size={14} aria-hidden className="text-ok" /> : <Copy size={14} aria-hidden />}
           <span aria-live="polite">

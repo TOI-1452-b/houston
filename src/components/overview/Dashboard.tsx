@@ -648,7 +648,7 @@ export function Dashboard({ device, layout, desktop, edit, add, tiles, variants,
             onClick={enter}
             aria-label="Edit dashboard"
             title="Edit dashboard (E)"
-            className="text-muted hover:text-text hover:bg-card-hover rounded-inner mt-1 grid h-9 w-9 shrink-0 cursor-pointer place-items-center transition-[background-color,color] duration-150 ease-out"
+            className="text-muted hover:text-text hover:bg-chip-hover mt-1 grid h-9 w-9 rounded-full shrink-0 cursor-pointer place-items-center transition-[background-color,color] duration-150 ease-out"
           >
             <Pencil size={15} strokeWidth={1.75} aria-hidden />
           </button>
@@ -658,7 +658,8 @@ export function Dashboard({ device, layout, desktop, edit, add, tiles, variants,
       {editing && (
         <div
           id="dashboard-edit-bar"
-          className="bg-ground border-line animate-in sticky top-0 z-20 -mx-2 -my-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-2 py-3"
+          data-glass=""
+          className="bg-card border-border animate-in rounded-card sticky top-0 z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border px-4 py-3"
         >
           <p className="text-muted m-0 min-w-0 text-[13px] leading-snug">
             <span className="text-text">Editing the {phone ? "phone" : "desktop"} layout.</span>{" "}
@@ -733,7 +734,7 @@ export function Dashboard({ device, layout, desktop, edit, add, tiles, variants,
                           e.preventDefault();
                           setPhoneDrag(it.widget);
                         }}
-                        className="bg-chip border-border-strong text-text-soft rounded-inner absolute -top-3.5 left-1/2 grid h-7 w-14 -translate-x-1/2 cursor-grab touch-none place-items-center border"
+                        className="bg-chip border-border-strong text-text-soft absolute -top-3.5 left-1/2 rounded-full grid h-7 w-14 -translate-x-1/2 cursor-grab touch-none place-items-center border"
                       >
                         <GripHorizontal size={15} aria-hidden />
                       </button>
@@ -801,7 +802,7 @@ export function Dashboard({ device, layout, desktop, edit, add, tiles, variants,
                   <span
                     data-drag-handle
                     aria-hidden
-                    className="bg-chip border-border-strong text-text-soft rounded-inner absolute -top-3 left-1/2 hidden h-6 w-12 -translate-x-1/2 touch-none place-items-center border [@media(hover:none)]:grid"
+                    className="bg-chip border-border-strong text-text-soft absolute -top-3 left-1/2 rounded-full hidden h-6 w-12 -translate-x-1/2 touch-none place-items-center border [@media(hover:none)]:grid"
                   >
                     <GripHorizontal size={14} aria-hidden />
                   </span>
@@ -824,7 +825,7 @@ export function Dashboard({ device, layout, desktop, edit, add, tiles, variants,
         )}
 
         {!editing && items.length === 0 && (
-          <div className="bg-card border-border rounded-card flex flex-col items-start gap-3 border px-5 py-4">
+          <div data-card="" className="bg-card border-border rounded-card flex flex-col items-start gap-3 border px-5 py-4">
             <span className="text-muted text-sm">Your dashboard is empty. Add widgets to switch modules on.</span>
             <PillButton variant="soft" size="sm" onClick={enter}>
               <Pencil size={13} aria-hidden /> Edit dashboard
@@ -936,7 +937,7 @@ function RemoveButton({ title, onClick, className }: { title: string; onClick: (
       onPointerDown={(e) => e.stopPropagation()}
       onClick={onClick}
       className={cn(
-        "bg-chip border-border-strong text-muted hover:text-text absolute -top-2.5 -right-2.5 z-10 rounded-inner grid h-7 w-7 cursor-pointer place-items-center border transition-[background-color,color,opacity] duration-150 ease-out hover:bg-chip-hover",
+        "bg-chip border-border-strong text-muted hover:text-text absolute -top-2.5 -right-2.5 z-10 grid h-7 w-7 rounded-full cursor-pointer place-items-center border transition-[background-color,color,opacity] duration-150 ease-out hover:bg-chip-hover",
         className,
       )}
     >
@@ -1038,7 +1039,7 @@ function Guides({ visible, rows }: { visible: boolean; rows: number }) {
 
 function Pending({ title }: { title: string }) {
   return (
-    <div className="bg-card border-border rounded-card flex flex-col gap-2 border p-5">
+    <div data-card="" className="bg-card border-border rounded-card flex flex-col gap-2 border p-5">
       <span className="tile-title">{title}</span>
       <span className="text-muted text-[13px]">Loading…</span>
     </div>
@@ -1066,7 +1067,7 @@ function Tray({ missing, onAdd }: { missing: TileInfo[]; onAdd: (id: string) => 
                 aria-label={`Add ${w.title}`}
                 className="group border-border-strong hover:bg-card-hover hover:border-muted rounded-card flex h-full w-full cursor-pointer items-start gap-3 border border-dashed p-4 text-left transition-[background-color,border-color] duration-150 ease-out"
               >
-                <span className="bg-chip text-text-soft group-hover:text-text rounded-inner grid h-8 w-8 shrink-0 place-items-center transition-colors duration-150">
+                <span className="bg-chip text-text-soft group-hover:text-text grid h-8 w-8 rounded-full shrink-0 place-items-center transition-colors duration-150">
                   <Plus size={15} aria-hidden />
                 </span>
                 <span className="flex min-w-0 flex-col gap-1">
@@ -1123,7 +1124,7 @@ function ToastBar({
             type="button"
             aria-label="Dismiss"
             onClick={onClose}
-            className="text-muted hover:text-text hover:bg-card-hover rounded-inner grid h-7 w-7 shrink-0 cursor-pointer place-items-center transition-[background-color,color] duration-150"
+            className="text-muted hover:text-text hover:bg-chip-hover grid h-7 w-7 shrink-0 rounded-full cursor-pointer place-items-center transition-[background-color,color] duration-150"
           >
             <X size={14} aria-hidden />
           </button>

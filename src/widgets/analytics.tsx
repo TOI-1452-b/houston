@@ -23,6 +23,7 @@ async function LastSevenDays({ size }: WidgetProps) {
 
   return (
     <section
+      data-card=""
       aria-label="Last 7 days"
       className="bg-card border-border rounded-card flex h-full min-w-0 flex-col gap-4 border p-5"
     >

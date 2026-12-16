@@ -56,7 +56,7 @@ export function ShortcutSettings({ active, overrides }: { active: string[]; over
         title="All shortcuts"
         description="Module shortcuts start with Shift and the module's letter, then one key: ⇧M then N writes a new mail. Select a shortcut to change it. In the ⌘K launcher, ⌘K on any row does the same."
       >
-        <label className="bg-inner border-border hover:border-border-strong focus-within:border-accent rounded-inner flex h-9 max-w-[320px] items-center gap-2 border px-3 transition-colors duration-150">
+        <label className="bg-inner border-border hover:border-border-strong focus-within:border-accent flex h-9 max-w-[320px] rounded-full items-center gap-2 border px-3 transition-colors duration-150">
           <Search size={14} className="text-faint shrink-0" aria-hidden />
           <input
             value={q}
@@ -103,8 +103,8 @@ export function ShortcutSettings({ active, overrides }: { active: string[]; over
                             setEditing(open ? null : a.id);
                           }}
                           className={cn(
-                            "hover:bg-card-hover rounded-inner flex h-8 min-w-[64px] cursor-pointer items-center justify-end px-2 transition-colors duration-150",
-                            open && "bg-card-hover",
+                            "hover:bg-chip-hover flex h-8 min-w-[64px] rounded-full cursor-pointer items-center justify-end px-2 transition-colors duration-150",
+                            open && "bg-chip",
                           )}
                         >
                           {keys ? <Keys keys={keys} tone={open ? "bright" : "muted"} /> : <span className="text-faint text-[13px]">Add</span>}

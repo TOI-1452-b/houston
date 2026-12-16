@@ -1,5 +1,6 @@
 import { CircleAlert, CircleCheck, Info } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { Ambient } from "@/components/shell/Ambient";
 
 /**
  * Frame for sign-in, password reset and setup (VITA-152). Same one-row header and page edge as the
@@ -16,14 +17,15 @@ export function AuthFrame({
   aside?: React.ReactNode;
 }) {
   return (
-    <div className="bg-ground text-text flex h-dvh flex-col overflow-hidden">
+    <div className="bg-ground text-text relative isolate flex h-dvh flex-col overflow-hidden">
+      <Ambient />
       <a
         href="#content"
-        className="bg-text text-ground rounded-inner sr-only z-30 px-4 py-2 text-[13px] no-underline focus:not-sr-only focus:absolute focus:top-4 focus:left-4"
+        className="bg-accent text-accent-ink sr-only z-30 rounded-full px-4 py-2 text-[13px] font-medium no-underline focus:not-sr-only focus:absolute focus:top-4 focus:left-4"
       >
         Skip to content
       </a>
-      <header className="px-edge bg-ground border-line flex h-16 shrink-0 items-center gap-3 border-b">
+      <header className="px-edge bg-card border-line relative z-20 flex h-16 shrink-0 items-center gap-3 border-b">
         <span
           className="bg-text text-ground rounded-inner grid h-8 w-8 shrink-0 place-items-center text-[12px] font-medium tracking-[-0.01em]"
           aria-hidden
@@ -34,7 +36,7 @@ export function AuthFrame({
           Command Center
         </span>
       </header>
-      <div id="content" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none">
+      <div id="content" tabIndex={-1} className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none">
         <main
           className={cn(
             "px-edge grid w-full gap-10 pt-10 pb-16",

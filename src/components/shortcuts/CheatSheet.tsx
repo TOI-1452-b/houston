@@ -79,7 +79,7 @@ export function CheatSheet({ active, pathname, onClose, onCustomize }: { active:
           <h2 id="shortcut-title" className="text-text m-0 text-[15px] font-medium">
             Keyboard shortcuts
           </h2>
-          <label className="bg-inner border-border hover:border-border-strong focus-within:border-accent rounded-inner flex h-9 min-w-0 flex-1 basis-[200px] items-center gap-2 border px-3 transition-colors duration-150">
+          <label className="bg-inner border-border hover:border-border-strong focus-within:border-accent flex h-9 min-w-0 rounded-full flex-1 basis-[200px] items-center gap-2 border px-3 transition-colors duration-150">
             <Search size={14} className="text-faint shrink-0" aria-hidden />
             <input
               autoFocus

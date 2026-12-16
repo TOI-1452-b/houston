@@ -108,7 +108,7 @@ export function McpToolList({ tools }: { tools: Tool[] }) {
                   setQuery("");
                   setModule(null);
                 }}
-                className="text-muted hover:text-text hover:bg-card-hover rounded-inner inline-flex h-7 cursor-pointer items-center gap-1 px-2 text-xs transition-colors duration-150"
+                className="text-muted hover:text-text hover:bg-chip-hover inline-flex h-7 rounded-full cursor-pointer items-center gap-1 px-2 text-xs transition-colors duration-150"
               >
                 <X size={12} aria-hidden />
                 Collapse

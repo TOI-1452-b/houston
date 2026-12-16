@@ -84,7 +84,7 @@ export function PasswordInput({ className, ...rest }: Omit<React.InputHTMLAttrib
         aria-label={shown ? "Hide password" : "Show password"}
         aria-pressed={shown}
         title={shown ? "Hide password" : "Show password"}
-        className="text-muted hover:text-text absolute top-1/2 right-1.5 grid h-8 w-8 -translate-y-1/2 cursor-pointer place-items-center rounded-inner hover:bg-card-hover transition-colors duration-150"
+        className="text-muted hover:text-text absolute top-1/2 right-1.5 grid h-8 w-8 -translate-y-1/2 cursor-pointer place-items-center rounded-full hover:bg-chip-hover transition-colors duration-150"
       >
         {shown ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
       </button>
