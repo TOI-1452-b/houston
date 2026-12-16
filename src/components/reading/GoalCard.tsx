@@ -59,7 +59,7 @@ function Finished({ pinned, next }: { pinned: boolean; next: { id: number; title
           >
             <span className="truncate">{pending ? "Pinning…" : `Pin ${next.title}`}</span>
           </PillButton>
-          {error && <span className="text-accent text-xs">{error}</span>}
+          {error && <span className="text-bad text-xs">{error}</span>}
         </div>
       ) : (
         <span className="text-muted text-[13px]">Upload a PDF to start your next book.</span>
@@ -131,14 +131,14 @@ function GoalForm({ bookId, goal, defaultDate }: { bookId: number; goal: GoalSta
             {pending ? "Saving…" : goal ? "Update goal" : "Set goal"}
           </PillButton>
           {error && (
-            <span role="alert" className="text-accent text-xs">
+            <span role="alert" className="text-bad text-xs">
               {error}
             </span>
           )}
         </div>
       )}
       {goal && status && (
-        <div className="bg-inner flex flex-col gap-2 rounded-2xl p-4">
+        <div className="bg-inner border-line rounded-inner flex flex-col gap-2 border p-4">
           <div className="flex items-baseline justify-between gap-3">
             <span className="lbl">Needed per day</span>
             <span className="num text-sm">
@@ -186,7 +186,7 @@ function GoalForm({ bookId, goal, defaultDate }: { bookId: number; goal: GoalSta
 const STATUS: Record<GoalStatus["status"], { tone: string; text: (g: GoalStatus) => string }> = {
   ahead: { tone: "text-ok", text: (g) => `${g.delta} ${g.delta === 1 ? "page" : "pages"} ahead` },
   "on track": { tone: "text-ok", text: () => "On track" },
-  behind: { tone: "text-accent", text: (g) => `${-g.delta} ${g.delta === -1 ? "page" : "pages"} behind` },
+  behind: { tone: "text-accent-text", text: (g) => `${-g.delta} ${g.delta === -1 ? "page" : "pages"} behind` },
   finished: { tone: "text-muted", text: () => "Finished" },
 };
 

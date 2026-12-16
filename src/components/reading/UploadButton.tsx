@@ -2,6 +2,7 @@
 // "+ Upload PDF" (VITA-100): streams the file to /api/reading/books (raw body, no form parsing),
 // shows progress, then opens the book so title and author can be fixed. Also "add by URL" (arXiv).
 import { useRef, useState } from "react";
+import { Plus } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PillButton, fieldClass } from "@/components/ui/primitives";
 import { Modal } from "./Modal";
@@ -82,7 +83,7 @@ export function UploadButton({ maxMb = MAX_MB }: { maxMb?: number }) {
     <>
       {/* Opens the dialog (drop zone + add by URL); the drop zone opens the file picker. */}
       <PillButton onClick={() => setOpen(true)} disabled={progress !== null}>
-        + Upload PDF
+        <Plus size={15} aria-hidden="true" /> Upload PDF
       </PillButton>
       <input
         ref={input}
@@ -98,9 +99,9 @@ export function UploadButton({ maxMb = MAX_MB }: { maxMb?: number }) {
       <Modal open={open} onClose={close} title="Add a PDF">
         {progress !== null ? (
           <div className="flex flex-col gap-3">
-            <span className="text-sm">Uploading… {progress}%</span>
-            <span className="bg-line block h-1.5 rounded-[3px]">
-              <span className="bg-text block h-1.5 rounded-[3px] transition-[width]" style={{ width: `${progress}%` }} />
+            <span className="text-sm">Uploading… <span className="num font-mono">{progress}%</span></span>
+            <span className="bg-line block h-1 overflow-hidden rounded-full">
+              <span className="bg-text-soft block h-1" style={{ width: `${progress}%` }} />
             </span>
             <span className="text-muted text-xs">Large books take a moment. Keep this tab open.</span>
           </div>
@@ -119,10 +120,10 @@ export function UploadButton({ maxMb = MAX_MB }: { maxMb?: number }) {
                 const f = e.dataTransfer.files?.[0];
                 if (f) upload(f);
               }}
-              className={`border-line text-muted hover:text-text flex h-32 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-dashed text-sm transition-colors ${drag ? "bg-inner text-text" : ""}`}
+              className={`border-line text-muted hover:text-text flex h-32 cursor-pointer flex-col items-center justify-center gap-1 rounded-inner border-border-strong border border-dashed text-sm transition-colors duration-150 ${drag ? "bg-inner text-text" : ""}`}
             >
               <span>Drop a PDF here or click to choose</span>
-              <span className="text-xs">Up to {maxMb} MB</span>
+              <span className="text-xs">Up to <span className="num font-mono">{maxMb}</span> MB</span>
             </button>
             <div className="flex flex-col gap-1">
               <span className="lbl">Or add by URL (e.g. arXiv)</span>
@@ -143,9 +144,9 @@ export function UploadButton({ maxMb = MAX_MB }: { maxMb?: number }) {
             </div>
           </>
         )}
-        {error && <span className="text-accent text-sm">{error}</span>}
+        {error && <span className="text-bad text-sm">{error}</span>}
       </Modal>
-      {!open && error && <span className="text-accent text-xs">{error}</span>}
+      {!open && error && <span className="text-bad text-xs">{error}</span>}
     </>
   );
 }

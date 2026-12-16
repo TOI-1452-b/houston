@@ -270,16 +270,16 @@ export function Reader({
     <section
       aria-label="PDF viewer"
       aria-busy={loading}
-      className="bg-card border-border flex min-w-0 flex-[3_1_540px] flex-col gap-4 rounded-[24px] border px-4 py-5 sm:px-7 sm:py-6"
+      className="bg-card border-border rounded-card flex min-w-0 flex-[3_1_540px] flex-col gap-4 border px-4 py-4 sm:px-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         {/* The title keeps at least ~12rem; below that the toolbar moves to its own row (ux-rules 3.5). */}
         <span className="flex min-w-[min(100%,12rem)] flex-1 basis-48 flex-col">
           <span className="flex min-w-0 items-baseline gap-2">
-            <span className="line-clamp-2 min-w-0 text-[17px] leading-snug" title={book.title}>
+            <span className="line-clamp-2 min-w-0 text-[17px] leading-snug font-medium tracking-[-0.02em]" title={book.title}>
               {book.title}
             </span>
-            {book.finished && <span className="bg-chip text-muted shrink-0 rounded-full px-2 py-0.5 text-[11px]">Finished</span>}
+            {book.finished && <span className="bg-ok-soft border-ok/40 text-ok rounded-chip shrink-0 border px-2 py-0.5 text-[12px] font-medium">Finished</span>}
           </span>
           {book.author && (
             <span className="lbl truncate" title={book.author}>
@@ -291,7 +291,7 @@ export function Reader({
           <RoundBtn label="Previous page" shortcut="ArrowLeft" onClick={() => go(-1)} disabled={page <= 1}>
             <Icon d="M15 6l-6 6 6 6" />
           </RoundBtn>
-          <span className="num px-1 text-[13px]" aria-live="polite">
+          <span className="num px-1 font-mono text-[13px]" aria-live="polite">
             <PageInput key={page} page={page} max={numPages} onGo={setPage} /> / {numPages || "…"}
           </span>
           <RoundBtn label="Next page" shortcut="ArrowRight" onClick={() => go(1)} disabled={!!numPages && page >= numPages}>
@@ -325,7 +325,7 @@ export function Reader({
         </span>
       </div>
 
-      <div ref={wrap} className="bg-ground relative overflow-auto rounded-[18px] px-3 py-6 sm:px-6 sm:py-8">
+      <div ref={wrap} className="bg-inner border-line rounded-inner relative overflow-auto border px-3 py-6 sm:px-6 sm:py-8">
         {error ? (
           <div role="alert" className="flex flex-col items-center gap-3 px-4 py-16 text-center">
             <span className="text-sm">Couldn&apos;t open this PDF.</span>
@@ -349,14 +349,14 @@ export function Reader({
           <button
             onMouseDown={(e) => e.preventDefault()}
             onClick={saveHighlight}
-            className="bg-text text-ground absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+8px)] cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium shadow-lg"
+            className="bg-card border-border-strong text-text hover:bg-card-hover rounded-inner shadow-overlay absolute z-10 h-8 -translate-x-1/2 -translate-y-[calc(100%+8px)] cursor-pointer border px-3 text-[12px] font-medium transition-colors duration-150"
             style={{ left: sel.x, top: sel.y }}
           >
             Save highlight
           </button>
         )}
         {note && (
-          <div role="status" className="bg-inner text-text absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1.5 text-xs">
+          <div role="status" className="bg-card border-border-strong text-text rounded-inner shadow-overlay absolute bottom-3 left-1/2 -translate-x-1/2 border px-3 py-1.5 text-[12px]">
             {note}
           </div>
         )}
@@ -408,7 +408,7 @@ function RoundBtn({
       disabled={disabled}
       className={cn(
         hideOnPhone ? "hidden sm:grid" : "grid",
-        "text-text hover:bg-chip h-8 w-8 cursor-pointer place-items-center rounded-full transition-colors duration-150 disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent",
+        "text-text-soft hover:text-text hover:bg-card-hover aria-pressed:bg-chip aria-pressed:text-accent-text rounded-inner h-9 w-9 cursor-pointer place-items-center transition-colors duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent",
       )}
     >
       {children}
@@ -431,7 +431,7 @@ function PageInput({ page, max, onGo }: { page: number; max: number; onGo: (p: n
       onChange={(e) => setV(e.target.value.replace(/\D/g, ""))}
       onBlur={commit}
       onKeyDown={(e) => e.key === "Enter" && (e.currentTarget.blur(), commit())}
-      className="hover:bg-chip focus:bg-chip w-[4ch] rounded-md bg-transparent text-right outline-none"
+      className="hover:bg-chip focus:bg-inner rounded-chip w-[4ch] bg-transparent text-right font-mono transition-colors duration-150"
       style={{ width: `${Math.max(2, String(max || page).length) + 1}ch` }}
     />
   );

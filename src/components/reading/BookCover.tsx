@@ -1,5 +1,6 @@
-// Book cover: page 1 image, or the generated cover (ground color, one accent shape,
-// title in Inter Tight, author in mono). No gradients (VITA-102).
+// Book cover: page 1 image, or the generated cover (ground color, one accent shape, title and author).
+// No gradients (VITA-102). The cover is an object with its own (always dark) ground from the data, so its ink is
+// fixed light in both modes. Mission: no shadow, a 1px edge instead.
 import type { CoverSpec } from "@/db/schema/reading";
 import { autoCoverSpec } from "@/server/reading/cover-spec";
 
@@ -13,11 +14,11 @@ export type CoverBook = {
 
 export function BookCover({ book, width = 60, className }: { book: CoverBook; width?: number; className?: string }) {
   const height = Math.round(width * 1.5);
-  const style = { width, height, boxShadow: "0 6px 16px rgba(0,0,0,.45)" };
+  const style = { width, height };
   if (book.coverSource === "page1" && book.coverUrl) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- private, auth-protected image route
-      <img src={book.coverUrl} alt={`Cover of ${book.title}`} width={width} height={height} className={`shrink-0 rounded-md object-cover ${className ?? ""}`} style={style} />
+      <img src={book.coverUrl} alt={`Cover of ${book.title}`} width={width} height={height} className={`border-border rounded-chip shrink-0 border object-cover ${className ?? ""}`} style={style} />
     );
   }
   const spec = book.coverSpec ?? autoCoverSpec(book.title, book.author);
@@ -50,17 +51,17 @@ export function BookCover({ book, width = 60, className }: { book: CoverBook; wi
     <div
       role="img"
       aria-label={`Cover of ${book.title}`}
-      className={`flex shrink-0 flex-col justify-between overflow-hidden rounded-md ${className ?? ""}`}
+      className={`border-border rounded-chip flex shrink-0 flex-col justify-between overflow-hidden border ${className ?? ""}`}
       style={{ ...style, background: spec.bg, padding: `${8 * k}px ${7 * k}px` }}
     >
       {!tiny && (
-        <span className="line-clamp-4 font-[family-name:var(--font-display)] text-text" style={{ fontSize: 9 * k, lineHeight: 1.15 }}>
+        <span className="line-clamp-4 font-display font-medium text-white/95" style={{ fontSize: 9 * k, lineHeight: 1.15 }}>
           {book.title}
         </span>
       )}
       {shape}
       {!tiny && (
-        <span className="truncate text-[#C9C6BE]" style={{ fontSize: 6.5 * k }}>
+        <span className="truncate text-white/70" style={{ fontSize: 6.5 * k }}>
           {book.author ?? ""}
         </span>
       )}
