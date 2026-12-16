@@ -6,7 +6,7 @@ import Link from "next/link";
 import { BookmarkCheck, BookmarkPlus } from "lucide-react";
 import { ScrollArea } from "@/components/ui/layout";
 import { FilterChips } from "@/components/ui/controls";
-import { EmptyState, PillButton, ScoreBadge, Skeleton } from "@/components/ui/primitives";
+import { EmptyState, PillButton, Skeleton } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import { loadFeedAction, saveToReadingAction } from "@/app/(app)/news/actions";
 import type { FeedRow } from "@/app/(app)/news/format";
@@ -118,12 +118,12 @@ function TierBadge({ n }: { n: FeedRow }) {
     <span
       title={n.reason ?? undefined}
       className={cn(
-        "rounded-chip inline-flex items-center gap-1.5 border py-px pr-px pl-2 text-[12px] font-medium whitespace-nowrap",
+        "rounded-chip inline-flex items-center gap-1.5 border px-2 py-0.5 text-[12px] font-medium whitespace-nowrap",
         urgent ? "text-accent-text bg-accent-soft border-accent/45" : "bg-chip border-border text-text-soft",
       )}
     >
       {urgent ? "Urgent" : "Important"}
-      <ScoreBadge score={n.score} size={20} />
+      <span className="num font-mono">{n.score}</span>
     </span>
   );
 }

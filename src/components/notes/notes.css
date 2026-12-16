@@ -499,11 +499,15 @@
   max-width: 320px;
   max-height: 320px;
   overflow-y: auto;
-  background: var(--color-card);
+  /* --color-overlay (an opaque overlay surface) is requested from the theme; until it exists this is the card. */
+  background: var(--color-overlay, var(--color-card));
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-card);
   padding: 4px;
   box-shadow: var(--shadow-overlay);
+  /* If the card token is translucent (glass material), the menu still frosts what is behind it. */
+  -webkit-backdrop-filter: blur(var(--blur-glass, 0px));
+  backdrop-filter: blur(var(--blur-glass, 0px));
   font-size: 13px;
   color: var(--color-text);
   scrollbar-width: thin;
