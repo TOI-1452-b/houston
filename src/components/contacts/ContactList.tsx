@@ -71,7 +71,7 @@ export function ContactList({
       )}
     >
       <div className="border-line flex flex-col gap-2.5 border-b px-4 pt-4 pb-3">
-        <label className="bg-inner border-border hover:border-border-strong focus-within:border-focus rounded-inner text-muted flex h-9 items-center gap-2 border px-3 transition-colors duration-150">
+        <label className="bg-inner border-border hover:border-border-strong focus-within:border-focus text-muted flex h-9 rounded-full items-center gap-2 border px-3 transition-colors duration-150">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
             <path d="M20 20l-4-4" />

@@ -183,7 +183,7 @@ export function ChatView({
       <div className="border-line relative flex items-center gap-3 border-b px-5 py-3.5">
         <Link
           href={backHref}
-          className="text-muted hover:text-text hover:bg-card-hover rounded-inner -ml-1 grid h-9 w-9 shrink-0 place-items-center no-underline transition-colors duration-150 md:hidden"
+          className="text-muted hover:text-text hover:bg-chip -ml-1 grid h-9 w-9 rounded-full shrink-0 place-items-center no-underline transition-colors duration-150 md:hidden"
           aria-label="Back to chats"
           title="Back to chats"
         >
@@ -225,7 +225,7 @@ export function ChatView({
             href={`/mail?thread=${latestThreadForMail}`}
             aria-label="Open as mail"
             title="Open as mail"
-            className="bg-chip text-text hover:bg-chip-hover rounded-inner grid h-9 w-9 shrink-0 place-items-center text-[13px] font-medium no-underline transition-colors duration-150 sm:flex sm:h-8 sm:w-auto sm:px-3"
+            className="bg-chip text-text hover:bg-chip-hover grid h-9 w-9 shrink-0 place-items-center rounded-full text-[13px] font-medium no-underline transition-colors duration-150 sm:flex sm:h-8 sm:w-auto sm:px-3"
           >
             {/* Phones: an icon, so the person's name keeps the room (MAIL-24). */}
             <svg
@@ -251,7 +251,7 @@ export function ChatView({
           aria-label="Chat options"
           aria-expanded={menu}
           onClick={() => setMenu((v) => !v)}
-          className="bg-chip text-text hover:bg-chip-hover rounded-inner grid h-9 w-9 shrink-0 cursor-pointer place-items-center transition-colors duration-150 sm:h-8 sm:w-8"
+          className="bg-chip text-text hover:bg-chip-hover grid h-9 w-9 shrink-0 cursor-pointer rounded-full place-items-center transition-colors duration-150 sm:h-8 sm:w-8"
         >
           ⋯
         </button>
@@ -427,8 +427,8 @@ function Bubble({
         className={cn(
           "rounded-card max-w-[min(72%,640px)] border px-3.5 py-2.5 text-[14px] leading-[1.55] break-words whitespace-pre-wrap",
           m.fromMe
-            ? "bg-accent-soft border-accent/30 text-text rounded-br-chip"
-            : "bg-chip border-border text-text rounded-bl-chip",
+            ? "bg-accent-soft border-accent/30 text-text rounded-br-inner"
+            : "bg-chip border-border text-text rounded-bl-inner",
         )}
       >
         {body.trim() || <span className="opacity-60">(no new text)</span>}
@@ -451,7 +451,7 @@ function Bubble({
           href={`/api/mail/attachments/${m.id}/${a.idx}`}
           target="_blank"
           rel="noopener"
-          className="bg-inner border-border text-text-soft hover:border-border-strong rounded-inner inline-flex max-w-full items-center gap-2 border px-2.5 py-1.5 text-[12px] no-underline transition-colors duration-150"
+          className="bg-chip border-border text-text-soft hover:border-border-strong inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1.5 text-[12px] no-underline transition-colors duration-150"
         >
           <span className="min-w-0 truncate">{a.filename}</span>
           <span className="text-muted num shrink-0 font-mono">{fileSize(a.size)}</span>
@@ -499,7 +499,8 @@ function ChatMenu({
     <div
       ref={ref}
       role="menu"
-      className="bg-card border-border-strong rounded-card shadow-overlay absolute top-full right-4 z-30 mt-1 flex w-[300px] max-w-[calc(100vw-32px)] flex-col gap-0.5 border p-1"
+      data-glass=""
+      className="bg-[var(--color-card-hover)] border-border-strong rounded-card shadow-overlay absolute top-full right-4 z-30 mt-1 flex w-[300px] max-w-[calc(100vw-32px)] flex-col gap-0.5 border p-1"
     >
       <button
         role="menuitem"

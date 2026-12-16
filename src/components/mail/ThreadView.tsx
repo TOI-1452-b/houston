@@ -224,7 +224,7 @@ export const ThreadView = forwardRef<
               <Link
                 href={`/mail/chat/${thread.conversationId}`}
                 aria-label="Open as chat"
-                className="bg-chip text-text hover:bg-chip-hover rounded-inner inline-flex h-8 items-center px-3 text-[13px] font-medium whitespace-nowrap no-underline transition-colors duration-150"
+                className="bg-chip text-text hover:bg-chip-hover inline-flex h-8 items-center rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap no-underline transition-colors duration-150"
               >
                 {/* Narrow pane: four actions must fit one row (ux-rules 4.6). */}
                 <span className="@md:hidden">Chat</span>
@@ -474,7 +474,8 @@ function ThreadMenu({
         const i = list.indexOf(document.activeElement as HTMLButtonElement);
         list[(i + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length]?.focus();
       }}
-      className="bg-card border-border-strong rounded-card shadow-overlay absolute top-full right-0 z-30 mt-1 flex w-[200px] flex-col gap-0.5 border p-1"
+      data-glass=""
+      className="bg-[var(--color-card-hover)] border-border-strong rounded-card shadow-overlay absolute top-full right-0 z-30 mt-1 flex w-[200px] flex-col gap-0.5 border p-1"
     >
       {items.map((it) => (
         <button
@@ -580,7 +581,7 @@ function MessageFull({ m, tz, loadImages, mine }: { m: Msg; tz: string; loadImag
               target="_blank"
               rel="noopener"
               className={cn(
-                "bg-inner border-border text-text-soft hover:border-border-strong rounded-inner inline-flex max-w-full items-center gap-2 border px-2.5 py-1.5 text-[12px] no-underline transition-colors duration-150",
+                "bg-chip border-border text-text-soft hover:border-border-strong inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1.5 text-[12px] no-underline transition-colors duration-150",
                 !a.key && "opacity-60",
               )}
               title={a.key ? "Open" : "Not stored yet (too large or still syncing)"}

@@ -126,7 +126,8 @@ export const RecipientInput = forwardRef<
       {hits.length > 0 && (
         <ul
           role="listbox"
-          className="bg-card border-border-strong rounded-card shadow-overlay absolute top-full left-9 z-20 mt-1 w-[320px] max-w-[calc(100%-36px)] overflow-hidden border p-1"
+          data-glass=""
+          className="bg-[var(--color-card-hover)] border-border-strong rounded-card shadow-overlay absolute top-full left-9 z-20 mt-1 w-[320px] max-w-[calc(100%-36px)] overflow-hidden border p-1"
         >
           {hits.map((h, i) => (
             <li

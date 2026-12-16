@@ -101,7 +101,7 @@ export function SmartBoxesSection({ boxes, accounts }: { boxes: BoxRow[]; accoun
                   aria-label={`Move ${b.name} up`}
                   disabled={i === 0}
                   onClick={() => move(i, i - 1)}
-                  className="text-muted hover:text-text hover:bg-card-hover rounded-chip grid h-4 w-5 cursor-pointer place-items-center text-[10px] leading-none transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-30"
+                  className="text-muted hover:text-text hover:bg-chip grid h-4 w-5 rounded-full cursor-pointer place-items-center text-[10px] leading-none transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-30"
                 >
                   ▲
                 </button>
@@ -110,7 +110,7 @@ export function SmartBoxesSection({ boxes, accounts }: { boxes: BoxRow[]; accoun
                   aria-label={`Move ${b.name} down`}
                   disabled={i === order.length - 1}
                   onClick={() => move(i, i + 1)}
-                  className="text-muted hover:text-text hover:bg-card-hover rounded-chip grid h-4 w-5 cursor-pointer place-items-center text-[10px] leading-none transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-30"
+                  className="text-muted hover:text-text hover:bg-chip grid h-4 w-5 rounded-full cursor-pointer place-items-center text-[10px] leading-none transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-30"
                 >
                   ▼
                 </button>
@@ -277,7 +277,7 @@ function SmartBoxEditor({ box, accounts, onDone }: { box: BoxRow | null; account
               onClick={() =>
                 setRules((rs) => rs.filter((_, j) => j !== i).map((r, j) => (j === 0 ? { ...r, op: "IF" } : r)))
               }
-              className="text-muted hover:text-text hover:bg-card-hover rounded-inner grid h-8 w-8 cursor-pointer place-items-center transition-colors duration-150"
+              className="text-muted hover:text-text hover:bg-chip grid h-8 w-8 rounded-full cursor-pointer place-items-center transition-colors duration-150"
             >
               ×
             </button>
@@ -495,8 +495,8 @@ function PromptBoxEditor({ box, accounts, onDone }: { box: BoxRow | null; accoun
           onClick={() => setAccIds([])}
           aria-pressed={accIds.length === 0}
           className={cn(
-            "rounded-chip h-7 cursor-pointer border px-2 text-[12px] font-medium transition-colors duration-150",
-            accIds.length === 0 ? "bg-accent-soft border-accent/50 text-text" : "bg-card border-border text-text-soft hover:border-border-strong",
+            "h-7 cursor-pointer rounded-full border px-3 text-[12px] font-medium transition-colors duration-150",
+            accIds.length === 0 ? "bg-accent-soft border-accent/50 text-text" : "bg-chip border-border text-text-soft hover:border-border-strong",
           )}
         >
           All
@@ -508,8 +508,8 @@ function PromptBoxEditor({ box, accounts, onDone }: { box: BoxRow | null; accoun
             onClick={() => toggleAcc(a.id)}
             aria-pressed={accIds.includes(a.id)}
             className={cn(
-              "rounded-chip h-7 cursor-pointer border px-2 text-[12px] font-medium transition-colors duration-150",
-              accIds.includes(a.id) ? "bg-accent-soft border-accent/50 text-text" : "bg-card border-border text-text-soft hover:border-border-strong",
+              "h-7 cursor-pointer rounded-full border px-3 text-[12px] font-medium transition-colors duration-150",
+              accIds.includes(a.id) ? "bg-accent-soft border-accent/50 text-text" : "bg-chip border-border text-text-soft hover:border-border-strong",
             )}
           >
             {a.address}

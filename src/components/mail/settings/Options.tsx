@@ -45,8 +45,8 @@ export function PersonalSection({ settings }: { settings: MailSettings }) {
             disabled={!pf.enabled}
             onClick={() => void save({ personalFilter: { [k]: !pf[k] } }, { ...s, personalFilter: { ...pf, [k]: !pf[k] } })}
             className={cn(
-              "rounded-chip h-7 cursor-pointer border px-2 text-[12px] font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50",
-              pf[k] ? "bg-accent-soft border-accent/50 text-text" : "text-faint border-border bg-card line-through hover:border-border-strong",
+              "h-7 cursor-pointer rounded-full border px-3 text-[12px] font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50",
+              pf[k] ? "bg-accent-soft border-accent/50 text-text" : "text-faint border-border bg-chip line-through hover:border-border-strong",
             )}
             title={pf[k] ? "Click to switch this part off" : "Click to switch this part on"}
           >

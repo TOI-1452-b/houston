@@ -267,7 +267,7 @@ export function MailInbox({
   // Below lg the sort is an icon (the native picker opens on tap), so the box picker gets the width (MAIL-16).
   const sortSelect = (
     <>
-      <span className="bg-inner border-border hover:border-border-strong rounded-inner text-text-soft focus-within:border-focus relative grid h-8 w-8 shrink-0 place-items-center border transition-colors duration-150 lg:hidden">
+      <span className="bg-chip border-border hover:border-border-strong text-text-soft focus-within:border-focus relative grid h-8 w-8 rounded-full shrink-0 place-items-center border transition-colors duration-150 lg:hidden">
         <svg
           width="14"
           height="14"
@@ -334,7 +334,7 @@ export function MailInbox({
               type="button"
               onClick={() => setShowEmpty((v) => !v)}
               aria-expanded={showEmpty}
-              className="text-faint hover:text-text rounded-inner w-fit cursor-pointer px-2.5 py-1.5 text-left text-[13px] transition-colors duration-150"
+              className="text-faint hover:text-text w-fit cursor-pointer rounded-full px-2.5 py-1.5 text-left text-[13px] transition-colors duration-150"
             >
               {showEmpty ? "Hide empty boxes" : `Show empty (${emptyBoxes.length})`}
             </button>
@@ -484,7 +484,7 @@ export function MailInbox({
           <div className="bg-card flex min-h-0 min-w-0 flex-[2_1_480px] flex-col">
             <button
               type="button"
-              className="text-muted hover:text-text hover:bg-card-hover border-line inline-flex h-10 w-full shrink-0 cursor-pointer items-center gap-1 border-b px-4 text-[13px] transition-colors duration-150 md:hidden"
+              className="text-muted hover:text-text hover:bg-chip border-line inline-flex h-10 w-full shrink-0 cursor-pointer items-center gap-1 border-b px-4 text-[13px] transition-colors duration-150 md:hidden"
               onClick={closeThread}
             >
               <svg

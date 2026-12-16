@@ -301,7 +301,7 @@ function ConnectDialog({ oauth, onClose }: { oauth: OAuthStatus; onClose: () => 
                 key={o.kind}
                 type="button"
                 onClick={() => setKind(o.kind)}
-                className="bg-card border-border hover:bg-card-hover hover:border-border-strong rounded-inner flex cursor-pointer items-center gap-3 border px-3.5 py-3 text-left transition-colors duration-150"
+                className="bg-chip border-border hover:bg-chip-hover hover:border-border-strong rounded-inner flex cursor-pointer items-center gap-3 border px-3.5 py-3 text-left transition-colors duration-150"
               >
                 <span className="bg-chip border-border text-text-soft rounded-inner grid h-7 w-7 shrink-0 place-items-center border text-[12px] font-medium">
                   {o.title[0]}

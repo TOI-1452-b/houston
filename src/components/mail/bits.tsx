@@ -77,10 +77,10 @@ export function Pill({
       type="button"
       aria-pressed={active}
       className={cn(
-        "rounded-inner inline-flex h-7 shrink-0 cursor-pointer items-center border px-2.5 text-[12px] font-medium whitespace-nowrap transition-colors duration-150",
+        "inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full border px-3 text-[12px] font-medium whitespace-nowrap transition-colors duration-150",
         active
           ? "bg-accent-soft border-accent/50 text-text"
-          : "bg-card border-border text-text-soft hover:border-border-strong hover:text-text",
+          : "bg-chip border-border text-text-soft hover:border-border-strong hover:text-text",
         className,
       )}
       {...rest}
@@ -98,7 +98,7 @@ export function SoftButton({
     <button
       type="button"
       className={cn(
-        "rounded-inner inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 border px-3 text-[13px] font-medium whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 ease-out active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0",
+        "inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 ease-out active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0",
         primary
           ? "bg-accent border-accent text-accent-ink hover:bg-accent/90"
           : "bg-chip text-text hover:bg-chip-hover border-transparent",
@@ -110,4 +110,4 @@ export function SoftButton({
 }
 
 export const selectClass =
-  "bg-inner border border-border rounded-inner text-text-soft h-8 px-2.5 text-[12px] hover:border-border-strong focus:border-border-strong cursor-pointer transition-colors duration-150";
+  "bg-chip border border-border rounded-full text-text-soft h-8 px-3 text-[12px] hover:border-border-strong focus:border-border-strong cursor-pointer transition-colors duration-150";

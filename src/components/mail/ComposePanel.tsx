@@ -264,7 +264,7 @@ export function ComposePanel({
           {draftId && (
             <button
               type="button"
-              className="text-muted hover:text-bad hover:bg-card-hover rounded-inner h-8 cursor-pointer px-2 text-[12px] font-medium transition-colors duration-150"
+              className="text-muted hover:text-bad hover:bg-chip h-8 rounded-full px-3 cursor-pointer text-[12px] font-medium transition-colors duration-150"
               onClick={async () => {
                 await discardDraftMail(draftId);
                 setOpen(false);
@@ -277,7 +277,7 @@ export function ComposePanel({
           <button
             type="button"
             aria-label="Close compose"
-            className="text-muted hover:text-text hover:bg-card-hover rounded-inner grid h-9 w-9 cursor-pointer place-items-center text-[18px] transition-colors duration-150"
+            className="text-muted hover:text-text hover:bg-chip grid h-9 w-9 rounded-full cursor-pointer place-items-center text-[18px] transition-colors duration-150"
             onClick={() => void close()}
           >
             ×
@@ -379,14 +379,14 @@ export function ComposePanel({
             {uploads.map((u) => (
               <span
                 key={u.key}
-                className="bg-inner border-border text-text-soft rounded-inner inline-flex items-center gap-1.5 border py-1 pr-1 pl-2.5 text-[12px]"
+                className="bg-chip border-border text-text-soft inline-flex items-center gap-1.5 rounded-full border py-1 pr-1 pl-3 text-[12px]"
               >
                 {u.filename}
                 <span className="text-muted num font-mono">{fileSize(u.size)}</span>
                 <button
                   type="button"
                   aria-label={`Remove ${u.filename}`}
-                  className="text-muted hover:text-text hover:bg-card-hover rounded-chip grid h-6 w-6 cursor-pointer place-items-center"
+                  className="text-muted hover:text-text hover:bg-chip-hover grid h-6 w-6 rounded-full cursor-pointer place-items-center"
                   onClick={() => (setUploads((x) => x.filter((y) => y.key !== u.key)), markDirty())}
                 >
                   ×
@@ -408,7 +408,7 @@ export function ComposePanel({
               aria-label="Send later"
               value={later}
               onChange={(e) => (setLater(e.target.value), markDirty())}
-              className="bg-inner text-text border-border hover:border-border-strong rounded-inner h-8 min-w-0 border px-2 font-mono text-[12px] transition-colors duration-150"
+              className="bg-inner text-text border-border hover:border-border-strong h-8 min-w-0 rounded-full border px-3 font-mono text-[12px] transition-colors duration-150"
             />
           </label>
         )}
@@ -432,7 +432,7 @@ function ToolButton({ label, onClick, children }: { label: string; onClick: () =
       title={label}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      className="text-muted hover:text-text hover:bg-card-hover rounded-inner h-8 min-w-8 cursor-pointer px-2.5 text-[12px] font-medium transition-colors duration-150"
+      className="text-muted hover:text-text hover:bg-chip h-8 min-w-8 rounded-full cursor-pointer px-2.5 text-[12px] font-medium transition-colors duration-150"
     >
       {children}
     </button>

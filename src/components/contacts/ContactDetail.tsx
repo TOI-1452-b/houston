@@ -35,7 +35,7 @@ export function ContactDetailView({ contact: c, projects, tz }: { contact: Conta
   return (
     <article className="bg-card flex min-h-0 min-w-0 flex-[1_1_560px] flex-col" aria-label={name}>
       <header className="border-line flex items-center gap-3 border-b px-4 py-4 sm:gap-4 sm:px-6 sm:py-5">
-        <Link href="/mail/contacts" className="text-muted hover:text-text hover:bg-card-hover rounded-inner -ml-1 grid h-9 w-9 shrink-0 place-items-center text-[18px] no-underline transition-colors duration-150 md:hidden" aria-label="Back to contacts">
+        <Link href="/mail/contacts" className="text-muted hover:text-text hover:bg-chip -ml-1 grid h-9 w-9 rounded-full shrink-0 place-items-center text-[18px] no-underline transition-colors duration-150 md:hidden" aria-label="Back to contacts">
           ‹
         </Link>
         <Avatar name={name} color={c.avatarColor} size={48} />

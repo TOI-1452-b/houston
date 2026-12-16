@@ -9,7 +9,7 @@ import { openCompose } from "./events";
 import { SoftButton } from "./bits";
 
 const iconBtn =
-  "bg-card border border-border hover:bg-card-hover hover:border-border-strong text-text-soft hover:text-text rounded-inner grid h-9 w-9 shrink-0 cursor-pointer place-items-center transition-colors duration-150";
+  "bg-chip border border-border hover:bg-chip-hover hover:border-border-strong text-text-soft hover:text-text rounded-full grid h-9 w-9 shrink-0 cursor-pointer place-items-center transition-colors duration-150";
 
 function SearchIcon({ size = 15 }: { size?: number }) {
   return (
@@ -79,7 +79,7 @@ export function MailHeaderActions({ view, search = true }: { view: "list" | "cha
           role="search"
           data-field=""
           className={cn(
-            "bg-inner border-border hover:border-border-strong focus-within:border-focus rounded-inner h-9 min-w-0 items-center gap-2 border px-3 transition-colors duration-150",
+            "bg-inner border-border hover:border-border-strong focus-within:border-focus h-9 min-w-0 rounded-full items-center gap-2 border px-3 transition-colors duration-150",
             open ? "flex w-[min(380px,calc(100vw-150px))]" : "hidden lg:flex lg:w-[340px] xl:w-[380px]",
           )}
         >
@@ -183,7 +183,7 @@ export function MailHeaderActions({ view, search = true }: { view: "list" | "cha
               onClick={() => openCompose()}
               aria-label={composeLabel}
               title={`${composeLabel} (C)`}
-              className="bg-accent border-accent text-accent-ink hover:bg-accent/90 rounded-inner grid h-9 w-9 shrink-0 cursor-pointer place-items-center border transition-colors duration-150 active:translate-y-px sm:hidden"
+              className="bg-accent border-accent text-accent-ink hover:bg-accent/90 grid h-9 w-9 rounded-full shrink-0 cursor-pointer place-items-center border transition-colors duration-150 active:translate-y-px sm:hidden"
             >
               <svg
                 width="15"
