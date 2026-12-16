@@ -32,7 +32,7 @@ export function Ambient() {
             <feGaussianBlur stdDeviation="7" />
           </filter>
         </defs>
-        <g className="tubes-drift" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <g fill="none" strokeLinecap="round" strokeLinejoin="round">
           {TUBES.map((d, i) => (
             <g key={i}>
               <path d={d} strokeWidth={150} filter="url(#tube-shadow)" style={{ stroke: "var(--color-tube-shadow)" }} transform="translate(14 22)" />

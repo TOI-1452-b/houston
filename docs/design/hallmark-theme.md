@@ -5,7 +5,7 @@
 > floating matte shapes. This section wins wherever the older Mission sections below disagree.
 >
 > - **Material:** every panel (`bg-card`, `bg-card-hover`, `[data-card]`, `[data-glass]`) is translucent and frosts what is
->   behind it (`backdrop-filter: blur(28px) saturate(1.5)` from globals.css), with a 1px light edge (`border-border`) and a
+>   behind it (`backdrop-filter: blur(20px)` on a `::before` behind the panel, from globals.css), with a 1px light edge (`border-border`) and a
 >   top glint plus a soft drop (`--shadow-glass`, applied to `[data-card]`/`[data-glass]`). Nested panels don't frost twice.
 >   Use `bg-card` for any surface so it frosts; never an opaque literal colour.
 > - **Ambient field:** `shell/Ambient.tsx` draws four thick graphite tubes that bend at soft right angles, shaded with a
