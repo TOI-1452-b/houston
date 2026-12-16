@@ -27,7 +27,7 @@ export function formatRange(startIso: string, endIso: string, tz: string, allDay
   if (allDay) {
     const days = Math.round((e.getTime() - s.getTime()) / 86400000);
     const d = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(s);
-    return days > 1 ? `${d} · ${days} days` : `${d} · all day`;
+    return days > 1 ? `${d}, ${days} days` : `${d}, all day`;
   }
   return `${hhmm(s, tz)}–${hhmm(e, tz)}`;
 }
@@ -74,10 +74,9 @@ export function fromLocalInput(v: string, tz: string) {
   return zonedToUtc(+m[1], +m[2], +m[3], +m[4], +m[5], 0, tz).toISOString();
 }
 
-/** Translucent tint of a calendar color for event blocks. */
-export function tint(hex: string, alpha = 0.22) {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+/** Translucent tint of a calendar's data colour (any CSS colour, incl. a token var). */
+export function tint(color: string, alpha = 0.22) {
+  return `color-mix(in oklab, ${color} ${Math.round(alpha * 100)}%, transparent)`;
 }
 
 /**
@@ -92,7 +91,7 @@ export function calendarName(c: { name: string; alias: string | null; accountNam
   return c.name;
 }
 
-/** "Google · Main calendar": a calendar named outside its account (selects, rules). */
+/** "Google, Main calendar": a calendar named outside its account (selects, rules). */
 export function calendarLabel(c: Parameters<typeof calendarName>[0] & { providerLabel: string }) {
-  return `${c.providerLabel} · ${calendarName(c)}`;
+  return `${c.providerLabel}, ${calendarName(c)}`;
 }

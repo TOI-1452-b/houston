@@ -8,11 +8,11 @@ import { cn } from "@/lib/cn";
 
 /** Quiet inline control: no box at rest, a soft fill on hover, accent ring for the keyboard. */
 export const quiet =
-  "rounded-lg px-2 h-8 text-[13px] bg-transparent hover:bg-chip transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent";
+  "rounded-inner px-2 h-8 text-[13px] bg-transparent hover:bg-card-hover transition-colors duration-150 cursor-pointer disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent";
 
 /** Bordered field for free text and small numbers. */
 export const box =
-  "[&_option]:bg-card [&_option]:text-text bg-ground border border-line rounded-xl text-text px-3 py-2 text-[13px] outline-none focus:border-border-strong focus-visible:border-accent min-w-0";
+  "[&_option]:bg-card [&_option]:text-text bg-inner border border-border hover:border-border-strong rounded-inner text-text px-3 py-2 text-[13px] focus:border-border-strong transition-colors duration-150 min-w-0";
 
 /** Small number box used inside sentences ("every [15] minutes"). */
 export const numBox = cn(box, "num h-8 w-14 px-2 py-0 text-center");
@@ -160,7 +160,8 @@ export function PickValue({
         className={cn(
           quiet,
           "num inline-flex items-center truncate",
-          tone === "accent" ? "text-accent" : value ? "text-text" : "text-muted",
+          value && "font-mono",
+          tone === "accent" ? "text-accent-text" : value ? "text-text" : "text-muted",
         )}
       >
         {value ? text : empty}
@@ -207,10 +208,10 @@ export function ChoiceChip({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] whitespace-nowrap transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50",
         on
-          ? "bg-text text-ground border-transparent"
-          : "border-line text-text-soft hover:border-border-strong hover:text-text bg-transparent",
+          ? "bg-accent-soft border-accent/45 text-accent-text"
+          : "border-border text-text-soft hover:border-border-strong hover:text-text bg-transparent",
         className,
       )}
     >
@@ -230,7 +231,7 @@ export function ValueChip({
   removeLabel: string;
 }) {
   return (
-    <span className="bg-chip text-text inline-flex h-8 items-center gap-0.5 rounded-full pr-1 pl-3 text-[13px] whitespace-nowrap">
+    <span className="bg-chip border-border text-text rounded-chip inline-flex h-8 items-center gap-0.5 border pr-1 pl-2.5 text-[13px] whitespace-nowrap">
       {children}
       {onRemove ? (
         <button
@@ -238,7 +239,7 @@ export function ValueChip({
           aria-label={removeLabel}
           title={removeLabel}
           onClick={onRemove}
-          className="text-muted hover:text-text hover:bg-inner grid size-6 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-accent"
+          className="text-muted hover:text-text hover:bg-chip-hover rounded-chip grid size-6 cursor-pointer place-items-center transition-colors duration-150"
         >
           <X size={13} aria-hidden />
         </button>
@@ -272,7 +273,7 @@ export function Disclosure({
         aria-expanded={open}
         aria-controls={id}
         onClick={onToggle}
-        className="group -mx-2 flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-left focus-visible:outline-2 focus-visible:outline-accent"
+        className="group rounded-inner -mx-2 flex min-h-8 cursor-pointer items-center gap-1.5 px-2 text-left"
       >
         <ChevronRight
           size={14}

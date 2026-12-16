@@ -59,7 +59,7 @@ export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
     <form onSubmit={submit} className="relative flex w-[min(480px,calc(100vw-40px))] min-w-0 flex-col">
       <label
         data-field=""
-        className="bg-card border-line focus-within:border-border-strong flex items-center gap-2.5 rounded-full border py-1.5 pr-1.5 pl-4"
+        className="bg-inner border-border hover:border-border-strong flex items-center gap-2.5 rounded-full border py-1 pr-1 pl-4 transition-colors duration-150"
       >
         <Plus size={16} className="text-muted shrink-0" aria-hidden />
         <input
@@ -90,7 +90,7 @@ export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
         <button
           type="submit"
           disabled={pending || !t}
-          className="bg-text text-ground h-8 shrink-0 cursor-pointer rounded-full px-4 text-[13px] font-medium hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
+          className="bg-chip text-text hover:bg-chip-hover h-8 shrink-0 cursor-pointer rounded-full px-4 text-[13px] font-medium transition-[background-color,transform] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
         >
           {pending ? "Adding…" : "Add"}
         </button>
@@ -100,10 +100,10 @@ export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
           id={previewId}
           role="status"
           aria-live="polite"
-          className="bg-card border-border-strong absolute top-full right-0 left-0 z-30 mt-2 flex flex-col gap-1 rounded-2xl border px-4 py-3 text-[13px] shadow-xl"
+          className="bg-overlay border-border-strong rounded-card shadow-overlay absolute top-full right-0 left-0 z-30 mt-2 flex flex-col gap-1 border px-4 py-3 text-[13px]"
         >
           {error ? (
-            <span className="text-accent text-pretty">{error}</span>
+            <span className="text-bad text-pretty">{error}</span>
           ) : !current ? (
             <span className="text-muted">Reading…</span>
           ) : p ? (
@@ -112,7 +112,7 @@ export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
                 {p.title}
               </span>
               <span className="text-text-soft num flex flex-wrap gap-x-2">
-                <span>{capitalise(when(p.startAt))}</span>
+                <span className="font-mono">{capitalise(when(p.startAt))}</span>
                 {repeat && <span className="text-muted">{repeat}</span>}
                 {p.channels?.length ? (
                   <span className="text-muted">via {p.channels.map((c) => CHANNEL_NAME[c]).join(", ")}</span>

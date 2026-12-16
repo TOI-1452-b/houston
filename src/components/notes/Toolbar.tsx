@@ -31,9 +31,9 @@ import { HIGHLIGHT_COLORS, kindFromGroup, searchItems } from "./extensions";
 import { cn } from "@/lib/cn";
 
 const STYLES = [
-  { id: "title", label: "Title", cls: "font-display text-[20px] font-light" },
+  { id: "title", label: "Title", cls: "font-display text-[20px] font-medium tracking-[-0.02em]" },
   { id: "heading", label: "Heading", cls: "text-[16px] font-medium" },
-  { id: "subheading", label: "Subheading", cls: "text-[14px] font-semibold" },
+  { id: "subheading", label: "Subheading", cls: "text-[15px] font-medium" },
   { id: "body", label: "Body", cls: "text-[14px]" },
   { id: "mono", label: "Monostyled", cls: "font-mono text-[13px]" },
 ] as const;
@@ -288,7 +288,7 @@ export function Toolbar({
                 type="button"
                 title={h.label}
                 aria-label={`Highlight ${h.label}`}
-                className="h-6 w-6 cursor-pointer rounded-full border-0"
+                className="rounded-chip border-border h-6 w-6 cursor-pointer border"
                 style={{ background: h.css }}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
@@ -397,7 +397,7 @@ export function Toolbar({
                         role={it.active !== undefined ? "menuitemcheckbox" : "menuitem"}
                         disabled={it.disabled}
                         aria-checked={it.active}
-                        className="notes-menu-item disabled:cursor-default disabled:opacity-40"
+                        className="notes-menu-item disabled:cursor-not-allowed disabled:opacity-50"
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => {
                           it.run();
@@ -420,7 +420,7 @@ export function Toolbar({
                         role={a.pressed !== undefined ? "menuitemcheckbox" : "menuitem"}
                         disabled={a.disabled}
                         aria-checked={a.pressed}
-                        className={cn("notes-menu-item disabled:cursor-default disabled:opacity-40", a.danger && "text-accent")}
+                        className={cn("notes-menu-item disabled:cursor-not-allowed disabled:opacity-50", a.danger && "text-bad")}
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => {
                           close();
@@ -507,7 +507,7 @@ function LinkMenu({ editor, onClose }: { editor: Editor; onClose: () => void }) 
         }}
         placeholder="Paste a URL or search tasks, mail, events…"
         aria-label="Link"
-        className="bg-ground border-line text-text mb-1 w-full rounded-lg border px-2.5 py-1.5 text-[13px] outline-none"
+        className="bg-inner border-border text-text placeholder:text-faint rounded-inner mb-1 h-8 w-full border px-2.5 text-[13px]"
       />
       {isUrl ? (
         <button type="button" className="notes-menu-item" onClick={applyUrl}>
@@ -533,7 +533,7 @@ function LinkMenu({ editor, onClose }: { editor: Editor; onClose: () => void }) 
       {editor.isActive("link") && (
         <button
           type="button"
-          className="notes-menu-item text-accent"
+          className="notes-menu-item text-bad"
           onClick={() => {
             editor.chain().focus().extendMarkRange("link").unsetLink().run();
             onClose();

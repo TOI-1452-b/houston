@@ -45,7 +45,7 @@ export function VoiceButton() {
         className={cn(s.mic, snap.state === "thinking" && s.thinking, snap.state === "speaking" && s.speaking, snap.state === "error" && s.errored)}
       >
         <span className={s.ring} aria-hidden />
-        {snap.state === "thinking" ? <Dots /> : snap.state === "speaking" ? <Bars levels={snap.levels} /> : <Mic size={17} className="text-[#C9C6BE]" aria-hidden />}
+        {snap.state === "thinking" ? <Dots /> : snap.state === "speaking" ? <Bars levels={snap.levels} /> : <Mic size={17} className="text-text-soft" aria-hidden />}
       </IconButton>
       <BriefingCaption snap={snap} onStop={stop} />
     </>

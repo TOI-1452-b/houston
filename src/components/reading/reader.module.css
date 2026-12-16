@@ -1,10 +1,20 @@
-/* Minimal pdf.js text layer styles (from pdfjs-dist/web/pdf_viewer.css) so text can be selected for highlights. */
+/* Minimal pdf.js text layer styles (from pdfjs-dist/web/pdf_viewer.css) so text can be selected for highlights.
+   The page is the PDF's own paper (white, like the canvas pdf.js paints); in dark mode it is dimmed a little for
+   reading comfort. Selection is amber (you), mixed from the token. */
+/* The reading sheet: a near-opaque surface mixed from the ground token, so the page sits still over the frosted panel. */
+.sheet {
+  background: color-mix(in oklab, var(--color-ground) 88%, transparent);
+}
 .page {
   position: relative;
   margin: 0 auto;
-  background: #fff;
-  border-radius: 8px;
+  background: white;
+  border-radius: var(--radius-chip);
+  box-shadow: 0 0 0 1px var(--color-border);
   overflow: hidden;
+}
+:global(:root:not([data-mode="light"])) .page canvas {
+  filter: brightness(0.88);
 }
 .page canvas {
   display: block;
@@ -47,7 +57,7 @@
   display: contents;
 }
 .page :global(.textLayer) ::selection {
-  background: rgba(240, 138, 110, 0.35);
+  background: color-mix(in oklab, var(--color-accent) 40%, transparent);
 }
 .page :global(.textLayer) :global(.endOfContent) {
   display: block;

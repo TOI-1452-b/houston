@@ -6,6 +6,7 @@ import { activeActions, pageKeysFor } from "@/lib/shortcuts/registry";
 import { rank } from "@/lib/shortcuts/fuzzy";
 import type { Step } from "@/lib/shortcuts/keys";
 import { Keys } from "@/components/ui/kbd";
+import { PillButton } from "@/components/ui/primitives";
 import { useKeysById } from "./store";
 
 type Row = { key: string; label: string; keys: Step[] };
@@ -51,7 +52,7 @@ export function CheatSheet({ active, pathname, onClose, onCustomize }: { active:
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-[rgba(8,8,7,.62)] px-4 pt-[min(72px,8vh)] backdrop-blur-[3px]"
+      className="bg-scrim fixed inset-0 z-50 flex items-start justify-center px-4 pt-[min(72px,8vh)]"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
@@ -72,13 +73,13 @@ export function CheatSheet({ active, pathname, onClose, onCustomize }: { active:
             f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length]?.focus();
           }
         }}
-        className="flex max-h-[calc(100dvh-112px)] w-full max-w-[880px] flex-col overflow-hidden rounded-[22px] border border-[#2E2E2B] bg-[#161615] shadow-[0_24px_60px_rgba(0,0,0,.55)]"
+        className="bg-card border-border-strong rounded-card shadow-overlay flex max-h-[calc(100dvh-112px)] w-full max-w-[880px] flex-col overflow-hidden border"
       >
         <div className="border-line flex shrink-0 flex-wrap items-center gap-x-4 gap-y-3 border-b px-5 py-4">
           <h2 id="shortcut-title" className="text-text m-0 text-[15px] font-medium">
             Keyboard shortcuts
           </h2>
-          <label className="bg-inner border-border focus-within:border-accent flex h-9 min-w-0 flex-1 basis-[200px] items-center gap-2 rounded-full border px-3">
+          <label className="bg-inner border-border hover:border-border-strong focus-within:border-accent flex h-9 min-w-0 rounded-full flex-1 basis-[200px] items-center gap-2 border px-3 transition-colors duration-150">
             <Search size={14} className="text-faint shrink-0" aria-hidden />
             <input
               autoFocus
@@ -92,16 +93,16 @@ export function CheatSheet({ active, pathname, onClose, onCustomize }: { active:
               className="text-text placeholder:text-faint min-w-0 flex-1 bg-transparent text-[13px]"
             />
           </label>
-          <button type="button" onClick={onCustomize} className="bg-chip text-text-soft hover:text-text h-9 cursor-pointer rounded-full px-4 text-[13px]">
+          <PillButton type="button" variant="soft" onClick={onCustomize}>
             Customize
-          </button>
+          </PillButton>
         </div>
         <div className="min-h-0 overflow-y-auto overscroll-contain px-5 py-4">
           {blocks.length === 0 && <p className="text-muted m-0 py-6 text-center text-[13px]">No shortcut matches “{q}”.</p>}
           <div className="columns-1 gap-8 sm:columns-2 lg:columns-3">
             {blocks.map((b) => (
               <section key={b.title} className="mb-5 break-inside-avoid">
-                <h3 className="text-faint m-0 pb-1.5 text-[12px] font-normal">{b.title}</h3>
+                <h3 className="text-muted m-0 pb-1.5 text-[13px] font-medium">{b.title}</h3>
                 <ul className="m-0 flex list-none flex-col p-0">
                   {b.rows.map((r) => (
                     <li key={r.key} className="border-line flex min-h-9 items-center justify-between gap-3 border-t py-1.5 text-[13px]">

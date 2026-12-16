@@ -1,11 +1,12 @@
 // Display helpers shared by the Projects pages, widget and panels (client-safe).
 import { dayInTz, type DueInfo, type Priority, type ProjectStatus } from "@/server/projects/rules";
 
-export const PRIORITY_COLOR: Record<Priority, string> = { high: "#F08A6E", medium: "#E0B567", low: "#6E6D68" };
+/** Text tone of a priority icon: high needs you (amber), the rest stay quiet. */
+export const PRIORITY_TONE: Record<Priority, string> = { high: "text-accent-text", medium: "text-text-soft", low: "text-faint" };
 export const PRIORITY_LABEL: Record<Priority, string> = { high: "High", medium: "Medium", low: "Low" };
 
 export function statusTone(s: ProjectStatus): string {
-  return s === "at_risk" ? "text-accent" : s === "building" || s === "daily" ? "text-ok" : "text-muted";
+  return s === "at_risk" ? "text-accent-text" : s === "building" || s === "daily" ? "text-ok" : "text-muted";
 }
 
 /** Routines ("daily" projects) are listed apart and have no progress (VITA-145). */

@@ -6,7 +6,6 @@ import { requireModule } from "@/server/guards";
 import {
   getRange,
   getOpenTasks,
-  getSummary,
   getTargetRules,
   getTaskBars,
   listCalendarViews,
@@ -19,7 +18,6 @@ import { CALENDAR_COLORS } from "@/server/calendar/accounts";
 import { addDays, parseYmd, startOfDay, startOfMonth, startOfWeek, ymd } from "@/server/calendar/time";
 import { CalendarApp } from "@/components/calendar/CalendarApp";
 import { CalendarToolbar } from "@/components/calendar/Toolbar";
-import { formatDuration } from "@/components/calendar/format";
 import { HIDDEN_KINDS, type CalendarPageData, type HiddenKind, type ViewMode } from "@/components/calendar/types";
 
 export const metadata = { title: "Calendar" };
@@ -54,11 +52,10 @@ export default async function CalendarPage({
   }
 
   const cals = await listCalendarViews();
-  const [range, taskBars, openTasks, summary, targetRules, blockerRules, setup, active] = await Promise.all([
+  const [range, taskBars, openTasks, targetRules, blockerRules, setup, active] = await Promise.all([
     getRange({ from, to }, cals),
     getTaskBars(from, to),
     getOpenTasks(),
-    getSummary(),
     getTargetRules(),
     listBlockerRules(),
     setupStatus(),
@@ -112,7 +109,6 @@ export default async function CalendarPage({
       <Page full>
         <PageTitle
           title="Calendar"
-          summary={summaryLine(summary.eventsToday, summary.freeTodayMin)}
           actions={<CalendarToolbar view={view} date={data.date} today={data.today} hasViewParam={!!str("view")} />}
         />
         <CalendarApp data={data} />
@@ -121,12 +117,3 @@ export default async function CalendarPage({
   );
 }
 
-/**
- * One line instead of a row of stat cards: what today looks like. "Next free hour" is gone: the
- * "Find a free slot" tool answers that on the grid, and repeating it here made the line a "·"-chain.
- */
-function summaryLine(eventsToday: number, freeMin: number) {
-  if (eventsToday === 0) return freeMin > 0 ? `Nothing scheduled today, ${formatDuration(freeMin)} of work time free` : "Nothing scheduled today";
-  const events = eventsToday === 1 ? "1 event today" : `${eventsToday} events today`;
-  return freeMin > 0 ? `${events}, ${formatDuration(freeMin)} of work time still free` : `${events}, no work time left today`;
-}

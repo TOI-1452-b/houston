@@ -1,41 +1,178 @@
 @import "tailwindcss";
 
-/* Design tokens (VITA-91). Dark only. No gradients, no emoji. */
+/* Hallmark · theme: Mission Glass (Console meanings in a frosted-glass material, by request) · shape: app screen · redesign: restyle · modes: dark (default) + light
+   critique: the layout stays; the material is translucent frosted panels over a slow monochrome field of graphite tubes with a brushed sheen and a fine grain.
+   Amber is you, blue is the machine. The tube sheen is the one gradient in the app (the user asked for this look).
+   Spec: docs/design/hallmark-theme.md. No emoji. */
 @theme {
-  --color-ground: #0f0f0e;
-  --color-card: #161615;
-  --color-card-hover: #1b1b1a;
-  --color-border: #232321;
-  --color-border-strong: #34342f;
-  --color-inner: #1e1e1c;
-  --color-line: #262624;
-  --color-chip: #222220;
-  --color-text: #edebe6;
-  --color-text-soft: #d6d3cc;
-  --color-muted: #9b9890;
-  --color-faint: #8a8882; /* 4.5:1 on card, inner and chip backgrounds (VITA-91) */
-  --color-accent: #f08a6e;
-  --color-ok: #8db8a9;
-  --color-blue: #7fa6d9;
-  --color-violet: #a89be0;
+  /* Dark (default): deep night ground, smoked glass. */
+  --color-ground: oklch(10.5% 0.002 260);
+  --color-card: oklch(22% 0.003 260 / 0.5);
+  --color-card-hover: oklch(26% 0.003 260 / 0.6);
+  --color-inner: oklch(100% 0 0 / 0.05);
+  --color-chip: oklch(100% 0 0 / 0.08);
+  --color-chip-hover: oklch(100% 0 0 / 0.13);
+  --color-line: oklch(100% 0 0 / 0.08);
+  --color-border: oklch(100% 0 0 / 0.1);
+  --color-border-strong: oklch(100% 0 0 / 0.2);
+  --color-glint: oklch(100% 0 0 / 0.09);
+  --color-scrim: oklch(6% 0 0 / 0.55);
+  --color-overlay: oklch(17% 0.002 260); /* opaque sheet for menus, popovers, canvases nested in glass */
+  --color-text: oklch(96% 0.002 260);
+  --color-text-soft: oklch(86% 0.003 260);
+  --color-muted: oklch(74% 0.004 260);
+  --color-faint: oklch(69% 0.004 260); /* 4.5:1 on glass over the darkest field */
+  --color-accent: oklch(82% 0.15 80);
+  --color-accent-ink: oklch(18% 0.04 75);
+  --color-accent-soft: oklch(82% 0.15 80 / 0.16);
+  --color-accent-text: oklch(85% 0.13 80);
+  --color-blue: oklch(78% 0.11 245);
+  --color-blue-soft: oklch(78% 0.11 245 / 0.16);
+  --color-ok: oklch(78% 0.12 155);
+  --color-ok-soft: oklch(78% 0.12 155 / 0.15);
+  --color-bad: oklch(74% 0.15 25);
+  --color-bad-soft: oklch(74% 0.15 25 / 0.15);
+  --color-violet: oklch(77% 0.09 295);
+  --color-focus: oklch(82% 0.15 80);
+  /* Ambient field: graphite tubes with a brushed-metal sheen (shell/Ambient.tsx). Monochrome. */
+  --color-tube-lo: oklch(17% 0.002 260);
+  --color-tube-mid: oklch(48% 0.003 260);
+  --color-tube-hi: oklch(88% 0.002 260);
+  --color-tube-shadow: oklch(0% 0 0 / 0.85);
 
-  --font-sans: var(--font-inter), system-ui, sans-serif;
-  --font-display: var(--font-inter-tight), var(--font-inter), sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-host), system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", var(--font-host), system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", var(--font-atkinson-mono), monospace;
 
-  --radius-card: 24px;
+  --radius-card: 22px;
   --radius-kpi: 20px;
-  --radius-inner: 14px;
-  --radius-inner-lg: 16px;
+  --radius-inner: 12px;
+  --radius-inner-lg: 14px;
+  --radius-chip: 6px; /* small marks: checkboxes, swatches, keycaps, ticks; chips and buttons are capsules via rounded-full */
+
+  --blur-glass: 20px; /* cost grows with the radius; 20px still frosts the tubes */
+  --shadow-glass: inset 0 1px 0 var(--color-glint), 0 1px 2px oklch(0% 0 0 / 0.18), 0 18px 40px -24px oklch(0% 0 0 / 0.5);
+  --shadow-overlay: inset 0 1px 0 var(--color-glint), 0 0 0 1px var(--color-border-strong), 0 24px 60px -20px oklch(0% 0 0 / 0.6);
+}
+
+/* Light: frosted white glass over a pale field. Same meanings. */
+:root[data-mode="light"] {
+  --color-ground: oklch(94% 0.002 260);
+  --color-card: oklch(100% 0 0 / 0.58);
+  --color-card-hover: oklch(100% 0 0 / 0.75);
+  --color-inner: oklch(30% 0.02 255 / 0.05);
+  --color-chip: oklch(30% 0.02 255 / 0.07);
+  --color-chip-hover: oklch(30% 0.02 255 / 0.12);
+  --color-line: oklch(30% 0.02 255 / 0.09);
+  --color-border: oklch(100% 0 0 / 0.7);
+  --color-border-strong: oklch(30% 0.02 255 / 0.22);
+  --color-glint: oklch(100% 0 0 / 0.9);
+  --color-scrim: oklch(30% 0.02 255 / 0.25);
+  --color-overlay: oklch(98.5% 0.001 260);
+  --color-text: oklch(20% 0.012 255);
+  --color-text-soft: oklch(33% 0.012 255);
+  --color-muted: oklch(44% 0.012 255);
+  --color-faint: oklch(48% 0.012 255);
+  --color-accent: oklch(68% 0.15 70);
+  --color-accent-ink: oklch(18% 0.04 70);
+  --color-accent-soft: oklch(68% 0.15 70 / 0.16);
+  --color-accent-text: oklch(47% 0.13 60);
+  --color-blue: oklch(50% 0.15 250);
+  --color-blue-soft: oklch(50% 0.15 250 / 0.12);
+  --color-ok: oklch(47% 0.12 155);
+  --color-ok-soft: oklch(47% 0.12 155 / 0.12);
+  --color-bad: oklch(51% 0.17 27);
+  --color-bad-soft: oklch(51% 0.17 27 / 0.1);
+  --color-violet: oklch(50% 0.13 295);
+  --color-focus: oklch(50% 0.14 62);
+  --color-tube-lo: oklch(84% 0.002 260);
+  --color-tube-mid: oklch(97% 0.001 260);
+  --color-tube-hi: oklch(100% 0 0);
+  --color-tube-shadow: oklch(40% 0.004 260 / 0.35);
+  --shadow-glass: inset 0 1px 0 var(--color-glint), 0 1px 2px oklch(30% 0.02 255 / 0.06), 0 18px 40px -24px oklch(30% 0.03 255 / 0.25);
+  --shadow-overlay: inset 0 1px 0 var(--color-glint), 0 0 0 1px var(--color-border-strong), 0 24px 60px -20px oklch(30% 0.03 255 / 0.35);
+  color-scheme: light;
+}
+
+/* Glass: every panel surface frosts what lies behind it (spec, Mission Glass). The blur sits on a pseudo-element behind
+   the panel, not on the panel: a backdrop-filter on the panel itself would make it the containing block for
+   position:fixed descendants and trap overlays, toasts and popovers inside the card. In the components layer, so a
+   panel's own utilities (fixed, absolute, sticky, before:*) still win. */
+@layer components {
+  .bg-card,
+  [data-glass] {
+    position: relative;
+    isolation: isolate;
+  }
+  .bg-card::before,
+  [data-glass]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(var(--blur-glass));
+    backdrop-filter: blur(var(--blur-glass));
+  }
+  [data-card],
+  [data-glass] {
+    box-shadow: var(--shadow-glass);
+  }
+  /* Panels inside panels do not frost twice. */
+  :is(.bg-card, [data-glass]) .bg-card::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Ambient field behind the app (shell/Ambient.tsx): matte blurred shapes drifting slowly, under a fine grain. */
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* The drift moves the whole SVG as one composited layer: the blurred tubes are rasterised once and the GPU only
+   translates them. Animating inside the SVG re-ran its blur filters on the CPU every frame and starved scrolling. */
+.ambient > .tubes {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  will-change: transform;
+  animation: drift 90s ease-in-out infinite alternate;
+  transform-origin: 50% 50%;
+}
+.ambient > .grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.06;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@keyframes drift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(-40px, 30px, 0) scale(1.04);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ambient > .tubes {
+    animation: none;
+  }
 }
 
 html,
 body {
+  overflow-x: clip;
   background: var(--color-ground);
   color: var(--color-text);
   font-family: var(--font-sans);
   font-size: 14px;
-  line-height: 1.6;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -54,31 +191,33 @@ body {
     letter-spacing: 0;
     color: var(--color-muted);
   }
-  /* The only ALL CAPS text in the app: one tile title per card (ux-rules 2.1/3.1). */
+  /* Tile title: sentence case, the body face a step smaller, untracked (Hallmark floor 9). */
   .tile-title {
-    font-family: var(--font-mono);
-    font-size: 11px;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 500;
     line-height: 1.4;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    letter-spacing: 0;
     color: var(--color-muted);
   }
   /* Numbers that are compared or counted line up (Vercel guidelines). */
   .num {
     font-variant-numeric: tabular-nums;
   }
+  /* A reading: what the system measured, set large in the measured face. */
   .big {
-    font-family: var(--font-display);
-    font-weight: 300;
+    font-family: var(--font-mono);
+    font-weight: 400;
     line-height: 1;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums slashed-zero;
   }
 }
 
 /* Focus ring for keyboard only (ux-rules 4.3): 2 px accent, keeps the element's own shape.
    Mouse clicks never draw a box. */
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 :focus:not(:focus-visible) {
@@ -91,7 +230,7 @@ body {
     textarea,
     select
   ):focus-visible {
-  outline: 1px solid var(--color-accent);
+  outline: 1px solid var(--color-focus);
   outline-offset: -1px;
 }
 /* A field whose wrapper draws the border (search boxes, quick add): the wrapper shows the focus
@@ -100,7 +239,7 @@ body {
   outline: none;
 }
 [data-field]:has(:is(input, textarea):focus-visible) {
-  border-color: var(--color-accent);
+  border-color: var(--color-focus);
 }
 
 html {
@@ -114,10 +253,14 @@ a,
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Thin dark scrollbars */
+::selection {
+  background: color-mix(in oklab, var(--color-accent) 30%, transparent);
+}
+
+/* Thin scrollbars in the panel edge colour */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #34342f transparent;
+  scrollbar-color: var(--color-border-strong) transparent;
 }
 
 /* ScrollArea fades */
@@ -182,6 +325,11 @@ a,
 .md-body a {
   color: var(--color-text);
   text-decoration: underline;
+  text-decoration-color: var(--color-border-strong);
+  text-underline-offset: 0.15em;
+}
+.md-body a:hover {
+  text-decoration-color: var(--color-accent);
 }
 .md-body code {
   font-family: var(--font-mono);
@@ -204,10 +352,10 @@ a,
 }
 @keyframes dash-fresh {
   0% {
-    box-shadow: 0 0 0 0 var(--color-text-soft);
+    box-shadow: 0 0 0 0 var(--color-accent);
   }
   100% {
-    box-shadow: 0 0 0 10px transparent;
+    box-shadow: 0 0 0 8px transparent;
   }
 }
 .animate-in,

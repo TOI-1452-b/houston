@@ -24,7 +24,7 @@ export function StorageMaxUpload({ initialMb }: { initialMb: number }) {
     <SettingRow
       id="storage-max-upload"
       title="Largest upload"
-      description={error ? <span className="text-accent">{error}</span> : "PDFs bigger than this are refused."}
+      description={error ? <span className="text-bad">{error}</span> : "PDFs bigger than this are refused."}
       htmlFor="storage-max-upload-input"
     >
       <span className="flex items-center gap-2">

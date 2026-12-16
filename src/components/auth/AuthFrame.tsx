@@ -1,5 +1,6 @@
 import { CircleAlert, CircleCheck, Info } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { Ambient } from "@/components/shell/Ambient";
 
 /**
  * Frame for sign-in, password reset and setup (VITA-152). Same one-row header and page edge as the
@@ -16,25 +17,26 @@ export function AuthFrame({
   aside?: React.ReactNode;
 }) {
   return (
-    <div className="bg-ground text-text flex h-dvh flex-col overflow-hidden">
+    <div className="bg-ground text-text relative isolate flex h-dvh flex-col overflow-hidden">
+      <Ambient />
       <a
         href="#content"
-        className="bg-text text-ground sr-only z-30 rounded-full px-4 py-2 text-[13px] no-underline focus:not-sr-only focus:absolute focus:top-4 focus:left-4"
+        className="bg-accent text-accent-ink sr-only z-30 rounded-full px-4 py-2 text-[13px] font-medium no-underline focus:not-sr-only focus:absolute focus:top-4 focus:left-4"
       >
         Skip to content
       </a>
-      <header className="px-edge flex h-[72px] shrink-0 items-center gap-3 border-b border-[#1C1C1B]">
+      <header className="px-edge bg-card border-line relative z-20 flex h-16 shrink-0 items-center gap-3 border-b">
         <span
-          className="bg-text text-ground grid h-8 w-8 place-items-center rounded-[10px] font-mono text-[11px] font-medium"
+          className="bg-text text-ground rounded-inner grid h-8 w-8 shrink-0 place-items-center text-[12px] font-medium tracking-[-0.01em]"
           aria-hidden
         >
           CC
         </span>
-        <span className="text-[15px] font-medium" translate="no">
+        <span className="text-[15px] font-medium tracking-[-0.01em]" translate="no">
           Command Center
         </span>
       </header>
-      <div id="content" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none">
+      <div id="content" tabIndex={-1} className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none">
         <main
           className={cn(
             "px-edge grid w-full gap-10 pt-10 pb-16",
@@ -54,7 +56,7 @@ export function AuthFrame({
 export function AuthTitle({ title, summary }: { title: string; summary?: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <h1 className="font-display m-0 text-[28px] leading-[1.15] font-light tracking-[-0.02em] text-balance md:text-[32px]">
+      <h1 className="font-display m-0 text-[28px] leading-8 font-medium tracking-[-0.03em] text-balance md:text-[32px] md:leading-9">
         {title}
       </h1>
       {summary && <p className="text-muted m-0 text-[14px] leading-snug text-pretty">{summary}</p>}
@@ -85,9 +87,9 @@ export function Notice({
     <div
       role={t === "error" ? "alert" : "status"}
       className={cn(
-        "flex gap-3 rounded-[14px] border px-4 py-3 text-[13px] leading-relaxed",
-        t === "error" && "border-[rgba(240,138,110,.28)] bg-[rgba(240,138,110,.08)]",
-        t === "ok" && "border-[rgba(141,184,169,.28)] bg-[rgba(141,184,169,.08)]",
+        "rounded-inner flex gap-3 border px-4 py-3 text-[13px] leading-relaxed",
+        t === "error" && "bg-bad-soft border-bad/40",
+        t === "ok" && "bg-ok-soft border-ok/40",
         t === "neutral" && "bg-inner border-border",
         className,
       )}
@@ -95,7 +97,7 @@ export function Notice({
       <Icon
         size={16}
         aria-hidden
-        className={cn("mt-[3px] shrink-0", t === "error" ? "text-accent" : t === "ok" ? "text-ok" : "text-muted")}
+        className={cn("mt-[3px] shrink-0", t === "error" ? "text-bad" : t === "ok" ? "text-ok" : "text-muted")}
       />
       <div className="text-text-soft flex min-w-0 flex-col gap-1 break-words">
         {title && <p className="text-text m-0 font-medium">{title}</p>}

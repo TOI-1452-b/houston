@@ -217,7 +217,7 @@ export function SaveBar({ floating = true }: { floating?: boolean } = {}) {
   ) : visible ? (
     <>
       <span
-        className={cn("min-w-0 truncate text-[13px]", status === "error" ? "text-accent" : "text-muted")}
+        className={cn("min-w-0 truncate text-[13px]", status === "error" ? "text-bad" : "text-muted")}
         title={status === "error" ? error : "Save with ⌘S"}
       >
         {status === "error" ? error : saving ? null : unsavedLabel(ids)}
@@ -236,7 +236,7 @@ export function SaveBar({ floating = true }: { floating?: boolean } = {}) {
       {floating && visible && !inView && (
         <div
           className={cn(
-            "bg-card border-border fixed bottom-4 left-1/2 z-30 flex min-h-11 max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3 rounded-full border py-1.5 pl-4 shadow-[0_8px_24px_rgba(0,0,0,.35)]",
+            "bg-overlay border-border-strong shadow-overlay fixed bottom-4 rounded-full left-1/2 z-30 flex min-h-11 max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3 border py-1.5 pl-4",
             showSaved ? "pr-4" : "pr-1.5",
           )}
         >

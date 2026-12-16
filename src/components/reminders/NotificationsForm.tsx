@@ -52,7 +52,7 @@ type Props = {
 const LABEL: Record<Channel, string> = { mail: "Email", whatsapp: "WhatsApp", telegram: "Telegram" };
 const ORDER: Channel[] = ["mail", "telegram", "whatsapp"];
 const btn =
-  "bg-chip hover:bg-[#2A2A28] text-text cursor-pointer rounded-full px-3.5 py-2 text-[13px] whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed";
+  "bg-chip hover:bg-chip-hover text-text inline-flex h-8 cursor-pointer items-center rounded-full px-3.5 text-[12px] font-medium whitespace-nowrap transition-[background-color,transform] duration-150 active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed";
 
 type RowMsg = { text: string; error?: boolean };
 
@@ -259,7 +259,7 @@ export function NotificationsForm(p: Props) {
   const inline = (key: string) => {
     const m = rowMsg[key];
     return (
-      <span role={m?.error ? "alert" : "status"} className={cn("text-[12.5px]", m?.error ? "text-accent" : "text-ok")}>
+      <span role={m?.error ? "alert" : "status"} className={cn("text-[12.5px]", m?.error ? "text-bad" : "text-ok")}>
         {m?.text}
       </span>
     );
@@ -271,17 +271,17 @@ export function NotificationsForm(p: Props) {
         <div
           role={msg.error ? "alert" : "status"}
           className={cn(
-            "rounded-xl px-3 py-2 text-sm",
-            msg.error ? "text-accent bg-[rgba(240,138,110,.1)]" : "bg-inner text-text-soft",
+            "rounded-inner px-3 py-2 text-sm",
+            msg.error ? "text-bad bg-bad-soft" : "bg-inner text-text-soft",
           )}
         >
           {msg.text}
         </div>
       )}
       {p.errors.length > 0 && (
-        <div className="flex flex-col gap-1 rounded-xl bg-[rgba(240,138,110,.08)] px-3 py-2 text-[13px]">
+        <div className="bg-bad-soft rounded-inner flex flex-col gap-1 px-3 py-2 text-[13px]">
           {p.errors.map((e) => (
-            <span key={e.channel} className="text-accent">
+            <span key={e.channel} className="text-bad">
               {LABEL[e.channel]} failed{" "}
               {new Date(e.at).toLocaleString("en-GB", {
                 timeZone: p.timeZone,
@@ -301,7 +301,7 @@ export function NotificationsForm(p: Props) {
         title="What to send where"
         description="Pick one channel for each, or turn it off."
       >
-        <div className="border-border bg-card flex flex-col rounded-2xl border">
+        <div className="border-border bg-card rounded-card flex flex-col border">
           {p.types.map((t) => {
             const choice = prefs.matrix[t.id];
             const broken = choice !== "off" && !p.status[choice].ready;
@@ -356,7 +356,7 @@ export function NotificationsForm(p: Props) {
                   <div className="flex flex-wrap items-center gap-3">
                     {sample(t.id)}
                     {broken && !rowMsg[t.id] && (
-                      <span className="text-accent text-[12.5px]">
+                      <span className="text-accent-text text-[12.5px]">
                         {LABEL[choice as Channel]} isn&apos;t set up, so{" "}
                         {p.status.mail.ready && choice !== "mail" ? "these go by email" : "nothing is sent"}.
                       </span>
@@ -389,7 +389,7 @@ export function NotificationsForm(p: Props) {
         title="Channels"
         description="Where messages can go. Only channels that are ready show up above."
       >
-        <div className="border-border bg-card flex flex-col rounded-2xl border">
+        <div className="border-border bg-card rounded-card flex flex-col border">
           {/* Email */}
           <div className="flex flex-col gap-3 px-4 py-4 sm:px-5">
             {channelHead(
@@ -442,7 +442,7 @@ export function NotificationsForm(p: Props) {
                     value={token}
                     onChange={(e) => setToken(e.target.value)}
                     placeholder={
-                      p.hasBotToken ? `•••••• (saved${p.botUsername ? ` · @${p.botUsername}` : ""})` : "123456:ABC…"
+                      p.hasBotToken ? `•••••• (saved${p.botUsername ? `, @${p.botUsername}` : ""})` : "123456:ABC…"
                     }
                     autoComplete="off"
                     spellCheck={false}
@@ -501,11 +501,11 @@ export function NotificationsForm(p: Props) {
             </div>
             {link && (
               <div
-                className="bg-inner flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 text-[13px]"
+                className="bg-inner rounded-inner flex flex-wrap items-center gap-3 px-4 py-3 text-[13px]"
                 role="status"
               >
                 <span>Send this to your bot within 15 minutes:</span>
-                <code className="bg-ground rounded-lg px-2 py-1 font-mono text-sm">{link.command}</code>
+                <code className="bg-card border-border rounded-chip border px-2 py-1 font-mono text-[13px]">{link.command}</code>
                 {link.deepLink && (
                   <a href={link.deepLink} target="_blank" rel="noopener noreferrer" className="text-text">
                     Open in Telegram

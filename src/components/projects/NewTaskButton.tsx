@@ -111,7 +111,7 @@ export function NewTaskButton({
             </div>
           </div>
           {error && (
-            <span role="alert" className="text-accent text-[13px]">
+            <span role="alert" className="text-bad text-[13px]">
               {error}
             </span>
           )}

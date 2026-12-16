@@ -75,7 +75,7 @@ export function ConnectionsPanel({ cards, setup, active, scopes }: { cards: Conn
   return (
     <div className="flex flex-col gap-6">
       {flash && (
-        <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3.5 py-2.5 text-[13px]", flash.tone === "ok" ? "text-ok bg-[rgba(141,184,169,.1)]" : "text-accent bg-[rgba(240,138,110,.1)]")} role={flash.tone === "error" ? "alert" : "status"}>
+        <div className={cn("rounded-inner flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 text-[13px]", flash.tone === "ok" ? "text-ok bg-ok-soft" : "text-bad bg-bad-soft")} role={flash.tone === "error" ? "alert" : "status"}>
           <span className="min-w-0 flex-1">{flash.text}</span>
           {flash.link && (
             <a href={flash.link.href} target="_blank" rel="noreferrer" className="text-text inline-flex items-center gap-1 underline-offset-2 hover:underline">
@@ -83,7 +83,7 @@ export function ConnectionsPanel({ cards, setup, active, scopes }: { cards: Conn
               <ExternalLink size={12} aria-hidden />
             </a>
           )}
-          <button type="button" onClick={() => setFlash(null)} className="text-muted hover:text-text cursor-pointer text-[12px]">
+          <button type="button" onClick={() => setFlash(null)} className="text-muted hover:text-text cursor-pointer text-[12px] transition-colors duration-150">
             Dismiss
           </button>
         </div>
@@ -134,7 +134,7 @@ export function ConnectionsPanel({ cards, setup, active, scopes }: { cards: Conn
           ))}
         </ul>
       ) : (
-        <p id="connections-accounts" className="text-muted bg-inner m-0 rounded-2xl px-4 py-3.5 text-[13px]">
+        <p id="connections-accounts" className="text-muted bg-inner rounded-inner m-0 px-4 py-3.5 text-[13px]">
           No accounts yet. Continue with Google or Microsoft, or connect iCloud or Proton, to bring in calendars and
           mail.
         </p>
@@ -187,9 +187,9 @@ function AccountCard({ c, ready, onDisconnect, onReconnectGuided }: { c: Connect
     </PillButton>
   ) : null;
   return (
-    <li className="bg-inner flex flex-col gap-3 rounded-2xl px-4 py-4 sm:px-5">
+    <li className="bg-inner border-line rounded-inner flex flex-col gap-3 border px-4 py-4 sm:px-5">
       <div className="flex min-w-0 items-start gap-3">
-        <span className="bg-card grid h-9 w-9 shrink-0 place-items-center rounded-xl" title={PROVIDER_TITLE[c.provider]}>
+        <span className="bg-card border-border rounded-inner grid h-9 w-9 shrink-0 place-items-center border" title={PROVIDER_TITLE[c.provider]}>
           <ProviderLogo provider={c.provider} size={18} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
@@ -234,11 +234,11 @@ function AccountCard({ c, ready, onDisconnect, onReconnectGuided }: { c: Connect
         </div>
       )}
 
-      {c.error && <p className="text-accent m-0 text-[13px]">{c.error}</p>}
+      {c.error && <p className="text-bad m-0 text-[13px]">{c.error}</p>}
 
       <div className="text-muted flex flex-col gap-1 text-[12px]">
         <span>
-          Last sync: {c.lastSync ? <DateText value={c.lastSync} time className="text-text" /> : "not yet"}
+          Last sync: {c.lastSync ? <DateText value={c.lastSync} time className="text-text num font-mono" /> : "not yet"}
         </span>
         {c.permissions.length > 0 && <span>Access: {c.permissions.join(", ")}</span>}
       </div>
@@ -256,7 +256,7 @@ function AccountCard({ c, ready, onDisconnect, onReconnectGuided }: { c: Connect
 function ModuleLine({ label, on, detail }: { label: string; on: boolean; detail: string | null }) {
   return (
     <div className="flex min-w-0 items-start gap-2">
-      <span className={cn("mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full", on ? "bg-[rgba(141,184,169,.18)] text-ok" : "bg-card text-faint")} aria-hidden>
+      <span className={cn("rounded-chip mt-0.5 grid h-4 w-4 shrink-0 place-items-center border-[1.5px]", on ? "bg-blue border-blue text-card" : "border-border-strong bg-card text-faint")} aria-hidden>
         {on ? <Check size={11} strokeWidth={3} /> : null}
       </span>
       <span className="flex min-w-0 flex-col">
@@ -336,7 +336,7 @@ function DisconnectDialog({ card, onClose, onDone }: { card: ConnectionCard; onC
 function CopyField({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="bg-ground flex min-w-0 items-center gap-2 rounded-xl px-3.5 py-2.5">
+    <div className="bg-inner border-line rounded-inner flex min-w-0 items-center gap-2 border px-3.5 py-2.5">
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-muted text-[12px]">{label}</span>
         <code className="truncate font-mono text-[12px]" title={value} translate="no">
@@ -408,12 +408,12 @@ function SetupRow({ provider, status, scopes, open, onToggle, onSaved }: { provi
   };
 
   return (
-    <div id={`setup-${provider}`} className="bg-inner scroll-mt-16 rounded-2xl md:scroll-mt-6">
-      <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={panelId} className="hover:bg-chip flex w-full cursor-pointer items-center gap-3 rounded-2xl px-4 py-3.5 text-left transition-colors">
+    <div id={`setup-${provider}`} className="bg-inner border-line rounded-inner scroll-mt-16 border md:scroll-mt-6">
+      <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={panelId} className="hover:bg-card-hover rounded-inner flex w-full cursor-pointer items-center gap-3 px-4 py-3.5 text-left transition-colors duration-150">
         <ProviderLogo provider={provider} size={18} />
         <span className="min-w-0 flex-1 text-[14px]">{name} sign-in</span>
         {chip}
-        <ChevronDown size={16} aria-hidden className={cn("text-muted transition-transform motion-reduce:transition-none", open && "rotate-180")} />
+        <ChevronDown size={16} aria-hidden className={cn("text-muted transition-transform duration-150 motion-reduce:transition-none", open && "rotate-180")} />
       </button>
       {open && (
         <div id={panelId} className="flex flex-col gap-4 px-4 pb-4 sm:px-5">

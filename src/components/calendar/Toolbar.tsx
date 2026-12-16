@@ -5,6 +5,7 @@ import { useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
 import { Segmented } from "@/components/ui/controls";
+import { IconButton, PillButton } from "@/components/ui/primitives";
 import type { ViewMode } from "./types";
 import { calendarHref, shiftDate } from "./nav";
 
@@ -36,8 +37,6 @@ export function CalendarToolbar({
   const [pending, startNav] = useTransition();
   const go = (v: ViewMode, d: string) => startNav(() => router.push(calendarHref(v, d), { scroll: false }));
   const unit = view === "day" ? "day" : view === "week" ? "week" : "month";
-  const icon =
-    "bg-chip hover:bg-[#2A2A28] text-text grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full transition-colors";
   return (
     <div className="flex flex-nowrap items-center gap-2" role="toolbar" aria-label="Calendar view and dates" aria-busy={pending}>
       <span role="status" aria-live="polite" className={cn("text-muted text-[12px]", !pending && "sr-only")}>
@@ -51,7 +50,7 @@ export function CalendarToolbar({
         <select
           value={view}
           onChange={(e) => go(e.target.value as ViewMode, date)}
-          className="bg-chip text-text h-9 cursor-pointer appearance-none rounded-full pr-8 pl-3.5 text-[13px]"
+          className="bg-inner border-border hover:border-border-strong text-text h-9 cursor-pointer appearance-none rounded-full border pr-8 pl-3.5 text-[13px] transition-colors duration-150"
         >
           {VIEWS.map((v) => (
             <option key={v.value} value={v.value}>
@@ -70,35 +69,32 @@ export function CalendarToolbar({
         </svg>
       </label>
       <span className="flex items-center gap-1">
-        <button
-          className={icon}
+        <IconButton
           aria-label={`Previous ${unit}`}
           title="Previous (←)"
           onClick={() => go(view, shiftDate(view, date, -1))}
         >
           <Chevron dir="left" />
-        </button>
-        <button
-          className={cn(
-            "bg-chip text-text h-9 cursor-pointer rounded-full px-3.5 text-[13px] whitespace-nowrap transition-colors hover:bg-[#2A2A28]",
-            date === today && "text-muted",
-          )}
+        </IconButton>
+        <PillButton
+          variant="outline"
+          className={cn(date === today && "text-muted")}
           title="Today (T)"
           onClick={() => go(view, today)}
         >
           Today
-        </button>
-        <button
-          className={icon}
+        </PillButton>
+        <IconButton
           aria-label={`Next ${unit}`}
           title="Next (→)"
           onClick={() => go(view, shiftDate(view, date, 1))}
         >
           <Chevron dir="right" />
-        </button>
+        </IconButton>
       </span>
-      <button
-        className="bg-text text-ground inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors hover:bg-white sm:px-3.5"
+      <PillButton
+        variant="primary"
+        className="shrink-0 gap-1.5 px-2.5 sm:px-3.5"
         title="New event (N)"
         aria-label="New event"
         onClick={() => window.dispatchEvent(new CustomEvent("calendar:new"))}
@@ -107,7 +103,7 @@ export function CalendarToolbar({
           <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
         </svg>
         <span className="hidden sm:inline">New event</span>
-      </button>
+      </PillButton>
     </div>
   );
 }

@@ -24,7 +24,7 @@ export function WidgetQuickAdd() {
   };
   return (
     <form onSubmit={submit} className="relative z-10 flex flex-col gap-1">
-      <label className="border-line bg-ground flex items-center gap-2 rounded-full border py-1 pr-1 pl-3.5">
+      <label data-field="" className="border-border bg-inner hover:border-border-strong flex items-center gap-2 rounded-full border py-0.5 pr-0.5 pl-3.5 transition-colors duration-150">
         <Plus size={14} className="text-muted shrink-0" aria-hidden />
         <input
           aria-label="Quick add reminder"
@@ -39,7 +39,7 @@ export function WidgetQuickAdd() {
         <button
           type="submit"
           disabled={pending || !text.trim()}
-          className="bg-chip text-text hover:bg-inner cursor-pointer rounded-full px-3 py-1.5 text-xs disabled:opacity-50"
+          className="bg-chip text-text hover:bg-chip-hover h-8 cursor-pointer rounded-full px-3 text-[12px] font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Add
         </button>

@@ -10,11 +10,10 @@ import {
   useTransition,
 } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Bot, History, Inbox, Plus } from "lucide-react";
+import { Bot, Circle, CircleAlert, CircleCheck, CircleDot, History, Inbox, Plus } from "lucide-react";
 import { cn } from "@/lib/cn";
 import {
   MILESTONE_STATE_LABEL,
-  PROJECT_STATUS_LABEL,
   STATUS_LABEL,
   dayInTz,
   statusTimestamps,
@@ -36,7 +35,7 @@ import { InboxPanel, type InboxData } from "./InboxPanel";
 import { AgentRuns } from "@/components/agents/AgentRuns";
 import { AgentTeam } from "@/components/agents/AgentTeam";
 import type { ProjectAgentsPageData } from "@/server/agents/team";
-import { isRoutine, viewNeedsYear } from "./format";
+import { viewNeedsYear } from "./format";
 import { useToast } from "./Toast";
 import type { BoardTask, Option, Prefs, ProjectDetail, TaskDetail } from "./types";
 
@@ -107,7 +106,7 @@ export function ProjectView({
   const toast = useToast();
   const [, start] = useTransition();
   const now = useMemo(() => new Date(serverNow), [serverNow]);
-  const { project, summary, kpis } = data;
+  const { project } = data;
   const [tasks, addMove] = useOptimistic(data.tasks, applyMove);
   const params = useSearchParams();
   // Filters live in the URL (ux-rules 4.2), written with history.replaceState: instant, no server round trip.
@@ -327,8 +326,6 @@ export function ProjectView({
   };
 
   const noMatch = filtered && tasks.length > 0 && !tasks.some(visible);
-  const atRisk = project.status === "at_risk";
-  const openCount = tasks.filter((t) => t.status !== "done").length;
   const selectedMs = selectedMilestoneId ? data.milestones.find((m) => m.id === selectedMilestoneId) : null;
   const msOptions = data.milestones.map((m) => ({ id: m.id, name: m.name }));
   const lastAct = data.activity[0];
@@ -362,7 +359,7 @@ export function ProjectView({
                   lastAct ? `Last change ${relDay(lastAct.createdAt, today, fmt, fmtTime, prefs.tz)}` : "No changes yet"
                 }
                 className={cn(
-                  "focus-visible:outline-accent inline-flex h-10 min-w-10 cursor-pointer items-center justify-center gap-2 rounded-full px-3 text-[13px] sm:px-4 font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-2",
+                  "rounded-full inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-2 px-3 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 sm:px-3.5",
                   activityOpen ? "bg-chip text-text" : "text-muted hover:text-text hover:bg-chip",
                 )}
               >
@@ -377,7 +374,7 @@ export function ProjectView({
                   aria-label={inbox.unread ? `Inbox, ${inbox.unread} unread` : "Inbox"}
                   title={inbox.unread ? `${inbox.unread} new from outside` : "Mail from this project's contacts"}
                   className={cn(
-                    "focus-visible:outline-accent relative inline-flex h-10 min-w-10 cursor-pointer items-center justify-center gap-2 rounded-full px-3 text-[13px] sm:px-4 font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-2",
+                    "rounded-full relative inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-2 px-3 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 sm:px-3.5",
                     inboxOpen ? "bg-chip text-text" : "text-muted hover:text-text hover:bg-chip",
                   )}
                 >
@@ -385,10 +382,10 @@ export function ProjectView({
                   <span className="hidden sm:inline">Inbox</span>
                   {inbox.unread > 0 && (
                     <>
-                      <span className="bg-accent text-ground num hidden min-w-5 rounded-full px-1.5 text-center text-[11px] leading-5 font-semibold sm:inline-block">
+                      <span className="bg-accent text-accent-ink num rounded-chip hidden min-w-5 px-1.5 text-center font-mono text-[11px] leading-5 sm:inline-block">
                         {inbox.unread > 99 ? "99+" : inbox.unread}
                       </span>
-                      <span aria-hidden className="bg-accent absolute top-2 right-2 size-2 rounded-full sm:hidden" />
+                      <span aria-hidden className="bg-accent rounded-chip absolute top-1.5 right-1.5 size-2 sm:hidden" />
                     </>
                   )}
                 </button>
@@ -401,14 +398,14 @@ export function ProjectView({
                   aria-label={agents.active ? `Agents, ${agents.active} running` : "Agents"}
                   title={agents.active ? `${agents.active} agent ${agents.active === 1 ? "run" : "runs"} active` : "Agent team and runs"}
                   className={cn(
-                    "focus-visible:outline-accent relative inline-flex h-10 min-w-10 cursor-pointer items-center justify-center gap-2 rounded-full px-3 text-[13px] sm:px-4 font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-2",
+                    "rounded-full relative inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-2 px-3 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 sm:px-3.5",
                     agentsOpen ? "bg-chip text-text" : "text-muted hover:text-text hover:bg-chip",
                   )}
                 >
                   <Bot size={15} aria-hidden />
                   <span className="hidden sm:inline">Agents</span>
                   {agents.active > 0 && (
-                    <span className="bg-chip text-text num hidden min-w-5 rounded-full px-1.5 text-center text-[11px] leading-5 font-semibold sm:inline-block">
+                    <span className="bg-blue-soft text-blue num rounded-chip hidden min-w-5 px-1.5 text-center font-mono text-[11px] leading-5 sm:inline-block">
                       {agents.active}
                     </span>
                   )}
@@ -417,36 +414,13 @@ export function ProjectView({
               {titleActions}
             </>
           }
-          summary={
-            <>
-              <span className={cn(atRisk && "text-accent")}>
-                {PROJECT_STATUS_LABEL[project.status]}
-                {summary.behindDays > 0 &&
-                  `, ${summary.behindDays} ${summary.behindDays === 1 ? "day" : "days"} behind`}
-                {project.archivedAt && ", archived"}
-              </span>
-              {" · "}
-              {[
-                !isRoutine(project.status) && kpis.progress != null ? `${kpis.progress}% done` : null,
-                `${openCount} open ${openCount === 1 ? "task" : "tasks"}`,
-                kpis.due ? `due ${fmt(kpis.due)}` : null,
-              ]
-                .filter(Boolean)
-                .join(", ")}
-              {project.description && (
-                <>
-                  <br />
-                  {project.description}
-                </>
-              )}
-            </>
-          }
         />
 
         {/* Milestones: one row, scrolls sideways when there are more than fit. */}
         <section
           aria-label="Milestones"
-          className="bg-card border-border flex shrink-0 flex-col gap-2 rounded-[24px] border px-6 pt-4 pb-3"
+          data-glass
+          className="bg-card border-border rounded-card flex shrink-0 flex-col gap-2 border px-5 pt-4 pb-3"
         >
           <div className="flex min-h-8 items-center justify-between gap-3">
             <h2 className="tile-title m-0">Milestones</h2>
@@ -454,7 +428,7 @@ export function ProjectView({
               <button
                 type="button"
                 onClick={() => setNewMs("")}
-                className="text-muted hover:text-text hover:bg-chip focus-visible:outline-accent -mr-2.5 flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[12px] transition-colors focus-visible:outline-2"
+                className="text-muted hover:text-text hover:bg-chip rounded-full -mr-2.5 flex h-8 cursor-pointer items-center gap-1 px-2.5 text-[12px] transition-colors duration-150"
               >
                 <Plus size={14} aria-hidden />
                 Add milestone
@@ -474,7 +448,7 @@ export function ProjectView({
                 }}
                 placeholder="Milestone name, Enter saves"
                 aria-label="New milestone name"
-                className="bg-ground border-line text-text focus:border-border-strong h-8 w-[min(240px,60vw)] rounded-xl border px-3 text-[13px] outline-none"
+                className="bg-inner border-border text-text hover:border-border-strong rounded-inner h-8 w-[min(240px,60vw)] border px-3 text-[13px] transition-colors duration-150"
               />
             )}
           </div>
@@ -517,41 +491,30 @@ export function ProjectView({
                     aria-label={`Edit milestone ${m.name}, ${MILESTONE_STATE_LABEL[m.state].toLowerCase()}, ${line === range ? range : `${line}, ${range}`}`}
                     aria-current={sel || undefined}
                     className={cn(
-                      "focus-visible:outline-accent flex w-[188px] shrink-0 cursor-pointer snap-start flex-col gap-0.5 rounded-xl px-2 py-1.5 text-left transition-colors duration-150 focus-visible:outline-2",
-                      sel ? "bg-chip" : "hover:bg-card-hover",
+                      "rounded-inner flex w-[188px] shrink-0 cursor-pointer snap-start flex-col gap-0.5 border-l-2 px-2 py-1.5 text-left transition-colors duration-150",
+                      sel ? "border-accent bg-card-hover" : "hover:bg-card-hover border-transparent",
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-2">
-                      <span
-                        aria-hidden
-                        className="box-border h-2.5 w-2.5 shrink-0 rounded-full border-[1.5px]"
-                        style={{
-                          background: isDone
-                            ? "#EDEBE6"
-                            : late
-                              ? "#F08A6E"
-                              : m.state === "in_progress"
-                                ? "#9B9890"
-                                : "transparent",
-                          borderColor: planned
-                            ? "#6E6D68"
-                            : late
-                              ? "#F08A6E"
-                              : m.state === "in_progress"
-                                ? "#9B9890"
-                                : "#EDEBE6",
-                        }}
-                      />
+                      {isDone ? (
+                        <CircleCheck size={13} aria-hidden className="text-ok shrink-0" />
+                      ) : late ? (
+                        <CircleAlert size={13} aria-hidden className="text-accent-text shrink-0" />
+                      ) : m.state === "in_progress" ? (
+                        <CircleDot size={13} aria-hidden className="text-text-soft shrink-0" />
+                      ) : (
+                        <Circle size={13} aria-hidden className="text-faint shrink-0" />
+                      )}
                       <span
                         className={cn(
                           "truncate text-[13px]",
-                          planned ? "text-text-soft" : late ? "text-accent" : "text-text",
+                          planned ? "text-text-soft" : late ? "text-accent-text" : "text-text",
                         )}
                       >
                         {m.name}
                       </span>
                     </span>
-                    <span className={cn("num truncate pl-[18px] text-[12px]", late ? "text-accent" : "text-muted")}>
+                    <span className={cn("num truncate pl-[21px] text-[12px]", late ? "text-accent-text" : "text-muted")}>
                       {line}
                     </span>
                   </button>
@@ -565,7 +528,8 @@ export function ProjectView({
         <section
           aria-label="Board"
           // As tall as its cards; shrinks to the screen (columns scroll inside) only when they don't fit (PROJ-3).
-          className="bg-card border-border flex flex-col gap-3 rounded-[24px] border px-4 pt-4 pb-4 sm:px-6 md:min-h-0"
+          data-glass
+          className="bg-card border-border rounded-card flex flex-col gap-3 border px-4 pt-4 pb-4 sm:px-5 md:min-h-0"
         >
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="tile-title m-0 mr-2">Board</h2>
@@ -607,8 +571,8 @@ export function ProjectView({
                   aria-pressed={filters.claude}
                   onClick={() => setFilters({ ...filters, claude: !filters.claude })}
                   className={cn(
-                    "focus-visible:outline-accent h-8 cursor-pointer rounded-full border px-3 text-[12px] transition-colors duration-150 focus-visible:outline-2",
-                    filters.claude ? "bg-text text-ground border-text" : "border-line text-muted hover:text-text",
+                    "rounded-full h-8 cursor-pointer border px-3 text-[12px] font-medium transition-colors duration-150",
+                    filters.claude ? "bg-accent-soft border-accent/50 text-text" : "bg-card border-border text-text-soft hover:border-border-strong hover:text-text",
                   )}
                 >
                   Created by Claude
@@ -696,7 +660,7 @@ export function ProjectView({
                 <li key={a.id} className="border-line flex flex-col gap-0.5 border-t py-2.5 first:border-t-0">
                   <span className="text-[13px] break-words">{a.text}</span>
                   <span className="text-muted text-[12px]">
-                    <span className="num">{cap(relDay(a.createdAt, today, fmt, fmtTime, prefs.tz))}</span>,{" "}
+                    <span className="num text-blue font-mono">{cap(relDay(a.createdAt, today, fmt, fmtTime, prefs.tz))}</span>,{" "}
                     {a.actorLabel}
                   </span>
                 </li>
@@ -707,7 +671,7 @@ export function ProjectView({
                     type="button"
                     onClick={loadMoreActivity}
                     disabled={loadingMore}
-                    className="text-muted hover:text-text hover:bg-chip focus-visible:outline-accent -mx-2 h-8 cursor-pointer rounded-lg px-2 text-[13px] focus-visible:outline-2"
+                    className="text-muted hover:text-text hover:bg-chip rounded-full -mx-0.5 h-8 cursor-pointer px-3 text-[13px] transition-colors duration-150"
                   >
                     {loadingMore ? "Loading…" : `Show ${data.activityCount - activityRows.length} older entries`}
                   </button>
@@ -774,8 +738,8 @@ function FilterSelect({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       className={cn(
-        "bg-ground border-line h-8 cursor-pointer rounded-full border px-3 text-[12px]",
-        value ? "text-text border-[#5E5D59]" : "text-muted",
+        "bg-inner rounded-full hover:border-border-strong h-8 cursor-pointer border px-3 text-[12px] transition-colors duration-150",
+        value ? "text-text border-border-strong" : "text-muted border-border",
       )}
     >
       {options.map((o) => (

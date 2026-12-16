@@ -31,12 +31,12 @@ export function ClampText({
 }
 
 /**
- * Joins meta facts with at most one "·" per line (ux-rules 3.3): the first two non-empty parts go on
- * the line, the rest are dropped. Order the parts by usefulness.
+ * Joins meta facts into one line (ux-rules 3.3): the first two non-empty parts, joined with a comma
+ * (no middle dots, Hallmark floor 10); the rest are dropped. Order the parts by usefulness.
  */
 export function metaLine(...parts: (string | number | null | undefined | false)[]): string {
   return parts
     .filter((p): p is string | number => p !== null && p !== undefined && p !== false && p !== "")
     .slice(0, 2)
-    .join(" · ");
+    .join(", ");
 }

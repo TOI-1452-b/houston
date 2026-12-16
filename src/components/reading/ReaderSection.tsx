@@ -68,12 +68,12 @@ export function ReaderSection({ book, initialPage, savedAt }: { book: SectionBoo
           onOpenSettings={() => setOpen(true)}
         />
       ) : (
-        <section className="bg-card border-border flex min-w-0 flex-[3_1_540px] flex-col gap-4 rounded-[24px] border px-7 py-6">
+        <section className="bg-card border-border rounded-card flex min-w-0 flex-[3_1_540px] flex-col gap-4 border px-4 py-4 sm:px-5">
           <span className="flex flex-col">
-            <span className="text-[17px]">{book.title}</span>
-            <span className="lbl">{book.author ?? "Unknown author"} · page {initialPage}{book.pages ? ` / ${book.pages}` : ""}</span>
+            <span className="text-[17px] font-medium tracking-[-0.02em]">{book.title}</span>
+            <span className="lbl">{book.author ?? "Unknown author"}, page <span className="num font-mono">{initialPage}{book.pages ? ` / ${book.pages}` : ""}</span></span>
           </span>
-          <div className="bg-ground text-muted flex flex-1 flex-col items-start justify-center gap-3 rounded-[18px] p-8 text-sm">
+          <div className="bg-inner border-line text-muted rounded-inner flex flex-1 flex-col items-start justify-center gap-3 border p-8 text-sm">
             <span>No PDF is stored for this book. Reading on paper? Ask Claude to log the pages you read.</span>
             <PillButton size="sm" onClick={() => setOpen(true)}>
               Book settings
@@ -82,7 +82,7 @@ export function ReaderSection({ book, initialPage, savedAt }: { book: SectionBoo
         </section>
       )}
       {notice && (
-        <div role="status" className="bg-inner text-text fixed bottom-6 left-1/2 z-30 -translate-x-1/2 rounded-full px-4 py-2 text-xs">
+        <div role="status" className="bg-card border-border-strong text-text shadow-overlay fixed bottom-6 rounded-full left-1/2 z-30 -translate-x-1/2 border px-4 py-2 text-[13px]">
           {notice}
         </div>
       )}
@@ -199,7 +199,7 @@ function BookDialog({ book, open, onClose }: { book: SectionBook; open: boolean;
           </>
         ) : (
           <>
-            <span className="text-accent min-h-4 text-xs">{msg && msg !== "Saved" ? msg : ""}</span>
+            <span className="text-bad min-h-4 text-xs">{msg && msg !== "Saved" ? msg : ""}</span>
             <PillButton size="sm" variant="danger" onClick={() => setConfirmDelete(true)}>
               Delete book
             </PillButton>

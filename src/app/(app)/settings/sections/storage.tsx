@@ -56,7 +56,7 @@ export async function StorageSection() {
         id="storage-usage"
         title="Storage used"
         action={
-          <Chip tone={error ? "accent" : "ok"} dot>
+          <Chip tone={error ? "accent" : "ok"} className={error ? "bg-bad-soft border-bad/40 text-bad" : undefined}>
             {error ? "Not reachable" : "Connected"}
           </Chip>
         }
@@ -67,18 +67,18 @@ export async function StorageSection() {
             Postgres. It is only reachable inside the Docker network.
           </p>
           {error ? (
-            <p className="text-accent m-0 text-sm">{error}</p>
+            <p className="text-bad m-0 text-sm">{error}</p>
           ) : (
             <div className="flex flex-col gap-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="font-display text-[32px] leading-none font-light">{mb(used)}</span>
+                <span className="big text-[32px]">{mb(used)}</span>
                 <span className="text-muted text-xs">
-                  {bookCount} book{bookCount === 1 ? "" : "s"} and {papers.length} paper{papers.length === 1 ? "" : "s"}{" "}
-                  · <span className="num font-mono">{fileCount}</span> file{fileCount === 1 ? "" : "s"}
+                  {bookCount} book{bookCount === 1 ? "" : "s"} and {papers.length} paper{papers.length === 1 ? "" : "s"},{" "}
+                  <span className="num font-mono">{fileCount}</span> file{fileCount === 1 ? "" : "s"}
                 </span>
               </div>
               <div
-                className="bg-line flex h-1.5 overflow-hidden rounded-[3px]"
+                className="bg-line flex h-1 overflow-hidden rounded-full"
                 role="img"
                 aria-label={segments.map((g) => `${g.label} ${mb(g.bytes)}`).join(", ")}
               >
@@ -93,7 +93,7 @@ export async function StorageSection() {
               <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-xs">
                 {segments.map((g) => (
                   <li key={g.label} className="text-muted flex items-center gap-1.5">
-                    <span className="inline-block size-2 rounded-full" style={{ background: g.color }} />
+                    <span className="inline-block size-2 rounded-xs" style={{ background: g.color }} />
                     {g.label} <span className="text-text-soft num font-mono text-[11px]">{mb(g.bytes)}</span>
                   </li>
                 ))}

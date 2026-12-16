@@ -8,8 +8,10 @@ import { SKETCH_W, strokePath } from "@/server/notes/sketch";
 import { cn } from "@/lib/cn";
 
 export { SKETCH_W, strokePath };
+// Ink colours are the user's data (stored per stroke). The first one is "ink": drawn in the text token so it
+// reads on the dark and the light canvas alike.
 export const SKETCH_COLORS = [
-  { c: "#EDEBE6", label: "White" },
+  { c: "#EDEBE6", label: "Ink" },
   { c: "#F08A6E", label: "Coral" },
   { c: "#7FA6D9", label: "Blue" },
   { c: "#8DB8A9", label: "Green" },
@@ -17,6 +19,10 @@ export const SKETCH_COLORS = [
 ];
 
 type Tool = "pen" | "marker" | "eraser" | "lasso";
+
+const INK = SKETCH_COLORS[0].c;
+/** Display colour of a stored stroke colour (the default ink follows the mode). */
+const inkFill = (c: string) => (c.toUpperCase() === INK ? "var(--color-text)" : c);
 type Pt = [number, number, number];
 
 /** Read-only SVG of strokes (also used by exports/previews). */
@@ -24,7 +30,7 @@ export function SketchSvg({ strokes, height, className }: { strokes: SketchStrok
   return (
     <svg viewBox={`0 0 ${SKETCH_W} ${height}`} className={className} role="img" aria-label="Sketch">
       {strokes.map((s, i) => (
-        <path key={i} d={strokePath(s)} fill={s.color} opacity={s.tool === "marker" ? 0.45 : 1} />
+        <path key={i} d={strokePath(s)} style={{ fill: inkFill(s.color) }} opacity={s.tool === "marker" ? 0.45 : 1} />
       ))}
     </svg>
   );
@@ -215,10 +221,10 @@ export function SketchView({ node, updateAttributes, deleteNode, editor }: NodeV
                       if (tool === "eraser" || tool === "lasso") setTool("pen");
                     }}
                     className={cn(
-                      "h-4 w-4 cursor-pointer rounded-full border-0 p-0 outline-offset-2",
-                      color === c.c && "outline-text outline-2 outline-solid",
+                      "border-border-strong h-4 w-4 cursor-pointer rounded-full border p-0 outline-offset-2",
+                      color === c.c && "outline-accent outline-2 outline-solid",
                     )}
-                    style={{ background: c.c }}
+                    style={{ background: inkFill(c.c) }}
                   />
                 ))}
               </span>
@@ -267,20 +273,19 @@ export function SketchView({ node, updateAttributes, deleteNode, editor }: NodeV
             <path
               key={i}
               d={strokePath(s)}
-              fill={s.color}
+              style={{ fill: inkFill(s.color), stroke: selected.has(i) ? "var(--color-accent)" : "none" }}
               opacity={s.tool === "marker" ? 0.45 : 1}
-              stroke={selected.has(i) ? "#7FA6D9" : "none"}
               strokeWidth={selected.has(i) ? 1.5 : 0}
             />
           ))}
-          {current && <path d={strokePath(current, false)} fill={current.color} opacity={current.tool === "marker" ? 0.45 : 1} />}
+          {current && <path d={strokePath(current, false)} style={{ fill: inkFill(current.color) }} opacity={current.tool === "marker" ? 0.45 : 1} />}
           {lasso && (
-            <polyline points={lasso.map((p) => p.join(",")).join(" ")} fill="rgba(127,166,217,.08)" stroke="#7FA6D9" strokeDasharray="4 4" strokeWidth={1} />
+            <polyline points={lasso.map((p) => p.join(",")).join(" ")} style={{ fill: "color-mix(in oklab, var(--color-accent) 8%, transparent)", stroke: "var(--color-accent)" }} strokeDasharray="4 4" strokeWidth={1} />
           )}
         </svg>
         {editable && (
           <div
-            className="hover:bg-chip h-2 cursor-ns-resize border-t border-[#262624]"
+            className="hover:bg-chip border-line h-2 cursor-ns-resize border-t transition-colors duration-150"
             onPointerDown={startResize}
             role="separator"
             aria-label="Resize sketch"

@@ -13,19 +13,19 @@ export function OpenPaletteButton() {
         onClick={openPalette}
         aria-label="Search everything (⌘K or /)"
         aria-keyshortcuts="Meta+K /"
-        className="bg-card border-border text-muted hover:border-border-strong hidden h-10 min-w-0 flex-auto cursor-pointer items-center gap-2.5 rounded-full border pr-2 pl-4 text-left transition-colors sm:flex"
+        className="bg-chip border-border text-muted hover:border-border-strong hover:text-text-soft hidden h-9 rounded-full min-w-0 flex-auto cursor-pointer items-center gap-2.5 border pr-1.5 pl-3.5 text-left transition-colors duration-150 sm:flex"
       >
         <Search size={15} aria-hidden className="shrink-0" />
         <span className="flex-1 truncate">Search or jump to…</span>
-        <kbd className="bg-chip rounded-lg px-2 py-0.5 font-mono text-[11px]">⌘K</kbd>
+        <kbd className="border-border bg-card rounded-chip border px-1.5 py-0.5 font-mono text-[11px]">⌘K</kbd>
       </button>
       <button
         onClick={openPalette}
         aria-label="Search everything"
         title="Search (⌘K or /)"
-        className="bg-card border-border hover:bg-inner hover:border-border-strong grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full border transition-colors sm:hidden"
+        className="bg-card border-border hover:bg-card-hover hover:border-border-strong grid h-9 w-9 rounded-full shrink-0 cursor-pointer place-items-center border transition-colors duration-150 sm:hidden"
       >
-        <Search size={17} className="text-[#C9C6BE]" aria-hidden />
+        <Search size={17} className="text-text-soft" aria-hidden />
       </button>
     </>
   );

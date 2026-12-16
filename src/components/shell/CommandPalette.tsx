@@ -545,7 +545,7 @@ export function CommandPalette({
       {engine}
       <div
         data-cc-launcher=""
-        className="fixed inset-0 z-50 flex flex-col items-center bg-[rgba(8,8,7,.62)] px-4 pt-[min(96px,10vh)] backdrop-blur-[3px] transition-opacity duration-150 motion-reduce:transition-none sm:pt-24 starting:opacity-0"
+        className="fixed inset-0 z-50 flex flex-col items-center bg-scrim px-4 pt-[min(96px,10vh)] transition-opacity duration-150 motion-reduce:transition-none sm:pt-24 starting:opacity-0"
         onMouseDown={(e) => e.target === e.currentTarget && close()}
       >
         <div
@@ -558,7 +558,7 @@ export function CommandPalette({
             const t = e.target as HTMLElement;
             if (t !== inputRef.current && !t.closest("[data-shortcut-recorder]")) e.preventDefault();
           }}
-          className="relative flex max-h-[calc(100dvh-120px)] w-full max-w-[680px] flex-col overflow-hidden rounded-[22px] border border-[#2E2E2B] bg-[#161615] shadow-[0_24px_60px_rgba(0,0,0,.55)] transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none starting:translate-y-1 starting:scale-[.985] starting:opacity-0"
+          className="relative flex max-h-[calc(100dvh-120px)] w-full max-w-[680px] flex-col overflow-hidden rounded-card bg-card shadow-overlay transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none starting:translate-y-1 starting:scale-[.985] starting:opacity-0"
         >
           <label className="border-line flex h-[58px] shrink-0 items-center gap-3 border-b px-5">
             {viewAction ? (
@@ -567,7 +567,7 @@ export function CommandPalette({
                 onClick={back}
                 tabIndex={-1}
                 aria-label="Back"
-                className="bg-chip text-text-soft hover:text-text -ml-1.5 flex h-7 max-w-[55%] shrink-0 cursor-pointer items-center gap-1 rounded-full pr-3 pl-1.5 text-[13px]"
+                className="bg-chip text-text-soft hover:text-text rounded-inner -ml-1.5 flex h-7 max-w-[55%] shrink-0 cursor-pointer items-center gap-1 pr-3 pl-1.5 text-[13px]"
               >
                 <ChevronLeft size={15} aria-hidden className="shrink-0" />
                 <span className="truncate">{view.kind === "record" ? "Shortcut" : viewAction.label.replace(/…$/, "")}</span>
@@ -610,7 +610,7 @@ export function CommandPalette({
               onClick={close}
               aria-label="Close launcher"
               tabIndex={-1}
-              className="bg-chip text-muted hover:text-text cursor-pointer rounded-lg px-2 py-0.5 font-mono text-[11px]"
+              className="bg-inner border-border text-muted hover:text-text rounded-chip cursor-pointer border px-1.5 py-0.5 font-mono text-[11px]"
             >
               esc
             </button>
@@ -638,8 +638,8 @@ export function CommandPalette({
               {loadingOptions &&
                 [0, 1, 2].map((i) => (
                   <div key={i} aria-hidden className="flex h-[52px] items-center gap-3 px-3">
-                    <span className="bg-inner h-8 w-8 rounded-[10px]" />
-                    <span className="bg-inner h-3 rounded-full" style={{ width: `${46 - i * 9}%` }} />
+                    <span className="bg-inner rounded-inner h-8 w-8" />
+                    <span className="bg-inner rounded-chip h-3" style={{ width: `${46 - i * 9}%` }} />
                   </div>
                 ))}
               {groups.map((g) => (
@@ -677,7 +677,7 @@ export function CommandPalette({
             <div
               role="menu"
               aria-label={`Actions for ${current?.label}`}
-              className="absolute right-3 bottom-[54px] z-10 flex w-[260px] flex-col gap-0.5 rounded-[16px] border border-[#34342F] bg-[#1C1C1A] p-1.5 shadow-[0_16px_40px_rgba(0,0,0,.55)] transition-[opacity,transform] duration-100 ease-out motion-reduce:transition-none starting:translate-y-1 starting:opacity-0"
+              className="absolute right-3 bottom-[54px] z-10 flex w-[260px] flex-col gap-0.5 rounded-card bg-card p-1.5 shadow-overlay transition-[opacity,transform] duration-100 ease-out motion-reduce:transition-none starting:translate-y-1 starting:opacity-0"
             >
               <div className="text-faint truncate px-2.5 pt-1 pb-1.5 text-[12px]">{current?.label}</div>
               {menuItems.map((m, i) => (
@@ -688,7 +688,7 @@ export function CommandPalette({
                   tabIndex={-1}
                   onMouseMove={() => setMenu(i)}
                   onClick={() => runMenu(m.id)}
-                  className={cn("flex h-9 cursor-pointer items-center justify-between gap-3 rounded-[10px] px-2.5 text-left text-[13px]", i === menu ? "bg-chip text-text" : "text-text-soft")}
+                  className={cn("rounded-inner flex h-9 cursor-pointer items-center justify-between gap-3 px-2.5 text-left text-[13px]", i === menu ? "bg-card-hover text-text" : "text-text-soft")}
                 >
                   <span className="truncate">{m.label}</span>
                   {m.keys && <Keys keys={m.keys} />}
@@ -767,11 +767,11 @@ function Row({
         onMenu();
       }}
       className={cn(
-        "flex min-h-[52px] w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left",
-        selected ? "bg-chip text-text" : "text-text-soft",
+        "rounded-inner flex min-h-[48px] w-full min-w-0 cursor-pointer items-center gap-3 border-l-2 px-3 py-1.5 text-left",
+        selected ? "bg-card-hover border-accent text-text" : "text-text-soft border-transparent",
       )}
     >
-      <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-[10px]", selected ? "bg-inner text-text" : "text-faint")}>
+      <span className={cn("rounded-inner grid h-8 w-8 shrink-0 place-items-center border", selected ? "border-border-strong bg-inner text-text" : "text-faint border-transparent")}>
         <Icon size={15} aria-hidden />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">

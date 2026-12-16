@@ -60,11 +60,11 @@ export function EventPanel({
   return (
     <aside
       aria-label={state.mode === "new" ? "New event" : "Event details"}
-      className="bg-card border-border-strong fixed top-[76px] right-2 bottom-2 z-30 flex w-[min(420px,calc(100vw-16px))] flex-col gap-4 overflow-y-auto rounded-[24px] border p-6 shadow-[0_16px_48px_rgba(0,0,0,.55)] sm:right-4 sm:bottom-4"
+      className="bg-overlay border-border-strong fixed top-[76px] right-2 bottom-2 z-30 flex w-[min(420px,calc(100vw-16px))] rounded-card shadow-overlay flex-col gap-4 overflow-y-auto border p-6 sm:right-4 sm:bottom-4"
     >
       <div className="flex items-center justify-between">
         <span className="lbl">{state.mode === "new" ? "New event" : "Event"}</span>
-        <button onClick={onClose} aria-label="Close panel (Esc)" className="text-muted hover:text-text cursor-pointer text-xl leading-none">
+        <button onClick={onClose} aria-label="Close panel (Esc)" className="text-muted hover:text-text hover:bg-card-hover -m-2 grid h-9 w-9 rounded-full cursor-pointer place-items-center text-xl leading-none transition-colors duration-150">
           ×
         </button>
       </div>
@@ -157,33 +157,33 @@ function EventView({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
-        <h2 className="m-0 flex items-center gap-2 text-[20px] leading-snug font-normal">
+        <h2 className="m-0 flex items-center gap-2 text-[20px] leading-snug font-medium tracking-[-0.02em]">
           {readOnly && <Lock className="text-muted" />}
           <span className={cn(occ.myResponse === "declined" && "text-muted line-through")}>{occ.title}</span>
         </h2>
-        <span className="text-text-soft font-mono text-[12px]">
-          {occ.allDay ? formatRange(occ.start, occ.end, tz, true) : `${formatDayLong(occ.start, tz)} · ${formatRange(occ.start, occ.end, tz, false)}`}
+        <span className="text-text-soft num font-mono text-[12px]">
+          {occ.allDay ? formatRange(occ.start, occ.end, tz, true) : `${formatDayLong(occ.start, tz)}, ${formatRange(occ.start, occ.end, tz, false)}`}
         </span>
         {detail?.recurring && <span className="text-muted text-[12px]">Repeats {humanRule(detail.rrule)}</span>}
       </div>
 
       <div className="flex flex-wrap gap-1.5">
         {sources.map((c) => (
-          <span key={c.id} className="bg-chip inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] text-[#C9C6BE]">
-            <span className="h-2 w-2 rounded-[2px]" style={{ background: c.color }} />
+          <span key={c.id} className="bg-chip border-border text-text-soft rounded-chip inline-flex items-center gap-1.5 border px-2 py-0.5 text-[12px]">
+            <span className="rounded-xs h-2 w-2" style={{ background: c.color }} />
             {calendarLabel(c)}
             {!c.canWrite && <Lock />}
           </span>
         ))}
         {readOnly && <Chip tone="muted">Read-only</Chip>}
         {occ.busyBlockerOf != null && <Chip tone="muted">Busy blocker</Chip>}
-        {occ.createdBy === "claude_mcp" && <Chip tone="neutral">created by Claude · MCP</Chip>}
+        {occ.createdBy === "claude_mcp" && <Chip tone="neutral" className="border-blue/40 text-blue bg-blue-soft">Created by Claude via MCP</Chip>}
         {occ.syncState === "pending" && <Chip tone="muted">saving…</Chip>}
         {occ.syncState === "error" && <Chip tone="accent">not saved</Chip>}
       </div>
 
       {occ.syncError && (
-        <div className="text-accent flex items-center justify-between gap-3 rounded-xl bg-[rgba(240,138,110,.1)] px-3.5 py-2.5 text-[13px]">
+        <div className="text-bad bg-bad-soft rounded-inner flex items-center justify-between gap-3 px-3.5 py-2.5 text-[13px]">
           <span>{occ.syncError}</span>
           {occ.syncState === "error" && (
             <PillButton size="sm" variant="danger" onClick={() => act(() => retryEventAction(occ.eventId), "Retrying")}>
@@ -194,27 +194,27 @@ function EventView({
       )}
 
       {conflicts.length > 0 && (
-        <div className="flex flex-col gap-1.5 rounded-xl border border-[rgba(240,138,110,.35)] p-3">
-          <span className="lbl text-accent">Conflict</span>
+        <div className="border-accent/45 rounded-inner flex flex-col gap-1.5 border p-3">
+          <span className="lbl text-accent-text">Conflict</span>
           {conflicts.map((c) => (
-            <button key={c.key} onClick={() => onOpen(c)} className="hover:text-text flex cursor-pointer items-center gap-2 text-left text-[13px] text-[#C9C6BE]">
-              <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ background: calendars.find((x) => x.id === c.calendarId)?.color }} />
+            <button key={c.key} onClick={() => onOpen(c)} className="text-text-soft hover:text-text flex cursor-pointer items-center gap-2 text-left text-[13px]">
+              <span className="rounded-xs h-2 w-2 shrink-0" style={{ background: calendars.find((x) => x.id === c.calendarId)?.color }} />
               <span className="truncate">{c.title}</span>
-              <span className="text-muted ml-auto shrink-0 font-mono text-[11px]">{formatRange(c.start, c.end, tz, false)}</span>
+              <span className="text-muted num ml-auto shrink-0 font-mono text-[11px]">{formatRange(c.start, c.end, tz, false)}</span>
             </button>
           ))}
         </div>
       )}
 
       {occ.videoLink && (
-        <a href={occ.videoLink} target="_blank" rel="noreferrer" className="bg-text text-ground w-fit rounded-full px-4 py-2 text-[13px] font-medium no-underline hover:bg-white">
+        <a href={occ.videoLink} target="_blank" rel="noreferrer" className="bg-chip border-border text-text hover:bg-chip-hover inline-flex h-9 w-fit items-center rounded-full border px-4 text-[13px] font-medium no-underline transition-colors duration-150">
           Join {videoName(occ.videoLink)}
         </a>
       )}
 
       {detail?.location && <Detail label="Location">{detail.location}</Detail>}
       {attendees.length > 0 && (
-        <Detail label={`Attendees · ${attendees.length}`}>
+        <Detail label={`Attendees (${attendees.length})`}>
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {attendees.map((a) => (
               <li key={a.email} className="flex items-center justify-between gap-2 text-[13px]">
@@ -230,7 +230,7 @@ function EventView({
       )}
       {detail?.notes && (
         <Detail label="Notes">
-          <p className="m-0 text-[13px] whitespace-pre-line text-[#C9C6BE]">{detail.notes}</p>
+          <p className="text-text-soft m-0 text-[13px] whitespace-pre-line">{detail.notes}</p>
         </Detail>
       )}
       {detail?.linkedTask && (
@@ -249,13 +249,14 @@ function EventView({
       {!readOnly && attendees.length > 0 && cal && cal.provider !== "icloud" && (
         <div className="flex flex-col gap-1.5">
           <span className="lbl">Your response</span>
-          <div className="flex gap-1">
+          <div className="bg-inner border-border flex w-fit gap-0.5 rounded-full border p-0.5" role="group" aria-label="Your response">
             {(["accepted", "tentative", "declined"] as const).map((r) => (
               <button
                 key={r}
                 disabled={pending}
                 onClick={() => act(() => respondAction(occ.eventId, r), "Response sent")}
-                className={cn("cursor-pointer rounded-full px-3 py-1.5 text-[12px] capitalize", occ.myResponse === r ? "bg-text text-ground" : "bg-chip hover:bg-[#2A2A28]")}
+                aria-pressed={occ.myResponse === r}
+                className={cn("h-7 cursor-pointer rounded-full border px-3 text-[12px] font-medium capitalize transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50", occ.myResponse === r ? "bg-chip-hover border-border text-text" : "text-muted hover:text-text border-transparent")}
               >
                 {r === "accepted" ? "Accept" : r === "tentative" ? "Maybe" : "Decline"}
               </button>
@@ -289,7 +290,7 @@ function EventView({
             </label>
           )}
           {moveTo && (
-            <div className="bg-inner flex flex-col gap-2 rounded-xl p-3 text-[13px]">
+            <div className="bg-inner rounded-inner flex flex-col gap-2 p-3 text-[13px]">
               <span>Inform the {attendees.length} attendees from the new calendar?</span>
               <div className="flex gap-2">
                 <PillButton size="sm" variant="primary" onClick={() => act(() => moveEventAction(occ.eventId, moveTo, true), "Moved, attendees informed", true)}>
@@ -315,7 +316,7 @@ function EventView({
                 Delete
               </PillButton>
             ) : (
-              <div className="bg-inner flex w-full flex-col gap-2 rounded-xl p-3 text-[13px]">
+              <div className="bg-inner rounded-inner flex w-full flex-col gap-2 p-3 text-[13px]">
                 <span>{detail?.recurring ? "Delete the whole series?" : "Delete this event?"}</span>
                 <div className="flex flex-wrap gap-2">
                   {attendees.length > 1 ? (
@@ -420,7 +421,7 @@ function EventForm({
         ? await updateEventAction(initial.id, { ...form, occurrenceStart: initial.recurring ? initial.occurrenceStart : undefined, calendarId: calendarId && calendarId !== initial.calendarId ? calendarId : undefined })
         : await createEventAction({ ...form, calendarId: effectiveCal });
       if (!r.ok) return setError(r.error);
-      notify(initial.id ? "Saved" : "Event created · saving to provider…");
+      notify(initial.id ? "Saved" : "Event created, saving to provider…");
       onDone();
     });
   };
@@ -431,7 +432,7 @@ function EventForm({
         <input name="title" required autoFocus defaultValue={initial.title} className={fieldClass} placeholder="Call with notary" />
       </Field>
       <label className="flex items-center gap-2 text-[13px]">
-        <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} className="accent-text h-4 w-4" />
+        <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} className="accent-blue h-4 w-4" />
         All day
       </label>
       <div className="grid grid-cols-2 gap-2">
@@ -456,7 +457,7 @@ function EventForm({
       <label className="flex flex-col gap-1">
         <span className="lbl flex items-center justify-between">
           Calendar
-          {!initial.id && calendarId == null && suggested && <span className="text-faint tracking-normal normal-case">picked by smart rule</span>}
+          {!initial.id && calendarId == null && suggested && <span className="text-faint">picked by smart rule</span>}
         </span>
         <div className="flex flex-wrap gap-1">
           {writable.map((c) => (
@@ -465,9 +466,9 @@ function EventForm({
               key={c.id}
               onClick={() => setCalendarId(c.id)}
               aria-pressed={effectiveCal === c.id}
-              className={cn("flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] transition-colors", effectiveCal === c.id ? "bg-text text-ground" : "bg-chip hover:bg-[#2A2A28]")}
+              className={cn("rounded-chip flex cursor-pointer items-center gap-1.5 border px-2.5 py-1 text-[12px] transition-colors duration-150", effectiveCal === c.id ? "bg-accent-soft border-accent/45 text-accent-text" : "bg-chip border-border text-text-soft hover:bg-chip-hover")}
             >
-              <span className="h-2 w-2 rounded-[2px]" style={{ background: c.color }} />
+              <span className="rounded-xs h-2 w-2" style={{ background: c.color }} />
               {calendarLabel(c)}
             </button>
           ))}
@@ -488,7 +489,7 @@ function EventForm({
       </Field>
       {initial.recurring && <p className="text-muted m-0 text-[12px]">This is a repeating event. Changes apply to the whole series.</p>}
       {error && (
-        <p role="alert" className="text-accent m-0 rounded-xl bg-[rgba(240,138,110,.1)] px-3.5 py-2.5 text-[13px]">
+        <p role="alert" className="text-bad bg-bad-soft rounded-inner m-0 px-3.5 py-2.5 text-[13px]">
           {error}
         </p>
       )}

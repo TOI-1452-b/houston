@@ -57,9 +57,11 @@ export function ContinueButton({
       }
       title={ready ? undefined : `${name} sign-in needs a one-time setup first`}
       className={cn(
-        "inline-flex items-center justify-center gap-2.5 rounded-full font-medium whitespace-nowrap no-underline transition-colors duration-150",
-        size === "md" ? "h-10 px-[18px] text-[13px]" : "h-8 px-3 text-[12px]",
-        variant === "primary" ? "bg-text text-ground hover:bg-white" : "border-line text-text hover:bg-inner border",
+        "inline-flex items-center justify-center gap-2.5 rounded-full border font-medium whitespace-nowrap no-underline transition-[background-color,border-color,color,transform] duration-150 ease-out active:translate-y-px",
+        size === "md" ? "h-9 px-4 text-[13px]" : "h-8 px-3 text-[12px]",
+        variant === "primary"
+          ? "bg-accent border-accent text-accent-ink hover:bg-accent/90"
+          : "bg-chip border-border text-text hover:bg-chip-hover",
         className,
       )}
     >

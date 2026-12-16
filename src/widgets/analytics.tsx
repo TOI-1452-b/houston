@@ -23,13 +23,14 @@ async function LastSevenDays({ size }: WidgetProps) {
 
   return (
     <section
+      data-card=""
       aria-label="Last 7 days"
-      className="bg-card border-border flex h-full min-w-0 flex-col gap-4 rounded-[24px] border p-7"
+      className="bg-card border-border rounded-card flex h-full min-w-0 flex-col gap-4 border p-5"
     >
       <div className="flex shrink-0 items-center justify-between gap-3">
         <TileTitle>Last 7 days</TileTitle>
         {size === "XL" && pages > 0 && (
-          <span className="text-muted num text-[13px]">{Math.round(pages / 7)} pages a day on average</span>
+          <span className="text-muted text-[13px]"><span className="num font-mono">{Math.round(pages / 7)}</span> pages a day on average</span>
         )}
       </div>
 
@@ -54,7 +55,7 @@ async function LastSevenDays({ size }: WidgetProps) {
             total={pages}
             values={pagesRead}
             days={days}
-            color="bg-ok"
+            color="bg-muted"
             showValues={showValues}
           />
           {
@@ -66,7 +67,7 @@ async function LastSevenDays({ size }: WidgetProps) {
                   return (
                     <span
                       key={d}
-                      className={cn("rounded-full text-center text-[11px]", today ? "bg-chip text-text" : "text-muted")}
+                      className={cn("rounded-chip text-center text-[11px]", today ? "bg-chip text-text" : "text-muted")}
                       title={today ? "Today" : weekday(d, true)}
                       aria-current={today ? "date" : undefined}
                     >
@@ -123,10 +124,10 @@ function Series({
               className="flex flex-col items-center gap-1"
             >
               <span
-                className={cn("block w-full rounded-[4px]", v > 0 ? color : "bg-line")}
+                className={cn("block w-full", v > 0 ? color : "bg-line")}
                 style={{ height: v > 0 ? Math.max(4, (v / max) * H) : 2 }}
               />
-              {showValues && <span className="text-faint num text-[11px]">{v}</span>}
+              {showValues && <span className="text-faint num font-mono text-[11px]">{v}</span>}
             </span>
           );
         })}

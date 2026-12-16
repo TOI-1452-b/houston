@@ -71,7 +71,7 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
         if (!p) return c;
         const n = { ...c, ...p };
         n.displayName = n.alias || n.name;
-        n.fullName = `${n.providerLabel} · ${n.displayName}`;
+        n.fullName = `${n.providerLabel}, ${n.displayName}`;
         return n;
       }),
     [data.calendars, calPatch],
@@ -384,19 +384,18 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
         <section
           aria-label={title}
           aria-busy={navPending}
-          className="bg-card border-border flex min-h-0 min-w-0 flex-1 flex-col gap-3 rounded-[24px] border px-3 pt-4 pb-3 sm:px-4"
+          className="bg-card border-border rounded-card flex min-h-0 min-w-0 flex-1 flex-col gap-3 border px-3 pt-4 pb-3 sm:px-4"
         >
           {/* One header row: what is shown (range, overlaps) left, the tools right. Never wraps inside a group. */}
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1">
             <div className="flex min-w-0 items-baseline gap-x-3">
-              <h2 className="m-0 truncate text-[17px] font-normal">{title}</h2>
+              <h2 className="m-0 truncate text-[17px] font-medium tracking-[-0.02em]">{title}</h2>
               {conflictCount > 0 && (
                 <span
                   role="status"
-                  className="text-accent inline-flex shrink-0 items-center gap-1.5 text-[13px]"
-                  title="Events outlined in orange overlap another event"
+                  className="text-accent-text inline-flex shrink-0 items-center gap-1.5 text-[13px]"
+                  title="Events outlined in amber overlap another event"
                 >
-                  <span aria-hidden className="bg-accent h-1.5 w-1.5 rounded-full" />
                   {conflictCount} {conflictCount === 1 ? "overlapping event" : "overlapping events"}
                 </span>
               )}
@@ -416,30 +415,30 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => e.key === "Escape" && (setQuery(""), e.currentTarget.blur())}
                   placeholder={`Filter this ${data.view}…`}
-                  className="bg-inner border-line h-8 w-full rounded-full border pr-3 pl-8 text-[13px] outline-none focus-visible:border-[#34342F] md:w-[170px]"
+                  className="bg-inner border-border hover:border-border-strong h-8 w-full rounded-full border pr-3 pl-8 text-[13px] transition-colors duration-150 md:w-[170px]"
                 />
               </label>
               <ShowMenu hidden={hidden} onChange={setHiddenKinds} />
               <PillButton
                 size="sm"
-                variant={find.open ? "primary" : "soft"}
+                variant="soft"
                 aria-pressed={find.open}
                 aria-expanded={find.open}
                 title="Mark free slots in the grid; click one to book it"
                 onClick={toggleFind}
-                className="shrink-0"
+                className={cn("shrink-0", find.open && "bg-accent-soft text-accent-text hover:bg-accent-soft")}
               >
                 Find free time
               </PillButton>
               <span className="hidden md:contents">
                 <PillButton
                   size="sm"
-                  variant={drawer ? "primary" : "soft"}
+                  variant="soft"
                   aria-pressed={drawer}
                   aria-expanded={drawer}
                   title="Show your open tasks to drag into the calendar"
                   onClick={() => setDrawer((d) => !d)}
-                  className="shrink-0"
+                  className={cn("shrink-0", drawer && "bg-accent-soft text-accent-text hover:bg-accent-soft")}
                 >
                   Plan tasks
                 </PillButton>
@@ -449,7 +448,7 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
 
           {soloCal && (
             <p role="status" className="text-muted m-0 flex items-center gap-2 px-1 text-[13px]">
-              <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: soloCal.color }} aria-hidden />
+              <span className="rounded-xs h-2 w-2" style={{ background: soloCal.color }} aria-hidden />
               Showing only {calendarName(soloCal)}.
               <button onClick={() => setSolo(null)} className="text-text cursor-pointer underline-offset-2 hover:underline">
                 Show all calendars
@@ -458,7 +457,7 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
           )}
 
           {find.open && (
-            <div className="bg-inner flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl px-3 py-2 text-[13px]">
+            <div className="bg-inner rounded-inner flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 text-[13px]">
               <Segmented
                 label="Length"
                 options={[
@@ -537,7 +536,7 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
               )}
             </div>
             {drawer && (
-              <aside aria-label="Open tasks" className="bg-inner hidden w-[232px] shrink-0 flex-col gap-2 rounded-2xl p-3 md:flex">
+              <aside aria-label="Open tasks" className="bg-inner rounded-inner hidden w-[232px] shrink-0 flex-col gap-2 p-3 md:flex">
                 <div className="flex flex-col gap-0.5 px-1">
                   <h3 className="m-0 text-[13px] font-medium">Open tasks</h3>
                   <p className="text-muted m-0 text-[12px] leading-snug">Drag one into the grid to block time for it.</p>
@@ -551,7 +550,7 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
                         e.dataTransfer.setData("text/x-task-id", String(t.id));
                         e.dataTransfer.effectAllowed = "copy";
                       }}
-                      className="bg-card hover:bg-card-hover flex cursor-grab flex-col gap-0.5 rounded-xl px-2.5 py-2 text-[12px] active:cursor-grabbing"
+                      className="bg-card border-border hover:bg-card-hover hover:border-border-strong rounded-inner flex cursor-grab flex-col gap-0.5 border px-2.5 py-2 text-[12px] transition-colors duration-150 active:cursor-grabbing"
                       title={t.title}
                     >
                       <span className="line-clamp-2">{t.title}</span>
@@ -632,8 +631,8 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
           role="status"
           aria-live="polite"
           className={cn(
-            "fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full px-4 py-2 text-[13px] shadow-[0_8px_24px_rgba(0,0,0,.45)]",
-            toast.tone === "error" ? "bg-[#3A201A] text-accent" : "bg-text text-ground",
+            "shadow-overlay fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full border px-4 py-2 text-[13px]",
+            toast.tone === "error" ? "bg-overlay border-bad/40 text-bad" : "bg-overlay border-border-strong text-text",
           )}
         >
           {toast.msg}
@@ -687,8 +686,8 @@ function ShowMenu({ hidden, onChange }: { hidden: Set<HiddenKind>; onChange: (ne
         </span>
       }
       triggerClassName={cn(
-        "h-8 shrink-0 rounded-full px-3 text-[13px] whitespace-nowrap",
-        n ? "bg-text text-ground" : "bg-inner text-text hover:bg-chip",
+        "h-8 shrink-0 rounded-full px-3 text-[12px] font-medium whitespace-nowrap transition-colors duration-150",
+        n ? "bg-accent-soft text-accent-text" : "bg-chip text-text hover:bg-chip-hover",
       )}
       width={280}
       align="right"

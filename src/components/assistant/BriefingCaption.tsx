@@ -35,17 +35,17 @@ export function BriefingCaption({ snap, onStop, inline }: { snap: PlayerSnapshot
     snap.state === "thinking"
       ? "Claude is preparing your briefing"
       : snap.state === "speaking"
-        ? `Speaking · ${mmss(snap.elapsed)} / ${mmss(Math.max(snap.total, snap.elapsed))}${snap.cached ? " · replay" : ""}`
+        ? `Speaking, ${mmss(snap.elapsed)} / ${mmss(Math.max(snap.total, snap.elapsed))}${snap.cached ? ", replay" : ""}`
         : "Voice briefing";
-  const color = snap.state === "thinking" ? "text-violet" : snap.state === "speaking" ? "text-ok" : "text-accent";
+  const color = snap.state === "error" ? "text-bad" : "text-blue";
   const showText = snap.caption || snap.state === "error";
   return (
     <div
       role="status"
       aria-live="polite"
       className={cn(
-        "flex items-center gap-3.5 rounded-[20px] border border-[#34342F] bg-[#1B1B1A] py-3 pr-3.5 pl-[18px]",
-        inline ? "w-full" : "fixed top-[92px] left-1/2 z-30 w-[min(560px,calc(100%-40px))] -translate-x-1/2 shadow-[0_18px_40px_rgba(0,0,0,.45)]",
+        "rounded-card border-border-strong bg-card flex items-center gap-3.5 border py-3 pr-3.5 pl-4",
+        inline ? "w-full" : "fixed top-[84px] left-1/2 z-30 w-[min(560px,calc(100%-40px))] -translate-x-1/2 shadow-overlay",
       )}
     >
       {snap.state === "thinking" && <Dots />}
@@ -73,7 +73,7 @@ export function BriefingCaption({ snap, onStop, inline }: { snap: PlayerSnapshot
       <button
         type="button"
         onClick={onStop}
-        className="text-text shrink-0 cursor-pointer rounded-full bg-[#2A2A28] px-3 py-1.5 text-xs hover:bg-[#34342F]"
+        className="text-text bg-chip hover:bg-chip-hover rounded-full shrink-0 cursor-pointer px-3 py-1.5 text-xs font-medium"
       >
         {snap.state === "error" ? "Close" : "Stop"}
       </button>

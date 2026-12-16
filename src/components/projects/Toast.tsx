@@ -76,13 +76,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {items.map((t) => (
           <div
             key={t.id}
-            className="bg-inner border-border-strong pointer-events-auto flex items-center gap-4 rounded-full border px-5 py-2.5 text-[13px] shadow-[0_12px_32px_rgba(0,0,0,.5)]"
+            className="bg-overlay border-border-strong rounded-full shadow-overlay pointer-events-auto flex items-center gap-4 border px-5 py-2.5 text-[13px]"
           >
-            <span className={t.tone === "error" ? "text-accent" : undefined}>{t.text}</span>
+            <span className={t.tone === "error" ? "text-bad" : undefined}>{t.text}</span>
             {t.action && (
               <button
                 type="button"
-                className="text-text cursor-pointer text-[13px] font-medium underline underline-offset-4"
+                className="text-accent-text cursor-pointer text-[13px] font-medium underline underline-offset-4"
                 onClick={() => {
                   t.action!.onClick();
                   dismiss(t.id);
@@ -94,7 +94,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               aria-label="Dismiss"
-              className="text-muted hover:text-text focus-visible:outline-accent -mr-2 inline-flex size-6 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2"
+              className="text-muted hover:text-text hover:bg-chip rounded-full -mr-2 inline-flex size-6 cursor-pointer items-center justify-center transition-colors duration-150"
               onClick={() => dismiss(t.id)}
             >
               <X size={14} aria-hidden />

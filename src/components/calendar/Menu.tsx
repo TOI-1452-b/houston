@@ -5,6 +5,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 
+
 export function Menu({
   label,
   trigger,
@@ -76,7 +77,7 @@ export function Menu({
           id={id}
           role="group"
           aria-label={label}
-          className="bg-card border-border-strong fixed z-50 flex flex-col rounded-xl border p-1 text-[13px] shadow-[0_8px_24px_rgba(0,0,0,.45)]"
+          className="bg-overlay border-border-strong rounded-card shadow-overlay fixed z-50 flex flex-col border p-1 text-[13px]"
           style={{ width, left: -9999, top: -9999 }}
         >
           {typeof children === "function" ? children(close) : children}
@@ -87,4 +88,4 @@ export function Menu({
 }
 
 export const menuItem =
-  "hover:bg-inner flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left disabled:cursor-default disabled:opacity-50";
+  "hover:bg-card-hover rounded-inner flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left transition-colors duration-150 disabled:cursor-default disabled:opacity-50";

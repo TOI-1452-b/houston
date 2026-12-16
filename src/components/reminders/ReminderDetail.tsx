@@ -201,9 +201,9 @@ function NumField({
 }
 
 const menu =
-  "bg-card border-border-strong absolute left-0 z-30 mt-2 flex flex-col gap-0.5 rounded-2xl border p-1.5 shadow-xl";
+  "bg-overlay border-border-strong rounded-card shadow-overlay absolute left-0 z-30 mt-2 flex flex-col gap-0.5 border p-1";
 const menuItem =
-  "hover:bg-inner focus-visible:bg-inner cursor-pointer rounded-xl px-3 py-2 text-left text-[13px] outline-none disabled:opacity-40";
+  "hover:bg-card-hover focus-visible:bg-card-hover rounded-inner cursor-pointer px-3 py-2 text-left text-[13px] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50";
 
 export function ReminderDetail({
   detail,
@@ -475,7 +475,7 @@ export function ReminderDetail({
       {/* ---------- header: title, then the actions you use most ---------- */}
       <div className="flex shrink-0 flex-col gap-3 px-5 pt-5 pb-4 sm:px-6">
         {(r.paused || done || r.snoozed) && (
-          <span className={cn("text-[12px]", r.paused ? "text-accent" : "text-muted")}>
+          <span className={cn("text-[12px]", r.paused ? "text-accent-text" : "text-muted")}>
             {r.paused ? "Paused, nothing is sent until you resume it" : done ? "Done" : `Snoozed until ${r.whenText.charAt(0).toLowerCase()}${r.whenText.slice(1)}`}
           </span>
         )}
@@ -486,7 +486,7 @@ export function ReminderDetail({
           spellCheck={false}
           onEnter="blur"
           onChange={(v) => set("title", v)}
-          className="font-display text-text placeholder:text-faint hover:bg-card-hover focus:bg-ground focus:border-line focus-visible:border-accent -mx-2 block w-[calc(100%+16px)] rounded-xl border border-transparent bg-transparent px-2 py-1 text-[22px] leading-[1.25] font-light outline-none"
+          className="font-display text-text placeholder:text-faint hover:bg-card-hover focus:bg-inner focus:border-border rounded-inner -mx-2 block w-[calc(100%+16px)] border border-transparent bg-transparent px-2 py-1 text-[20px] leading-[1.3] font-medium tracking-[-0.02em] transition-colors duration-150"
         />
         <div className="flex flex-wrap items-center gap-2">
           {!done && (
@@ -568,7 +568,7 @@ export function ReminderDetail({
               aria-haspopup="menu"
               aria-expanded={actionsOpen}
               onClick={() => setActionsOpen((o) => !o)}
-              className="text-muted hover:text-text hover:bg-inner grid h-8 w-8 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-accent"
+              className="text-muted hover:text-text hover:bg-card-hover grid h-8 w-8 cursor-pointer place-items-center rounded-full transition-colors duration-150"
             >
               <MoreHorizontal size={16} aria-hidden />
             </button>
@@ -626,7 +626,7 @@ export function ReminderDetail({
                 <div className="border-border my-1 border-t" />
                 <button
                   role="menuitem"
-                  className={cn(menuItem, "text-accent")}
+                  className={cn(menuItem, "text-bad")}
                   onClick={() => {
                     setActionsOpen(false);
                     scheduleDelete(r.id, r.title || "Untitled reminder", () => router.refresh());
@@ -640,13 +640,13 @@ export function ReminderDetail({
           </span>
           <span
             aria-live="polite"
-            className={cn("ml-auto min-w-0 truncate text-[12px]", !canSave && dirty ? "text-accent" : "text-muted")}
+            className={cn("ml-auto min-w-0 truncate text-[12px]", !canSave && dirty ? "text-accent-text" : "text-muted")}
           >
             {statusText}
           </span>
         </div>
         {error && (
-          <p role="alert" className="text-accent m-0 rounded-xl bg-[rgba(240,138,110,.1)] px-3 py-2 text-[13px]">
+          <p role="alert" className="text-bad bg-bad-soft rounded-inner m-0 px-3 py-2 text-[13px]">
             {error}
           </p>
         )}
@@ -670,8 +670,8 @@ export function ReminderDetail({
               onPick={(v) => set("date", v)}
             />
             <PickValue kind="time" label="Time" value={f.time} text={f.time} empty="Set time" onPick={(v) => set("time", v)} />
-            {r.late && !timingChanged && <span className="text-accent pl-1 text-[12px]">{r.late}</span>}
-            {inPast && <span className="text-accent basis-full pl-2 text-[12px]">This time has already passed.</span>}
+            {r.late && !timingChanged && <span className="text-accent-text pl-1 text-[12px]">{r.late}</span>}
+            {inPast && <span className="text-accent-text basis-full pl-2 text-[12px]">This time has already passed.</span>}
           </Prop>
           <Prop label="Repeat" htmlFor={id("repeat")}>
             <QuietSelect id={id("repeat")} value={f.spec.kind} onChange={(v) => setSpec({ kind: v as RepeatKind })}>
@@ -818,9 +818,9 @@ export function ReminderDetail({
             </Prop>
           )}
           {preview && (
-            <div className="bg-inner text-text-soft mt-2 flex flex-col gap-0.5 rounded-xl px-3 py-2.5 text-[13px]" aria-live="polite">
+            <div className="bg-inner text-text-soft rounded-inner mt-2 flex flex-col gap-0.5 px-3 py-2.5 text-[13px]" aria-live="polite">
               <span>{preview.rule}</span>
-              {preview.next && <span className="text-muted num text-[12px]">{preview.next}</span>}
+              {preview.next && <span className="text-muted num font-mono text-[12px]">{preview.next}</span>}
             </div>
           )}
         </section>
@@ -882,7 +882,7 @@ export function ReminderDetail({
                   aria-haspopup="menu"
                   aria-expanded={alertOpen}
                   onClick={() => setAlertOpen((o) => !o)}
-                  className="text-muted hover:text-text hover:bg-chip inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[13px] focus-visible:outline-2 focus-visible:outline-accent"
+                  className="text-muted hover:text-text hover:bg-card-hover inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[13px] transition-colors duration-150"
                 >
                   <Plus size={14} aria-hidden />
                   Add alert
@@ -914,7 +914,7 @@ export function ReminderDetail({
                           <option value="h">hours</option>
                           <option value="d">days</option>
                         </select>
-                        <button type="submit" className="bg-chip hover:bg-inner h-8 cursor-pointer rounded-xl px-3 text-[12px]">
+                        <button type="submit" className="bg-chip hover:bg-chip-hover h-8 cursor-pointer rounded-full px-3 text-[12px] font-medium transition-colors duration-150">
                           Add
                         </button>
                       </span>
@@ -1063,7 +1063,7 @@ export function ReminderDetail({
               <button
                 type="button"
                 onClick={() => setLinkEdit({ type: f.link?.type ?? "task", id: 0, label: "" })}
-                className="text-muted hover:text-text hover:bg-chip -ml-1 inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[13px] focus-visible:outline-2 focus-visible:outline-accent"
+                className="text-muted hover:text-text hover:bg-card-hover -ml-1 inline-flex h-8 rounded-full cursor-pointer items-center gap-1 px-2.5 text-[13px] transition-colors duration-150"
               >
                 <Plus size={14} aria-hidden />
                 {f.link ? "Change link" : "Link a task, note, event or mail"}
@@ -1092,16 +1092,16 @@ export function ReminderDetail({
                 const at = new Date(l.at);
                 return (
                   <li key={l.id} className="grid grid-cols-[110px_minmax(0,1fr)] gap-3 text-[13px]">
-                    <time dateTime={l.at} className="text-faint num pt-px font-mono text-[11px]">
+                    <time dateTime={l.at} className="text-blue num pt-px font-mono text-[11px]">
                       {fmt(at, { time: true })}
                     </time>
                     <span
                       className={cn(
                         "min-w-0 break-words",
                         l.status === "failed"
-                          ? "text-accent"
+                          ? "text-bad"
                           : l.status === "retrying" || l.status === "fallback"
-                            ? "text-[#E0B567]"
+                            ? "text-blue"
                             : "text-text-soft",
                       )}
                     >
@@ -1125,10 +1125,10 @@ export function ReminderDetail({
           className="border-line text-faint m-0 border-t pt-4 text-[12px] leading-relaxed"
           title={`Created ${fmt(r.createdAt, { time: true })}, updated ${fmt(r.updatedAt, { time: true })}`}
         >
-          Created <span className="num">{fmt(r.createdAt)}</span> by {ACTOR[r.createdBy] ?? r.createdBy}
+          Created <span className="num font-mono">{fmt(r.createdAt)}</span> by {ACTOR[r.createdBy] ?? r.createdBy}
           {new Date(r.updatedAt).getTime() - new Date(r.createdAt).getTime() > 60_000 && (
             <>
-              {" · "}edited <span className="num">{fmt(r.updatedAt, { time: true })}</span> by{" "}
+              {", "}edited <span className="num font-mono">{fmt(r.updatedAt, { time: true })}</span> by{" "}
               {ACTOR[r.updatedBy] ?? r.updatedBy}
             </>
           )}

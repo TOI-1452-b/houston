@@ -39,7 +39,7 @@ function Row({
         tone === "muted" && "text-muted",
       )}
     >
-      <span className={cn("num shrink-0 text-[12px]", tone === "accent" ? "text-accent" : "text-muted")}>{time}</span>
+      <span className={cn("num shrink-0 font-mono text-[12px]", tone === "accent" ? "text-accent-text" : "text-muted")}>{time}</span>
       <span className="line-clamp-2 min-w-0 break-words">{title}</span>
       <ChannelIcons channels={channels} size={12} className="text-faint self-center" />
     </Link>
@@ -86,23 +86,23 @@ async function RemindersTile({ size }: WidgetProps) {
   const nowPct = ((np.h * 60 + np.mi - 360) / (18 * 60)) * 100;
 
   return (
-    <div className="group bg-card border-border text-text hover:bg-card-hover hover:border-border-strong relative flex h-full min-w-0 flex-col gap-4 rounded-[24px] border p-7 transition-[background,border-color,transform] duration-200 ease-out hover:-translate-y-0.5">
-      <Link href="/reminders" className="absolute inset-0 rounded-[24px]" aria-label="Open Reminders" />
+    <div data-card="" className="group bg-card border-border text-text hover:bg-card-hover hover:border-border-strong rounded-card relative flex h-full min-w-0 flex-col gap-4 border p-5 transition-[background-color,border-color] duration-150 ease-out">
+      <Link href="/reminders" className="rounded-card absolute inset-0" aria-label="Open Reminders" />
       <div className="pointer-events-none flex shrink-0 items-center justify-between gap-3">
         <TileTitle>Reminders</TileTitle>
         {k.overdue > 0 && <Chip tone="accent">{k.overdue} overdue</Chip>}
       </div>
       <div className="big num pointer-events-none text-[40px]">
         {k.dueToday}
-        <span className="text-muted ml-1.5 text-lg">due today</span>
+        <span className="text-muted ml-1.5 font-sans text-[15px] tracking-normal">due today</span>
       </div>
 
       {size === "L" && (
         <figure
           className="pointer-events-none m-0 flex flex-col gap-2"
-          aria-label="Today's reminders from 06:00 to 24:00; the red line is now"
+          aria-label="Today's reminders from 06:00 to 24:00; the amber line is now"
         >
-          <div className="bg-line relative h-1.5 rounded-[3px]">
+          <div className="bg-line relative h-1 rounded-full">
             {timeline.map((t, i) => {
               const p = zonedParts(new Date(t.at), tz);
               const pct = ((p.h * 60 + p.mi - 360) / (18 * 60)) * 100;
@@ -123,7 +123,7 @@ async function RemindersTile({ size }: WidgetProps) {
               <span className="bg-accent absolute -top-1 h-3.5 w-0.5" style={{ left: `${nowPct}%` }} />
             )}
           </div>
-          <div className="text-faint num flex justify-between text-[11px]">
+          <div className="text-faint num flex justify-between font-mono text-[11px]">
             <span>06:00</span>
             <span>12:00</span>
             <span>18:00</span>
@@ -131,7 +131,7 @@ async function RemindersTile({ size }: WidgetProps) {
           </div>
           <figcaption className="text-muted text-[12px]">
             {timeline.length === 1 ? "1 reminder time today" : `${timeline.length} reminder times today`}, repeats included
-            {nowPct >= 0 && nowPct <= 100 ? "; the red line is now." : "."}
+            {nowPct >= 0 && nowPct <= 100 ? "; the amber line is now." : "."}
           </figcaption>
         </figure>
       )}

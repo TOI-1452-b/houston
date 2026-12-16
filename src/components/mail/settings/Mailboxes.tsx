@@ -42,11 +42,11 @@ export type OAuthStatus = {
 };
 
 const STATUS: Record<string, { text: string; cls: string }> = {
-  ok: { text: "Synced", cls: "bg-ok/14 text-ok" },
-  syncing: { text: "Syncing", cls: "bg-line text-text-soft" },
-  error: { text: "Error", cls: "bg-accent/14 text-accent" },
-  needs_auth: { text: "Reconnect", cls: "bg-accent/14 text-accent" },
-  paused: { text: "Paused", cls: "bg-line text-muted" },
+  ok: { text: "Synced", cls: "bg-ok-soft border-ok/40 text-ok" },
+  syncing: { text: "Syncing", cls: "bg-blue-soft border-blue/40 text-blue" },
+  error: { text: "Error", cls: "bg-bad-soft border-bad/40 text-bad" },
+  needs_auth: { text: "Reconnect", cls: "bg-accent-soft border-accent/45 text-accent-text" },
+  paused: { text: "Paused", cls: "bg-inner border-line text-muted" },
 };
 
 export function MailboxesSection({
@@ -62,14 +62,14 @@ export function MailboxesSection({
   return (
     <SettingsCard id="mailboxes" label="Mailboxes">
       <div className="flex items-center justify-between gap-3">
-        <span className="lbl text-text">Mailboxes</span>
+        <span className="tile-title">Mailboxes</span>
         <SoftButton onClick={() => setConnect(true)}>+ Connect mailbox</SoftButton>
       </div>
       {notice.error && (
-        <p className="text-accent m-0 rounded-xl bg-[rgba(240,138,110,.1)] px-3.5 py-2.5 text-[13px]">{notice.error}</p>
+        <p className="bg-bad-soft border-bad/40 text-bad rounded-inner m-0 border px-3 py-2 text-[13px]">{notice.error}</p>
       )}
       {notice.connected && (
-        <p className="text-ok m-0 rounded-xl bg-[rgba(141,184,169,.1)] px-3.5 py-2.5 text-[13px]">
+        <p className="bg-ok-soft border-ok/40 text-ok rounded-inner m-0 border px-3 py-2 text-[13px]">
           Mailbox connected. The first sync runs in the background.
         </p>
       )}
@@ -117,34 +117,32 @@ function AccountItem({ a }: { a: AccountRow }) {
   return (
     <Inner className="gap-3">
       <div className="flex flex-wrap items-center gap-3">
-        <span
-          className="text-ground grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-medium"
-          style={{ background: a.color }}
-        >
+        <span className="bg-chip border-border text-text-soft rounded-inner relative grid h-7 w-7 shrink-0 place-items-center border text-[12px] font-medium">
           {a.providerName[0]}
+          <span className="outline-inner absolute -right-px -bottom-px h-2 w-2 rounded-xs outline-2" style={{ background: a.color }} aria-hidden="true" />
         </span>
         <span className="flex min-w-[200px] flex-[1_1_200px] flex-col">
           <span className="truncate">
             {a.address}
-            {a.isWork && <span className="bg-line ml-2 rounded-full px-2 py-px text-[11px] text-text-soft">Work</span>}
+            {a.isWork && <span className="bg-chip border-border text-text-soft rounded-chip ml-2 border px-1.5 py-px text-[11px] font-medium">Work</span>}
           </span>
           <span className="text-muted truncate text-[12px]" title={`${a.label}, ${a.methodLabel}`}>
             {a.methodLabel.replaceAll(" · ", ", ")}
-            {a.lastSyncAt && now ? ` · synced ${since(a.lastSyncAt, new Date(now))} ago` : ""}
+            {a.lastSyncAt && now ? `, synced ${since(a.lastSyncAt, new Date(now))} ago` : ""}
           </span>
         </span>
-        <span className={cn("rounded-full px-2 py-0.5 text-[11px]", st.cls)} title={a.lastError ?? undefined}>
+        <span className={cn("rounded-chip border px-1.5 py-px text-[11px] font-medium", st.cls)} title={a.lastError ?? undefined}>
           {st.text}
         </span>
         <SoftButton
-          className="px-3 py-1.5"
+          className="h-8 px-3"
           onClick={() => setOpen(open === "signature" ? null : "signature")}
           aria-expanded={open === "signature"}
         >
           Signature
         </SoftButton>
         <SoftButton
-          className="px-3 py-1.5"
+          className="h-8 px-3"
           onClick={() => setOpen(open === "edit" ? null : "edit")}
           aria-expanded={open === "edit"}
         >
@@ -152,7 +150,7 @@ function AccountItem({ a }: { a: AccountRow }) {
         </SoftButton>
       </div>
       {a.lastError && (a.status === "error" || a.status === "needs_auth") && (
-        <p className="text-accent m-0 text-[13px]">{a.lastError}</p>
+        <p className="text-bad m-0 text-[13px]">{a.lastError}</p>
       )}
       {line && !(a.lastError && (a.status === "error" || a.status === "needs_auth")) && (
         <p className="text-muted m-0 text-[13px]" role="status" suppressHydrationWarning>
@@ -174,7 +172,7 @@ function AccountItem({ a }: { a: AccountRow }) {
             <SoftButton primary disabled={busy} onClick={() => void save({ signature: sig.trim() || null })}>
               Save signature
             </SoftButton>
-            <span className="text-muted self-center text-xs">Added below new mail and replies from this account.</span>
+            <span className="text-muted self-center text-[12px]">Added below new mail and replies from this account.</span>
           </div>
         </div>
       )}
@@ -233,7 +231,7 @@ function AccountItem({ a }: { a: AccountRow }) {
               </SoftButton>
             )}
             <SoftButton
-              className="text-accent"
+              className="bg-bad-soft border-bad/40 text-bad hover:bg-bad/15"
               disabled={busy}
               onClick={async () => {
                 if (
@@ -264,13 +262,13 @@ function AccountItem({ a }: { a: AccountRow }) {
 
 type Kind = "google" | "gmail_imap" | "microsoft" | "icloud" | "proton" | "custom";
 
-const OPTIONS: { kind: Kind; title: string; sub: string; color: string }[] = [
-  { kind: "google", title: "Gmail", sub: "Google API with OAuth (recommended)", color: "#7FA6D9" },
-  { kind: "gmail_imap", title: "Gmail", sub: "IMAP / SMTP with app password", color: "#7FA6D9" },
-  { kind: "microsoft", title: "Outlook / Microsoft 365", sub: "Microsoft Graph with OAuth", color: "#A89BE0" },
-  { kind: "icloud", title: "iCloud Mail", sub: "IMAP / SMTP with app-specific password", color: "#E0B567" },
-  { kind: "proton", title: "Proton Mail", sub: "Proton Mail Bridge container", color: "#8DB8A9" },
-  { kind: "custom", title: "Other mailbox", sub: "Any IMAP / SMTP server", color: "#9B9890" },
+const OPTIONS: { kind: Kind; title: string; sub: string }[] = [
+  { kind: "google", title: "Gmail", sub: "Google API with OAuth (recommended)" },
+  { kind: "gmail_imap", title: "Gmail", sub: "IMAP / SMTP with app password" },
+  { kind: "microsoft", title: "Outlook / Microsoft 365", sub: "Microsoft Graph with OAuth" },
+  { kind: "icloud", title: "iCloud Mail", sub: "IMAP / SMTP with app-specific password" },
+  { kind: "proton", title: "Proton Mail", sub: "Proton Mail Bridge container" },
+  { kind: "custom", title: "Other mailbox", sub: "Any IMAP / SMTP server" },
 ];
 
 function ConnectDialog({ oauth, onClose }: { oauth: OAuthStatus; onClose: () => void }) {
@@ -303,12 +301,9 @@ function ConnectDialog({ oauth, onClose }: { oauth: OAuthStatus; onClose: () => 
                 key={o.kind}
                 type="button"
                 onClick={() => setKind(o.kind)}
-                className="bg-inner hover:bg-chip flex cursor-pointer items-center gap-3 rounded-2xl px-4 py-3.5 text-left"
+                className="bg-chip border-border hover:bg-chip-hover hover:border-border-strong rounded-inner flex cursor-pointer items-center gap-3 border px-3.5 py-3 text-left transition-colors duration-150"
               >
-                <span
-                  className="text-ground grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-medium"
-                  style={{ background: o.color }}
-                >
+                <span className="bg-chip border-border text-text-soft rounded-inner grid h-7 w-7 shrink-0 place-items-center border text-[12px] font-medium">
                   {o.title[0]}
                 </span>
                 <span className="flex flex-col">
@@ -336,7 +331,7 @@ function Steps({ items }: { items: React.ReactNode[] }) {
   );
 }
 
-const code = "bg-ground rounded px-1 font-mono text-[12px]";
+const code = "bg-inner border-line rounded-chip border px-1 font-mono text-[12px]";
 
 function PasswordForm({
   kind,
@@ -523,11 +518,11 @@ function PasswordForm({
       <Check checked={work} onChange={setWork}>
         This is my work account
       </Check>
-      <p className="text-faint m-0 text-xs">
+      <p className="text-faint m-0 text-[12px]">
         The password is stored encrypted and only used to talk to your mail server.
       </p>
       {err && (
-        <p className="text-accent m-0 text-[13px]" role="alert">
+        <p className="text-bad m-0 text-[13px]" role="alert">
           {err}
         </p>
       )}

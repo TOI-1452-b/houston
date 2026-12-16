@@ -1,33 +1,31 @@
-/* Voice briefing mic + caption (VITA-139, design: Main.dc.html). The rotating ring is the one
-   gradient the ticket asks for (violet → blue → green). */
+/* Voice briefing mic + caption (VITA-139). Mission theme: the machine is blue, so thinking and speaking
+   are drawn in the cool signal; no gradient ring, the square edge breathes instead. */
 .mic {
   position: relative;
 }
 .ring {
   position: absolute;
   inset: -4px;
-  border-radius: 50%;
+  border-radius: calc(var(--radius-inner) + 4px);
   opacity: 0;
   pointer-events: none;
 }
 .thinking .ring {
   opacity: 1;
-  background: conic-gradient(from 0deg, transparent 0 55%, #a89be0 70%, #7fa6d9 85%, #8db8a9 100%);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
-  animation: spin 1.2s linear infinite;
+  border: 1.5px solid var(--color-blue);
+  animation: breathe 1.2s ease-in-out infinite;
 }
 .speaking {
-  background: #1e1e1c !important;
-  border-color: #8db8a9 !important;
+  background: var(--color-blue-soft) !important;
+  border-color: var(--color-blue) !important;
 }
 .speaking .ring {
   opacity: 1;
-  border: 1px solid rgba(141, 184, 169, 0.5);
+  border: 1px solid color-mix(in oklab, var(--color-blue) 50%, transparent);
   animation: pulse 1.6s ease-out infinite;
 }
 .errored {
-  border-color: rgba(240, 138, 110, 0.6) !important;
+  border-color: var(--color-bad) !important;
 }
 
 .bars {
@@ -41,7 +39,7 @@
   width: 2.5px;
   height: 4px;
   border-radius: 2px;
-  background: #8db8a9;
+  background: var(--color-blue);
   transition: height 80ms linear;
 }
 .loop i {
@@ -68,21 +66,25 @@
   width: 4px;
   height: 4px;
   border-radius: 2px;
-  background: #a89be0;
+  background: var(--color-blue);
   animation: blink 1.2s infinite;
 }
 .dots i:nth-child(2) {
   animation-delay: 0.2s;
-  background: #7fa6d9;
+  background: var(--color-blue);
 }
 .dots i:nth-child(3) {
   animation-delay: 0.4s;
-  background: #8db8a9;
+  background: var(--color-blue);
 }
 
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
   }
 }
 @keyframes pulse {
@@ -91,7 +93,7 @@
     opacity: 0.9;
   }
   100% {
-    transform: scale(1.45);
+    transform: scale(1.25);
     opacity: 0;
   }
 }
@@ -124,10 +126,7 @@
     animation: none !important;
   }
   .thinking .ring {
-    background: none;
-    border: 2px solid #a89be0;
-    -webkit-mask: none;
-    mask: none;
+    opacity: 1;
   }
   .bars i {
     height: 10px;

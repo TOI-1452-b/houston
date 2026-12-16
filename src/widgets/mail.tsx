@@ -69,7 +69,7 @@ async function MailTile({ size }: WidgetProps) {
               key={x.threadId}
               className={
                 i === 0
-                  ? "bg-inner flex items-center gap-2.5 rounded-[14px] px-3 py-2.5"
+                  ? "bg-inner rounded-inner flex items-center gap-2.5 px-3 py-2.5"
                   : "flex items-center gap-2.5 px-3 text-[13px]"
               }
             >
@@ -82,7 +82,7 @@ async function MailTile({ size }: WidgetProps) {
                   {x.subject}
                 </span>
               </span>
-              <span className="text-muted num shrink-0 text-[12px]">{since(x.since)}</span>
+              <span className="text-muted num shrink-0 font-mono text-[12px]">{since(x.since)}</span>
             </div>
           ))}
         </div>

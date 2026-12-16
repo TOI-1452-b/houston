@@ -22,7 +22,7 @@ export function HighlightList({ bookId, items }: { bookId: number; items: { id: 
               <button
                 aria-label="Delete highlight"
                 onClick={() => start(async () => void (await deleteHighlightAction(h.id)))}
-                className="text-muted hover:text-accent text-xs opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
+                className="text-muted hover:text-bad rounded-chip text-xs opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
               >
                 Delete
               </button>

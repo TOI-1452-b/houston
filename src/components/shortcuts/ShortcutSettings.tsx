@@ -5,6 +5,7 @@ import { useLayoutEffect, useMemo, useState, useTransition } from "react";
 import { Search } from "lucide-react";
 import { SettingsBlock } from "@/components/settings/rows";
 import { Keys } from "@/components/ui/kbd";
+import { PillButton } from "@/components/ui/primitives";
 import { rank } from "@/lib/shortcuts/fuzzy";
 import type { ShortcutOverrides } from "@/lib/shortcuts/match";
 import { activeActions, type ShortcutAction } from "@/lib/shortcuts/registry";
@@ -55,7 +56,7 @@ export function ShortcutSettings({ active, overrides }: { active: string[]; over
         title="All shortcuts"
         description="Module shortcuts start with Shift and the module's letter, then one key: ⇧M then N writes a new mail. Select a shortcut to change it. In the ⌘K launcher, ⌘K on any row does the same."
       >
-        <label className="bg-inner border-border focus-within:border-accent flex h-9 max-w-[320px] items-center gap-2 rounded-full border px-3">
+        <label className="bg-inner border-border hover:border-border-strong focus-within:border-accent flex h-9 max-w-[320px] rounded-full items-center gap-2 border px-3 transition-colors duration-150">
           <Search size={14} className="text-faint shrink-0" aria-hidden />
           <input
             value={q}
@@ -75,7 +76,7 @@ export function ShortcutSettings({ active, overrides }: { active: string[]; over
         <div className="flex flex-col gap-5">
           {groups.map(([scope, actions]) => (
             <section key={scope} aria-label={scope} className="flex flex-col">
-              <h5 className="text-faint m-0 pb-1 text-[12px] font-normal">{scope}</h5>
+              <h5 className="text-muted m-0 pb-1 text-[13px] font-medium">{scope}</h5>
               {actions.map((a) => {
                 const keys = keysById.get(a.id);
                 const custom = a.id in current;
@@ -102,7 +103,7 @@ export function ShortcutSettings({ active, overrides }: { active: string[]; over
                             setEditing(open ? null : a.id);
                           }}
                           className={cn(
-                            "hover:bg-chip flex h-8 min-w-[64px] cursor-pointer items-center justify-end rounded-[10px] px-2 transition-colors",
+                            "hover:bg-chip-hover flex h-8 min-w-[64px] rounded-full cursor-pointer items-center justify-end px-2 transition-colors duration-150",
                             open && "bg-chip",
                           )}
                         >
@@ -134,18 +135,15 @@ export function ShortcutSettings({ active, overrides }: { active: string[]; over
         title="Reset all shortcuts"
         description={customCount ? `${customCount} ${customCount === 1 ? "shortcut is" : "shortcuts are"} changed or turned off.` : "Every shortcut uses its default."}
         action={
-          <button
+          <PillButton
             type="button"
+            variant={confirmAll ? "danger" : "soft"}
             disabled={!customCount || pending}
             onClick={resetAll}
             onBlur={() => setConfirmAll(false)}
-            className={cn(
-              "h-9 cursor-pointer rounded-full px-4 text-[13px] disabled:cursor-default disabled:opacity-40",
-              confirmAll ? "bg-accent text-ground" : "bg-chip text-text-soft hover:text-text",
-            )}
           >
             {confirmAll ? "Reset all, sure?" : "Reset all"}
-          </button>
+          </PillButton>
         }
       />
     </>

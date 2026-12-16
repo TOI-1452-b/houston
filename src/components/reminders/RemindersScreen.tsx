@@ -1,10 +1,10 @@
-// Reminders page (VITA-136, VITA-149): quick add in the title row, one summary line, at most one
+// Reminders page (VITA-136, VITA-149): quick add in the title row, at most one
 // channel banner above the list, grouped list on the left, detail panel on the right.
 import { SettingsLink } from "@/components/settings/SettingsLink";
 import { Shell } from "@/components/shell/Shell";
 import { Page, PageTitle } from "@/components/ui/layout";
 import { Card, EmptyState } from "@/components/ui/primitives";
-import { getReminder, listReminders, reminderKpis, type ReminderView } from "@/server/reminders/service";
+import { getReminder, listReminders, type ReminderView } from "@/server/reminders/service";
 import { getChannelStatus, getPrefs, type Channel, type ChannelStatus } from "@/server/notify/prefs";
 import { QuickAdd } from "./QuickAdd";
 import { ReminderList } from "./ReminderList";
@@ -44,21 +44,9 @@ function channelBanner(
   return { text: `${names} ${state}, ${effect}.`, action: disabled ? "Turn on" : "Set up" };
 }
 
-function summaryLine(k: { overdue: number; dueToday: number; scheduled: number; deliveryRate: number | null }) {
-  const counts =
-    k.overdue || k.dueToday
-      ? [k.overdue ? `${k.overdue} overdue` : null, k.dueToday ? `${k.dueToday} due today` : null]
-          .filter(Boolean)
-          .join(", ")
-      : "Nothing due today";
-  const first = `${counts}, ${k.scheduled} scheduled`;
-  return k.deliveryRate == null ? first : `${first} · ${k.deliveryRate}% delivered in the last 30 days`;
-}
-
 export async function RemindersScreen({ selectedId, isNew }: { selectedId?: number; isNew?: boolean }) {
   const now = new Date();
-  const [kpis, list, status, prefs] = await Promise.all([
-    reminderKpis(now),
+  const [list, status, prefs] = await Promise.all([
     listReminders({ status: "all" }, now),
     getChannelStatus(),
     getPrefs(),
@@ -77,12 +65,12 @@ export async function RemindersScreen({ selectedId, isNew }: { selectedId?: numb
   return (
     <Shell crumbs={[{ label: "Reminders", href: "/reminders" }]}>
       <Page className="lg:h-full lg:min-h-0 lg:pb-6">
-        <PageTitle title="Reminders" actions={<QuickAdd autoFocus={isNew} />} summary={summaryLine(kpis)} />
+        <PageTitle title="Reminders" actions={<QuickAdd autoFocus={isNew} />} />
         <LiveRefresh />
         {banner && (
           <div
             role="status"
-            className="border-border bg-card flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border px-5 py-3 text-sm"
+            className="border-accent/45 bg-card rounded-card flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border px-5 py-3 text-sm"
           >
             <span className="text-text-soft min-w-0 flex-1 text-pretty">{banner.text}</span>
             <SettingsLink

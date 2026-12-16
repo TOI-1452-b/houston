@@ -14,7 +14,7 @@ export function Breadcrumb({ crumbs, mark }: { crumbs: Crumb[]; mark?: React.Rea
   return (
     <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-3 text-[13px]">
       {mark && (
-        <Link href="/" aria-label="Overview" className="shrink-0 rounded-[10px]">
+        <Link href="/" aria-label="Overview" className="rounded-inner shrink-0">
           {mark}
         </Link>
       )}

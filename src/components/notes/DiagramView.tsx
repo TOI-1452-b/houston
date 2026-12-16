@@ -38,8 +38,11 @@ type RFNode = Node<NodeData, DiagramShape>;
 type EdgeData = { dashed?: boolean };
 type RFEdge = Edge<EdgeData>;
 
-const EDGE_COLOR = "#9B9890";
-const DASH_COLOR = "#F08A6E";
+// Canvas chrome is tokens (dark and light); node tones are the user's choice but drawn from token hues.
+const EDGE_COLOR = "var(--color-muted)";
+const DASH_COLOR = "var(--color-accent)";
+const SELECTED_COLOR = "var(--color-accent)";
+const tint = (token: string, pct: number) => `color-mix(in oklab, var(--color-${token}) ${pct}%, transparent)`;
 
 function toRFNodes(ns: DiagramNode[]): RFNode[] {
   return ns.map((n) => ({
@@ -133,10 +136,10 @@ function LabelInput({ initial, onDone, className }: { initial: string; onDone: (
 /* ---------- node types ---------- */
 
 const toneStyle: Record<string, { bg: string; border: string; color?: string; dashed?: boolean }> = {
-  default: { bg: "#1E1E1C", border: "#34342F" },
-  ok: { bg: "rgba(141,184,169,.14)", border: "#8DB8A9" },
-  accent: { bg: "rgba(229,96,63,.10)", border: "#F08A6E", color: "#F08A6E", dashed: true },
-  blue: { bg: "rgba(127,166,217,.12)", border: "#7FA6D9" },
+  default: { bg: "var(--color-card)", border: "var(--color-border-strong)" },
+  ok: { bg: tint("ok", 14), border: "var(--color-ok)" },
+  accent: { bg: tint("accent", 12), border: "var(--color-accent)", color: "var(--color-accent-text)", dashed: true },
+  blue: { bg: tint("blue", 14), border: "var(--color-blue)" },
 };
 
 function Handles() {
@@ -165,7 +168,7 @@ function Label({ id, data }: { id: string; data: NodeData }) {
   return (
     <>
       <span className="block leading-tight">{data.label}</span>
-      {data.sub && <span className="text-muted mt-0.5 block font-mono text-[10px]">{data.sub}</span>}
+      {data.sub && <span className="text-muted mt-0.5 block text-[12px]">{data.sub}</span>}
     </>
   );
 }
@@ -178,8 +181,7 @@ function ShapeNode({ id, data, type, selected }: NodeProps<RFNode>) {
         <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <polygon
             points="50,2 98,50 50,98 2,50"
-            fill={tone.bg}
-            stroke={selected ? "#EDEBE6" : tone.border}
+            style={{ fill: tone.bg, stroke: selected ? SELECTED_COLOR : tone.border }}
             strokeWidth="1.5"
             vectorEffect="non-scaling-stroke"
           />
@@ -196,10 +198,10 @@ function ShapeNode({ id, data, type, selected }: NodeProps<RFNode>) {
     <div
       className="h-full min-w-[120px] px-3 py-2.5 text-[13px]"
       style={{
-        background: note ? "rgba(224,181,103,.10)" : tone.bg,
-        border: `1px ${note || tone.dashed ? "dashed" : "solid"} ${selected ? "#EDEBE6" : note ? "#E0B567" : tone.border}`,
-        borderRadius: type === "rounded" ? 999 : 12,
-        color: note ? "#E0B567" : (tone.color ?? "#EDEBE6"),
+        background: note ? "var(--color-chip)" : tone.bg,
+        border: `1px ${note || tone.dashed ? "dashed" : "solid"} ${selected ? SELECTED_COLOR : note ? "var(--color-border-strong)" : tone.border}`,
+        borderRadius: type === "rounded" ? 999 : "var(--radius-inner)",
+        color: note ? "var(--color-text-soft)" : (tone.color ?? "var(--color-text)"),
         textAlign: type === "rounded" ? "center" : "left",
         paddingInline: type === "rounded" ? 18 : undefined,
       }}
@@ -226,7 +228,7 @@ function LabeledEdge(p: EdgeProps<RFEdge>) {
         markerEnd={p.markerEnd}
         interactionWidth={16}
         style={{
-          stroke: p.selected ? "#EDEBE6" : dashed ? DASH_COLOR : EDGE_COLOR,
+          stroke: p.selected ? SELECTED_COLOR : dashed ? DASH_COLOR : EDGE_COLOR,
           strokeWidth: 1.5,
           strokeDasharray: dashed ? "4 4" : undefined,
         }}
@@ -234,14 +236,14 @@ function LabeledEdge(p: EdgeProps<RFEdge>) {
       {(label || editing) && (
         <EdgeLabelRenderer>
           <div
-            className="nodrag nopan absolute rounded-md bg-[#161615] px-1.5 py-0.5 font-mono text-[10px] text-[#C9C6BE]"
+            className="nodrag nopan bg-card border-border text-text-soft rounded-chip absolute border px-1.5 py-0.5 text-[12px]"
             style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)`, pointerEvents: "all" }}
             onDoubleClick={() => ctx.editable && ctx.setEditingId(p.id)}
           >
             {editing ? (
               <LabelInput
                 initial={label}
-                className="w-24 text-[11px]"
+                className="w-24 text-[12px]"
                 onDone={(v) => {
                   if (v !== null) ctx.commitEdge(p.id, v.trim());
                   ctx.setEditingId(null);
@@ -534,13 +536,13 @@ function DiagramInner({ node, updateAttributes, deleteNode, editor }: NodeViewPr
             zoomOnDoubleClick={false}
             proOptions={{ hideAttribution: true }}
           >
-            <Background variant={BackgroundVariant.Dots} gap={16} size={1} color="#2A2A28" />
-            {minimap && <MiniMap pannable zoomable nodeColor="#34342F" maskColor="rgba(15,15,14,.6)" />}
+            <Background variant={BackgroundVariant.Dots} gap={16} size={1} color="var(--color-border)" />
+            {minimap && <MiniMap pannable zoomable />}
           </ReactFlow>
         </div>
         {editable && (
           <div
-            className="hover:bg-chip h-2 cursor-ns-resize border-t border-[#262624]"
+            className="hover:bg-chip border-line h-2 cursor-ns-resize border-t transition-colors duration-150"
             onPointerDown={startResize}
             role="separator"
             aria-label="Resize diagram"

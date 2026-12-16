@@ -1,3 +1,4 @@
+import { Panels } from "@/components/ui/layout";
 import { ChatList } from "./ChatList";
 import type { ChatFilters } from "./chat-params";
 import type { ConvRow } from "@/server/mail/conversations";
@@ -19,9 +20,11 @@ export function ChatLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-[560px] flex-1 gap-3">
-      <ChatList rows={rows} filters={filters} selected={selected} accountColors={accountColors} tz={tz} />
-      {children}
-    </div>
+    <Panels className="min-h-[560px] flex-1 grid-rows-[minmax(0,1fr)]">
+      <div className="flex min-h-0 min-w-0 gap-px">
+        <ChatList rows={rows} filters={filters} selected={selected} accountColors={accountColors} tz={tz} />
+        {children}
+      </div>
+    </Panels>
   );
 }

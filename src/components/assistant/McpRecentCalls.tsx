@@ -32,14 +32,14 @@ export async function McpRecentCalls() {
             <li key={c.id} className="relative flex items-baseline justify-between gap-3 text-[13px]">
               <span
                 className={
-                  c.status === "ok" ? "text-text-soft min-w-0 truncate font-mono" : "text-accent min-w-0 truncate font-mono"
+                  c.status === "ok" ? "text-blue min-w-0 truncate font-mono" : "text-bad min-w-0 truncate font-mono"
                 }
                 title={c.status === "ok" ? (c.args ? `${c.tool}: ${c.args}` : c.tool) : `${c.tool} failed`}
               >
                 {c.tool}
                 {c.status !== "ok" && <span className="sr-only"> (failed)</span>}
               </span>
-              <span className="text-muted num shrink-0">{ago(c.at)}</span>
+              <span className="text-muted num shrink-0 font-mono text-[12px]">{ago(c.at)}</span>
             </li>
           ))}
         </ul>

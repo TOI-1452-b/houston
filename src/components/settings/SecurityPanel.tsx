@@ -158,7 +158,7 @@ export function SecurityPanel({
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
 
       <div id="security-sessions" className="flex flex-col">
-        <span className="text-[14px] pb-2">Active sessions</span>
+        <span className="pb-2 text-[14px] font-medium">Active sessions</span>
         {sessions.map((s) => (
           <div key={s.id} className="border-line flex flex-wrap items-center justify-between gap-3 border-t py-3">
             <span className="flex items-center gap-2">
@@ -168,7 +168,7 @@ export function SecurityPanel({
             <span className="flex min-w-0 flex-wrap items-center gap-3">
               {/* Relative time: server and browser can be a minute apart (QA SET-1). */}
               <span className="text-muted font-mono text-[12px] break-all" suppressHydrationWarning>
-                {[s.ip, ago(s.lastSeen)].filter(Boolean).join(" · ")}
+                {[s.ip, ago(s.lastSeen)].filter(Boolean).join(", ")}
               </span>
               {!s.current && (
                 <PillButton
@@ -200,7 +200,7 @@ export function SecurityPanel({
 
 function SubForm({ children, onSubmit }: { children: React.ReactNode; onSubmit: (e: React.FormEvent) => void }) {
   return (
-    <form onSubmit={onSubmit} className="bg-inner border-line flex flex-col gap-3.5 rounded-[16px] border p-5">
+    <form onSubmit={onSubmit} className="bg-inner border-line rounded-inner flex flex-col gap-3.5 border p-5">
       {children}
     </form>
   );
@@ -330,10 +330,12 @@ function EnableTotp({ onDone }: { onDone: () => void }) {
       </p>
       <div className="flex flex-wrap items-start gap-5">
         <div
-          className="h-[168px] w-[168px] shrink-0 overflow-hidden rounded-[14px] bg-[#EDEBE6] p-2 [&>svg]:h-full [&>svg]:w-full"
+          // Scanners need dark modules on a light ground in both colour modes, so the QR code keeps
+          // plain black on white instead of the theme tokens.
+          className="border-border rounded-inner h-[168px] w-[168px] shrink-0 overflow-hidden border bg-white p-2 [&>svg]:h-full [&>svg]:w-full"
           role="img"
           aria-label="QR code for your authenticator app"
-          dangerouslySetInnerHTML={{ __html: renderSVG(setup.uri, { blackColor: "#0F0F0E", whiteColor: "#EDEBE6" }) }}
+          dangerouslySetInnerHTML={{ __html: renderSVG(setup.uri, { blackColor: "black", whiteColor: "white" }) }}
         />
         <div className="flex min-w-[200px] flex-1 flex-col gap-3">
           <Field label="Secret (manual entry)">

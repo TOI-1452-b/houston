@@ -44,7 +44,7 @@ export function NewProjectButton({ variant = "soft" }: { variant?: "primary" | "
             <textarea name="description" rows={2} className={fieldClass} placeholder="One line on what this project is for" />
           </Field>
           {error && (
-            <span role="alert" className="text-accent text-[13px]">
+            <span role="alert" className="text-bad text-[13px]">
               {error}
             </span>
           )}

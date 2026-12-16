@@ -66,13 +66,13 @@ export function ContactList({
     <aside
       aria-label="Contacts"
       className={cn(
-        "bg-card border-border min-h-0 min-w-[260px] flex-col rounded-3xl border",
+        "bg-card min-h-0 min-w-[260px] flex-col",
         selected ? "hidden md:flex md:flex-[0_1_360px]" : "flex flex-1 md:flex-[0_1_360px]",
       )}
     >
-      <div className="border-border flex flex-col gap-2.5 border-b px-4 pt-4 pb-2.5">
-        <label className="bg-ground border-border-strong flex items-center gap-2 rounded-full border px-3.5 py-[7px]">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9B9890" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+      <div className="border-line flex flex-col gap-2.5 border-b px-4 pt-4 pb-3">
+        <label className="bg-inner border-border hover:border-border-strong focus-within:border-focus text-muted flex h-9 rounded-full items-center gap-2 border px-3 transition-colors duration-150">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
             <path d="M20 20l-4-4" />
           </svg>
@@ -82,7 +82,7 @@ export function ContactList({
             placeholder="Search name, address, company"
             aria-label="Search contacts"
             type="search"
-            className="text-text placeholder:text-faint min-w-0 flex-1 bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:appearance-none"
+            className="text-text placeholder:text-faint min-w-0 flex-1 bg-transparent text-[14px] outline-none [&::-webkit-search-cancel-button]:appearance-none"
           />
         </label>
         <div className="flex flex-wrap gap-1.5">
@@ -92,45 +92,49 @@ export function ContactList({
             </Pill>
           ))}
         </div>
-        <div className="text-muted flex items-center justify-between gap-2 text-xs">
+        <div className="text-muted flex items-center justify-between gap-2 text-[12px]">
           <span className="num truncate" aria-live="polite">
-            {error ? <span className="text-accent">{error}</span> : syncing ? "Syncing…" : lastSyncAt ? `${total} contacts · synced ${shortTime(lastSyncAt, tz, now)}` : `${total} contacts · not synced yet`}
+            {error ? <span className="text-bad">{error}</span> : syncing ? "Syncing…" : lastSyncAt ? `${total} contacts, synced ${shortTime(lastSyncAt, tz, now)}` : `${total} contacts, not synced yet`}
           </span>
-          <SoftButton onClick={sync} disabled={syncing} className="h-7 px-2.5 py-0 text-xs">
+          <SoftButton onClick={sync} disabled={syncing} aria-busy={syncing || undefined} className="h-7 px-2.5 text-[12px]">
             Sync now
           </SoftButton>
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2" tabIndex={0} aria-label="Contact list">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" tabIndex={0} aria-label="Contact list">
         {rows.length === 0 && (
           <div className="text-muted p-6 text-sm">{q ? "No contacts match." : "No contacts here yet. They appear as mail syncs."}</div>
         )}
         {rows.map((c) => {
           const sel = c.id === selected;
           const name = c.name || c.primaryAddress;
-          const sub = [c.company, c.addresses.length > 1 ? `${c.primaryAddress} +${c.addresses.length - 1}` : c.primaryAddress].filter(Boolean).join(" · ");
+          const sub = [c.company, c.addresses.length > 1 ? `${c.primaryAddress} +${c.addresses.length - 1}` : c.primaryAddress].filter(Boolean).join(", ");
           return (
             <Link
               key={c.id}
               href={contactsHref({ filter, q, contact: c.id })}
               aria-current={sel ? "page" : undefined}
-              className={cn("text-text flex items-center gap-3 rounded-2xl px-3 py-2.5 no-underline", sel ? "bg-chip" : "hover:bg-card-hover")}
+              className={cn(
+                "text-text border-line relative flex items-center gap-3 border-b px-4 py-2.5 no-underline transition-colors duration-150",
+                "before:absolute before:inset-y-0 before:left-0 before:w-0.5",
+                sel ? "bg-card-hover before:bg-accent" : "hover:bg-card-hover",
+              )}
             >
               <Avatar name={name} color={c.avatarColor} size={36} />
               <div className="flex min-w-0 flex-1 flex-col">
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="truncate text-sm">{name}</span>
-                  {c.lastSeenAt && <span className="text-faint num shrink-0 text-[11px]">{shortTime(c.lastSeenAt, tz, now)}</span>}
+                  <span className="truncate text-[14px] font-medium">{name}</span>
+                  {c.lastSeenAt && <span className="text-faint num shrink-0 text-right font-mono text-[12px]">{shortTime(c.lastSeenAt, tz, now)}</span>}
                 </div>
-                <span className="text-muted truncate text-xs">{sub}</span>
+                <span className="text-muted truncate text-[12px]">{sub}</span>
                 {c.projects.length > 0 && (
-                  <span className="text-text-soft mt-0.5 truncate text-[11px]">{c.projects.map((p) => p.name).join(", ")}</span>
+                  <span className="text-text-soft mt-0.5 truncate text-[12px]">{c.projects.map((p) => p.name).join(", ")}</span>
                 )}
               </div>
             </Link>
           );
         })}
-        {total > rows.length && <div className="text-muted px-3 py-3 text-xs">Showing {rows.length} of {total}. Search to narrow down.</div>}
+        {total > rows.length && <div className="text-muted num px-4 py-3 text-[12px]">Showing {rows.length} of {total}. Search to narrow down.</div>}
       </div>
     </aside>
   );

@@ -49,7 +49,7 @@ export function AgentTeam({ projectId, headingId }: { projectId: number; heading
       label="Add agent to the team"
       onPick={(n) => void add(n)}
       align="right"
-      triggerClassName="text-text hover:bg-chip focus-visible:outline-accent inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-line px-3 text-[12px] font-medium transition-colors duration-150 focus-visible:outline-2 disabled:opacity-50"
+      triggerClassName="bg-card border-border-strong text-text hover:bg-card-hover rounded-full inline-flex h-8 cursor-pointer items-center gap-1.5 border px-3 text-[12px] font-medium transition-colors duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
       renderTrigger={() => (
         <>
           <Plus size={13} aria-hidden />
@@ -62,8 +62,8 @@ export function AgentTeam({ projectId, headingId }: { projectId: number; heading
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 id={headingId} className="text-muted m-0 text-[12px] font-medium">
-          Team{d && d.members.length > 0 && <span className="num text-faint"> · {d.members.length}</span>}
+        <h3 id={headingId} className="text-muted m-0 text-[13px] font-medium">
+          Team{d && d.members.length > 0 && <span className="num text-faint font-mono"> {d.members.length}</span>}
         </h3>
         {d && d.members.length > 0 && addButton}
       </div>
@@ -71,13 +71,13 @@ export function AgentTeam({ projectId, headingId }: { projectId: number; heading
       {!d && team.loading && (
         <div className="flex flex-col gap-2" aria-busy>
           <span className="sr-only">Loading the team…</span>
-          <Skeleton className="h-14 rounded-xl" />
-          <Skeleton className="h-14 rounded-xl" />
+          <Skeleton className="h-14" />
+          <Skeleton className="h-14" />
         </div>
       )}
       {!d && team.error && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-[13px]">
-          <span className="text-accent">{team.error}</span>
+          <span className="text-bad">{team.error}</span>
           <button type="button" onClick={() => void team.reload()} className="text-text cursor-pointer underline-offset-2 hover:underline">
             Try again
           </button>
@@ -85,7 +85,7 @@ export function AgentTeam({ projectId, headingId }: { projectId: number; heading
       )}
 
       {d && d.members.length === 0 && (
-        <div className="border-line flex flex-col items-start gap-3 rounded-xl border border-dashed px-4 py-4">
+        <div className="border-line flex flex-col items-start gap-3 rounded-inner border border-dashed px-4 py-4">
           <p className="text-text m-0 text-[13px] leading-[1.5]">No agents on this project yet.</p>
           <p className="text-muted m-0 text-[13px] leading-[1.5]">
             Add the Hermes agents that should work here. They show up first when you assign a task, and nothing runs until you press Start.
@@ -120,14 +120,14 @@ export function AgentTeam({ projectId, headingId }: { projectId: number; heading
               </SettingsLink>
             </p>
           )}
-          <ul className="border-line m-0 flex max-h-[320px] list-none flex-col overflow-y-auto overscroll-contain rounded-xl border p-0">
+          <ul className="border-line m-0 flex max-h-[320px] list-none flex-col overflow-y-auto overscroll-contain rounded-inner border p-0">
             {d.members.map((m) => (
               <MemberRow key={m.name} m={m} onRemove={() => remove(m.name)} />
             ))}
           </ul>
         </>
       )}
-      <p aria-live="polite" className={cn("m-0 text-[12px] empty:hidden", note?.ok ? "text-muted" : "text-accent")}>
+      <p aria-live="polite" className={cn("m-0 text-[12px] empty:hidden", note?.ok ? "text-muted" : "text-bad")}>
         {note?.text}
       </p>
     </section>
@@ -149,7 +149,7 @@ function MemberRow({ m, onRemove }: { m: TeamMember; onRemove: () => Promise<voi
         <div className="flex min-w-0 items-center gap-2">
           <span translate="no" className="text-text truncate text-[13px] font-medium">{m.name}</span>
           {m.activeRuns > 0 && (
-            <span className="bg-chip text-text num shrink-0 rounded-full px-1.5 text-[11px] leading-5 font-semibold" title={counts[0] || undefined}>
+            <span className="bg-blue-soft text-blue num rounded-chip shrink-0 px-1.5 font-mono text-[11px] leading-5" title={counts[0] || undefined}>
               {m.activeRuns}
             </span>
           )}
@@ -198,7 +198,7 @@ function MemberRow({ m, onRemove }: { m: TeamMember; onRemove: () => Promise<voi
           aria-label={`Remove ${m.name} from the team`}
           title="Remove from the team"
           onClick={() => setConfirming(true)}
-          className="text-faint hover:text-text hover:bg-chip focus-visible:outline-accent inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg focus-visible:outline-2"
+          className="text-faint hover:text-text hover:bg-chip rounded-full inline-flex size-7 shrink-0 cursor-pointer items-center justify-center transition-colors duration-150"
         >
           <X size={14} aria-hidden />
         </button>

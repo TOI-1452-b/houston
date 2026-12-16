@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import {
   ChevronDown,
   Circle,
+  CircleAlert,
   CircleCheck,
   CircleDashed,
   CircleDot,
@@ -48,7 +49,7 @@ import {
   updateTaskAction,
   type ActionResult,
 } from "@/app/(app)/projects/actions";
-import { dueChipText, fmtEstimate, parseEstimate, PRIORITY_COLOR, PRIORITY_LABEL, viewNeedsYear } from "./format";
+import { dueChipText, fmtEstimate, parseEstimate, PRIORITY_LABEL, PRIORITY_TONE, viewNeedsYear } from "./format";
 import { useToast } from "./Toast";
 import { AgentRuns } from "@/components/agents/AgentRuns";
 import { AgentMark } from "@/components/agents/AgentMark";
@@ -56,33 +57,34 @@ import { AgentPicker } from "@/components/agents/AgentPicker";
 import { loadTeam } from "@/components/agents/useTeam";
 import { assignAgentToTaskAction } from "@/server/agents/actions";
 import type { MilestoneItem, Option, Prefs, TaskDetail } from "./types";
+import { Checkbox } from "./Checkbox";
 
 /* ======================= building blocks ======================= */
 
 /** Quiet inline control: no box at rest, a soft fill on hover, accent ring for the keyboard. */
 const quiet =
-  "rounded-lg px-2 h-8 text-[13px] bg-transparent hover:bg-chip transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent";
+  "rounded-full px-2.5 h-8 text-[13px] bg-transparent hover:bg-chip transition-colors duration-150 cursor-pointer disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent";
 
 /** Bordered field for free text (description editor, checklist and link inputs). */
 const box =
-  "bg-ground border border-line rounded-xl text-text px-3 py-2 text-[13px] w-full outline-none focus:border-border-strong focus-visible:border-accent";
+  "bg-inner border border-border rounded-inner text-text px-3 py-2 text-[13px] w-full hover:border-border-strong transition-colors duration-150";
 
 /** Description: own scroll after ~12 lines so the checklist stays near; markdown lists keep their bullets,
  *  task items (`- [ ]`) show a tickable box instead (PROJ-5). */
 const descClass = cn(
   box,
   "max-h-[320px] overflow-y-auto overscroll-contain text-[14px] [&_ol]:list-decimal [&_ul]:list-disc",
-  "[&_li.md-task]:-ml-4 [&_li.md-task]:list-none [&_li.md-task_input]:mr-1.5 [&_li.md-task_input]:size-[14px] [&_li.md-task_input]:cursor-pointer [&_li.md-task_input]:align-[-2px] [&_li.md-task_input]:accent-[#EDEBE6]",
+  "[&_li.md-task]:-ml-4 [&_li.md-task]:list-none [&_li.md-task_input]:mr-1.5 [&_li.md-task_input]:size-[14px] [&_li.md-task_input]:cursor-pointer [&_li.md-task_input]:align-[-2px] [&_li.md-task_input]:accent-blue",
 );
 
 /** Small section heading inside the panel (sentence case, ux-rules 3.1). */
 function SectionTitle({ children, aside, id }: { children: React.ReactNode; aside?: React.ReactNode; id?: string }) {
   return (
     <div className="flex items-baseline justify-between">
-      <h3 id={id} className="text-muted text-[12px] font-medium">
+      <h3 id={id} className="text-muted text-[13px] font-medium">
         {children}
       </h3>
-      {aside && <span className="text-muted num text-[12px]">{aside}</span>}
+      {aside && <span className="text-muted num font-mono text-[12px]">{aside}</span>}
     </div>
   );
 }
@@ -215,7 +217,7 @@ export function PickValue({
             setManual(true);
           }
         }}
-        className={cn(quiet, "num inline-flex items-center truncate", tone === "accent" ? "text-accent" : value ? "text-text" : "text-muted")}
+        className={cn(quiet, "num inline-flex items-center truncate", value && "font-mono", tone === "accent" ? "text-accent-text" : value ? "text-text" : "text-muted")}
       >
         {value ? text : empty}
       </button>
@@ -240,7 +242,7 @@ export function ClearButton({ label, onClick }: { label: string; onClick: () => 
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="text-faint hover:text-text hover:bg-chip focus-visible:outline-accent inline-flex size-7 cursor-pointer items-center justify-center rounded-lg focus-visible:outline-2"
+      className="text-faint hover:text-text hover:bg-chip rounded-full inline-flex size-7 cursor-pointer items-center justify-center transition-colors duration-150"
     >
       <X size={14} aria-hidden />
     </button>
@@ -295,7 +297,7 @@ function TitleField({ value, label, onSave }: { value: string; label: string; on
           leave(e.currentTarget);
         }
       }}
-      className="font-display text-text hover:bg-card-hover [field-sizing:content] focus:bg-ground focus:border-line focus-visible:border-accent -mx-2 block w-[calc(100%+16px)] resize-none overflow-hidden rounded-xl border border-transparent bg-transparent px-2 py-1 text-[22px] leading-[1.25] font-light outline-none"
+      className="font-display text-text hover:bg-card-hover [field-sizing:content] focus:bg-inner focus:border-border rounded-inner -mx-2 block w-[calc(100%+16px)] resize-none overflow-hidden border border-transparent bg-transparent px-2 py-1 text-[20px] leading-[1.3] font-medium tracking-[-0.02em] transition-colors duration-150"
     />
   );
 }
@@ -365,33 +367,34 @@ export function PanelShell({
     <aside
       ref={ref}
       data-detail-panel
+      data-glass
       tabIndex={-1}
       aria-label={`${kind} ${code}`}
       onKeyDown={trap}
       className={cn(
-        "bg-card flex flex-col overflow-y-auto overscroll-contain outline-none",
+        "bg-card flex flex-col overflow-y-auto overscroll-contain outline-none!",
         // phone: bottom sheet
-        "border-border fixed inset-x-0 bottom-0 z-40 max-h-[85dvh] rounded-t-[24px] border-t shadow-[0_-16px_40px_rgba(0,0,0,.5)]",
+        "border-border-strong rounded-t-card shadow-overlay fixed inset-x-0 bottom-0 z-40 max-h-[85dvh] border-t",
         // desktop: card column next to the board, same radius as the page cards
-        "md:rounded-card md:static md:z-auto md:ml-6 md:max-h-full md:self-start md:w-[400px] md:shrink-0 md:border md:shadow-none",
+        "md:rounded-card md:border-border md:relative md:z-auto md:ml-3 md:max-h-full md:self-start md:w-[400px] md:shrink-0 md:border",
       )}
     >
-      <span aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-[#34342F] md:hidden" />
-      <div className="bg-card sticky top-0 z-10 flex items-center justify-between px-6 pt-4 pb-2 md:pt-5">
+      <span aria-hidden className="bg-border-strong mx-auto mt-2 h-1 w-10 shrink-0 rounded-full md:hidden" />
+      <div data-glass className="bg-(--color-card) shadow-none sticky top-0 z-10 flex items-center justify-between px-5 pt-4 pb-2">
         <span className="text-muted text-[12px]">
-          {kind} <span className="num text-text-soft font-mono">{code}</span>
+          {kind} <span className="num text-blue font-mono">{code}</span>
         </span>
         <button
           type="button"
           aria-label={`Close ${kind.toLowerCase()}`}
           title="Close (Esc)"
           onClick={onClose}
-          className="text-muted hover:text-text hover:bg-chip focus-visible:outline-accent -mr-1.5 inline-flex size-8 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2"
+          className="text-muted hover:text-text hover:bg-chip rounded-full -mr-1.5 inline-flex size-8 cursor-pointer items-center justify-center transition-colors duration-150"
         >
           <X size={16} aria-hidden />
         </button>
       </div>
-      <div className="flex flex-col gap-6 px-6 pb-6">{children}</div>
+      <div className="flex flex-col gap-6 px-5 pb-6">{children}</div>
     </aside>
   );
 }
@@ -410,7 +413,7 @@ function useSaver() {
 /** "you" / "Claude" / "the system" for the meta line. */
 const actorName = (a: Actor) => (a === "user" ? "you" : a === "claude_mcp" ? "Claude" : ACTOR_LABEL[a].toLowerCase());
 
-/** One quiet line: "Created 10.12. by you · edited 11.12. 09:14 by Claude" (one "·", ux-rules 3.3). */
+/** One quiet line: "Created 10.12. by you, edited 11.12. 09:14 by Claude" (Mission § 8: facts joined by a comma). */
 function MetaLine({
   createdAt,
   createdBy,
@@ -427,10 +430,10 @@ function MetaLine({
   const edited = new Date(updatedAt).getTime() - new Date(createdAt).getTime() > 60_000;
   return (
     <p className="text-faint text-[12px] leading-relaxed" title={`Created ${fmt(createdAt, { time: true })}, updated ${fmt(updatedAt, { time: true })}`}>
-      Created <span className="num">{fmt(createdAt)}</span> by {actorName(createdBy)}
+      Created <span className="num text-blue font-mono">{fmt(createdAt)}</span> by {actorName(createdBy)}
       {edited && (
         <>
-          {" · "}edited <span className="num">{fmt(updatedAt, { time: true })}</span> by {actorName(updatedBy)}
+          {", "}edited <span className="num text-blue font-mono">{fmt(updatedAt, { time: true })}</span> by {actorName(updatedBy)}
         </>
       )}
     </p>
@@ -455,14 +458,14 @@ const fromLocalDateTime = (v: string) => (v ? v.replace("T", " ") : null);
 const STATUS_ICON: Record<TaskStatus, React.ReactNode> = {
   backlog: <CircleDashed size={15} className="text-faint" aria-hidden />,
   todo: <Circle size={15} className="text-muted" aria-hidden />,
-  in_progress: <CircleDot size={15} className="text-[#E0B567]" aria-hidden />,
+  in_progress: <CircleDot size={15} className="text-text-soft" aria-hidden />,
   done: <CircleCheck size={15} className="text-ok" aria-hidden />,
 };
 
 const PRIORITY_ICON: Record<Priority, React.ReactNode> = {
-  high: <SignalHigh size={15} style={{ color: PRIORITY_COLOR.high }} aria-hidden />,
-  medium: <SignalMedium size={15} style={{ color: PRIORITY_COLOR.medium }} aria-hidden />,
-  low: <SignalLow size={15} style={{ color: PRIORITY_COLOR.low }} aria-hidden />,
+  high: <SignalHigh size={15} className={PRIORITY_TONE.high} aria-hidden />,
+  medium: <SignalMedium size={15} className={PRIORITY_TONE.medium} aria-hidden />,
+  low: <SignalLow size={15} className={PRIORITY_TONE.low} aria-hidden />,
 };
 
 function DeleteButton({ onClick, children = "Delete" }: { onClick: () => void; children?: React.ReactNode }) {
@@ -470,7 +473,7 @@ function DeleteButton({ onClick, children = "Delete" }: { onClick: () => void; c
     <button
       type="button"
       onClick={onClick}
-      className="text-muted hover:text-accent hover:bg-chip focus-visible:outline-accent -ml-2 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-[13px] focus-visible:outline-2"
+      className="text-muted hover:text-bad hover:bg-bad-soft rounded-full -ml-2.5 inline-flex h-8 cursor-pointer items-center gap-1.5 px-2.5 text-[13px] transition-colors duration-150"
     >
       <Trash2 size={14} aria-hidden />
       {children}
@@ -583,8 +586,8 @@ export function TaskPanel({
             ))}
           </QuietSelect>
           {task.startedAt && status === "in_progress" && (
-            <span className="text-faint num text-[12px]" title={fmt(task.startedAt, { time: true })}>
-              since {fmt(task.startedAt)}
+            <span className="text-faint text-[12px]" title={fmt(task.startedAt, { time: true })}>
+              since <span className="num text-blue font-mono">{fmt(task.startedAt)}</span>
             </span>
           )}
         </Prop>
@@ -711,7 +714,7 @@ export function TaskPanel({
             />
           )}
           {dueDay && <ClearButton label="Clear due date" onClick={() => saveDue("", "")} />}
-          {dueNote && <span className={cn("basis-full pl-2 text-[12px]", due?.kind === "overdue" ? "text-accent" : "text-muted")}>{dueNote}</span>}
+          {dueNote && <span className={cn("basis-full pl-2 text-[12px]", due?.kind === "overdue" ? "text-accent-text" : "text-muted")}>{dueNote}</span>}
         </Prop>
         {done && (
           <Prop label="Completed">
@@ -749,11 +752,11 @@ export function TaskPanel({
             title='For example "6 h", "90 min" or "1h 30m"'
             className={cn(
               quiet,
-              "num text-text placeholder:text-muted w-[150px] cursor-text outline-none focus:bg-ground focus:ring-1 focus:ring-line",
+              "num text-text placeholder:text-muted w-[150px] cursor-text focus:bg-inner",
             )}
           />
           {estimateError && (
-            <span id={id("estimate-err")} role="alert" className="text-accent basis-full pl-2 text-[12px]">
+            <span id={id("estimate-err")} role="alert" className="text-bad basis-full pl-2 text-[12px]">
               {estimateError}
             </span>
           )}
@@ -832,10 +835,9 @@ function Checklist({ task }: { task: TaskDetail }) {
       </SectionTitle>
       <ul className="flex flex-col">
         {items.map((i) => (
-          <li key={i.id} className="group hover:bg-card-hover -mx-2 flex items-start gap-1 rounded-lg px-2">
+          <li key={i.id} className="group hover:bg-card-hover -mx-2 flex items-start gap-1 rounded-inner px-2">
             <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 py-1.5 text-[13px]">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={i.done}
                 onChange={(e) => {
                   const d = e.target.checked;
@@ -844,7 +846,7 @@ function Checklist({ task }: { task: TaskDetail }) {
                     await toggleChecklistAction(i.id, d);
                   });
                 }}
-                className="mt-[2px] h-[15px] w-[15px] shrink-0 cursor-pointer accent-[#EDEBE6]"
+                className="mt-[2px]"
               />
               <span className={cn("min-w-0 break-words", i.done ? "text-muted line-through" : "text-text")}>{i.text}</span>
             </label>
@@ -858,7 +860,7 @@ function Checklist({ task }: { task: TaskDetail }) {
                   await deleteChecklistAction(i.id);
                 })
               }
-              className="text-faint hover:text-accent focus-visible:outline-accent mt-1 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 [@media(hover:none)]:opacity-100"
+              className="text-faint hover:text-bad mt-1 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
             >
               <X size={13} aria-hidden />
             </button>
@@ -880,7 +882,7 @@ function Checklist({ task }: { task: TaskDetail }) {
           placeholder="Add item…"
           aria-label="Add checklist item, Enter saves"
           autoComplete="off"
-          className={cn(quiet, "text-text placeholder:text-muted w-full cursor-text !pl-8 outline-none focus:bg-ground focus:ring-1 focus:ring-line")}
+          className={cn(quiet, "text-text placeholder:text-muted w-full cursor-text !pl-8 focus:bg-inner")}
         />
       </div>
     </section>
@@ -906,7 +908,7 @@ function Links({ task }: { task: TaskDetail }) {
       {task.links.length > 0 && (
         <ul className="flex flex-col">
           {task.links.map((l) => (
-            <li key={`${l.kind}-${l.id}`} className="group hover:bg-card-hover -mx-2 flex min-h-8 items-center gap-2 rounded-lg px-2 text-[13px]">
+            <li key={`${l.kind}-${l.id}`} className="group hover:bg-card-hover -mx-2 flex min-h-8 items-center gap-2 rounded-inner px-2 text-[13px]">
               {l.href ? (
                 <Link href={l.href} title={l.label} className="text-text-soft min-w-0 flex-1 truncate no-underline hover:underline">
                   {l.label}
@@ -921,7 +923,7 @@ function Links({ task }: { task: TaskDetail }) {
                 aria-label={`Unlink ${l.label}`}
                 title="Unlink"
                 onClick={() => save(() => linkTaskAction(task.id, l.kind, null))}
-                className="text-faint hover:text-accent focus-visible:outline-accent inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 [@media(hover:none)]:opacity-100"
+                className="text-faint hover:text-bad inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
               >
                 <X size={13} aria-hidden />
               </button>
@@ -944,7 +946,7 @@ function Links({ task }: { task: TaskDetail }) {
           inputMode="numeric"
           autoComplete="off"
           aria-label={`${LINK_KINDS.find((k) => k.value === kind)?.label} number, Enter links it`}
-          className={cn(quiet, "num text-text placeholder:text-muted min-w-0 flex-1 cursor-text outline-none focus:bg-ground focus:ring-1 focus:ring-line")}
+          className={cn(quiet, "num text-text placeholder:text-muted min-w-0 flex-1 cursor-text focus:bg-inner")}
           onKeyDown={(e) => e.key === "Enter" && add()}
         />
         {target && (
@@ -997,9 +999,9 @@ export function MilestonePanel({
           <QuietSelect
             id={sid}
             value={statusValue}
-            icon={late ? <CircleDot size={15} className="text-accent" aria-hidden /> : STATUS_ICON[statusValue === "planned" ? "todo" : (statusValue as "in_progress" | "done")]}
+            icon={late ? <CircleAlert size={15} className="text-accent-text" aria-hidden /> : STATUS_ICON[statusValue === "planned" ? "todo" : (statusValue as "in_progress" | "done")]}
             onChange={(v) => save(() => setMilestoneStatusAction(m.id, v as "planned" | "in_progress" | "done"))}
-            className={late ? "[&_select]:!text-accent" : undefined}
+            className={late ? "[&_select]:!text-accent-text" : undefined}
           >
             {/* The state comes from the dates; only offer changes that really happen (PROJ-1/2). */}
             <option value={statusValue} disabled>
@@ -1080,11 +1082,11 @@ export function MilestonePanel({
         {tasks.length === 0 && <p className="text-muted text-[13px]">No tasks yet. Add one or link an existing task.</p>}
         <ul className="flex flex-col">
           {tasks.map((t) => (
-            <li key={t.id} className="group hover:bg-card-hover -mx-2 flex items-center gap-1 rounded-lg pr-1">
+            <li key={t.id} className="group hover:bg-card-hover -mx-2 flex items-center gap-1 rounded-inner pr-1">
               <button
                 type="button"
                 onClick={() => onOpenTask(t.id)}
-                className="focus-visible:outline-accent flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] focus-visible:outline-2"
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-inner px-2 py-1.5 text-left text-[13px]"
               >
                 {STATUS_ICON[t.status]}
                 <span className={cn("min-w-0 flex-1 truncate", t.status === "done" ? "text-muted line-through" : "text-text")} title={t.title}>
@@ -1097,7 +1099,7 @@ export function MilestonePanel({
                 aria-label={`Remove ${t.title} from this milestone`}
                 title="Remove from milestone"
                 onClick={() => save(() => updateTaskAction(t.id, { milestoneId: null }))}
-                className="text-faint hover:text-accent focus-visible:outline-accent inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 [@media(hover:none)]:opacity-100"
+                className="text-faint hover:text-bad inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
               >
                 <X size={13} aria-hidden />
               </button>
@@ -1149,7 +1151,7 @@ function MilestoneTaskAdder({
           placeholder="Add task…"
           aria-label="New task in this milestone, Enter saves"
           autoComplete="off"
-          className={cn(quiet, "text-text placeholder:text-muted w-full cursor-text !pl-8 outline-none focus:bg-ground focus:ring-1 focus:ring-line")}
+          className={cn(quiet, "text-text placeholder:text-muted w-full cursor-text !pl-8 focus:bg-inner")}
         />
       </div>
       {otherTasks.length > 0 && (
@@ -1191,7 +1193,7 @@ function DeleteMilestone({ id, name, onDone }: { id: number; name: string; onDon
   return confirm ? (
     <span className="flex h-8 items-center gap-3 text-[13px]" role="group" aria-label="Confirm delete">
       Delete “{name}”?
-      <button type="button" autoFocus onClick={() => save(() => deleteMilestoneAction(id), onDone)} className="text-accent cursor-pointer underline">
+      <button type="button" autoFocus onClick={() => save(() => deleteMilestoneAction(id), onDone)} className="text-bad cursor-pointer underline underline-offset-2">
         Delete
       </button>
       <button type="button" onClick={() => setConfirm(false)} className="text-muted hover:text-text cursor-pointer">

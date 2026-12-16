@@ -12,7 +12,7 @@ export function Card({
   return (
     <As
       data-card=""
-      className={cn("bg-card border-border flex min-w-0 flex-col rounded-[24px] border px-7 py-6", className)}
+      className={cn("bg-card border-border rounded-card flex min-w-0 flex-col border px-5 py-4", className)}
       {...rest}
     >
       {children}
@@ -41,7 +41,7 @@ export function CardHeader({
 }
 
 /**
- * Clickable card surface: the whole card is the link. Hover lifts 2px and lightens.
+ * Clickable card surface: the whole card is the link. Hover tints the panel and its edge (no lift).
  * For widget/stat content use `Tile` from `@/components/ui/tile` (tile anatomy, ux-rules 2.1),
  * which renders this surface when it has an `href`.
  */
@@ -57,10 +57,11 @@ export function TileSurface({
   return (
     <Link
       href={href}
+      data-glass=""
       className={cn(
-        "bg-card border-border text-text flex min-w-0 flex-col gap-5 rounded-[24px] border p-7 no-underline",
-        "transition-[background,border-color,transform] duration-200 ease-out",
-        "hover:bg-card-hover hover:border-border-strong hover:-translate-y-0.5",
+        "bg-card border-border text-text rounded-card flex min-w-0 flex-col gap-4 border p-5 no-underline",
+        "transition-[background-color,border-color] duration-150 ease-out",
+        "hover:bg-card-hover hover:border-border-strong",
         className,
       )}
       {...rest}
@@ -86,17 +87,18 @@ export function KpiCard({
 }) {
   return (
     <div
+      data-glass=""
       className={cn(
-        "flex flex-col gap-2.5 rounded-[20px] border px-6 py-[22px]",
-        "max-sm:shrink-0 max-sm:flex-row-reverse max-sm:items-baseline max-sm:justify-end max-sm:gap-1.5 max-sm:rounded-full max-sm:px-3.5 max-sm:py-1.5",
-        accent ? "border-[rgba(229,96,63,.28)] bg-[rgba(229,96,63,.08)]" : "bg-card border-border",
+        "rounded-card flex flex-col gap-2.5 border px-5 py-4",
+        "max-sm:rounded-chip max-sm:shrink-0 max-sm:flex-row-reverse max-sm:items-baseline max-sm:justify-end max-sm:gap-1.5 max-sm:px-3 max-sm:py-1.5",
+        accent ? "border-accent/40 bg-accent-soft" : "bg-card border-border",
         className,
       )}
     >
-      <span className="tile-title max-sm:text-text-soft max-sm:font-sans max-sm:text-[13px] max-sm:tracking-normal max-sm:normal-case">{label}</span>
-      <span className={cn("big num text-[44px] max-sm:text-[15px] max-sm:font-medium", accent && "text-accent")}>
+      <span className="tile-title max-sm:text-text-soft">{label}</span>
+      <span className={cn("big num text-[40px] max-sm:text-[15px]", accent && "text-accent-text")}>
         {value}
-        {unit && <span className="text-muted ml-1.5 text-lg max-sm:ml-0.5 max-sm:text-[13px]">{unit}</span>}
+        {unit && <span className="text-muted ml-1.5 font-sans text-[15px] tracking-normal max-sm:ml-0.5 max-sm:text-[13px]">{unit}</span>}
       </span>
     </div>
   );
@@ -105,7 +107,7 @@ export function KpiCard({
 /** Row of KPI cards, equal heights; one sideways-scrolling line of chips on phones. */
 export function KpiRow({ children }: { children: React.ReactNode }) {
   return (
-    <div className="-mx-1 flex gap-2 overflow-x-auto px-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))] sm:gap-4 sm:overflow-visible sm:px-0">
+    <div className="-mx-1 flex gap-2 overflow-x-auto px-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))] sm:gap-3 sm:overflow-visible sm:px-0">
       {children}
     </div>
   );
@@ -118,19 +120,19 @@ export const Tile = TileSurface;
 
 type Tone = "neutral" | "accent" | "ok" | "muted";
 const toneClass: Record<Tone, string> = {
-  neutral: "bg-chip text-[#C9C6BE]",
-  accent: "bg-[rgba(240,138,110,.14)] text-accent",
-  ok: "bg-[rgba(141,184,169,.12)] text-ok",
-  muted: "bg-inner text-muted",
+  neutral: "bg-chip border-border text-text-soft",
+  accent: "bg-accent-soft border-accent/45 text-accent-text",
+  ok: "bg-ok-soft border-ok/40 text-ok",
+  muted: "bg-inner border-line text-muted",
 };
 
 export function Chip({
   tone = "neutral",
-  dot,
   className,
   children,
 }: {
   tone?: Tone;
+  /** @deprecated kept for the API; Mission draws no status dots (the chip's text carries the state). */
   dot?: boolean;
   className?: string;
   children: React.ReactNode;
@@ -138,12 +140,11 @@ export function Chip({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] leading-[1.35] whitespace-nowrap",
+        "rounded-full inline-flex items-center gap-1.5 border px-2 py-0.5 text-[12px] leading-[1.35] font-medium whitespace-nowrap",
         toneClass[tone],
         className,
       )}
     >
-      {dot && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" aria-hidden />}
       {children}
     </span>
   );
@@ -151,11 +152,11 @@ export function Chip({
 
 type PillVariant = "primary" | "outline" | "soft" | "ghost" | "danger";
 const pillClass: Record<PillVariant, string> = {
-  primary: "bg-text text-ground hover:bg-white",
-  outline: "border border-line text-text hover:bg-inner",
-  soft: "bg-chip text-text hover:bg-[#2A2A28]",
-  ghost: "text-muted hover:text-text hover:bg-inner",
-  danger: "bg-[rgba(240,138,110,.14)] text-accent hover:bg-[rgba(240,138,110,.22)]",
+  primary: "bg-accent border border-accent text-accent-ink hover:bg-accent/90",
+  outline: "bg-chip border border-border text-text hover:bg-chip-hover",
+  soft: "bg-chip text-text hover:bg-chip-hover",
+  ghost: "text-muted hover:text-text hover:bg-card-hover",
+  danger: "bg-bad-soft border border-bad/40 text-bad hover:bg-bad/15",
 };
 
 export function PillButton({
@@ -167,8 +168,8 @@ export function PillButton({
   return (
     <button
       className={cn(
-        "inline-flex cursor-pointer items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50",
-        size === "md" ? "h-10 px-[18px] text-[13px]" : "h-8 px-3 text-[12px]",
+        "inline-flex cursor-pointer items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 ease-out active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0",
+        size === "md" ? "h-9 px-4 text-[13px]" : "h-8 px-3 text-[12px]",
         pillClass[variant],
         className,
       )}
@@ -187,8 +188,8 @@ export function PillLink({
   return (
     <Link
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap no-underline transition-colors duration-150",
-        size === "md" ? "h-10 px-[18px] text-[13px]" : "h-8 px-3 text-[12px]",
+        "inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap no-underline transition-[background-color,border-color,color,transform] duration-150 ease-out active:translate-y-px",
+        size === "md" ? "h-9 px-4 text-[13px]" : "h-8 px-3 text-[12px]",
         pillClass[variant],
         className,
       )}
@@ -197,12 +198,12 @@ export function PillLink({
   );
 }
 
-/** Round 40px icon button (mic, gear). */
+/** Square 36px icon button (mic, gear). */
 export function IconButton({ className, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
       className={cn(
-        "bg-card border-border hover:bg-inner hover:border-border-strong grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full border transition-colors duration-200",
+        "bg-card border-border hover:bg-card-hover hover:border-border-strong text-text-soft hover:text-text grid h-9 w-9 rounded-full shrink-0 cursor-pointer place-items-center border transition-colors duration-150",
         className,
       )}
       {...rest}
@@ -217,7 +218,7 @@ export { Segmented } from "./controls";
 /* ---------- Form fields ---------- */
 
 export const fieldClass =
-  "bg-card border border-line rounded-xl text-text px-3.5 py-2.5 text-[14px] focus:border-border-strong focus-visible:outline-none focus-visible:border-accent w-full";
+  "bg-inner border border-border rounded-inner text-text placeholder:text-faint min-h-9 px-3 py-2 text-[14px] hover:border-border-strong focus:border-border-strong focus-visible:outline-none focus-visible:border-focus w-full transition-colors duration-150";
 
 export function Field({
   label,
@@ -246,8 +247,8 @@ export function ScoreBadge({ score, size = 26 }: { score: number; size?: number 
   return (
     <span
       className={cn(
-        "num grid shrink-0 place-items-center rounded-full font-mono text-[11px]",
-        urgent ? "text-accent bg-[rgba(240,138,110,.16)]" : "bg-chip text-text-soft",
+        "num rounded-full grid shrink-0 place-items-center border font-mono text-[11px]",
+        urgent ? "text-accent-text bg-accent-soft border-accent/45" : "bg-chip border-border text-text-soft",
       )}
       style={{ width: size, height: size }}
     >
@@ -260,13 +261,13 @@ export function ProgressBar({ value, color, className }: { value: number; color?
   const v = Math.max(0, Math.min(100, value));
   return (
     <span
-      className={cn("bg-line block h-1.5 flex-1 rounded-[3px]", className)}
+      className={cn("bg-line block h-1 flex-1 overflow-hidden rounded-full", className)}
       role="progressbar"
       aria-valuenow={v}
       aria-valuemin={0}
       aria-valuemax={100}
     >
-      <span className="block h-1.5 rounded-[3px]" style={{ width: `${v}%`, background: color ?? "#EDEBE6" }} />
+      <span className="bg-text-soft block h-1" style={{ width: `${v}%`, background: color }} />
     </span>
   );
 }
@@ -289,5 +290,5 @@ export function EmptyState({
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <span className={cn("bg-inner block animate-pulse rounded-[14px]", className)} />;
+  return <span className={cn("bg-inner rounded-inner block animate-pulse", className)} />;
 }

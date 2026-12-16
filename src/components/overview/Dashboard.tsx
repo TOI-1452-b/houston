@@ -648,7 +648,7 @@ export function Dashboard({ device, layout, desktop, edit, add, tiles, variants,
             onClick={enter}
             aria-label="Edit dashboard"
             title="Edit dashboard (E)"
-            className="text-muted hover:text-text hover:bg-chip mt-1 grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full transition-colors duration-150"
+            className="text-muted hover:text-text hover:bg-chip-hover mt-1 grid h-9 w-9 rounded-full shrink-0 cursor-pointer place-items-center transition-[background-color,color] duration-150 ease-out"
           >
             <Pencil size={15} strokeWidth={1.75} aria-hidden />
           </button>
@@ -658,7 +658,8 @@ export function Dashboard({ device, layout, desktop, edit, add, tiles, variants,
       {editing && (
         <div
           id="dashboard-edit-bar"
-          className="bg-ground/90 animate-in sticky top-0 z-20 -mx-2 -my-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-2 py-3 backdrop-blur-sm"
+          data-glass=""
+          className="bg-card border-border animate-in rounded-card sticky top-0 z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border px-4 py-3"
         >
           <p className="text-muted m-0 min-w-0 text-[13px] leading-snug">
             <span className="text-text">Editing the {phone ? "phone" : "desktop"} layout.</span>{" "}
@@ -711,7 +712,7 @@ export function Dashboard({ device, layout, desktop, edit, add, tiles, variants,
                   className={cn(
                     "relative flex min-w-0 scroll-mt-28 flex-col [&>*]:flex-1",
                     !phone && "max-md:min-h-[160px]",
-                    editing && "rounded-[24px] outline-offset-4",
+                    editing && "rounded-card outline-offset-4",
                     phoneDrag === it.widget && "z-10",
                     fresh === it.widget && "fresh-tile",
                   )}
@@ -733,7 +734,7 @@ export function Dashboard({ device, layout, desktop, edit, add, tiles, variants,
                           e.preventDefault();
                           setPhoneDrag(it.widget);
                         }}
-                        className="bg-chip border-border-strong text-text-soft absolute -top-3.5 left-1/2 grid h-7 w-14 -translate-x-1/2 cursor-grab touch-none place-items-center rounded-full border"
+                        className="bg-chip border-border-strong text-text-soft absolute -top-3.5 left-1/2 rounded-full grid h-7 w-14 -translate-x-1/2 cursor-grab touch-none place-items-center border"
                       >
                         <GripHorizontal size={15} aria-hidden />
                       </button>
@@ -773,7 +774,7 @@ export function Dashboard({ device, layout, desktop, edit, add, tiles, variants,
                   onKeyDown={(e) => onTileKey(e, it.widget)}
                   onPointerDown={(e) => begin(e, it.widget, "move")}
                   className={cn(
-                    "group/tile absolute flex scroll-mt-28 flex-col rounded-[24px] outline-offset-4 select-none [&>*]:flex-1",
+                    "group/tile rounded-card absolute flex scroll-mt-28 flex-col outline-offset-4 select-none [&>*]:flex-1",
                     moving ? "z-30 cursor-grabbing" : "cursor-grab",
                     resizing && "z-30",
                     fresh === it.widget && "fresh-tile",
@@ -792,7 +793,7 @@ export function Dashboard({ device, layout, desktop, edit, add, tiles, variants,
                   }}
                 >
                   <div
-                    className="pointer-events-none flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px] [&>*]:flex-1"
+                    className="rounded-card pointer-events-none flex min-h-0 flex-1 flex-col overflow-hidden [&>*]:flex-1"
                     inert
                   >
                     {nodeFor(it)}
@@ -801,7 +802,7 @@ export function Dashboard({ device, layout, desktop, edit, add, tiles, variants,
                   <span
                     data-drag-handle
                     aria-hidden
-                    className="bg-chip border-border-strong text-text-soft absolute -top-3 left-1/2 hidden h-6 w-12 -translate-x-1/2 touch-none place-items-center rounded-full border [@media(hover:none)]:grid"
+                    className="bg-chip border-border-strong text-text-soft absolute -top-3 left-1/2 rounded-full hidden h-6 w-12 -translate-x-1/2 touch-none place-items-center border [@media(hover:none)]:grid"
                   >
                     <GripHorizontal size={14} aria-hidden />
                   </span>
@@ -812,7 +813,7 @@ export function Dashboard({ device, layout, desktop, edit, add, tiles, variants,
                   />
                   <ResizeGrips onDown={(e, edge) => begin(e, it.widget, "resize", edge)} />
                   {resizing && (
-                    <span className="bg-text text-ground num absolute bottom-3 left-3 rounded-full px-2.5 py-1 text-[12px] font-medium">
+                    <span className="bg-text text-ground num rounded-chip absolute bottom-3 left-3 px-2 py-0.5 font-mono text-[12px]">
                       {it.w} × {it.h}, {SIZE_NAME[size]}
                     </span>
                   )}
@@ -824,7 +825,7 @@ export function Dashboard({ device, layout, desktop, edit, add, tiles, variants,
         )}
 
         {!editing && items.length === 0 && (
-          <div className="bg-card border-border flex flex-col items-start gap-3 rounded-[24px] border p-7">
+          <div data-card="" className="bg-card border-border rounded-card flex flex-col items-start gap-3 border px-5 py-4">
             <span className="text-muted text-sm">Your dashboard is empty. Add widgets to switch modules on.</span>
             <PillButton variant="soft" size="sm" onClick={enter}>
               <Pencil size={13} aria-hidden /> Edit dashboard
@@ -900,7 +901,7 @@ function resizingGhost(drag: Drag | null, delta: { dx: number; dy: number }) {
   return (
     <div
       aria-hidden
-      className="border-muted pointer-events-none absolute z-40 rounded-[24px] border border-dashed"
+      className="border-muted rounded-card pointer-events-none absolute z-40 border border-dashed"
       style={{
         left: colCalc(o.x),
         top: o.y * PITCH,
@@ -917,10 +918,10 @@ function EditFrame({ active }: { active?: boolean }) {
     <span
       aria-hidden
       className={cn(
-        "pointer-events-none absolute inset-0 rounded-[24px] border transition-colors duration-150",
+        "rounded-card pointer-events-none absolute inset-0 border transition-colors duration-150 ease-out",
         active
-          ? "border-text"
-          : "border-border-strong group-hover/tile:border-[#4a4a44] group-focus-visible/tile:border-transparent",
+          ? "border-accent"
+          : "border-border-strong group-hover/tile:border-muted group-focus-visible/tile:border-transparent",
       )}
     />
   );
@@ -936,7 +937,7 @@ function RemoveButton({ title, onClick, className }: { title: string; onClick: (
       onPointerDown={(e) => e.stopPropagation()}
       onClick={onClick}
       className={cn(
-        "bg-chip border-border-strong text-muted hover:text-text absolute -top-2.5 -right-2.5 z-10 grid h-7 w-7 cursor-pointer place-items-center rounded-full border transition-[color,opacity] duration-150 hover:bg-[#2a2a28]",
+        "bg-chip border-border-strong text-muted hover:text-text absolute -top-2.5 -right-2.5 z-10 grid h-7 w-7 rounded-full cursor-pointer place-items-center border transition-[background-color,color,opacity] duration-150 ease-out hover:bg-chip-hover",
         className,
       )}
     >
@@ -1006,7 +1007,7 @@ function Placeholder({ it }: { it: GridItem }) {
   return (
     <div
       aria-hidden
-      className="bg-card/60 border-border-strong pointer-events-none absolute rounded-[24px] border border-dashed transition-[left,top,width,height] duration-[240ms] motion-reduce:transition-none"
+      className="bg-card/60 border-border-strong rounded-card pointer-events-none absolute border border-dashed transition-[left,top,width,height] duration-[240ms] motion-reduce:transition-none"
       style={{
         left: colCalc(it.x),
         top: it.y * PITCH,
@@ -1030,7 +1031,7 @@ function Guides({ visible, rows }: { visible: boolean; rows: number }) {
       style={{ minHeight: rows * PITCH - GAP }}
     >
       {Array.from({ length: GRID_COLS }, (_, i) => (
-        <span key={i} className="bg-card/40 rounded-[14px]" />
+        <span key={i} className="bg-card/40 rounded-inner" />
       ))}
     </div>
   );
@@ -1038,7 +1039,7 @@ function Guides({ visible, rows }: { visible: boolean; rows: number }) {
 
 function Pending({ title }: { title: string }) {
   return (
-    <div className="bg-card border-border flex flex-col gap-2 rounded-[24px] border p-6">
+    <div data-card="" className="bg-card border-border rounded-card flex flex-col gap-2 border p-5">
       <span className="tile-title">{title}</span>
       <span className="text-muted text-[13px]">Loading…</span>
     </div>
@@ -1049,7 +1050,7 @@ function Pending({ title }: { title: string }) {
 function Tray({ missing, onAdd }: { missing: TileInfo[]; onAdd: (id: string) => void }) {
   return (
     <section aria-labelledby="add-widgets" className="flex flex-col gap-3 pt-2">
-      <h2 id="add-widgets" className="lbl text-text-soft m-0 font-normal">
+      <h2 id="add-widgets" className="text-text m-0 text-[15px] font-medium">
         Add widgets
       </h2>
       {missing.length === 0 ? (
@@ -1064,9 +1065,9 @@ function Tray({ missing, onAdd }: { missing: TileInfo[]; onAdd: (id: string) => 
                 type="button"
                 onClick={() => onAdd(w.id)}
                 aria-label={`Add ${w.title}`}
-                className="group border-border-strong hover:bg-card hover:border-[#4a4a44] flex h-full w-full cursor-pointer items-start gap-3 rounded-[20px] border border-dashed p-4 text-left transition-colors duration-150"
+                className="group border-border-strong hover:bg-card-hover hover:border-muted rounded-card flex h-full w-full cursor-pointer items-start gap-3 border border-dashed p-4 text-left transition-[background-color,border-color] duration-150 ease-out"
               >
-                <span className="bg-chip text-text-soft group-hover:text-text grid h-8 w-8 shrink-0 place-items-center rounded-full transition-colors">
+                <span className="bg-chip text-text-soft group-hover:text-text grid h-8 w-8 rounded-full shrink-0 place-items-center transition-colors duration-150">
                   <Plus size={15} aria-hidden />
                 </span>
                 <span className="flex min-w-0 flex-col gap-1">
@@ -1106,7 +1107,7 @@ function ToastBar({
       {toast && (
         <div
           role="status"
-          className="bg-card border-border-strong toast-in pointer-events-auto flex max-w-[560px] items-center gap-3 rounded-[16px] border py-2.5 pr-2.5 pl-4 text-[13px] leading-snug"
+          className="bg-card border-border-strong toast-in rounded-card shadow-overlay pointer-events-auto flex max-w-[560px] items-center gap-3 border py-2.5 pr-2.5 pl-4 text-[13px] leading-snug"
         >
           <span className="text-text-soft min-w-0">{toast.text}</span>
           {toast.undo && (
@@ -1123,7 +1124,7 @@ function ToastBar({
             type="button"
             aria-label="Dismiss"
             onClick={onClose}
-            className="text-muted hover:text-text grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-full"
+            className="text-muted hover:text-text hover:bg-chip-hover grid h-7 w-7 shrink-0 rounded-full cursor-pointer place-items-center transition-[background-color,color] duration-150"
           >
             <X size={14} aria-hidden />
           </button>

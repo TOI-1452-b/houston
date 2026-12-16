@@ -77,11 +77,11 @@ export function usePendingDeletes(): number[] {
 }
 
 const toastClass =
-  "bg-card border-border-strong fixed bottom-6 left-1/2 z-50 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-4 rounded-full border py-2 pr-2 pl-5 text-sm shadow-xl";
+  "bg-overlay border-border-strong shadow-overlay fixed bottom-6 left-1/2 z-50 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-4 rounded-full border py-1.5 pr-1.5 pl-5 text-sm";
 const undoClass =
-  "bg-text text-ground hover:bg-white shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+  "bg-chip border border-border text-text hover:bg-chip-hover rounded-full h-8 shrink-0 cursor-pointer px-3 text-[13px] font-medium transition-colors duration-150";
 const quietClass =
-  "text-muted hover:text-text shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-[13px] focus-visible:outline-2 focus-visible:outline-accent";
+  "text-muted hover:text-text hover:bg-card-hover rounded-full h-8 shrink-0 cursor-pointer px-3 text-[13px] transition-colors duration-150";
 
 export function UndoToast() {
   const router = useRouter();

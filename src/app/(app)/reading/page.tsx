@@ -1,11 +1,12 @@
 // Owned by milestone "5 · Reading" (VITA-100, 101, 102, 111, 115, 116). Design: docs/design/project/Reader.dc.html.
 import Link from "next/link";
+import { Pin } from "lucide-react";
 import { Shell } from "@/components/shell/Shell";
 import { CardRow, Page, PageTitle, ScrollArea } from "@/components/ui/layout";
 import { Card, EmptyState } from "@/components/ui/primitives";
 import { getDatePrefs } from "@/lib/date-prefs";
 import { requireModule } from "@/server/guards";
-import { getBook, listBooks, listHighlights, readingStats, goalStatus, type ReadingStats } from "@/server/reading/books";
+import { getBook, listBooks, listHighlights, readingStats, goalStatus } from "@/server/reading/books";
 import { maxUploadBytes } from "@/server/reading/upload";
 import { berlinTime } from "@/server/reading/time";
 import { UploadButton } from "@/components/reading/UploadButton";
@@ -33,7 +34,6 @@ export default async function ReadingPage({ searchParams }: PageProps<"/reading"
       <Page>
         <PageTitle
           title="Reading"
-          summary={summary(stats)}
           actions={<UploadButton maxMb={Math.round(maxBytes / 1024 / 1024)} />}
         />
 
@@ -77,7 +77,7 @@ export default async function ReadingPage({ searchParams }: PageProps<"/reading"
                 </h2>
                 {stats.finishedThisYear > 0 && (
                   <span className="text-muted text-xs">
-                    <span className="num">{stats.finishedThisYear}</span> finished in {year}
+                    <span className="num font-mono">{stats.finishedThisYear}</span> finished in {year}
                   </span>
                 )}
               </div>
@@ -85,7 +85,6 @@ export default async function ReadingPage({ searchParams }: PageProps<"/reading"
                 <ScrollArea maxHeight={240} label="Library">
                   <LoadMoreList
                     items={library.map((b) => {
-                      const color = b.finished ? "#6E6D68" : "#EDEBE6";
                       const active = b.id === current?.id;
                       return (
                         <li key={b.id} className="border-line border-t">
@@ -93,21 +92,19 @@ export default async function ReadingPage({ searchParams }: PageProps<"/reading"
                             href={`/reading?book=${b.id}`}
                             aria-current={active ? "true" : undefined}
                             title={b.title}
-                            className={`hover:bg-inner -mx-2 flex flex-col gap-1.5 rounded-xl px-2 py-3.5 no-underline transition-colors ${active ? "bg-inner" : ""}`}
+                            className={`hover:bg-card-hover rounded-inner -mx-2 flex flex-col gap-1.5 border-l-2 px-2 py-3 no-underline transition-colors duration-150 ${active ? "bg-card-hover border-accent" : "border-transparent"}`}
                           >
                             <span className="flex items-baseline justify-between gap-3">
-                              <span className="flex min-w-0 items-baseline gap-2 text-sm" style={{ color }}>
-                                {b.pinned && (
-                                  <span className="bg-accent h-1.5 w-1.5 shrink-0 translate-y-[-2px] rounded-full" role="img" aria-label="Pinned" title="Pinned" />
-                                )}
+                              <span className={`flex min-w-0 items-baseline gap-2 text-sm ${b.finished ? "text-muted" : "text-text"}`}>
+                                {b.pinned && <Pin size={12} className="text-accent-text shrink-0 translate-y-px" role="img" aria-label="Pinned" />}
                                 <span className="line-clamp-2 min-w-0">{b.title}</span>
                               </span>
                               <span className="text-muted shrink-0 text-xs">
-                                {b.finished ? "Finished" : b.textStatus === "pending" ? "Processing…" : <span className="num">{b.percent}%</span>}
+                                {b.finished ? "Finished" : b.textStatus === "pending" ? "Processing…" : <span className="num font-mono">{b.percent}%</span>}
                               </span>
                             </span>
-                            <span className="bg-line block h-1.5 rounded-[3px]">
-                              <span className="block h-1.5 rounded-[3px]" style={{ width: `${b.percent}%`, background: color }} />
+                            <span className="bg-line block h-1 overflow-hidden rounded-full">
+                              <span className={`block h-1 ${b.finished ? "bg-muted" : "bg-text-soft"}`} style={{ width: `${b.percent}%` }} />
                             </span>
                           </Link>
                         </li>
@@ -135,19 +132,3 @@ export default async function ReadingPage({ searchParams }: PageProps<"/reading"
   );
 }
 
-/**
- * One line under the title instead of four stat cards (ux-rules 2.4). Uses the same numbers as the
- * goal panel, the reader ("page x / y") and the overview tile, so they never disagree.
- */
-function summary(s: ReadingStats) {
-  const b = s.pinned;
-  const streak = s.streak > 0 ? `${s.streak}-day streak` : null;
-  const book = !b
-    ? "Pin a book to see your progress"
-    : b.finished
-      ? `Pinned: ${b.title}, finished`
-      : b.pages
-        ? `Pinned: ${b.title}, page ${b.page} of ${b.pages} (${b.percent}%)`
-        : `Pinned: ${b.title}, page ${b.page}`;
-  return [book, streak].filter(Boolean).join(" · ");
-}

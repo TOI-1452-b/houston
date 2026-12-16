@@ -132,7 +132,8 @@ export function LoginForm({ next, setupDone }: { next: string; setupDone: boolea
       noValidate
       method="post"
       aria-label="Sign in"
-      className="bg-card border-border flex flex-col gap-4 rounded-[24px] border p-6"
+      data-card=""
+        className="bg-card border-border rounded-card flex flex-col gap-4 border p-6 max-sm:p-4"
     >
       {step === "password" ? (
         <>

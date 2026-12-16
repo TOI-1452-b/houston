@@ -6,6 +6,7 @@ import { NoteEditor } from "./NoteEditor";
 import { notesApi, type Facets, type NoteFull, type NoteSummary } from "./api";
 import { TYPE_LABELS, filterToApi, filterToQuery, makeFilter, type NotesFilter } from "./filter";
 import { ScrollArea } from "@/components/ui/layout";
+import { PillButton } from "@/components/ui/primitives";
 import { useDatePrefs, useFormatDate, useFormatTime } from "@/components/ui/date";
 import { cn } from "@/lib/cn";
 
@@ -315,12 +316,12 @@ export function NotesApp({
       <aside
         aria-label="Notes"
         className={cn(
-          "notes-list bg-card border-border flex min-h-0 min-w-0 flex-col rounded-[24px] border md:w-[320px] md:min-w-[260px] md:shrink-0",
+          "notes-list bg-card border-border rounded-card flex min-h-0 min-w-0 flex-col border md:w-[320px] md:min-w-[260px] md:shrink-0",
           mobileEditor && selected ? "hidden md:flex" : "flex w-full",
         )}
       >
         <div className="border-border flex shrink-0 flex-col gap-2 border-b p-3">
-          <label data-field="" className="bg-ground border-border-strong focus-within:border-muted flex h-9 items-center gap-2 rounded-full border px-3.5 transition-colors">
+          <label data-field="" className="bg-inner border-border hover:border-border-strong flex h-9 items-center rounded-full gap-2 border px-3 transition-colors duration-150">
             <Search size={14} className="text-muted shrink-0" aria-hidden="true" />
             <input
               ref={searchRef}
@@ -338,7 +339,7 @@ export function NotesApp({
               className="text-text placeholder:text-faint min-w-0 flex-1 border-0 bg-transparent text-[14px] outline-none focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
             />
             {q && (
-              <button type="button" aria-label="Clear search" title="Clear search" className="text-muted hover:text-text -mr-1 cursor-pointer border-0 bg-transparent p-1" onClick={() => setQ("")}>
+              <button type="button" aria-label="Clear search" title="Clear search" className="text-muted hover:text-text rounded-chip -mr-1 cursor-pointer border-0 bg-transparent p-1 transition-colors duration-150" onClick={() => setQ("")}>
                 <X size={14} />
               </button>
             )}
@@ -392,13 +393,13 @@ export function NotesApp({
                 </span>
                 {!loading &&
                   (filteredOut ? (
-                    <button type="button" className="notes-pill" onClick={clearFilters}>
+                    <PillButton type="button" size="sm" onClick={clearFilters}>
                       Clear filter
-                    </button>
+                    </PillButton>
                   ) : (
-                    <button type="button" className="notes-pill" onClick={() => void createNote()}>
+                    <PillButton type="button" size="sm" onClick={() => void createNote()}>
                       <Plus size={14} aria-hidden="true" /> New note
-                    </button>
+                    </PillButton>
                   ))}
               </div>
             )}
@@ -416,8 +417,8 @@ export function NotesApp({
                       onClick={() => void select(n.id)}
                       aria-current={selected?.id === n.id ? "true" : undefined}
                       className={cn(
-                        "flex w-full min-w-0 cursor-pointer flex-col gap-0.5 rounded-[14px] border-0 px-3 py-2.5 text-left transition-colors",
-                        selected?.id === n.id ? "bg-chip" : "bg-transparent hover:bg-[#1C1C1B]",
+                        "rounded-inner flex w-full min-w-0 cursor-pointer flex-col gap-0.5 border-0 border-l-2 px-3 py-2.5 text-left transition-colors duration-150",
+                        selected?.id === n.id ? "bg-card-hover border-accent" : "hover:bg-card-hover border-transparent bg-transparent",
                       )}
                     >
                       <span
@@ -427,10 +428,10 @@ export function NotesApp({
                         {blank ? "New note" : n.title}
                       </span>
                       <span className="text-muted min-w-0 truncate text-[12px]">
-                        <time dateTime={n.updatedAt} className="num font-mono text-[11px]">
+                        <time dateTime={n.updatedAt} className="num font-mono text-[12px]">
                           {when(n.updatedAt)}
                         </time>
-                        {n.snippet ? ` · ${n.snippet}` : ""}
+                        {n.snippet ? `, ${n.snippet}` : ""}
                       </span>
                       {(content || n.updatedBy === "claude_mcp") && (
                         <span className="text-faint truncate text-[12px]">
@@ -450,7 +451,7 @@ export function NotesApp({
       <article
         aria-label="Editor"
         className={cn(
-          "notes-editor-card bg-card border-border min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[24px] border",
+          "notes-editor-card bg-card border-border rounded-card min-h-0 min-w-0 flex-1 flex-col overflow-hidden border",
           mobileEditor && selected ? "flex" : "hidden md:flex",
         )}
       >
@@ -478,9 +479,9 @@ export function NotesApp({
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
             <span className="text-muted text-[14px]">{filteredOut ? "No note matches these filters." : "No note open."}</span>
-            <button type="button" className="notes-pill" onClick={() => void createNote()}>
+            <PillButton type="button" size="sm" onClick={() => void createNote()}>
               <Plus size={14} aria-hidden="true" /> New note
-            </button>
+            </PillButton>
           </div>
         )}
       </article>
@@ -488,14 +489,15 @@ export function NotesApp({
         {undo && (
           <div
             role="status"
-            className="bg-inner border-border-strong pointer-events-auto flex max-w-full items-center gap-4 rounded-full border px-5 py-2.5 text-[13px] shadow-[0_12px_32px_rgba(0,0,0,.5)]"
+            data-glass=""
+            className="border-border-strong shadow-overlay pointer-events-auto rounded-full bg-(--color-card) flex max-w-full items-center gap-4 border px-4 py-2.5 text-[13px]"
           >
             <span className="min-w-0 truncate">
               {undo.title ? `“${undo.title}” moved to Recently deleted` : "Note moved to Recently deleted"}
             </span>
             <button
               type="button"
-              className="text-text shrink-0 cursor-pointer text-[13px] font-medium underline underline-offset-4"
+              className="text-accent-text rounded-chip shrink-0 cursor-pointer text-[13px] font-medium underline underline-offset-4"
               onClick={() => void undoDelete()}
             >
               Undo
@@ -531,8 +533,8 @@ function FilterSelect({
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
         className={cn(
-          "h-8 w-full min-w-0 cursor-pointer appearance-none truncate rounded-full border pr-6 pl-3 text-[13px] transition-colors outline-none disabled:cursor-default disabled:opacity-40",
-          active ? "bg-text text-ground border-transparent font-medium" : "bg-card border-border text-text-soft hover:border-border-strong hover:text-text",
+          "h-8 w-full min-w-0 cursor-pointer appearance-none truncate rounded-full border pr-6 pl-3 text-[13px] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50",
+          active ? "bg-accent-soft border-accent/45 text-accent-text font-medium" : "bg-inner border-border text-text-soft hover:border-border-strong hover:text-text",
         )}
       >
         {children}
@@ -540,7 +542,7 @@ function FilterSelect({
       <ChevronDown
         size={13}
         aria-hidden="true"
-        className={cn("pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2", active ? "text-ground" : "text-muted")}
+        className={cn("pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2", active ? "text-accent-text" : "text-muted")}
       />
     </span>
   );
@@ -548,12 +550,8 @@ function FilterSelect({
 
 export function NewNoteButton() {
   return (
-    <button
-      type="button"
-      onClick={() => window.dispatchEvent(new Event("notes:new"))}
-      className="bg-text text-ground inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border-0 px-4 text-[13px] font-medium whitespace-nowrap hover:bg-white"
-    >
+    <PillButton type="button" variant="primary" onClick={() => window.dispatchEvent(new Event("notes:new"))}>
       <Plus size={15} aria-hidden="true" /> New note
-    </button>
+    </PillButton>
   );
 }

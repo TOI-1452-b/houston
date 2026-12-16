@@ -145,7 +145,7 @@ function SequencePanel({ pending }: { pending: Pending | null }) {
       )}
     >
       {data && (
-        <div className="flex max-w-[560px] min-w-[260px] flex-col gap-2 rounded-[18px] border border-[#2E2E2B] bg-[#161615] px-4 py-3 shadow-[0_16px_40px_rgba(0,0,0,.5)]">
+        <div className="bg-card border-border-strong rounded-card shadow-overlay flex max-w-[560px] min-w-[260px] flex-col gap-2 border px-4 py-3">
           <div className="flex items-center gap-2.5">
             <Keys keys={data.pressed} tone="bright" />
             <span className="text-text text-[13px]">{scope ?? "Then press"}</span>

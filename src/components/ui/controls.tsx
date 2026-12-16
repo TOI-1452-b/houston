@@ -76,7 +76,7 @@ export function Segmented<T extends string>({
       ref={ref}
       role="tablist"
       aria-label={label}
-      className={cn("bg-card border-border inline-flex shrink-0 flex-nowrap gap-1 rounded-full border p-1", className)}
+      className={cn("bg-inner border-border inline-flex shrink-0 flex-nowrap gap-0.5 rounded-full border p-0.5", className)}
       onKeyDown={(e) => {
         const n = nextIndex(e, current, options.length);
         if (n == null) return;
@@ -87,9 +87,9 @@ export function Segmented<T extends string>({
       {options.map((o, i) => {
         const selected = i === current;
         const cls = cn(
-          "inline-flex cursor-pointer items-center rounded-full whitespace-nowrap no-underline transition-colors duration-150",
-          size === "md" ? "h-8 px-3.5 text-[13px]" : "h-7 px-3 text-[12px]",
-          selected ? "bg-text text-ground" : "text-muted hover:text-text",
+          "inline-flex cursor-pointer items-center rounded-full border font-medium whitespace-nowrap no-underline transition-colors duration-150",
+          size === "md" ? "h-8 px-3 text-[13px]" : "h-7 px-2.5 text-[12px]",
+          selected ? "bg-chip-hover border-border text-text" : "text-muted hover:text-text border-transparent",
         );
         return o.href ? (
           <Link
@@ -193,14 +193,14 @@ export function Toggle({
           onClick={() => onChange?.(!checked)}
           className={cn(
             "relative inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50",
-            on ? "bg-ok border-ok" : "bg-chip border-border-strong",
+            on ? "bg-accent border-accent" : "bg-inner border-border-strong",
           )}
         >
           <span
             aria-hidden
             className={cn(
               "inline-block h-[18px] w-[18px] rounded-full transition-transform duration-150",
-              on ? "bg-ground translate-x-[18px]" : "bg-muted translate-x-[2px]",
+              on ? "bg-accent-ink translate-x-[18px]" : "bg-muted translate-x-[2px]",
             )}
           />
         </button>
@@ -299,15 +299,15 @@ export function FilterChips({
             title={o.title}
             onClick={() => select(o.value)}
             className={cn(
-              "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[13px] whitespace-nowrap transition-colors duration-150",
+              "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-150",
               selected
-                ? "bg-text text-ground border-transparent"
-                : "bg-card border-border text-text-soft hover:border-border-strong hover:text-text",
+                ? "bg-accent-soft border-accent/50 text-text"
+                : "bg-chip border-border text-text-soft hover:border-border-strong hover:text-text",
             )}
           >
             {o.label}
             {o.count != null && (
-              <span className={cn("num font-mono text-[11px]", selected ? "text-ground/70" : "text-muted")}>
+              <span className={cn("num font-mono text-[11px]", selected ? "text-accent-text" : "text-muted")}>
                 {o.count}
               </span>
             )}

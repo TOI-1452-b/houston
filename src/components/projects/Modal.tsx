@@ -58,20 +58,20 @@ export function Modal({
         if (e.target === ref.current) onClose();
       }}
       className={cn(
-        "bg-card border-border text-text m-auto w-[min(480px,calc(100vw-32px))] rounded-[24px] border p-0 backdrop:bg-black/60",
+        "bg-card border-border-strong text-text rounded-card shadow-overlay backdrop:bg-scrim m-auto w-[min(480px,calc(100vw-32px))] border p-0",
         className,
       )}
     >
       {open && (
-        <div className="flex flex-col gap-5 px-7 py-6">
+        <div className="flex flex-col gap-5 px-5 py-5 sm:px-6">
           <div className="flex items-center justify-between">
-            <h2 className="text-text m-0 text-[15px] font-medium">{title}</h2>
+            <h2 className="text-text m-0 text-[17px] font-medium tracking-[-0.02em]">{title}</h2>
             <button
               type="button"
               aria-label="Close"
               title="Close (Esc)"
               onClick={onClose}
-              className="text-muted hover:text-text hover:bg-chip focus-visible:outline-accent -mr-1.5 inline-flex size-8 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2"
+              className="text-muted hover:text-text hover:bg-chip rounded-full -mr-1.5 inline-flex size-8 cursor-pointer items-center justify-center transition-colors duration-150"
             >
               <X size={16} aria-hidden />
             </button>

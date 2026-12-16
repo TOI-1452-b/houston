@@ -65,21 +65,21 @@ export const RecipientInput = forwardRef<
 
   return (
     <div
-      className="border-line relative flex min-h-[40px] flex-wrap items-center gap-1.5 border-b py-1.5"
+      className="border-line focus-within:border-focus relative flex min-h-[40px] flex-wrap items-center gap-1.5 border-b py-1.5 transition-colors duration-150"
       onClick={() => inputRef.current?.focus()}
     >
       <span className="text-muted w-9 shrink-0 text-[12px]">{label}</span>
       {value.map((v) => (
         <span
           key={v.address}
-          className="bg-chip inline-flex items-center gap-1 rounded-full py-0.5 pr-1.5 pl-2.5 text-xs"
+          className="bg-chip border-border rounded-chip inline-flex items-center gap-1 border py-px pr-0.5 pl-1.5 text-[12px] font-medium"
         >
           {v.name ? `${v.name}` : v.address}
-          {v.name && <span className="text-muted">{v.address}</span>}
+          {v.name && <span className="text-muted font-normal">{v.address}</span>}
           <button
             type="button"
             aria-label={`Remove ${v.address}`}
-            className="text-muted hover:text-text cursor-pointer px-0.5"
+            className="text-muted hover:text-text hover:bg-chip-hover rounded-chip grid h-5 w-5 cursor-pointer place-items-center"
             onClick={() => onChange(value.filter((x) => x.address !== v.address))}
           >
             ×
@@ -116,17 +116,17 @@ export const RecipientInput = forwardRef<
             }
           } else if (e.key === "Backspace" && !text && value.length) onChange(value.slice(0, -1));
         }}
-        className={`min-w-[120px] flex-1 bg-transparent py-1 text-sm outline-none ${invalid ? "text-accent" : "text-text"}`}
+        className={`min-w-[120px] flex-1 bg-transparent py-1 text-sm outline-none ${invalid ? "text-bad" : "text-text"}`}
       />
       {invalid && (
-        <span id={`${label}-invalid`} role="alert" className="text-accent w-full pl-11 text-[12px]">
+        <span id={`${label}-invalid`} role="alert" className="text-bad w-full pl-11 text-[12px]">
           Not an email address: {invalid}
         </span>
       )}
       {hits.length > 0 && (
         <ul
           role="listbox"
-          className="bg-inner border-border-strong absolute top-full left-9 z-20 mt-1 w-[320px] overflow-hidden rounded-xl border py-1 shadow-[0_8px_24px_rgba(0,0,0,.5)]"
+          className="bg-overlay border-border-strong rounded-card shadow-overlay absolute top-full left-9 z-20 mt-1 w-[320px] max-w-[calc(100%-36px)] overflow-hidden border p-1"
         >
           {hits.map((h, i) => (
             <li
@@ -137,7 +137,7 @@ export const RecipientInput = forwardRef<
                 e.preventDefault();
                 add({ address: h.address, ...(h.name ? { name: h.name } : {}) });
               }}
-              className={`flex cursor-pointer flex-col px-3 py-1.5 text-sm ${i === active ? "bg-chip" : ""}`}
+              className={`rounded-inner flex cursor-pointer flex-col px-2.5 py-1.5 text-[13px] ${i === active ? "bg-card-hover" : ""}`}
             >
               <span>{h.name ?? h.address}</span>
               <span className="text-muted text-[12px]">{h.address}</span>
