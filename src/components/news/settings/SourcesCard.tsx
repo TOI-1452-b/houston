@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { Pause, Play, Trash2 } from "lucide-react";
+import { Pause, Play, Plus, Trash2 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/layout";
 import { useLoadMore } from "@/components/ui/LoadMoreList";
 import { Card, EmptyState, PillButton, fieldClass } from "@/components/ui/primitives";
@@ -50,13 +50,19 @@ export function SourcesCard({ sources, className }: { sources: Source[]; classNa
       <div className="flex shrink-0 items-center justify-between pb-2.5">
         <TileTitle>Sources</TileTitle>
         <PillButton size="sm" type="button" onClick={() => setAdding((a) => !a)} aria-expanded={adding}>
-          {adding ? "Cancel" : "+ Add feed"}
+          {adding ? (
+            "Cancel"
+          ) : (
+            <>
+              <Plus size={14} aria-hidden /> Add feed
+            </>
+          )}
         </PillButton>
       </div>
 
       {adding && (
         <form
-          className="bg-inner mb-3 flex shrink-0 flex-col gap-2 rounded-2xl p-3"
+          className="bg-inner border-line rounded-inner mb-3 flex shrink-0 flex-col gap-2 border p-3"
           onSubmit={(e) => {
             e.preventDefault();
             add();
@@ -101,7 +107,7 @@ export function SourcesCard({ sources, className }: { sources: Source[]; classNa
               {pending ? "Checking…" : "Add"}
             </PillButton>
           </div>
-          {error && <span className="text-accent text-xs">{error}</span>}
+          {error && <span className="text-bad text-xs">{error}</span>}
           {!error && <span className="text-faint text-xs">The feed is fetched once to check it before saving.</span>}
         </form>
       )}
@@ -125,7 +131,7 @@ export function SourcesCard({ sources, className }: { sources: Source[]; classNa
               >
                 {s.name}
                 {!s.active && <span className="text-faint ml-2 text-xs">Paused</span>}
-                {s.lastError && s.active && <span className="text-accent ml-2 text-xs">Fetch failed</span>}
+                {s.lastError && s.active && <span className="text-bad ml-2 text-xs">Fetch failed</span>}
               </span>
               <span className="flex shrink-0 items-center gap-1">
                 {confirmDelete === s.id ? (
@@ -144,13 +150,13 @@ export function SourcesCard({ sources, className }: { sources: Source[]; classNa
                 ) : (
                   <>
                     <span className="text-muted text-xs whitespace-nowrap">
-                      {CAT_LABEL[s.category] ?? s.category} · {s.intervalLabel}
+                      {CAT_LABEL[s.category] ?? s.category}, {s.intervalLabel}
                     </span>
                     <button
                       type="button"
                       aria-label={s.active ? `Pause ${s.name}` : `Resume ${s.name}`}
                       onClick={() => start(async () => void (await setSourceActiveAction(s.id, !s.active)))}
-                      className="text-faint hover:text-text grid h-7 w-7 cursor-pointer place-items-center rounded-full opacity-60 group-hover:opacity-100 focus-visible:opacity-100"
+                      className="text-faint hover:text-text hover:bg-card-hover rounded-inner grid h-8 w-8 cursor-pointer place-items-center opacity-60 transition-[background-color,color,opacity] duration-150 group-hover:opacity-100 focus-visible:opacity-100"
                     >
                       {s.active ? <Pause size={13} aria-hidden /> : <Play size={13} aria-hidden />}
                     </button>
@@ -158,7 +164,7 @@ export function SourcesCard({ sources, className }: { sources: Source[]; classNa
                       type="button"
                       aria-label={`Delete ${s.name}`}
                       onClick={() => setConfirmDelete(s.id)}
-                      className="text-faint hover:text-accent grid h-7 w-7 cursor-pointer place-items-center rounded-full opacity-60 group-hover:opacity-100 focus-visible:opacity-100"
+                      className="text-faint hover:text-bad hover:bg-card-hover rounded-inner grid h-8 w-8 cursor-pointer place-items-center opacity-60 transition-[background-color,color,opacity] duration-150 group-hover:opacity-100 focus-visible:opacity-100"
                     >
                       <Trash2 size={13} aria-hidden />
                     </button>

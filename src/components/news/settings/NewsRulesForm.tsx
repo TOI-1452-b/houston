@@ -2,7 +2,7 @@
 // Settings › News: Rules (boost / mute keywords), AI scoring and a preview on the last 24 h.
 // One draft for all three cards, saved by the settings modal's "Save changes" (⌘S).
 import { useMemo, useState, useTransition } from "react";
-import { Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Segmented, Toggle } from "@/components/ui/controls";
 import { ScrollArea } from "@/components/ui/layout";
 import { Card, Chip, Field, PillButton, ScoreBadge, fieldClass } from "@/components/ui/primitives";
@@ -41,8 +41,8 @@ const STRENGTH_LABEL: Record<Strength, string> = { low: "Low boost", normal: "No
 const TIER_LABEL = { urgent: "Urgent", important: "Important", normal: "Normal" } as const;
 const num = new Intl.NumberFormat("en");
 const inlineInput =
-  "placeholder:text-faint focus:bg-inner -mx-1 min-w-0 rounded-md bg-transparent px-1 outline-none focus-visible:ring-1 focus-visible:ring-border-strong";
-const smallSelect = "bg-card border-line text-text h-8 rounded-full border px-3 text-[12px] focus-visible:border-accent outline-none";
+  "placeholder:text-faint hover:bg-inner focus:bg-inner rounded-chip -mx-1 min-w-0 bg-transparent px-1 transition-colors duration-150";
+const smallSelect = "bg-inner border-border text-text hover:border-border-strong rounded-inner h-8 border px-2.5 text-[12px] transition-colors duration-150";
 
 const toDraft = (r: RuleRow): Draft => ({
   ...r,
@@ -177,7 +177,7 @@ export function NewsRulesForm({
                     type="button"
                     aria-label={`Delete rule ${label}`}
                     onClick={() => patch(r.key, { deleted: true })}
-                    className="text-faint hover:text-accent grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-full"
+                    className="text-faint hover:text-bad hover:bg-card-hover rounded-inner grid h-8 w-8 shrink-0 cursor-pointer place-items-center transition-colors duration-150"
                   >
                     <Trash2 size={14} aria-hidden />
                   </button>
@@ -188,7 +188,7 @@ export function NewsRulesForm({
                     placeholder="keywords, comma separated"
                     value={r.matchTerms}
                     onChange={(e) => patch(r.key, { matchTerms: e.target.value })}
-                    className={cn(inlineInput, "text-muted basis-full font-mono text-[12px] sm:min-w-[200px] sm:flex-1 sm:basis-0")}
+                    className={cn(inlineInput, "text-muted basis-full text-[13px] sm:min-w-[200px] sm:flex-1 sm:basis-0")}
                   />
                   {r.kind === "boost" ? (
                     <select
@@ -243,10 +243,10 @@ export function NewsRulesForm({
         </ScrollArea>
         <div className="flex flex-wrap gap-2">
           <PillButton size="sm" type="button" onClick={() => addRule("boost")}>
-            + Add boost
+            <Plus size={14} aria-hidden /> Add boost
           </PillButton>
           <PillButton size="sm" type="button" variant="ghost" onClick={() => addRule("mute")}>
-            + Add mute
+            <Plus size={14} aria-hidden /> Add mute
           </PillButton>
         </div>
       </Card>
@@ -294,7 +294,7 @@ export function NewsRulesForm({
             rows={4}
             value={s.basePrompt}
             onChange={(e) => setSetting({ basePrompt: e.target.value })}
-            className="bg-ground border-line text-text focus:border-border-strong resize-y rounded-2xl border p-4 text-sm leading-[1.7] outline-none"
+            className="bg-inner border-border text-text placeholder:text-faint hover:border-border-strong rounded-inner resize-y border p-3 text-[14px] leading-[1.6] transition-colors duration-150"
           />
         </Field>
 
@@ -352,7 +352,7 @@ export function NewsRulesForm({
           <p className="text-muted m-0 text-[13px]">See what your unsaved rules and threshold would mark as urgent. Nothing is saved.</p>
         )}
         {error && (
-          <p role="alert" className="text-accent m-0 text-[13px]">
+          <p role="alert" className="text-bad m-0 text-[13px]">
             {error}
           </p>
         )}
@@ -372,10 +372,10 @@ function PreviewResult({ r, onModel, busy, budgetLeft }: { r: TestResult; onMode
       <div className="flex flex-wrap gap-8">
         {(["urgent", "important", "normal"] as const).map((t) => (
           <span key={t} className="flex flex-col">
-            <span className={cn("big text-[32px]", t === "urgent" && "text-accent")}>{r.counts[t]}</span>
+            <span className={cn("big text-[32px]", t === "urgent" && "text-accent-text")}>{r.counts[t]}</span>
             <span className="lbl">
               {TIER_LABEL[t]}
-              {r.counts[t] !== r.current[t] && <span className="text-faint"> (now {r.current[t]})</span>}
+              {r.counts[t] !== r.current[t] && <span className="text-faint"> (now <span className="num font-mono">{r.current[t]}</span>)</span>}
             </span>
           </span>
         ))}
@@ -385,7 +385,7 @@ function PreviewResult({ r, onModel, busy, budgetLeft }: { r: TestResult; onMode
         {r.method === "model" ? "Scored again by Claude." : "Uses the stored AI scores, no AI call."}
       </span>
       {r.needsModel && r.method !== "model" && (
-        <div className="bg-inner flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3.5 text-[13px]">
+        <div className="bg-inner border-line rounded-inner flex flex-wrap items-center justify-between gap-3 border p-3.5 text-[13px]">
           <span className="text-text-soft">
             Your prompt, model or boost keywords changed, so these counts are only an estimate.
           </span>
@@ -408,7 +408,7 @@ function PreviewResult({ r, onModel, busy, budgetLeft }: { r: TestResult; onMode
                   {t.matchedRule ? `, rule "${t.matchedRule}"` : ""}
                 </span>
               </span>
-              <span className={cn("text-xs", t.tier === "urgent" ? "text-accent" : "text-muted")}>{TIER_LABEL[t.tier]}</span>
+              <span className={cn("text-xs", t.tier === "urgent" ? "text-accent-text" : "text-muted")}>{TIER_LABEL[t.tier]}</span>
             </li>
           ))}
         </ul>

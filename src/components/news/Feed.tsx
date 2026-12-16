@@ -6,7 +6,7 @@ import Link from "next/link";
 import { BookmarkCheck, BookmarkPlus } from "lucide-react";
 import { ScrollArea } from "@/components/ui/layout";
 import { FilterChips } from "@/components/ui/controls";
-import { EmptyState, PillButton, Skeleton } from "@/components/ui/primitives";
+import { EmptyState, PillButton, ScoreBadge, Skeleton } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import { loadFeedAction, saveToReadingAction } from "@/app/(app)/news/actions";
 import type { FeedRow } from "@/app/(app)/news/format";
@@ -118,12 +118,12 @@ function TierBadge({ n }: { n: FeedRow }) {
     <span
       title={n.reason ?? undefined}
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] whitespace-nowrap",
-        urgent ? "text-accent bg-[rgba(240,138,110,.14)]" : "bg-chip text-text-soft",
+        "rounded-chip inline-flex items-center gap-1.5 border py-px pr-px pl-2 text-[12px] font-medium whitespace-nowrap",
+        urgent ? "text-accent-text bg-accent-soft border-accent/45" : "bg-chip border-border text-text-soft",
       )}
     >
       {urgent ? "Urgent" : "Important"}
-      <span className="num font-mono text-[11px]">{n.score}</span>
+      <ScoreBadge score={n.score} size={20} />
     </span>
   );
 }
@@ -139,12 +139,12 @@ function FeedItem({ n }: { n: FeedRow }) {
             target="_blank"
             rel="noreferrer"
             title={n.title}
-            className="line-clamp-2 text-base leading-[1.45] no-underline hover:underline"
+            className="line-clamp-2 text-[15px] leading-[1.45] font-medium no-underline hover:underline"
           >
             {n.title}
           </a>
         ) : (
-          <span title={n.title} className="line-clamp-2 text-base leading-[1.45]">
+          <span title={n.title} className="line-clamp-2 text-[15px] leading-[1.45] font-medium">
             {n.title}
           </span>
         )}
@@ -170,7 +170,7 @@ export function SaveToReading({ itemId, bookId: initial }: { itemId: number; boo
   const [pending, start] = useTransition();
   if (bookId)
     return (
-      <Link href={`/reading?book=${bookId}`} className="text-ok inline-flex items-center gap-1 text-xs no-underline hover:underline">
+      <Link href={`/reading?book=${bookId}`} className="text-ok rounded-chip inline-flex items-center gap-1 text-xs no-underline hover:underline">
         <BookmarkCheck size={14} aria-hidden />
         Saved, open in Reading
       </Link>
@@ -178,7 +178,7 @@ export function SaveToReading({ itemId, bookId: initial }: { itemId: number; boo
   return (
     <button
       type="button"
-      className="text-muted hover:text-text inline-flex cursor-pointer items-center gap-1 text-xs"
+      className="text-muted hover:text-text rounded-chip inline-flex cursor-pointer items-center gap-1 text-xs transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50"
       disabled={pending}
       onClick={() =>
         start(async () => {

@@ -4,7 +4,7 @@
 import { useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { ListPlus, X } from "lucide-react";
-import { PillButton, fieldClass, Field } from "@/components/ui/primitives";
+import { PillButton, ScoreBadge, fieldClass, Field } from "@/components/ui/primitives";
 import { ScrollArea } from "@/components/ui/layout";
 import { metaLine } from "@/components/ui/text";
 import { cn } from "@/lib/cn";
@@ -56,12 +56,12 @@ export function UrgentList({ items, projects }: { items: FeedRow[]; projects: { 
             </Link>
           )}
           {notice.undo && (
-            <button className="text-text cursor-pointer underline-offset-2 hover:underline" onClick={() => undo(notice.undo!)}>
+            <button className="text-text rounded-chip cursor-pointer underline-offset-2 hover:underline" onClick={() => undo(notice.undo!)}>
               Undo
             </button>
           )}
           <button
-            className="text-muted hover:text-text ml-auto grid h-7 w-7 cursor-pointer place-items-center rounded-full"
+            className="text-muted hover:text-text hover:bg-card-hover rounded-inner ml-auto grid h-8 w-8 cursor-pointer place-items-center transition-colors duration-150"
             aria-label="Close message"
             title="Close"
             onClick={() => setNotice(null)}
@@ -92,8 +92,8 @@ function shorten(t: string, n = 48) {
 function UrgentRow({ u, onTask, onDismiss }: { u: FeedRow; onTask: () => void; onDismiss: () => void }) {
   return (
     <article className="border-line grid grid-cols-[32px_minmax(0,1fr)] items-start gap-x-3 gap-y-2 border-t py-5 sm:grid-cols-[48px_minmax(0,1fr)_auto] sm:gap-x-6">
-      <span className="text-accent num pt-0.5 font-mono text-lg leading-[1.4]" title={`Score ${u.score} of 100`}>
-        {u.score}
+      <span className="pt-0.5" title={`Score ${u.score} of 100`}>
+        {u.score != null && <ScoreBadge score={u.score} size={32} />}
       </span>
       <div className="flex min-w-0 flex-col gap-1">
         {u.url ? (
@@ -102,19 +102,19 @@ function UrgentRow({ u, onTask, onDismiss }: { u: FeedRow; onTask: () => void; o
             target="_blank"
             rel="noreferrer"
             title={u.title}
-            className="line-clamp-2 text-[17px] leading-[1.4] no-underline hover:underline"
+            className="line-clamp-2 text-[17px] leading-[1.4] font-medium tracking-[-0.02em] no-underline hover:underline"
           >
             {u.title}
           </a>
         ) : (
-          <span title={u.title} className="line-clamp-2 text-[17px] leading-[1.4]">
+          <span title={u.title} className="line-clamp-2 text-[17px] leading-[1.4] font-medium tracking-[-0.02em]">
             {u.title}
           </span>
         )}
         {u.reason && <span className="text-text-soft text-[13px] leading-snug">{u.reason}</span>}
         <span className="text-muted text-xs">
           {metaLine(u.source, u.matchedRule ? `Rule “${u.matchedRule}”` : null)}
-          {u.tasks > 0 && <span className="text-text-soft"> · {u.tasks > 1 ? `${u.tasks} tasks linked` : "Task linked"}</span>}
+          {u.tasks > 0 && <span className="text-text-soft">, {u.tasks > 1 ? `${u.tasks} tasks linked` : "Task linked"}</span>}
         </span>
       </div>
       <div className="col-start-2 -ml-2 flex gap-1 sm:col-start-3 sm:row-start-1 sm:ml-0">
@@ -137,7 +137,7 @@ function RowAction({ label, onClick, children }: { label: string; onClick: () =>
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="text-muted hover:text-text hover:bg-inner grid h-9 w-9 cursor-pointer place-items-center rounded-full transition-colors duration-150"
+      className="text-muted hover:text-text hover:bg-card-hover rounded-inner grid h-9 w-9 cursor-pointer place-items-center transition-colors duration-150 active:translate-y-px"
     >
       {children}
     </button>
@@ -171,12 +171,12 @@ export function MakeTaskDialog({
       onClick={(e) => e.target === ref.current && ref.current?.close()}
       aria-labelledby="make-task-title"
       className={cn(
-        "bg-card border-border text-text m-auto w-[min(520px,calc(100vw-32px))] rounded-[24px] border p-0",
-        "backdrop:bg-black/60",
+        "bg-card border-border-strong text-text rounded-card shadow-overlay m-auto w-[min(520px,calc(100vw-32px))] border p-0",
+        "backdrop:bg-scrim",
       )}
     >
       <form
-        className="flex flex-col gap-4 px-7 py-6"
+        className="flex flex-col gap-4 px-4 py-4 sm:px-5"
         onSubmit={(e) => {
           e.preventDefault();
           start(async () => {
@@ -186,7 +186,7 @@ export function MakeTaskDialog({
           });
         }}
       >
-        <h2 id="make-task-title" className="m-0 text-lg font-normal">
+        <h2 id="make-task-title" className="m-0 text-[17px] font-medium tracking-[-0.02em]">
           Make a task from this item
         </h2>
         <Field label="Title">
@@ -207,7 +207,7 @@ export function MakeTaskDialog({
             ? `This item already has ${item.tasks > 1 ? `${item.tasks} tasks` : "a task"}. A new one is added next to it.`
             : "The task links back to this item and gets high priority."}
         </p>
-        {error && <p className="text-accent m-0 text-[13px]">{error}</p>}
+        {error && <p className="text-bad m-0 text-[13px]">{error}</p>}
         <div className="flex justify-end gap-3">
           <PillButton type="button" variant="ghost" onClick={() => ref.current?.close()}>
             Cancel
