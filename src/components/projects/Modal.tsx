@@ -71,7 +71,7 @@ export function Modal({
               aria-label="Close"
               title="Close (Esc)"
               onClick={onClose}
-              className="text-muted hover:text-text hover:bg-chip rounded-inner -mr-1.5 inline-flex size-8 cursor-pointer items-center justify-center transition-colors duration-150"
+              className="text-muted hover:text-text hover:bg-chip rounded-full -mr-1.5 inline-flex size-8 cursor-pointer items-center justify-center transition-colors duration-150"
             >
               <X size={16} aria-hidden />
             </button>

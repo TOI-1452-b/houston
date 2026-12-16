@@ -30,7 +30,7 @@ export type InboxContact = { id: number; name: string | null; primaryAddress: st
 export type InboxData = { items: InboxItem[]; total: number; unread: number; contacts: InboxContact[] };
 
 const btn =
-  "text-muted hover:text-text hover:bg-chip rounded-inner cursor-pointer px-2 text-[12px] transition-colors duration-150";
+  "text-muted hover:text-text hover:bg-chip rounded-full cursor-pointer px-2.5 text-[12px] transition-colors duration-150";
 
 export function InboxPanel({
   projectId,
@@ -93,7 +93,7 @@ export function InboxPanel({
                     title={unread ? "Mark read" : "Mark unread"}
                     aria-label={`${unread ? "Mark read" : "Mark unread"}: ${it.title}`}
                     onClick={() => run(() => markInboundReadAction({ ids: [it.id], read: unread }))}
-                    className="text-muted hover:text-text hover:bg-chip rounded-inner grid size-7 shrink-0 cursor-pointer place-items-center transition-colors duration-150"
+                    className="text-muted hover:text-text hover:bg-chip rounded-full grid size-7 shrink-0 cursor-pointer place-items-center transition-colors duration-150"
                   >
                     <Mail size={13} aria-hidden className={cn(!unread && "opacity-50")} />
                   </button>
@@ -164,7 +164,7 @@ function ContactsSection({
                 aria-label={`Remove ${c.name || c.primaryAddress}`}
                 title="Remove from project (existing items stay)"
                 onClick={() => run(() => unassignContactAction(c.id, projectId))}
-                className="text-muted hover:text-text hover:bg-chip rounded-inner grid size-7 shrink-0 cursor-pointer place-items-center transition-colors duration-150"
+                className="text-muted hover:text-text hover:bg-chip rounded-full grid size-7 shrink-0 cursor-pointer place-items-center transition-colors duration-150"
               >
                 <X size={13} aria-hidden />
               </button>
@@ -178,7 +178,7 @@ function ContactsSection({
           onChange={(e) => setQ(e.target.value)}
           placeholder="Add a contact: name or address"
           aria-label="Add a contact"
-          className="bg-inner border-border text-text placeholder:text-faint hover:border-border-strong rounded-inner h-9 w-full border px-3 text-[13px] transition-colors duration-150"
+          className="bg-inner border-border text-text placeholder:text-faint hover:border-border-strong rounded-full h-9 w-full border px-3.5 text-[13px] transition-colors duration-150"
         />
         {shown.length > 0 && (
           <ul className="bg-card border-border-strong rounded-card shadow-overlay absolute inset-x-0 top-10 z-20 m-0 flex list-none flex-col border p-1">

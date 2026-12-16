@@ -63,7 +63,7 @@ import { Checkbox } from "./Checkbox";
 
 /** Quiet inline control: no box at rest, a soft fill on hover, accent ring for the keyboard. */
 const quiet =
-  "rounded-inner px-2 h-8 text-[13px] bg-transparent hover:bg-chip transition-colors duration-150 cursor-pointer disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent";
+  "rounded-full px-2.5 h-8 text-[13px] bg-transparent hover:bg-chip transition-colors duration-150 cursor-pointer disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent";
 
 /** Bordered field for free text (description editor, checklist and link inputs). */
 const box =
@@ -242,7 +242,7 @@ export function ClearButton({ label, onClick }: { label: string; onClick: () => 
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="text-faint hover:text-text hover:bg-chip rounded-inner inline-flex size-7 cursor-pointer items-center justify-center transition-colors duration-150"
+      className="text-faint hover:text-text hover:bg-chip rounded-full inline-flex size-7 cursor-pointer items-center justify-center transition-colors duration-150"
     >
       <X size={14} aria-hidden />
     </button>
@@ -367,6 +367,7 @@ export function PanelShell({
     <aside
       ref={ref}
       data-detail-panel
+      data-glass
       tabIndex={-1}
       aria-label={`${kind} ${code}`}
       onKeyDown={trap}
@@ -375,11 +376,11 @@ export function PanelShell({
         // phone: bottom sheet
         "border-border-strong rounded-t-card shadow-overlay fixed inset-x-0 bottom-0 z-40 max-h-[85dvh] border-t",
         // desktop: card column next to the board, same radius as the page cards
-        "md:rounded-card md:border-border md:static md:z-auto md:ml-3 md:max-h-full md:self-start md:w-[400px] md:shrink-0 md:border md:shadow-none",
+        "md:rounded-card md:border-border md:static md:z-auto md:ml-3 md:max-h-full md:self-start md:w-[400px] md:shrink-0 md:border",
       )}
     >
       <span aria-hidden className="bg-border-strong mx-auto mt-2 h-1 w-10 shrink-0 rounded-full md:hidden" />
-      <div className="bg-card sticky top-0 z-10 flex items-center justify-between px-5 pt-4 pb-2">
+      <div data-glass className="bg-(--color-card) shadow-none! sticky top-0 z-10 flex items-center justify-between px-5 pt-4 pb-2">
         <span className="text-muted text-[12px]">
           {kind} <span className="num text-blue font-mono">{code}</span>
         </span>
@@ -388,7 +389,7 @@ export function PanelShell({
           aria-label={`Close ${kind.toLowerCase()}`}
           title="Close (Esc)"
           onClick={onClose}
-          className="text-muted hover:text-text hover:bg-chip rounded-inner -mr-1.5 inline-flex size-8 cursor-pointer items-center justify-center transition-colors duration-150"
+          className="text-muted hover:text-text hover:bg-chip rounded-full -mr-1.5 inline-flex size-8 cursor-pointer items-center justify-center transition-colors duration-150"
         >
           <X size={16} aria-hidden />
         </button>
@@ -472,7 +473,7 @@ function DeleteButton({ onClick, children = "Delete" }: { onClick: () => void; c
     <button
       type="button"
       onClick={onClick}
-      className="text-muted hover:text-bad hover:bg-bad-soft rounded-inner -ml-2 inline-flex h-8 cursor-pointer items-center gap-1.5 px-2 text-[13px] transition-colors duration-150"
+      className="text-muted hover:text-bad hover:bg-bad-soft rounded-full -ml-2.5 inline-flex h-8 cursor-pointer items-center gap-1.5 px-2.5 text-[13px] transition-colors duration-150"
     >
       <Trash2 size={14} aria-hidden />
       {children}
@@ -859,7 +860,7 @@ function Checklist({ task }: { task: TaskDetail }) {
                   await deleteChecklistAction(i.id);
                 })
               }
-              className="text-faint hover:text-bad mt-1 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-inner opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+              className="text-faint hover:text-bad mt-1 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
             >
               <X size={13} aria-hidden />
             </button>
@@ -922,7 +923,7 @@ function Links({ task }: { task: TaskDetail }) {
                 aria-label={`Unlink ${l.label}`}
                 title="Unlink"
                 onClick={() => save(() => linkTaskAction(task.id, l.kind, null))}
-                className="text-faint hover:text-bad inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-inner opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                className="text-faint hover:text-bad inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
               >
                 <X size={13} aria-hidden />
               </button>
@@ -1098,7 +1099,7 @@ export function MilestonePanel({
                 aria-label={`Remove ${t.title} from this milestone`}
                 title="Remove from milestone"
                 onClick={() => save(() => updateTaskAction(t.id, { milestoneId: null }))}
-                className="text-faint hover:text-bad inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-inner opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                className="text-faint hover:text-bad inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
               >
                 <X size={13} aria-hidden />
               </button>

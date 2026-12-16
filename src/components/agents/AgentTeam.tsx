@@ -49,7 +49,7 @@ export function AgentTeam({ projectId, headingId }: { projectId: number; heading
       label="Add agent to the team"
       onPick={(n) => void add(n)}
       align="right"
-      triggerClassName="bg-card border-border-strong text-text hover:bg-card-hover rounded-inner inline-flex h-8 cursor-pointer items-center gap-1.5 border px-3 text-[12px] font-medium transition-colors duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
+      triggerClassName="bg-card border-border-strong text-text hover:bg-card-hover rounded-full inline-flex h-8 cursor-pointer items-center gap-1.5 border px-3 text-[12px] font-medium transition-colors duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
       renderTrigger={() => (
         <>
           <Plus size={13} aria-hidden />
@@ -198,7 +198,7 @@ function MemberRow({ m, onRemove }: { m: TeamMember; onRemove: () => Promise<voi
           aria-label={`Remove ${m.name} from the team`}
           title="Remove from the team"
           onClick={() => setConfirming(true)}
-          className="text-faint hover:text-text hover:bg-chip rounded-inner inline-flex size-7 shrink-0 cursor-pointer items-center justify-center transition-colors duration-150"
+          className="text-faint hover:text-text hover:bg-chip rounded-full inline-flex size-7 shrink-0 cursor-pointer items-center justify-center transition-colors duration-150"
         >
           <X size={14} aria-hidden />
         </button>

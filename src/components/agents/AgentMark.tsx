@@ -10,11 +10,11 @@ export function AgentMark({ name, size = 24, className, dim }: { name: string; s
     <span
       aria-hidden
       className={cn(
-        "bg-blue-soft text-blue border-blue/30 rounded-chip inline-grid shrink-0 place-items-center border font-medium select-none",
+        "bg-blue-soft text-blue border-blue/30 inline-grid shrink-0 place-items-center border font-medium select-none",
         dim && "opacity-50",
         className,
       )}
-      style={{ width: size, height: size, fontSize: Math.max(9, Math.round(size * 0.46)) }}
+      style={{ width: size, height: size, borderRadius: Math.round(size * 0.3), fontSize: Math.max(9, Math.round(size * 0.46)) }}
     >
       {letter}
     </span>

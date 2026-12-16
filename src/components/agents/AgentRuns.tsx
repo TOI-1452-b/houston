@@ -401,7 +401,7 @@ function ProjectComposer({ projectId, onDone }: { projectId: number; onDone: (r:
             value={agent}
             onPick={setAgent}
             label="Agent that runs it"
-            triggerClassName="hover:bg-chip rounded-inner -ml-1 inline-flex h-7 max-w-full cursor-pointer items-center gap-1.5 px-1.5 transition-colors duration-150"
+            triggerClassName="hover:bg-chip rounded-full -ml-1 inline-flex h-7 max-w-full cursor-pointer items-center gap-1.5 pr-2 pl-1 transition-colors duration-150"
             renderTrigger={() => (
               <>
                 <AgentMark name={name} size={18} />

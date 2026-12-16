@@ -76,7 +76,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {items.map((t) => (
           <div
             key={t.id}
-            className="bg-card border-border-strong rounded-card shadow-overlay pointer-events-auto flex items-center gap-4 border px-4 py-2.5 text-[13px]"
+            className="bg-card border-border-strong rounded-full shadow-overlay pointer-events-auto flex items-center gap-4 border px-5 py-2.5 text-[13px]"
           >
             <span className={t.tone === "error" ? "text-bad" : undefined}>{t.text}</span>
             {t.action && (
@@ -94,7 +94,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               aria-label="Dismiss"
-              className="text-muted hover:text-text hover:bg-chip rounded-inner -mr-2 inline-flex size-6 cursor-pointer items-center justify-center transition-colors duration-150"
+              className="text-muted hover:text-text hover:bg-chip rounded-full -mr-2 inline-flex size-6 cursor-pointer items-center justify-center transition-colors duration-150"
               onClick={() => dismiss(t.id)}
             >
               <X size={14} aria-hidden />

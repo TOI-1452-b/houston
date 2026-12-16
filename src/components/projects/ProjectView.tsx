@@ -362,7 +362,7 @@ export function ProjectView({
                   lastAct ? `Last change ${relDay(lastAct.createdAt, today, fmt, fmtTime, prefs.tz)}` : "No changes yet"
                 }
                 className={cn(
-                  "rounded-inner inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-2 px-3 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 sm:px-3.5",
+                  "rounded-full inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-2 px-3 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 sm:px-3.5",
                   activityOpen ? "bg-chip text-text" : "text-muted hover:text-text hover:bg-chip",
                 )}
               >
@@ -377,7 +377,7 @@ export function ProjectView({
                   aria-label={inbox.unread ? `Inbox, ${inbox.unread} unread` : "Inbox"}
                   title={inbox.unread ? `${inbox.unread} new from outside` : "Mail from this project's contacts"}
                   className={cn(
-                    "rounded-inner relative inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-2 px-3 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 sm:px-3.5",
+                    "rounded-full relative inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-2 px-3 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 sm:px-3.5",
                     inboxOpen ? "bg-chip text-text" : "text-muted hover:text-text hover:bg-chip",
                   )}
                 >
@@ -401,7 +401,7 @@ export function ProjectView({
                   aria-label={agents.active ? `Agents, ${agents.active} running` : "Agents"}
                   title={agents.active ? `${agents.active} agent ${agents.active === 1 ? "run" : "runs"} active` : "Agent team and runs"}
                   className={cn(
-                    "rounded-inner relative inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-2 px-3 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 sm:px-3.5",
+                    "rounded-full relative inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-2 px-3 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 sm:px-3.5",
                     agentsOpen ? "bg-chip text-text" : "text-muted hover:text-text hover:bg-chip",
                   )}
                 >
@@ -446,6 +446,7 @@ export function ProjectView({
         {/* Milestones: one row, scrolls sideways when there are more than fit. */}
         <section
           aria-label="Milestones"
+          data-glass
           className="bg-card border-border rounded-card flex shrink-0 flex-col gap-2 border px-5 pt-4 pb-3"
         >
           <div className="flex min-h-8 items-center justify-between gap-3">
@@ -454,7 +455,7 @@ export function ProjectView({
               <button
                 type="button"
                 onClick={() => setNewMs("")}
-                className="text-muted hover:text-text hover:bg-chip rounded-inner -mr-2.5 flex h-8 cursor-pointer items-center gap-1 px-2.5 text-[12px] transition-colors duration-150"
+                className="text-muted hover:text-text hover:bg-chip rounded-full -mr-2.5 flex h-8 cursor-pointer items-center gap-1 px-2.5 text-[12px] transition-colors duration-150"
               >
                 <Plus size={14} aria-hidden />
                 Add milestone
@@ -554,6 +555,7 @@ export function ProjectView({
         <section
           aria-label="Board"
           // As tall as its cards; shrinks to the screen (columns scroll inside) only when they don't fit (PROJ-3).
+          data-glass
           className="bg-card border-border rounded-card flex flex-col gap-3 border px-4 pt-4 pb-4 sm:px-5 md:min-h-0"
         >
           <div className="flex flex-wrap items-center gap-2">
@@ -596,7 +598,7 @@ export function ProjectView({
                   aria-pressed={filters.claude}
                   onClick={() => setFilters({ ...filters, claude: !filters.claude })}
                   className={cn(
-                    "rounded-inner h-8 cursor-pointer border px-3 text-[12px] font-medium transition-colors duration-150",
+                    "rounded-full h-8 cursor-pointer border px-3 text-[12px] font-medium transition-colors duration-150",
                     filters.claude ? "bg-accent-soft border-accent/50 text-text" : "bg-card border-border text-text-soft hover:border-border-strong hover:text-text",
                   )}
                 >
@@ -696,7 +698,7 @@ export function ProjectView({
                     type="button"
                     onClick={loadMoreActivity}
                     disabled={loadingMore}
-                    className="text-muted hover:text-text hover:bg-chip rounded-inner -mx-2 h-8 cursor-pointer px-2 text-[13px] transition-colors duration-150"
+                    className="text-muted hover:text-text hover:bg-chip rounded-full -mx-0.5 h-8 cursor-pointer px-3 text-[13px] transition-colors duration-150"
                   >
                     {loadingMore ? "Loading…" : `Show ${data.activityCount - activityRows.length} older entries`}
                   </button>
@@ -763,7 +765,7 @@ function FilterSelect({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       className={cn(
-        "bg-inner rounded-inner hover:border-border-strong h-8 cursor-pointer border px-2.5 text-[12px] transition-colors duration-150",
+        "bg-inner rounded-full hover:border-border-strong h-8 cursor-pointer border px-3 text-[12px] transition-colors duration-150",
         value ? "text-text border-border-strong" : "text-muted border-border",
       )}
     >

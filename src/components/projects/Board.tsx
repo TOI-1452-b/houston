@@ -401,7 +401,7 @@ export function Board({
                   type="button"
                   onClick={() => setAdding(s)}
                   aria-label={`Add task to ${STATUS_LABEL[s]}`}
-                  className="text-muted hover:text-text hover:bg-chip rounded-inner flex h-8 shrink-0 cursor-pointer items-center gap-1.5 self-start px-2 text-[12px] transition-colors duration-150"
+                  className="text-muted hover:text-text hover:bg-chip rounded-full flex h-8 shrink-0 cursor-pointer items-center gap-1.5 self-start px-2.5 text-[12px] transition-colors duration-150"
                 >
                   <Plus size={14} aria-hidden />
                   <span className="whitespace-nowrap">Add task</span>
