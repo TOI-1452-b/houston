@@ -208,7 +208,7 @@ export function ChoiceChip({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "rounded-inner inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 border px-3 text-[13px] whitespace-nowrap transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] whitespace-nowrap transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50",
         on
           ? "bg-accent-soft border-accent/45 text-accent-text"
           : "border-border text-text-soft hover:border-border-strong hover:text-text bg-transparent",

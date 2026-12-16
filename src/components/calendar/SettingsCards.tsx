@@ -168,7 +168,7 @@ function TargetRulesCard({ calendars, rules, notify, onSaved, onPatch }: { calen
                   </option>
                 ))}
               </select>
-              <button type="button" onClick={() => (setList((l) => l.filter((_, j) => j !== i)), setDirty(true))} aria-label="Remove rule" title="Remove rule" className="text-muted hover:text-bad hover:bg-card-hover rounded-inner grid h-8 w-8 cursor-pointer place-items-center text-[16px] transition-colors duration-150">
+              <button type="button" onClick={() => (setList((l) => l.filter((_, j) => j !== i)), setDirty(true))} aria-label="Remove rule" title="Remove rule" className="text-muted hover:text-bad hover:bg-card-hover grid h-8 w-8 cursor-pointer place-items-center rounded-full text-[16px] transition-colors duration-150">
                 ×
               </button>
             </div>

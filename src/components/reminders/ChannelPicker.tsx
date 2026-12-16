@@ -43,7 +43,7 @@ export function ChannelPicker<T extends string>({
       aria-label={label}
       aria-disabled={disabled || undefined}
       onKeyDown={move}
-      className="bg-inner border-border rounded-inner inline-flex shrink-0 flex-nowrap self-start gap-0.5 border p-0.5"
+      className="bg-inner border-border inline-flex shrink-0 flex-nowrap self-start gap-0.5 rounded-full border p-0.5"
     >
       {options.map((o, i) => {
         const on = i === current && o.value === value;
@@ -58,11 +58,11 @@ export function ChannelPicker<T extends string>({
             disabled={disabled}
             onClick={() => onChange(o.value)}
             className={cn(
-              "rounded-inner inline-flex h-7 cursor-pointer items-center gap-1.5 border px-3 text-[12px] font-medium whitespace-nowrap transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50",
+              "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium whitespace-nowrap transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50",
               on
                 ? o.broken
                   ? "text-bad bg-bad-soft border-bad/40"
-                  : "bg-card border-border-strong text-text"
+                  : "bg-chip-hover border-border text-text"
                 : "text-muted hover:text-text border-transparent",
             )}
           >

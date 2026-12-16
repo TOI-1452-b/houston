@@ -52,7 +52,7 @@ type Props = {
 const LABEL: Record<Channel, string> = { mail: "Email", whatsapp: "WhatsApp", telegram: "Telegram" };
 const ORDER: Channel[] = ["mail", "telegram", "whatsapp"];
 const btn =
-  "bg-chip hover:bg-chip-hover text-text rounded-inner inline-flex h-8 cursor-pointer items-center px-3 text-[12px] font-medium whitespace-nowrap transition-[background-color,transform] duration-150 active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed";
+  "bg-chip hover:bg-chip-hover text-text inline-flex h-8 cursor-pointer items-center rounded-full px-3.5 text-[12px] font-medium whitespace-nowrap transition-[background-color,transform] duration-150 active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed";
 
 type RowMsg = { text: string; error?: boolean };
 

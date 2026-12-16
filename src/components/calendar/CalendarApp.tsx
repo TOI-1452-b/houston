@@ -415,7 +415,7 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => e.key === "Escape" && (setQuery(""), e.currentTarget.blur())}
                   placeholder={`Filter this ${data.view}…`}
-                  className="bg-inner border-border hover:border-border-strong rounded-inner h-8 w-full border pr-3 pl-8 text-[13px] transition-colors duration-150 md:w-[170px]"
+                  className="bg-inner border-border hover:border-border-strong h-8 w-full rounded-full border pr-3 pl-8 text-[13px] transition-colors duration-150 md:w-[170px]"
                 />
               </label>
               <ShowMenu hidden={hidden} onChange={setHiddenKinds} />
@@ -631,7 +631,7 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
           role="status"
           aria-live="polite"
           className={cn(
-            "rounded-inner shadow-overlay fixed bottom-5 left-1/2 z-50 -translate-x-1/2 border px-4 py-2 text-[13px]",
+            "shadow-overlay fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full border px-4 py-2 text-[13px]",
             toast.tone === "error" ? "bg-bad-soft border-bad/40 text-bad" : "bg-card border-border-strong text-text",
           )}
         >
@@ -686,7 +686,7 @@ function ShowMenu({ hidden, onChange }: { hidden: Set<HiddenKind>; onChange: (ne
         </span>
       }
       triggerClassName={cn(
-        "rounded-inner h-8 shrink-0 px-3 text-[12px] font-medium whitespace-nowrap transition-colors duration-150",
+        "h-8 shrink-0 rounded-full px-3 text-[12px] font-medium whitespace-nowrap transition-colors duration-150",
         n ? "bg-accent-soft text-accent-text" : "bg-chip text-text hover:bg-chip-hover",
       )}
       width={280}

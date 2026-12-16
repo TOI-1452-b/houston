@@ -50,7 +50,7 @@ export function InfoTip({ label, title, children }: { label: string; title: stri
         onClick={show}
         onFocus={show}
         onBlur={(e) => !wrap.current?.contains(e.relatedTarget as Node) && hide()}
-        className="border-border-strong bg-card text-text-soft hover:text-text hover:bg-card-hover rounded-inner grid h-8 w-8 shrink-0 cursor-pointer place-items-center border text-[13px] font-medium transition-colors duration-150"
+        className="border-border-strong bg-card text-text-soft hover:text-text hover:bg-card-hover grid h-8 w-8 shrink-0 rounded-full cursor-pointer place-items-center border text-[13px] font-medium transition-colors duration-150"
       >
         i
       </button>
@@ -62,6 +62,8 @@ export function InfoTip({ label, title, children }: { label: string; title: stri
           aria-label={title}
           className={cn(
             "bg-card border-border-strong text-text-soft rounded-card shadow-overlay absolute z-30 flex w-[280px] flex-col gap-1.5 border p-4 text-[13px] leading-snug",
+            // Inside the glass card: frost explicitly (the global rule turns nested frost off).
+            "[-webkit-backdrop-filter:blur(var(--blur-glass))_saturate(1.5)]! [backdrop-filter:blur(var(--blur-glass))_saturate(1.5)]!",
             flip.y ? "bottom-full mb-2" : "top-full mt-2",
             flip.x ? "right-0" : "left-0",
           )}

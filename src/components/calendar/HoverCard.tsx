@@ -4,6 +4,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { CalendarView, Occurrence } from "./types";
 import { calendarLabel, formatRange } from "./format";
+import { frost } from "./Menu";
+import { cn } from "@/lib/cn";
 import { Lock } from "./TimeGrid";
 
 const W = 300;
@@ -40,7 +42,7 @@ export function HoverCard({ occ, anchor, calendars, tz, onEnter, onLeave }: { oc
       role="tooltip"
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}
-      className="bg-card border-border-strong rounded-card shadow-overlay fixed z-50 flex flex-col gap-2 border p-4"
+      className={cn("bg-card border-border-strong rounded-card shadow-overlay fixed z-50 flex flex-col gap-2 border p-4", frost)}
       style={{ width: W, maxWidth: "calc(100vw - 16px)", left: pos?.left ?? -9999, top: pos?.top ?? -9999 }}
     >
       <div className="flex items-start gap-2">
@@ -72,7 +74,7 @@ export function HoverCard({ occ, anchor, calendars, tz, onEnter, onLeave }: { oc
       )}
       {occ.notesPreview && <p className="text-muted m-0 line-clamp-3 text-[12px] whitespace-pre-line">{occ.notesPreview}</p>}
       {occ.videoLink && (
-        <a href={occ.videoLink} target="_blank" rel="noreferrer" className="bg-card border-border-strong text-text hover:bg-card-hover rounded-inner mt-1 inline-flex h-8 w-fit items-center border px-3 text-[12px] font-medium no-underline transition-colors duration-150">
+        <a href={occ.videoLink} target="_blank" rel="noreferrer" className="bg-chip border-border text-text hover:bg-chip-hover mt-1 inline-flex h-8 w-fit items-center rounded-full border px-3 text-[12px] font-medium no-underline transition-colors duration-150">
           Join {videoName(occ.videoLink)}
         </a>
       )}

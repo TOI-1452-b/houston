@@ -64,7 +64,7 @@ export function EventPanel({
     >
       <div className="flex items-center justify-between">
         <span className="lbl">{state.mode === "new" ? "New event" : "Event"}</span>
-        <button onClick={onClose} aria-label="Close panel (Esc)" className="text-muted hover:text-text hover:bg-card-hover rounded-inner -m-2 grid h-9 w-9 cursor-pointer place-items-center text-xl leading-none transition-colors duration-150">
+        <button onClick={onClose} aria-label="Close panel (Esc)" className="text-muted hover:text-text hover:bg-card-hover -m-2 grid h-9 w-9 rounded-full cursor-pointer place-items-center text-xl leading-none transition-colors duration-150">
           ×
         </button>
       </div>
@@ -207,7 +207,7 @@ function EventView({
       )}
 
       {occ.videoLink && (
-        <a href={occ.videoLink} target="_blank" rel="noreferrer" className="bg-card border-border-strong text-text hover:bg-card-hover rounded-inner inline-flex h-9 w-fit items-center border px-3.5 text-[13px] font-medium no-underline transition-colors duration-150">
+        <a href={occ.videoLink} target="_blank" rel="noreferrer" className="bg-chip border-border text-text hover:bg-chip-hover inline-flex h-9 w-fit items-center rounded-full border px-4 text-[13px] font-medium no-underline transition-colors duration-150">
           Join {videoName(occ.videoLink)}
         </a>
       )}
@@ -249,14 +249,14 @@ function EventView({
       {!readOnly && attendees.length > 0 && cal && cal.provider !== "icloud" && (
         <div className="flex flex-col gap-1.5">
           <span className="lbl">Your response</span>
-          <div className="bg-inner rounded-inner flex w-fit gap-0.5 p-0.5" role="group" aria-label="Your response">
+          <div className="bg-inner border-border flex w-fit gap-0.5 rounded-full border p-0.5" role="group" aria-label="Your response">
             {(["accepted", "tentative", "declined"] as const).map((r) => (
               <button
                 key={r}
                 disabled={pending}
                 onClick={() => act(() => respondAction(occ.eventId, r), "Response sent")}
                 aria-pressed={occ.myResponse === r}
-                className={cn("rounded-inner h-7 cursor-pointer border px-3 text-[12px] font-medium capitalize transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50", occ.myResponse === r ? "bg-card border-border-strong text-text" : "text-muted hover:text-text border-transparent")}
+                className={cn("h-7 cursor-pointer rounded-full border px-3 text-[12px] font-medium capitalize transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50", occ.myResponse === r ? "bg-chip-hover border-border text-text" : "text-muted hover:text-text border-transparent")}
               >
                 {r === "accepted" ? "Accept" : r === "tentative" ? "Maybe" : "Decline"}
               </button>

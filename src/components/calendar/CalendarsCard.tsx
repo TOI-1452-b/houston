@@ -61,7 +61,7 @@ export function CalendarsCard(p: CalendarsCardProps) {
               aria-pressed={shown}
               title={c.fullName + (c.canWrite ? "" : " (read-only)")}
               className={cn(
-                "bg-card border-border hover:bg-card-hover rounded-inner flex max-w-[180px] shrink-0 cursor-pointer items-center gap-1.5 border px-3 py-1.5 text-[12px] transition-colors duration-150",
+                "bg-chip border-border hover:bg-chip-hover flex max-w-[180px] rounded-full shrink-0 cursor-pointer items-center gap-1.5 border px-3 py-1.5 text-[12px] transition-colors duration-150",
                 !shown && "text-muted",
               )}
             >
@@ -75,7 +75,7 @@ export function CalendarsCard(p: CalendarsCardProps) {
         })}
         <button
           onClick={() => setMobileOpen((o) => !o)}
-          className="bg-chip hover:bg-chip-hover rounded-inner shrink-0 cursor-pointer px-3 py-1.5 text-[12px] font-medium transition-colors duration-150"
+          className="bg-chip hover:bg-chip-hover shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors duration-150"
           aria-expanded={mobileOpen}
         >
           {mobileOpen ? "Close" : "Manage"}
@@ -321,7 +321,7 @@ function CalendarMenu({ c, onRename, ...p }: { c: CalendarView; onRename: () => 
     <Menu
       label={`${calendarName(c)} options`}
       trigger={<Dots />}
-      triggerClassName={cn("text-muted hover:text-text hover:bg-chip rounded-inner grid h-8 w-8 shrink-0 place-items-center transition-colors duration-150", revealOnHover)}
+      triggerClassName={cn("text-muted hover:text-text hover:bg-chip grid h-8 w-8 shrink-0 place-items-center rounded-full transition-colors duration-150", revealOnHover)}
       width={232}
       align="right"
     >
@@ -378,7 +378,7 @@ function AccountMenu({ account, ...p }: { account: CalendarView } & CalendarsCar
     <Menu
       label={`${account.accountName ?? account.accountLabel} options`}
       trigger={<Dots />}
-      triggerClassName={cn("text-muted hover:text-text hover:bg-chip rounded-inner grid h-8 w-8 shrink-0 place-items-center transition-colors duration-150", revealOnHover)}
+      triggerClassName={cn("text-muted hover:text-text hover:bg-chip grid h-8 w-8 shrink-0 place-items-center rounded-full transition-colors duration-150", revealOnHover)}
       align="right"
       width={232}
     >

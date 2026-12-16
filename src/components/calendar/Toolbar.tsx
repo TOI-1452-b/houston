@@ -50,7 +50,7 @@ export function CalendarToolbar({
         <select
           value={view}
           onChange={(e) => go(e.target.value as ViewMode, date)}
-          className="bg-inner border-border hover:border-border-strong text-text rounded-inner h-9 cursor-pointer appearance-none border pr-8 pl-3 text-[13px] transition-colors duration-150"
+          className="bg-inner border-border hover:border-border-strong text-text h-9 cursor-pointer appearance-none rounded-full border pr-8 pl-3.5 text-[13px] transition-colors duration-150"
         >
           {VIEWS.map((v) => (
             <option key={v.value} value={v.value}>

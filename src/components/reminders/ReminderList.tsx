@@ -102,7 +102,7 @@ export function ReminderList({ items, selectedId }: { items: ReminderView[]; sel
             aria-label="Channel"
             value={channel}
             onChange={(e) => setChannel(e.target.value)}
-            className="bg-inner border-border hover:border-border-strong text-text-soft hover:text-text rounded-inner h-8 shrink-0 cursor-pointer border px-2.5 text-[12px] transition-colors duration-150"
+            className="bg-inner border-border hover:border-border-strong text-text-soft hover:text-text h-8 shrink-0 cursor-pointer rounded-full border px-3 text-[12px] transition-colors duration-150"
           >
             {CHANNEL_FILTERS.map((o) => (
               <option key={o.value} value={o.value}>
@@ -116,7 +116,7 @@ export function ReminderList({ items, selectedId }: { items: ReminderView[]; sel
             disabled={pending}
             aria-label="New reminder"
             title="New reminder"
-            className="text-muted hover:text-text hover:bg-card-hover rounded-inner grid h-8 w-8 shrink-0 cursor-pointer place-items-center transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50"
+            className="text-muted hover:text-text hover:bg-card-hover grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Plus size={16} aria-hidden />
           </button>

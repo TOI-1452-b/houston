@@ -59,7 +59,7 @@ export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
     <form onSubmit={submit} className="relative flex w-[min(480px,calc(100vw-40px))] min-w-0 flex-col">
       <label
         data-field=""
-        className="bg-inner border-border hover:border-border-strong rounded-inner flex items-center gap-2.5 border py-1 pr-1 pl-3 transition-colors duration-150"
+        className="bg-inner border-border hover:border-border-strong flex items-center gap-2.5 rounded-full border py-1 pr-1 pl-4 transition-colors duration-150"
       >
         <Plus size={16} className="text-muted shrink-0" aria-hidden />
         <input
@@ -90,7 +90,7 @@ export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
         <button
           type="submit"
           disabled={pending || !t}
-          className="bg-chip text-text hover:bg-chip-hover rounded-inner h-8 shrink-0 cursor-pointer px-3.5 text-[13px] font-medium transition-[background-color,transform] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
+          className="bg-chip text-text hover:bg-chip-hover h-8 shrink-0 cursor-pointer rounded-full px-4 text-[13px] font-medium transition-[background-color,transform] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
         >
           {pending ? "Adding…" : "Add"}
         </button>

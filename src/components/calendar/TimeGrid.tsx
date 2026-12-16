@@ -10,6 +10,7 @@ import { hhmm, isoWeek, parseYmd, zonedParts } from "@/server/calendar/time";
 import type { FreeSlot } from "@/server/calendar/pure";
 import type { CalendarView, Occurrence, TaskBar } from "./types";
 import { calendarName, dayMinuteToIso, formatRange } from "./format";
+import { frost } from "./Menu";
 import { MorePopover } from "./MorePopover";
 
 export const HOUR_H = 48;
@@ -244,7 +245,7 @@ export function TimeGrid({
         aria-label="Hours"
       >
         {/* Sticky: day header and all-day row stay on top while the hours scroll. */}
-        <div className="bg-card sticky top-0 z-[8] flex flex-col gap-1 pb-1">
+        <div className={cn("bg-card sticky top-0 z-[8] flex flex-col gap-1 pb-1", frost)}>
           <div className="grid gap-1" style={{ gridTemplateColumns: cols }}>
             <span
               className="text-faint num self-center text-[11px] leading-tight"
@@ -676,7 +677,7 @@ export function EventChip({
       onMouseLeave={handlers.onLeave}
       aria-label={`${o.title}${o.allDay ? ", all day" : `, ${hhmm(new Date(o.start), tz)}`}${o.canWrite ? "" : ", read-only"}`}
       className={cn(
-        "hover:bg-card-hover rounded-chip flex w-full min-w-0 cursor-pointer items-center gap-1.5 px-1.5 py-0.5 text-left text-[11px] transition-[background-color,opacity] duration-200",
+        "hover:bg-card-hover rounded-inner flex w-full min-w-0 cursor-pointer items-center gap-1.5 px-1.5 py-0.5 text-left text-[11px] transition-[background-color,opacity] duration-200",
         dim && "opacity-35",
         selected && "ring-accent ring-1",
         o.conflictWith.length > 0 && "outline-accent outline outline-1",
