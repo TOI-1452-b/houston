@@ -4,8 +4,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { CalendarView, Occurrence } from "./types";
 import { calendarLabel, formatRange } from "./format";
-import { frost } from "./Menu";
-import { cn } from "@/lib/cn";
 import { Lock } from "./TimeGrid";
 
 const W = 300;
@@ -42,7 +40,7 @@ export function HoverCard({ occ, anchor, calendars, tz, onEnter, onLeave }: { oc
       role="tooltip"
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}
-      className={cn("bg-card border-border-strong rounded-card shadow-overlay fixed z-50 flex flex-col gap-2 border p-4", frost)}
+      className="bg-overlay border-border-strong rounded-card shadow-overlay fixed z-50 flex flex-col gap-2 border p-4"
       style={{ width: W, maxWidth: "calc(100vw - 16px)", left: pos?.left ?? -9999, top: pos?.top ?? -9999 }}
     >
       <div className="flex items-start gap-2">

@@ -504,7 +504,7 @@ export function SettingsModal({ sections, children }: { sections: SettingsSectio
               aria-modal="true"
               aria-labelledby="settings-ask-title"
               aria-describedby="settings-ask-text"
-              className="bg-card border-border-strong rounded-card shadow-overlay flex w-full max-w-[420px] flex-col gap-4 border p-6"
+              className="bg-overlay border-border-strong rounded-card shadow-overlay flex w-full max-w-[420px] flex-col gap-4 border p-6"
             >
               <h3 id="settings-ask-title" className="m-0 text-[17px] font-medium">
                 Save your changes?

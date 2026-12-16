@@ -61,9 +61,7 @@ export function InfoTip({ label, title, children }: { label: string; title: stri
           role="dialog"
           aria-label={title}
           className={cn(
-            "bg-card border-border-strong text-text-soft rounded-card shadow-overlay absolute z-30 flex w-[280px] flex-col gap-1.5 border p-4 text-[13px] leading-snug",
-            // Inside the glass card: frost explicitly (the global rule turns nested frost off).
-            "[-webkit-backdrop-filter:blur(var(--blur-glass))_saturate(1.5)]! [backdrop-filter:blur(var(--blur-glass))_saturate(1.5)]!",
+            "bg-overlay border-border-strong text-text-soft rounded-card shadow-overlay absolute z-30 flex w-[280px] flex-col gap-1.5 border p-4 text-[13px] leading-snug",
             flip.y ? "bottom-full mb-2" : "top-full mt-2",
             flip.x ? "right-0" : "left-0",
           )}

@@ -200,12 +200,8 @@ function NumField({
   );
 }
 
-/** Menus inside the glass card frost explicitly (the global rule turns nested frost off). */
-const frost = "[-webkit-backdrop-filter:blur(var(--blur-glass))_saturate(1.5)]! [backdrop-filter:blur(var(--blur-glass))_saturate(1.5)]!";
-const menu = cn(
-  "bg-card border-border-strong rounded-card shadow-overlay absolute left-0 z-30 mt-2 flex flex-col gap-0.5 border p-1",
-  frost,
-);
+const menu =
+  "bg-overlay border-border-strong rounded-card shadow-overlay absolute left-0 z-30 mt-2 flex flex-col gap-0.5 border p-1";
 const menuItem =
   "hover:bg-card-hover focus-visible:bg-card-hover rounded-inner cursor-pointer px-3 py-2 text-left text-[13px] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50";
 

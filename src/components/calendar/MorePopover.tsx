@@ -4,8 +4,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CalendarView, Occurrence } from "./types";
 import { calendarName, formatRange } from "./format";
-import { frost } from "./Menu";
-import { cn } from "@/lib/cn";
 
 const W = 260;
 const GAP = 8;
@@ -70,7 +68,7 @@ export function MorePopover({
       ref={ref}
       role="dialog"
       aria-label={`More events, ${title}`}
-      className={cn("bg-card border-border-strong rounded-card shadow-overlay fixed z-50 flex flex-col gap-1 border p-2", frost)}
+      className="bg-overlay border-border-strong rounded-card shadow-overlay fixed z-50 flex flex-col gap-1 border p-2"
       style={{ width: W, left: pos?.left ?? -9999, top: pos?.top ?? -9999 }}
     >
       <span className="text-muted px-2 pt-1 pb-0.5 text-[12px]">

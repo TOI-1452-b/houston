@@ -9,8 +9,7 @@ import { cn } from "@/lib/cn";
 import { hhmm, isoWeek, parseYmd, zonedParts } from "@/server/calendar/time";
 import type { FreeSlot } from "@/server/calendar/pure";
 import type { CalendarView, Occurrence, TaskBar } from "./types";
-import { calendarName, dayMinuteToIso, formatRange } from "./format";
-import { frost } from "./Menu";
+import { calendarName, dayMinuteToIso, formatRange, tint } from "./format";
 import { MorePopover } from "./MorePopover";
 
 export const HOUR_H = 48;
@@ -245,7 +244,7 @@ export function TimeGrid({
         aria-label="Hours"
       >
         {/* Sticky: day header and all-day row stay on top while the hours scroll. */}
-        <div className={cn("bg-card sticky top-0 z-[8] flex flex-col gap-1 pb-1", frost)}>
+        <div className="bg-overlay sticky top-0 z-[8] flex flex-col gap-1 pb-1">
           <div className="grid gap-1" style={{ gridTemplateColumns: cols }}>
             <span
               className="text-faint num self-center text-[11px] leading-tight"
@@ -605,7 +604,7 @@ function EventBlock({
         height: seg.height - 3,
         left: `calc(${usable} * ${seg.slot / seg.slots} + 2px)`,
         width: `calc(${usable} * ${1 / seg.slots} - 4px)`,
-        background: blocker ? "transparent" : undefined,
+        background: blocker ? "transparent" : tint(color, declined ? 0.05 : 0.12),
         borderColor: blocker ? color : undefined,
         borderLeft: blocker ? undefined : `3px solid ${color}`,
       }}
@@ -684,7 +683,7 @@ export function EventChip({
         o.myResponse === "declined" && "text-muted line-through",
         o.allDay && "bg-inner",
       )}
-      style={o.allDay ? { borderLeft: `3px solid ${color}` } : undefined}
+      style={o.allDay ? { borderLeft: `3px solid ${color}`, background: tint(color, 0.12) } : undefined}
     >
       {!o.allDay && <span className="rounded-xs h-2 w-2 shrink-0" style={{ background: color }} />}
       {!compact && !o.allDay && (

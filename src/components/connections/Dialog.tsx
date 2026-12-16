@@ -50,7 +50,7 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={cn("bg-card border-border-strong flex max-h-[90dvh] w-full flex-col gap-4 rounded-card shadow-overlay overflow-y-auto overscroll-contain border p-6", wide ? "max-w-[600px]" : "max-w-[480px]")}
+        className={cn("bg-overlay border-border-strong flex max-h-[90dvh] w-full flex-col gap-4 rounded-card shadow-overlay overflow-y-auto overscroll-contain border p-6", wide ? "max-w-[600px]" : "max-w-[480px]")}
       >
         <div className="flex items-center justify-between gap-3">
           <h2 className="m-0 text-[17px] font-medium">{title}</h2>

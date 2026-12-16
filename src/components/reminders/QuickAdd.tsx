@@ -100,7 +100,7 @@ export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
           id={previewId}
           role="status"
           aria-live="polite"
-          className="bg-card border-border-strong rounded-card shadow-overlay absolute top-full right-0 left-0 z-30 mt-2 flex flex-col gap-1 border px-4 py-3 text-[13px]"
+          className="bg-overlay border-border-strong rounded-card shadow-overlay absolute top-full right-0 left-0 z-30 mt-2 flex flex-col gap-1 border px-4 py-3 text-[13px]"
         >
           {error ? (
             <span className="text-bad text-pretty">{error}</span>

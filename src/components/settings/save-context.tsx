@@ -236,7 +236,7 @@ export function SaveBar({ floating = true }: { floating?: boolean } = {}) {
       {floating && visible && !inView && (
         <div
           className={cn(
-            "bg-card border-border-strong rounded-card shadow-overlay fixed bottom-4 left-1/2 z-30 flex min-h-11 max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3 border py-1.5 pl-4",
+            "bg-overlay border-border-strong shadow-overlay fixed bottom-4 rounded-full left-1/2 z-30 flex min-h-11 max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3 border py-1.5 pl-4",
             showSaved ? "pr-4" : "pr-1.5",
           )}
         >

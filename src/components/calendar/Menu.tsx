@@ -5,11 +5,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 
-/**
- * Overlays and sticky bars that sit inside a glass panel: the global "panels inside panels do not
- * frost twice" rule would leave them see-through, so they frost explicitly (important beats it).
- */
-export const frost = "[-webkit-backdrop-filter:blur(var(--blur-glass))_saturate(1.5)]! [backdrop-filter:blur(var(--blur-glass))_saturate(1.5)]!";
 
 export function Menu({
   label,
@@ -82,7 +77,7 @@ export function Menu({
           id={id}
           role="group"
           aria-label={label}
-          className={cn("bg-card border-border-strong rounded-card shadow-overlay fixed z-50 flex flex-col border p-1 text-[13px]", frost)}
+          className="bg-overlay border-border-strong rounded-card shadow-overlay fixed z-50 flex flex-col border p-1 text-[13px]"
           style={{ width, left: -9999, top: -9999 }}
         >
           {typeof children === "function" ? children(close) : children}

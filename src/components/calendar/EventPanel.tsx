@@ -60,7 +60,7 @@ export function EventPanel({
   return (
     <aside
       aria-label={state.mode === "new" ? "New event" : "Event details"}
-      className="bg-card border-border-strong fixed top-[76px] right-2 bottom-2 z-30 flex w-[min(420px,calc(100vw-16px))] rounded-card shadow-overlay flex-col gap-4 overflow-y-auto border p-6 sm:right-4 sm:bottom-4"
+      className="bg-overlay border-border-strong fixed top-[76px] right-2 bottom-2 z-30 flex w-[min(420px,calc(100vw-16px))] rounded-card shadow-overlay flex-col gap-4 overflow-y-auto border p-6 sm:right-4 sm:bottom-4"
     >
       <div className="flex items-center justify-between">
         <span className="lbl">{state.mode === "new" ? "New event" : "Event"}</span>

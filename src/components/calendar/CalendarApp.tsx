@@ -632,7 +632,7 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
           aria-live="polite"
           className={cn(
             "shadow-overlay fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full border px-4 py-2 text-[13px]",
-            toast.tone === "error" ? "bg-bad-soft border-bad/40 text-bad" : "bg-card border-border-strong text-text",
+            toast.tone === "error" ? "bg-overlay border-bad/40 text-bad" : "bg-overlay border-border-strong text-text",
           )}
         >
           {toast.msg}
