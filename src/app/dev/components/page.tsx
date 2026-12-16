@@ -21,12 +21,12 @@ export default function ComponentsPage() {
         <CardRow>
           <Tile href="/dev/components" className="flex-[2_1_400px]">
             <div className="flex items-center justify-between">
-              <span className="lbl">Tile</span>
+              <span className="tile-title">Tile</span>
               <Chip tone="accent">1 at risk</Chip>
             </div>
             <div className="flex items-center justify-between gap-6">
-              <span className="big text-[80px]">4</span>
-              <ProgressRing value={62} sublabel="THIS WEEK" />
+              <span className="big num text-[40px]">4</span>
+              <ProgressRing value={62} sublabel="This week" />
             </div>
           </Tile>
           <Card className="flex-[1_1_260px] gap-4">
@@ -45,6 +45,9 @@ export default function ComponentsPage() {
               <PillButton variant="soft" size="sm">
                 Soft
               </PillButton>
+              <PillButton variant="ghost" size="sm">
+                Ghost
+              </PillButton>
               <PillButton variant="danger" size="sm">
                 Delete
               </PillButton>
@@ -56,7 +59,7 @@ export default function ComponentsPage() {
               <ScoreBadge score={96} />
               <ScoreBadge score={54} />
               <ProgressBar value={55} />
-              <ProgressBar value={30} color="#F08A6E" />
+              <ProgressBar value={30} color="var(--color-accent)" />
             </div>
           </Card>
         </CardRow>
@@ -98,8 +101,8 @@ export default function ComponentsPage() {
             <SmoothLineChart
               label="Demo"
               series={[
-                { values: [3, 5, 4, 8, 6, 9, 7], color: "#8DB8A9", fill: "rgba(141,184,169,.12)" },
-                { values: [2, 3, 6, 4, 5, 4, 6], color: "#EDEBE6", fill: "rgba(237,235,230,.08)" },
+                { values: [3, 5, 4, 8, 6, 9, 7], color: "var(--color-blue)", fill: "var(--color-blue-soft)" },
+                { values: [2, 3, 6, 4, 5, 4, 6], color: "var(--color-text-soft)", fill: "transparent" },
               ]}
             />
           </Card>
@@ -107,7 +110,7 @@ export default function ComponentsPage() {
             <CardHeader title="MiniBars & Heatmap" />
             <MiniBars
               bars={[
-                { label: "Tech", value: 92, color: "#EDEBE6" },
+                { label: "Tech", value: 92, color: "var(--color-accent)" },
                 { label: "YC", value: 18 },
                 { label: "World", value: 61 },
                 { label: "Res", value: 43 },
@@ -128,7 +131,7 @@ export default function ComponentsPage() {
               <IconButton aria-label="Settings">
                 <Settings size={16} aria-hidden />
               </IconButton>
-              <IconButton aria-label="Disabled" disabled className="opacity-40">
+              <IconButton aria-label="Disabled" disabled>
                 <Settings size={16} aria-hidden />
               </IconButton>
             </div>
@@ -136,20 +139,20 @@ export default function ComponentsPage() {
           <Card className="flex-[1_1_300px] gap-4">
             <CardHeader title="ProgressRing" />
             <div className="flex flex-wrap items-center gap-4">
-              <ProgressRing value={0} size={84} stroke={8} sublabel="EMPTY" />
-              <ProgressRing value={62} size={84} stroke={8} sublabel="ON TRACK" color="#8DB8A9" />
-              <ProgressRing value={18} size={84} stroke={8} sublabel="AT RISK" color="#F08A6E" />
-              <ProgressRing value={100} size={84} stroke={8} sublabel="DONE" />
+              <ProgressRing value={0} size={84} stroke={8} sublabel="Empty" />
+              <ProgressRing value={62} size={84} stroke={8} sublabel="On track" color="var(--color-ok)" />
+              <ProgressRing value={18} size={84} stroke={8} sublabel="At risk" color="var(--color-accent)" />
+              <ProgressRing value={100} size={84} stroke={8} sublabel="Done" />
             </div>
           </Card>
           <Card className="flex-[1_1_300px] gap-3">
             <CardHeader title="Tile states" />
             <p className="text-muted m-0 text-[13px]">
-              Hover lifts 2 px and lightens; keyboard focus shows the ring. Tab to the tile above to see focus.
+              Hover tints the panel and its edge; keyboard focus shows the ring. Tab to the tile above to see focus.
             </p>
             <Tile href="/dev/components" className="min-h-0 p-5">
-              <span className="lbl">Small tile</span>
-              <span className="big text-[40px]">12</span>
+              <span className="tile-title">Small tile</span>
+              <span className="big num text-[40px]">12</span>
             </Tile>
           </Card>
         </CardRow>
@@ -166,7 +169,7 @@ export default function ComponentsPage() {
               />
               <div className="flex min-w-0 flex-1 flex-col gap-4">
                 {["one", "two", "three"].map((n) => (
-                  <div key={n} id={`demo-${n}`} className="bg-inner rounded-[16px] p-5 text-[13px]">
+                  <div key={n} id={`demo-${n}`} className="bg-inner rounded-inner p-5 text-[13px]">
                     Section {n}
                   </div>
                 ))}

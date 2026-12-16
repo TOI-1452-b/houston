@@ -25,8 +25,8 @@ export function PasswordStrength({ value }: { value: string }) {
           <span
             key={i}
             className={cn(
-              "h-1 flex-1 rounded-[2px] transition-colors",
-              score >= i ? (score <= 1 ? "bg-accent" : score === 2 ? "bg-[#C9B77A]" : "bg-ok") : "bg-line",
+              "h-1 flex-1 transition-colors duration-150",
+              score >= i ? (score <= 1 ? "bg-bad" : score === 2 ? "bg-accent" : "bg-ok") : "bg-line",
             )}
           />
         ))}

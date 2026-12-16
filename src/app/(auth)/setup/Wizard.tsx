@@ -140,8 +140,8 @@ function StepBar({
               <span
                 aria-hidden
                 className={cn(
-                  "block h-1 w-full rounded-[2px] transition-colors",
-                  state === "current" ? "bg-text" : state === "done" ? "bg-ok" : "bg-line",
+                  "block h-1 w-full transition-colors duration-150",
+                  state === "current" ? "bg-accent" : state === "done" ? "bg-ok" : "bg-line",
                 )}
               />
               <span
@@ -168,7 +168,7 @@ function StepBar({
                   type="button"
                   aria-label={`Go to step ${n}, ${label}${state === "done" ? ", done" : ""}`}
                   onClick={() => onOpen(n)}
-                  className="group -my-2 flex w-full cursor-pointer flex-col gap-2 rounded-sm py-2 text-left sm:my-0 sm:py-0 [&>span:nth-child(2)]:hover:text-text [&>span:nth-child(2)]:hover:underline [&>span:nth-child(2)]:underline-offset-4"
+                  className="group rounded-chip -my-2 flex w-full cursor-pointer flex-col gap-2 py-2 text-left sm:my-0 sm:py-0 [&>span:nth-child(2)]:hover:text-text [&>span:nth-child(2)]:hover:underline [&>span:nth-child(2)]:underline-offset-4"
                 >
                   {inner}
                 </button>
@@ -227,7 +227,7 @@ function StepTitle({ title, text }: { title: string; text: React.ReactNode }) {
   }, []);
   return (
     <div className="flex flex-col gap-1">
-      <h2 ref={ref} tabIndex={-1} className="m-0 text-[20px] leading-snug font-normal outline-none">
+      <h2 ref={ref} tabIndex={-1} className="m-0 text-[20px] leading-[26px] font-medium tracking-[-0.02em] outline-none">
         {title}
       </h2>
       <p className="text-muted m-0 text-[13px] leading-relaxed text-pretty">{text}</p>
@@ -484,7 +484,7 @@ function VerifyStep({ status, onChangeEmail }: { status: SetupStatus; onChangeEm
             />
           </AuthField>
           <p className="text-muted m-0 flex items-center gap-2 text-[13px]" role="status">
-            <span className="bg-ok h-1.5 w-1.5 animate-pulse rounded-full motion-reduce:animate-none" aria-hidden />
+            <LoaderCircle size={14} aria-hidden className="text-blue animate-spin motion-reduce:animate-none" />
             Waiting for you to confirm…
           </p>
         </>
@@ -816,7 +816,7 @@ function DoneStep({ status }: { status: SetupStatus }) {
       [
         "Email delivery",
         status.smtp
-          ? `${PROVIDER_NAMES[status.smtp.provider]} · ${status.smtp.host}:${status.smtp.port}${status.smtp.from ? ` · from ${status.smtp.from}` : ""}`
+          ? `${PROVIDER_NAMES[status.smtp.provider]}, ${status.smtp.host}:${status.smtp.port}${status.smtp.from ? `, from ${status.smtp.from}` : ""}`
           : "Missing",
       ],
       ["Time zone", status.basics.timezone ?? "Not set"],
@@ -828,7 +828,7 @@ function DoneStep({ status }: { status: SetupStatus }) {
           title="Ready to finish"
           text="Finishing removes the temporary setup login and creates your MCP token for Claude Desktop."
         />
-        <dl className="border-line m-0 flex flex-col divide-y divide-[var(--color-line)] rounded-[14px] border">
+        <dl className="border-line divide-line rounded-inner m-0 flex flex-col divide-y border">
           {rows.map(([k, v]) => (
             <div key={k} className="flex flex-wrap gap-x-4 gap-y-0.5 px-4 py-2.5 text-[13px]">
               <dt className="text-muted basis-full sm:w-[120px] sm:basis-auto sm:shrink-0">{k}</dt>
@@ -862,7 +862,7 @@ function DoneStep({ status }: { status: SetupStatus }) {
           type="checkbox"
           name="token-saved"
           aria-label="I saved the token somewhere safe"
-          className="accent-ok h-4 w-4 cursor-pointer"
+          className="accent-blue h-4 w-4 cursor-pointer"
           checked={saved}
           onChange={(e) => setSaved(e.target.checked)}
         />
@@ -907,7 +907,7 @@ function CopyBlock({ label, value, pre }: { label: string; value: string; pre?: 
           type="button"
           onClick={copy}
           aria-label={`Copy ${label}`}
-          className="text-muted hover:text-text flex cursor-pointer items-center gap-1.5 rounded-md text-[12px]"
+          className="text-muted hover:text-text hover:bg-card-hover rounded-inner -mr-2 flex h-8 cursor-pointer items-center gap-1.5 px-2 text-[12px] transition-colors duration-150"
         >
           {state === "copied" ? <Check size={14} aria-hidden className="text-ok" /> : <Copy size={14} aria-hidden />}
           <span aria-live="polite">
@@ -915,7 +915,7 @@ function CopyBlock({ label, value, pre }: { label: string; value: string; pre?: 
           </span>
         </button>
       </div>
-      <div className="bg-inner border-line rounded-xl border p-3">
+      <div className="bg-inner border-line rounded-inner border p-3">
         {pre ? (
           <pre
             ref={box as React.RefObject<HTMLPreElement>}

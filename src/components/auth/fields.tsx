@@ -41,7 +41,7 @@ export function AuthField({
         </label>
         {children}
         {error && (
-          <span id={errId} className="text-accent text-xs">
+          <span id={errId} className="text-bad text-xs">
             {error}
           </span>
         )}
@@ -55,7 +55,7 @@ export function AuthField({
   );
 }
 
-export const inputClass = cn(fieldClass, "aria-[invalid=true]:border-[rgba(240,138,110,.6)]");
+export const inputClass = cn(fieldClass, "aria-[invalid=true]:border-bad/60");
 
 /** Text input wired to the surrounding `AuthField`. */
 export function TextInput({ className, ...rest }: React.InputHTMLAttributes<HTMLInputElement>) {
@@ -84,7 +84,7 @@ export function PasswordInput({ className, ...rest }: Omit<React.InputHTMLAttrib
         aria-label={shown ? "Hide password" : "Show password"}
         aria-pressed={shown}
         title={shown ? "Hide password" : "Show password"}
-        className="text-muted hover:text-text absolute top-1/2 right-1.5 grid h-8 w-8 -translate-y-1/2 cursor-pointer place-items-center rounded-lg transition-colors"
+        className="text-muted hover:text-text absolute top-1/2 right-1.5 grid h-8 w-8 -translate-y-1/2 cursor-pointer place-items-center rounded-inner hover:bg-card-hover transition-colors duration-150"
       >
         {shown ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
       </button>

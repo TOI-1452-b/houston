@@ -78,7 +78,7 @@ function ResetForm() {
         noValidate
         method="post"
         aria-label="New password"
-        className="bg-card border-border flex flex-col gap-4 rounded-[24px] border p-6"
+        className="bg-card border-border rounded-card flex flex-col gap-4 border p-6 max-sm:p-4"
       >
         <AuthField label="New password" error={fieldErr.pw}>
           <PasswordInput
