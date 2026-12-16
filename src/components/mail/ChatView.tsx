@@ -499,8 +499,7 @@ function ChatMenu({
     <div
       ref={ref}
       role="menu"
-      data-glass=""
-      className="bg-[var(--color-card-hover)] border-border-strong rounded-card shadow-overlay absolute top-full right-4 z-30 mt-1 flex w-[300px] max-w-[calc(100vw-32px)] flex-col gap-0.5 border p-1"
+      className="bg-overlay border-border-strong rounded-card shadow-overlay absolute top-full right-4 z-30 mt-1 flex w-[300px] max-w-[calc(100vw-32px)] flex-col gap-0.5 border p-1"
     >
       <button
         role="menuitem"

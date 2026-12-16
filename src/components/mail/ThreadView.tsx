@@ -474,8 +474,7 @@ function ThreadMenu({
         const i = list.indexOf(document.activeElement as HTMLButtonElement);
         list[(i + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length]?.focus();
       }}
-      data-glass=""
-      className="bg-[var(--color-card-hover)] border-border-strong rounded-card shadow-overlay absolute top-full right-0 z-30 mt-1 flex w-[200px] flex-col gap-0.5 border p-1"
+      className="bg-overlay border-border-strong rounded-card shadow-overlay absolute top-full right-0 z-30 mt-1 flex w-[200px] flex-col gap-0.5 border p-1"
     >
       {items.map((it) => (
         <button

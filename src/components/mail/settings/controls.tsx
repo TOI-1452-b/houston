@@ -88,9 +88,8 @@ export function InfoTip({ label, children }: { label: string; children: React.Re
       {open && (
         <span
           role="tooltip"
-          data-glass=""
           className={cn(
-            "bg-[var(--color-card-hover)] border-border-strong rounded-card shadow-overlay text-text-soft absolute top-6 z-50 flex w-[360px] max-w-[80vw] flex-col gap-1.5 border p-4 text-[13px] leading-relaxed",
+            "bg-overlay border-border-strong rounded-card shadow-overlay text-text-soft absolute top-6 z-50 flex w-[360px] max-w-[80vw] flex-col gap-1.5 border p-4 text-[13px] leading-relaxed",
             flip ? "right-0" : "left-0",
           )}
         >
@@ -136,7 +135,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
   }, [onClose]);
   return (
     <div className="bg-scrim fixed inset-0 z-50 grid place-items-center p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} data-glass="" className={cn("bg-[var(--color-card-hover)] border-border-strong rounded-card shadow-overlay flex max-h-[90dvh] w-full flex-col gap-4 overflow-y-auto border p-5 sm:p-6", wide ? "max-w-[720px]" : "max-w-[520px]")}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className={cn("bg-overlay border-border-strong rounded-card shadow-overlay flex max-h-[90dvh] w-full flex-col gap-4 overflow-y-auto border p-5 sm:p-6", wide ? "max-w-[720px]" : "max-w-[520px]")}>
         <div className="flex items-center justify-between gap-3">
           <h2 className="m-0 text-[17px] font-medium tracking-[-0.02em]">{title}</h2>
           <button type="button" aria-label="Close" onClick={onClose} className="text-muted hover:text-text hover:bg-chip grid h-9 w-9 rounded-full cursor-pointer place-items-center text-[18px] transition-colors duration-150">
