@@ -10,11 +10,11 @@ export function GearLink() {
       aria-label="Settings"
       title="Settings (⌘,)"
       aria-keyshortcuts="Meta+Comma Control+Comma"
-      className="group bg-card border-border hover:bg-inner hover:border-border-strong grid h-10 w-10 shrink-0 place-items-center rounded-full border transition-colors"
+      className="group bg-card border-border hover:bg-card-hover hover:border-border-strong rounded-inner grid h-9 w-9 shrink-0 place-items-center border transition-colors duration-150"
     >
       <Settings
         size={18}
-        className="text-[#C9C6BE] transition-transform duration-200 ease-out group-hover:rotate-45"
+        className="text-text-soft group-hover:text-text transition-[color,transform] duration-200 ease-out group-hover:rotate-45"
         aria-hidden
       />
     </SettingsLink>

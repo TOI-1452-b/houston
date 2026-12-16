@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { Inter, Inter_Tight, JetBrains_Mono } from "next/font/google";
+import { Host_Grotesk, Atkinson_Hyperlegible_Mono } from "next/font/google";
+import { MODE_SCRIPT } from "@/components/ui/mode-script";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-inter" });
-const interTight = Inter_Tight({ subsets: ["latin"], weight: ["300", "400"], variable: "--font-inter-tight" });
-const jetbrains = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-jetbrains" });
+// Mission theme (docs/design/hallmark-theme.md): Host Grotesk for reading, Atkinson Hyperlegible Mono for what was measured.
+const host = Host_Grotesk({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-host" });
+const atkinsonMono = Atkinson_Hyperlegible_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-atkinson-mono" });
 
 export const metadata: Metadata = {
   title: "Command Center",
@@ -20,7 +21,11 @@ export default function RootLayout({
   settings: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${inter.variable} ${interTight.variable} ${jetbrains.variable}`}>
+    // data-mode is set before paint by MODE_SCRIPT (light / dark from localStorage), so React must not fight it.
+    <html lang="en" data-mode="dark" suppressHydrationWarning className={`${host.variable} ${atkinsonMono.variable}`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: MODE_SCRIPT }} />
+      </head>
       <body>
         {children}
         {settings}

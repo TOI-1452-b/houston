@@ -6,7 +6,7 @@ export function ProgressRing({
   stroke = 10,
   label,
   sublabel,
-  color = "#EDEBE6",
+  color = "var(--color-text-soft)",
 }: {
   value: number;
   size?: number;
@@ -20,7 +20,7 @@ export function ProgressRing({
   const v = Math.max(0, Math.min(100, value));
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${Math.round(v)} percent`}>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#262624" strokeWidth={stroke} />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-line)" strokeWidth={stroke} />
       {/* No arc at 0 %: a round cap alone draws a stray knob at 12 o'clock; tiny values get butt caps for the same reason. */}
       {v > 0 && (
         <circle
@@ -39,10 +39,11 @@ export function ProgressRing({
         x={size / 2}
         y={sublabel ? size / 2 - 2 : size / 2 + 6}
         textAnchor="middle"
-        fill="#EDEBE6"
-        fontFamily="var(--font-display)"
+        fill="var(--color-text)"
+        fontFamily="var(--font-mono)"
         fontSize={size / 5.5}
-        fontWeight={300}
+        fontWeight={400}
+        letterSpacing="-0.04em"
       >
         {label ?? `${Math.round(v)}%`}
       </text>
@@ -51,9 +52,10 @@ export function ProgressRing({
           x={size / 2}
           y={size / 2 + size / 7}
           textAnchor="middle"
-          fill="#9B9890"
-          fontFamily="var(--font-mono)"
-          fontSize={9}
+          fill="var(--color-muted)"
+          fontFamily="var(--font-sans)"
+          fontSize={10}
+          fontWeight={500}
         >
           {sublabel}
         </text>
@@ -121,8 +123,8 @@ export function MiniBars({
       {bars.map((b) => (
         <div key={b.label} className="flex flex-col items-center gap-1.5">
           <span
-            className="w-6 rounded-lg"
-            style={{ height: Math.max(4, (b.value / max) * (height - 22)), background: b.color ?? "#3A3A37" }}
+            className="w-6 rounded-t-[2px]"
+            style={{ height: Math.max(4, (b.value / max) * (height - 22)), background: b.color ?? "var(--color-border-strong)" }}
             title={`${b.label}: ${b.value}`}
           />
           <span className="text-muted text-[11px]">{b.label}</span>
@@ -134,13 +136,13 @@ export function MiniBars({
 
 /** 28-day heatmap, 7 columns. values = pages per day (oldest first). */
 export function Heatmap({ values, label = "Last 28 days" }: { values: number[]; label?: string }) {
-  const lv = ["#242423", "#3A3A37", "#6E6D68", "#EDEBE6"];
+  const lv = ["var(--color-inner)", "var(--color-border)", "var(--color-muted)", "var(--color-text)"];
   const max = Math.max(1, ...values);
   return (
     <div className="grid grid-cols-7 gap-1" aria-label={label}>
       {values.map((v, i) => {
         const level = v <= 0 ? 0 : Math.min(3, Math.ceil((v / max) * 3));
-        return <span key={i} className="h-4 rounded" style={{ background: lv[level] }} title={`${v}`} />;
+        return <span key={i} className="rounded-chip h-4" style={{ background: lv[level] }} title={`${v}`} />;
       })}
     </div>
   );

@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Houston theme proposals</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500&family=Atkinson+Hyperlegible+Mono:wght@400;500&family=Hanken+Grotesk:wght@500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=IBM+Plex+Mono:wght@400;500&family=Schibsted+Grotesk:wght@600;700&family=Instrument+Sans:wght@400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Hallmark · proposal sheet for a redesign of Houston (app screens) · three themes, light and dark each */
+:root {
+  --doc-paper: oklch(97% 0.004 250); --doc-ink: oklch(20% 0.01 250); --doc-muted: oklch(45% 0.01 250); --doc-rule: oklch(88% 0.006 250);
+  --doc-font: "Host Grotesk", system-ui, sans-serif;
+}
+html, body { overflow-x: clip; margin: 0; background: var(--doc-paper); color: var(--doc-ink); font: 400 16px/1.5 var(--doc-font); }
+.doc { max-width: 1320px; margin: 0 auto; padding: 48px 24px 96px; }
+.doc > h1 { font-size: 34px; font-weight: 500; letter-spacing: -0.02em; margin: 0 0 8px; }
+.doc > p { color: var(--doc-muted); max-width: 70ch; margin: 0 0 8px; }
+.theme { border-top: 2px solid var(--doc-ink); margin-top: 64px; padding-top: 24px; }
+.theme-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
+.theme-head h2 { font-size: 30px; font-weight: 500; letter-spacing: -0.02em; margin: 0; }
+.theme-head .from { color: var(--doc-muted); font-size: 14px; margin: 2px 0 12px; }
+.theme-head p { margin: 0 0 12px; max-width: 62ch; }
+dl.spec { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: 14px; }
+dl.spec dt { color: var(--doc-muted); }
+dl.spec dd { margin: 0; }
+.swatches { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.sw { width: 28px; height: 28px; border-radius: 4px; box-shadow: inset 0 0 0 1px oklch(0% 0 0 / 0.12); }
+.modes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 24px; }
+.mode-label { font-size: 14px; color: var(--doc-muted); margin: 0 0 6px; }
+@media (max-width: 900px) { .theme-head, .modes { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- the mock app frame, driven only by tokens ---------- */
+.app { background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: 14px; line-height: 1.5; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--frame); }
+.app * { box-sizing: border-box; }
+.bar { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 20px; border-bottom: 1px solid var(--rule); background: var(--bar, var(--paper)); }
+.mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-ctl); background: var(--ink); color: var(--paper); font: 500 11px var(--f-mono); }
+.crumb { color: var(--muted); font-size: 13px; } .crumb b { color: var(--ink); font-weight: 500; }
+.search { margin-left: auto; width: 46%; height: 32px; border-radius: var(--r-ctl); border: 1px solid var(--rule); background: var(--well); color: var(--muted); font-size: 13px; display: flex; align-items: center; padding: 0 10px; justify-content: space-between; }
+.kbd { font: 400 11px var(--f-mono); color: var(--muted); border: 1px solid var(--rule); border-radius: 4px; padding: 0 5px; }
+.stage { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--gap); padding: 20px; align-items: start; }
+.surface { background: var(--panel); border: var(--panel-border); border-radius: var(--r-card); box-shadow: var(--lift); padding: 18px 20px; min-width: 0; }
+.h-card { font: var(--w-head) 16px/1.2 var(--f-head); letter-spacing: var(--track); margin: 0; color: var(--ink); }
+.card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 10px; border-bottom: var(--head-rule); margin-bottom: 14px; }
+.tag { font: 500 12px/1 var(--f-body); padding: 5px 8px; border-radius: var(--r-tag); background: var(--signal-soft); color: var(--signal-ink); border: var(--tag-border); white-space: nowrap; }
+.figure { display: flex; align-items: baseline; gap: 8px; }
+.figure .n { font: var(--w-fig) 44px/1 var(--f-fig); letter-spacing: -0.04em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.figure .u { color: var(--ink-2); font-size: 14px; }
+.sub { color: var(--muted); margin: 6px 0 16px; font-size: 13px; }
+.rows { display: grid; gap: 0; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 72px 40px; gap: 12px; align-items: center; padding: 7px 0; border-top: 1px solid var(--rule); font-size: 13px; }
+.row:first-child { border-top: 0; }
+.row .pct { font: 400 12px var(--f-mono); text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.track { height: 4px; border-radius: var(--r-track); background: var(--well-2); overflow: hidden; }
+.track i { display: block; height: 100%; background: var(--ink-2); border-radius: inherit; }
+.row.risk .track i { background: var(--signal); }
+.row.risk .name::after { content: " at risk"; color: var(--signal-text); font-size: 12px; }
+.week { margin-top: 14px; display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+.week b { font: 500 12px var(--f-mono); color: var(--ink); }
+
+/* task panel */
+.panel-id { font: 400 12px var(--f-mono); color: var(--cool, var(--muted)); }
+.task-title { font: var(--w-head) 20px/1.2 var(--f-head); letter-spacing: var(--track); margin: 4px 0 14px; }
+.fields { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 7px 12px; font-size: 13px; margin: 0 0 14px; }
+.fields dt { color: var(--muted); } .fields dd { margin: 0; color: var(--ink); }
+.mono { font-family: var(--f-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.late { color: var(--signal-text); }
+.sec { font: 500 12.5px var(--f-body); color: var(--muted); margin: 0 0 6px; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 5px 0; }
+.box { width: 16px; height: 16px; border-radius: var(--r-box); border: 1.5px solid var(--rule-2); flex: none; display: grid; place-items: center; }
+.check.done .box { background: var(--done); border-color: var(--done); }
+.check.done .box::after { content: ""; width: 8px; height: 4px; border-left: 1.5px solid var(--done-ink); border-bottom: 1.5px solid var(--done-ink); transform: translateY(-1px) rotate(-45deg); }
+.check.done span { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--rule-2); }
+.actions { display: flex; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.btn { font: 500 13px/1 var(--f-ctl); height: 34px; padding: 0 14px; border-radius: var(--r-ctl); border: 1px solid var(--rule-2); background: var(--btn-bg); color: var(--ink); box-shadow: var(--btn-shadow); cursor: pointer; transition: background-color 120ms ease-out, transform 120ms ease-out; }
+.btn.primary { background: var(--signal); border-color: var(--signal); color: var(--signal-on); box-shadow: var(--btn-shadow-p); }
+.btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+
+/* ================= Theme 1: Mission (Console material) ================= */
+.t-mission { --f-head: "Host Grotesk", system-ui, sans-serif; --f-body: var(--f-head); --f-ctl: var(--f-head); --f-mono: "Atkinson Hyperlegible Mono", ui-monospace, monospace; --f-fig: var(--f-mono);
+  --w-head: 500; --w-fig: 400; --track: -0.02em; --r-card: 10px; --r-ctl: 6px; --r-tag: 4px; --r-track: 0; --r-box: 4px; --gap: 1px; --lift: none; --btn-shadow: none; --btn-shadow-p: none; --head-rule: 0; }
+.t-mission.dark { --paper: oklch(17% 0.008 250); --bar: oklch(15% 0.008 250); --panel: oklch(21% 0.009 250); --well: oklch(13.5% 0.007 250); --well-2: oklch(31% 0.01 250);
+  --ink: oklch(95% 0.005 250); --ink-2: oklch(83% 0.008 250); --muted: oklch(71% 0.01 250); --rule: oklch(31% 0.01 250); --rule-2: oklch(42% 0.012 250); --frame: oklch(31% 0.01 250);
+  --signal: oklch(82% 0.15 80); --signal-on: oklch(18% 0.04 75); --signal-soft: oklch(29% 0.05 80); --signal-ink: oklch(88% 0.12 80); --signal-text: oklch(82% 0.15 80); --cool: oklch(77% 0.12 245);
+  --focus: oklch(82% 0.15 80); --done: oklch(77% 0.12 245); --done-ink: oklch(18% 0.02 250); --btn-bg: oklch(21% 0.009 250); --panel-border: 0; --tag-border: 1px solid oklch(45% 0.08 80); }
+.t-mission.light { --paper: oklch(95.5% 0.005 85); --bar: oklch(97.5% 0.004 85); --panel: oklch(99% 0.003 85); --well: oklch(93% 0.006 85); --well-2: oklch(88% 0.008 85);
+  --ink: oklch(19% 0.01 60); --ink-2: oklch(32% 0.01 60); --muted: oklch(45% 0.012 60); --rule: oklch(87% 0.008 80); --rule-2: oklch(72% 0.01 80); --frame: oklch(85% 0.008 80);
+  --signal: oklch(52% 0.13 65); --signal-on: oklch(99% 0.004 85); --signal-soft: oklch(93% 0.05 80); --signal-ink: oklch(40% 0.1 65); --signal-text: oklch(48% 0.13 60); --cool: oklch(50% 0.14 250);
+  --focus: oklch(48% 0.13 60); --done: oklch(50% 0.14 250); --done-ink: oklch(99% 0 0); --btn-bg: oklch(99% 0.003 85); --panel-border: 0; --tag-border: 1px solid oklch(80% 0.08 80); }
+/* panels cut from one surface: the stage is the seam colour */
+.t-mission .stage { background: var(--rule); padding: 0; margin: 20px; border-radius: var(--r-card); overflow: hidden; gap: 1px; }
+.t-mission .surface { border-radius: 0; }
+.t-mission .stage { align-items: stretch; }
+
+/* ================= Theme 2: Day book (Almanac material) ================= */
+.t-daybook { --f-head: "Hanken Grotesk", system-ui, sans-serif; --f-body: "Newsreader", Georgia, serif; --f-ctl: var(--f-head); --f-mono: "IBM Plex Mono", ui-monospace, monospace; --f-fig: var(--f-mono);
+  --w-head: 600; --w-fig: 500; --track: -0.02em; --r-card: 0; --r-ctl: 2px; --r-tag: 2px; --r-track: 0; --r-box: 0; --gap: 20px; --lift: none; --btn-shadow: none; --btn-shadow-p: none; --tag-border: 0; --panel-border: 0; }
+.t-daybook.light { --paper: oklch(84% 0.012 245); --bar: oklch(81% 0.012 245); --panel: oklch(93.5% 0.008 245); --well: oklch(90% 0.01 245); --well-2: oklch(80% 0.012 245);
+  --ink: oklch(16% 0.02 245); --ink-2: oklch(24% 0.018 245); --muted: oklch(38% 0.016 245); --rule: oklch(78% 0.013 240); --rule-2: oklch(32% 0.018 240); --frame: oklch(70% 0.013 240);
+  --signal: oklch(45% 0.18 350); --signal-on: oklch(97% 0.006 245); --signal-soft: oklch(45% 0.18 350); --signal-ink: oklch(97% 0.006 245); --signal-text: oklch(43% 0.18 350);
+  --focus: oklch(46% 0.19 350); --done: oklch(16% 0.02 245); --done-ink: oklch(93.5% 0.008 245); --btn-bg: transparent; --head-rule: 2px solid oklch(16% 0.02 245); }
+.t-daybook.dark { --paper: oklch(16% 0.014 245); --bar: oklch(14% 0.014 245); --panel: oklch(21% 0.014 245); --well: oklch(18% 0.014 245); --well-2: oklch(30% 0.014 245);
+  --ink: oklch(94% 0.008 245); --ink-2: oklch(86% 0.01 245); --muted: oklch(72% 0.014 245); --rule: oklch(31% 0.014 240); --rule-2: oklch(62% 0.016 240); --frame: oklch(30% 0.014 240);
+  --signal: oklch(70% 0.15 350); --signal-on: oklch(16% 0.02 245); --signal-soft: oklch(70% 0.15 350); --signal-ink: oklch(16% 0.02 245); --signal-text: oklch(74% 0.14 350);
+  --focus: oklch(74% 0.14 350); --done: oklch(94% 0.008 245); --done-ink: oklch(16% 0.014 245); --btn-bg: transparent; --head-rule: 2px solid oklch(94% 0.008 245); }
+.t-daybook .btn { border-color: var(--ink); }
+.t-daybook .figure .n { font-size: 40px; }
+.t-daybook .task-title, .t-daybook .h-card { font-family: var(--f-head); }
+.t-daybook .fields, .t-daybook .row { font-size: 14px; }
+
+/* ================= Theme 3: Daylight (Dose material) ================= */
+.t-daylight { --f-head: "Schibsted Grotesk", system-ui, sans-serif; --f-body: "Instrument Sans", system-ui, sans-serif; --f-ctl: var(--f-body); --f-mono: "DM Mono", ui-monospace, monospace; --f-fig: var(--f-head);
+  --w-head: 700; --w-fig: 700; --track: -0.03em; --r-card: 14px; --r-ctl: 10px; --r-tag: 999px; --r-track: 999px; --r-box: 5px; --gap: 16px; --head-rule: 0; --tag-border: 0; --panel-border: 0; }
+.t-daylight.light { --paper: oklch(97.6% 0.011 88); --bar: oklch(97.6% 0.011 88); --panel: oklch(99.5% 0.004 88); --well: oklch(96.5% 0.02 160); --well-2: oklch(91% 0.03 160);
+  --ink: oklch(21% 0.025 170); --ink-2: oklch(31% 0.02 170); --muted: oklch(47% 0.024 165); --rule: oklch(90% 0.018 140); --rule-2: oklch(78% 0.02 150); --frame: oklch(88% 0.02 140);
+  --signal: oklch(50% 0.13 160); --signal-on: oklch(99% 0.006 160); --signal-soft: oklch(91% 0.06 160); --signal-ink: oklch(36% 0.09 162); --signal-text: oklch(42% 0.11 162);
+  --focus: oklch(45% 0.14 160); --done: oklch(50% 0.13 160); --done-ink: oklch(99% 0.006 160); --btn-bg: oklch(99.5% 0.004 88);
+  --lift: 0 1px 2px oklch(30% 0.03 165 / 0.08), 0 18px 36px -24px oklch(40% 0.08 165 / 0.35);
+  --btn-shadow: inset 0 1px 0 oklch(100% 0 0), 0 2px 0 oklch(86.5% 0.022 140); --btn-shadow-p: 0 2px 0 oklch(42% 0.11 162); }
+.t-daylight.dark { --paper: oklch(15% 0.012 170); --bar: oklch(15% 0.012 170); --panel: oklch(20% 0.016 168); --well: oklch(24% 0.022 160); --well-2: oklch(30% 0.03 160);
+  --ink: oklch(96% 0.01 160); --ink-2: oklch(87% 0.014 160); --muted: oklch(73% 0.02 165); --rule: oklch(29% 0.018 160); --rule-2: oklch(42% 0.022 160); --frame: oklch(28% 0.018 160);
+  --signal: oklch(74% 0.13 160); --signal-on: oklch(16% 0.02 170); --signal-soft: oklch(32% 0.06 160); --signal-ink: oklch(88% 0.08 160); --signal-text: oklch(80% 0.12 160);
+  --focus: oklch(80% 0.12 160); --done: oklch(74% 0.13 160); --done-ink: oklch(16% 0.02 170); --btn-bg: oklch(24% 0.02 165);
+  --lift: inset 0 0 0 1px oklch(27% 0.018 160); --btn-shadow: inset 0 1px 0 oklch(32% 0.02 160), 0 2px 0 oklch(11% 0.01 170); --btn-shadow-p: 0 2px 0 oklch(52% 0.11 162); }
+.t-daylight .surface.tray { background: var(--well); box-shadow: none; }
+.t-daylight .row.risk .name::after { color: var(--ink-2); }
+.t-daylight .late { color: var(--ink); font-weight: 500; }
+.t-daylight .row.risk .track i { background: var(--ink); }
+</style>
+</head>
+<body>
+<main class="doc">
+  <h1>Houston, three directions</h1>
+  <p>Each direction is a Hallmark material, adapted to app screens: it sets the palette, the faces, the radius and the surfaces. The shell, the page frame and how lists scroll (VITA-118) stay as they are. Every mock shows the Projects card from Overview and the task panel, in light and dark, with your seed data.</p>
+  <p>Today the app is dark only, Inter with Inter Tight, mono capital labels with wide tracking, 24px cards and one coral accent. All three directions replace that.</p>
+
+  <section class="theme" id="mission">
+    <div class="theme-head">
+      <div>
+        <h2>1. Mission</h2>
+        <p class="from">From Hallmark's Console material</p>
+        <p>Houston is mission control, so the app reads like an instrument kept by a careful person. A graphite ground in three lightness steps. Panels that sit together are cut from one surface, with 1px seams instead of floating cards. Words are in Host Grotesk. Anything the system measured (times, counts, ids, percentages) is in Atkinson Hyperlegible Mono. Two colours, two meanings: amber is you (the one primary action, what needs you, focus), cool blue is the machine (agents, MCP, sync, task ids). Nothing glows and nothing lifts.</p>
+      </div>
+      <dl class="spec">
+        <dt>Palette, dark</dt><dd>Graphite 17/21/13.5% L, pale ink, amber oklch(82% .15 80), cool oklch(77% .12 245)<div class="swatches"><span class="sw" style="background:oklch(17% 0.008 250)"></span><span class="sw" style="background:oklch(21% 0.009 250)"></span><span class="sw" style="background:oklch(31% 0.01 250)"></span><span class="sw" style="background:oklch(71% 0.01 250)"></span><span class="sw" style="background:oklch(95% 0.005 250)"></span><span class="sw" style="background:oklch(82% 0.15 80)"></span><span class="sw" style="background:oklch(77% 0.12 245)"></span></div></dd>
+        <dt>Palette, light</dt><dd>Warm paper, near-white panels, deep amber, steel blue<div class="swatches"><span class="sw" style="background:oklch(95.5% 0.005 85)"></span><span class="sw" style="background:oklch(99% 0.003 85)"></span><span class="sw" style="background:oklch(87% 0.008 80)"></span><span class="sw" style="background:oklch(45% 0.012 60)"></span><span class="sw" style="background:oklch(19% 0.01 60)"></span><span class="sw" style="background:oklch(52% 0.13 65)"></span><span class="sw" style="background:oklch(50% 0.14 250)"></span></div></dd>
+        <dt>Type</dt><dd>Host Grotesk 400/500 for everything you read; Atkinson Hyperlegible Mono for measured values. Never mono on a label.</dd>
+        <dt>Shape, density</dt><dd>10px panels, 6px controls, 4px chips. Dense: 32 to 36px controls, 13 to 14px text. Seams, not gaps.</dd>
+        <dt>Motion</dt><dd>State only, 120 to 180ms ease-out. No hover lift, no reveal.</dd>
+        <dt>Overview</dt><dd>The widgets become one surface with seams. Each widget leads with one reading in mono; the briefing sentence keeps its links, in amber for "needs you".</dd>
+        <dt>Task panel</dt><dd>A docked panel on the deepest step. The id and timestamps in cool mono, an overdue due date in amber, the checklist with blue ticks (done by the system's record).</dd>
+      </dl>
+    </div>
+    <div class="modes" data-theme="t-mission"></div>
+  </section>
+
+  <section class="theme" id="daybook">
+    <div class="theme-head">
+      <div>
+        <h2>2. Day book</h2>
+        <p class="from">From Hallmark's Almanac material</p>
+        <p>The app as a printed reference you keep for your own day: cool slate stock with a pale printed sheet laid on it, blue-black ink, a 2px ink rule under every head, hairlines between rows, square corners, no boxes and no shadows. Heads in Hanken Grotesk, reading text in Newsreader (mail, notes, news and books get a real reading face), figures in IBM Plex Mono, right-aligned. One deep chart magenta for the primary action and the one thing a screen points at. Calm, exact, a little bookish.</p>
+      </div>
+      <dl class="spec">
+        <dt>Palette, light</dt><dd>Slate stock 84% L, printed sheet 93.5%, ink 16%, magenta oklch(45% .18 350)<div class="swatches"><span class="sw" style="background:oklch(84% 0.012 245)"></span><span class="sw" style="background:oklch(93.5% 0.008 245)"></span><span class="sw" style="background:oklch(73% 0.013 240)"></span><span class="sw" style="background:oklch(38% 0.016 245)"></span><span class="sw" style="background:oklch(16% 0.02 245)"></span><span class="sw" style="background:oklch(45% 0.18 350)"></span></div></dd>
+        <dt>Palette, dark</dt><dd>Night edition: slate 16%, sheet 21%, pale ink, magenta lifted to 70% L<div class="swatches"><span class="sw" style="background:oklch(16% 0.014 245)"></span><span class="sw" style="background:oklch(21% 0.014 245)"></span><span class="sw" style="background:oklch(31% 0.014 240)"></span><span class="sw" style="background:oklch(72% 0.014 245)"></span><span class="sw" style="background:oklch(94% 0.008 245)"></span><span class="sw" style="background:oklch(70% 0.15 350)"></span></div></dd>
+        <dt>Type</dt><dd>Hanken Grotesk 600 heads, Newsreader 400/500 body and labels, IBM Plex Mono for every figure.</dd>
+        <dt>Shape, density</dt><dd>Square: 0 on surfaces, 2px on controls. Rules carry the structure. Medium density, 14px reading text.</dd>
+        <dt>Motion</dt><dd>Almost none: a row tints on hover, an underline thickens.</dd>
+        <dt>Overview</dt><dd>A dated front page: the briefing sentence as the lead, widgets as sheets with a firm rule over each head, progress as ruled tables with mono figures.</dd>
+        <dt>Task panel</dt><dd>A printed record: the title under a 2px rule, fields as a two-column ledger, the checklist as square boxes, one magenta button.</dd>
+      </dl>
+    </div>
+    <div class="modes" data-theme="t-daybook"></div>
+  </section>
+
+  <section class="theme" id="daylight">
+    <div class="theme-head">
+      <div>
+        <h2>3. Daylight</h2>
+        <p class="from">From Hallmark's Dose material</p>
+        <p>A personal tool that lives in your kitchen, not your office: warm morning paper, white surfaces that lift softly off it, and pale mint trays for the things that hold other things (boards, lists). Schibsted Grotesk 700 for heads and figures, Instrument Sans for reading, DM Mono for times and dates. One green does every signal: the primary action, what is checked, focus. Late and overdue are written plainly in ink, never in red. Friendly and unhurried, with controls that sink 2px when pressed.</p>
+      </div>
+      <dl class="spec">
+        <dt>Palette, light</dt><dd>Warm paper 97.6% L, white surfaces, green-black ink, green oklch(50% .13 160), mint<div class="swatches"><span class="sw" style="background:oklch(97.6% 0.011 88)"></span><span class="sw" style="background:oklch(99.5% 0.004 88)"></span><span class="sw" style="background:oklch(96.5% 0.02 160)"></span><span class="sw" style="background:oklch(47% 0.024 165)"></span><span class="sw" style="background:oklch(21% 0.025 170)"></span><span class="sw" style="background:oklch(50% 0.13 160)"></span><span class="sw" style="background:oklch(91% 0.06 160)"></span></div></dd>
+        <dt>Palette, dark</dt><dd>Night: green-black 15%, surfaces 20%, mint ink, green lifted to 74% L<div class="swatches"><span class="sw" style="background:oklch(15% 0.012 170)"></span><span class="sw" style="background:oklch(20% 0.016 168)"></span><span class="sw" style="background:oklch(29% 0.018 160)"></span><span class="sw" style="background:oklch(73% 0.02 165)"></span><span class="sw" style="background:oklch(96% 0.01 160)"></span><span class="sw" style="background:oklch(74% 0.13 160)"></span></div></dd>
+        <dt>Type</dt><dd>Schibsted Grotesk 700 heads and figures, Instrument Sans 400/500 body, DM Mono for times and dates only.</dd>
+        <dt>Shape, density</dt><dd>14px surfaces, 10px controls, round tags. Airier: 36 to 40px controls, 16px gaps.</dd>
+        <dt>Motion</dt><dd>Controls sink 2px on press; a checked box fills over 120ms. No drifting light inside the app.</dd>
+        <dt>Overview</dt><dd>White widgets on warm paper with a soft lift; the figure set big in Schibsted; the board and lists sit in mint trays.</dd>
+        <dt>Task panel</dt><dd>A white sheet with soft lift; the due time in DM Mono; ticked items fill green; one green primary.</dd>
+      </dl>
+    </div>
+    <div class="modes" data-theme="t-daylight"></div>
+  </section>
+</main>
+<template id="mock">
+  <div class="app">
+    <div class="bar"><span class="mark">LT</span><span class="crumb">Overview / <b>Projects</b></span><span class="search">Search or jump to <span class="kbd">⌘K</span></span></div>
+    <div class="stage">
+      <section class="surface">
+        <div class="card-top"><h3 class="h-card">Projects and tasks</h3><span class="tag">1 at risk</span></div>
+        <div class="figure"><span class="n">5</span><span class="u">due today or overdue</span></div>
+        <p class="sub">22 open tasks in 4 projects</p>
+        <div class="rows">
+          <div class="row risk"><span class="name">Request Tracker</span><span class="track"><i style="width:40%"></i></span><span class="pct">40%</span></div>
+          <div class="row"><span class="name">Personal site</span><span class="track"><i style="width:70%"></i></span><span class="pct">70%</span></div>
+          <div class="row"><span class="name">Trend Dashboard</span><span class="track"><i style="width:40%"></i></span><span class="pct">40%</span></div>
+          <div class="row"><span class="name">Venture Fund</span><span class="track"><i style="width:20%"></i></span><span class="pct">20%</span></div>
+        </div>
+        <div class="week"><span>This week, since Monday</span><b>1 of 14 done</b></div>
+      </section>
+      <aside class="surface">
+        <span class="panel-id">TASK-05</span>
+        <h3 class="task-title">Write first blog note</h3>
+        <dl class="fields">
+          <dt>Status</dt><dd>To do</dd>
+          <dt>Priority</dt><dd>High</dd>
+          <dt>Project</dt><dd>Personal site</dd>
+          <dt>Milestone</dt><dd>Blog launch</dd>
+          <dt>Due</dt><dd><span class="mono late">16.12. 14:00</span> <span class="late">overdue 1 h</span></dd>
+        </dl>
+        <p class="sec">Checklist</p>
+        <div class="check done"><span class="box"></span><span>Outline the note</span></div>
+        <div class="check"><span class="box"></span><span>First draft</span></div>
+        <div class="actions"><button class="btn primary">Mark done</button><button class="btn">Open project</button></div>
+      </aside>
+    </div>
+  </div>
+</template>
+<script>
+  const tpl = document.getElementById('mock');
+  const order = { 't-mission': ['dark', 'light'], 't-daybook': ['light', 'dark'], 't-daylight': ['light', 'dark'] };
+  document.querySelectorAll('.modes').forEach((m) => {
+    const t = m.dataset.theme;
+    order[t].forEach((mode) => {
+      const wrap = document.createElement('div');
+      wrap.innerHTML = `<p class="mode-label">${mode === 'dark' ? 'Dark' : 'Light'}${order[t][0] === mode ? ' (default)' : ''}</p>`;
+      const node = tpl.content.firstElementChild.cloneNode(true);
+      node.classList.add(t, mode);
+      wrap.appendChild(node);
+      m.appendChild(wrap);
+    });
+  });
+</script>
+</body>
+</html>

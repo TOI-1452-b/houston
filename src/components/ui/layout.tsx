@@ -56,7 +56,7 @@ export function PageTitle({
   return (
     <div data-page-title className={cn("flex shrink-0 flex-col gap-1.5", className)}>
       <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <h1 className="font-display m-0 min-w-0 text-[28px] leading-[1.15] font-light tracking-[-0.02em] text-balance break-words md:text-[32px]">
+        <h1 className="font-display m-0 min-w-0 text-[28px] leading-[1.1] font-medium tracking-[-0.03em] text-balance break-words md:text-[32px]">
           {title}
         </h1>
         {actions && <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">{actions}</div>}
@@ -68,7 +68,17 @@ export function PageTitle({
 
 /** Cards next to each other share top and bottom. Wraps on narrow screens. */
 export function CardRow({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("flex flex-wrap items-stretch gap-4", className)}>{children}</div>;
+  return <div className={cn("flex flex-wrap items-stretch gap-3", className)}>{children}</div>;
+}
+
+/**
+ * Panels that are one tool (Mail's panes, a board and its detail panel) joined into one surface with 1px seams
+ * (Mission theme, docs/design/hallmark-theme.md § 3). Children should be `bg-card` and carry no border or radius.
+ */
+export function Panels({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn("bg-border border-border rounded-card grid gap-px overflow-hidden border", className)}>{children}</div>
+  );
 }
 
 /**
@@ -208,8 +218,8 @@ export function SideNav({
           onClick={() => go(i.id)}
           aria-current={active === i.id ? "true" : undefined}
           className={cn(
-            "cursor-pointer rounded-full px-3.5 py-2 text-left text-[13px] whitespace-nowrap transition-colors md:rounded-xl",
-            active === i.id ? "bg-inner text-text" : "text-muted hover:text-text",
+            "rounded-inner cursor-pointer border-l-2 px-3 py-2 text-left text-[13px] font-medium whitespace-nowrap transition-colors duration-150",
+            active === i.id ? "bg-card-hover border-accent text-text" : "text-muted hover:text-text border-transparent",
           )}
         >
           {i.label}

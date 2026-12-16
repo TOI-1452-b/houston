@@ -1,7 +1,6 @@
 import { desc } from "drizzle-orm";
 import { db } from "@/db";
 import { mcpCalls } from "@/db/schema";
-import { Chip } from "@/components/ui/primitives";
 import { OpenPaletteButton } from "./OpenPaletteButton";
 import { VoiceButton } from "./VoiceButton";
 import { GearLink } from "./GearLink";
@@ -52,16 +51,16 @@ export async function Shell({ crumbs = [], children }: { crumbs?: Crumb[]; child
     <div className="bg-ground text-text flex h-dvh flex-col overflow-hidden">
       <a
         href="#content"
-        className="bg-text text-ground sr-only z-30 rounded-full px-4 py-2 text-[13px] no-underline focus:not-sr-only focus:absolute focus:top-4 focus:left-4"
+        className="bg-accent text-accent-ink rounded-inner sr-only z-30 px-4 py-2 text-[13px] font-medium no-underline focus:not-sr-only focus:absolute focus:top-4 focus:left-4"
       >
         Skip to content
       </a>
-      <header className="px-edge relative z-20 flex h-[72px] shrink-0 flex-nowrap items-center gap-3 border-b border-[#1C1C1B] md:gap-6">
+      <header className="px-edge bg-ground border-line relative z-20 flex h-16 shrink-0 flex-nowrap items-center gap-3 border-b md:gap-6">
         <div className="flex min-w-0 shrink items-center gap-3">
           {overview ? (
             <>
               <Mark initials={initials} />
-              <span className="hidden truncate text-[15px] font-medium sm:inline">Command Center</span>
+              <span className="hidden truncate text-[15px] font-medium tracking-[-0.01em] sm:inline">Command Center</span>
             </>
           ) : (
             <Breadcrumb crumbs={crumbs} mark={<Mark initials={initials} />} />
@@ -76,9 +75,10 @@ export async function Shell({ crumbs = [], children }: { crumbs?: Crumb[]; child
         <div className="flex shrink-0 items-center gap-3">
           {overview && (
             <span className="hidden xl:contents">
-              <Chip tone={connected ? "ok" : "neutral"} dot>
-                {connected ? "MCP connected" : "MCP idle"}
-              </Chip>
+              <span className="text-muted flex items-center gap-2 text-[12px]">
+                <span className={connected ? "text-blue" : "text-faint"}>MCP</span>
+                <span className="text-text-soft">{connected ? "connected" : "idle"}</span>
+              </span>
             </span>
           )}
           <GearLink />
@@ -99,7 +99,7 @@ export const AppShell = Shell;
 
 function Mark({ initials }: { initials: string }) {
   return (
-    <span data-logo className="bg-text text-ground grid h-8 w-8 shrink-0 place-items-center rounded-[10px] font-mono text-[11px] font-medium">
+    <span data-logo className="bg-text text-ground rounded-inner grid h-8 w-8 shrink-0 place-items-center text-[12px] font-medium tracking-[-0.01em]">
       {initials}
     </span>
   );
