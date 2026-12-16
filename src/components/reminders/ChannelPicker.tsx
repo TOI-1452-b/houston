@@ -61,7 +61,7 @@ export function ChannelPicker<T extends string>({
               "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium whitespace-nowrap transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50",
               on
                 ? o.broken
-                  ? "text-bad bg-bad-soft border-bad/40"
+                  ? "text-accent-text bg-accent-soft border-accent/45"
                   : "bg-chip-hover border-border text-text"
                 : "text-muted hover:text-text border-transparent",
             )}

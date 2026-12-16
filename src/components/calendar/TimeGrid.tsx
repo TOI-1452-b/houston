@@ -686,7 +686,7 @@ export function EventChip({
       )}
       style={o.allDay ? { borderLeft: `3px solid ${color}` } : undefined}
     >
-      {!o.allDay && <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} />}
+      {!o.allDay && <span className="rounded-xs h-2 w-2 shrink-0" style={{ background: color }} />}
       {!compact && !o.allDay && (
         <span className="text-muted shrink-0 font-mono text-[10px]">{hhmm(new Date(o.start), tz)}</span>
       )}
