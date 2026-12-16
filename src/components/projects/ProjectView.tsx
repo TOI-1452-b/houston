@@ -14,7 +14,6 @@ import { Bot, Circle, CircleAlert, CircleCheck, CircleDot, History, Inbox, Plus 
 import { cn } from "@/lib/cn";
 import {
   MILESTONE_STATE_LABEL,
-  PROJECT_STATUS_LABEL,
   STATUS_LABEL,
   dayInTz,
   statusTimestamps,
@@ -36,7 +35,7 @@ import { InboxPanel, type InboxData } from "./InboxPanel";
 import { AgentRuns } from "@/components/agents/AgentRuns";
 import { AgentTeam } from "@/components/agents/AgentTeam";
 import type { ProjectAgentsPageData } from "@/server/agents/team";
-import { isRoutine, viewNeedsYear } from "./format";
+import { viewNeedsYear } from "./format";
 import { useToast } from "./Toast";
 import type { BoardTask, Option, Prefs, ProjectDetail, TaskDetail } from "./types";
 
@@ -107,7 +106,7 @@ export function ProjectView({
   const toast = useToast();
   const [, start] = useTransition();
   const now = useMemo(() => new Date(serverNow), [serverNow]);
-  const { project, summary, kpis } = data;
+  const { project } = data;
   const [tasks, addMove] = useOptimistic(data.tasks, applyMove);
   const params = useSearchParams();
   // Filters live in the URL (ux-rules 4.2), written with history.replaceState: instant, no server round trip.
@@ -327,8 +326,6 @@ export function ProjectView({
   };
 
   const noMatch = filtered && tasks.length > 0 && !tasks.some(visible);
-  const atRisk = project.status === "at_risk";
-  const openCount = tasks.filter((t) => t.status !== "done").length;
   const selectedMs = selectedMilestoneId ? data.milestones.find((m) => m.id === selectedMilestoneId) : null;
   const msOptions = data.milestones.map((m) => ({ id: m.id, name: m.name }));
   const lastAct = data.activity[0];
@@ -417,30 +414,7 @@ export function ProjectView({
               {titleActions}
             </>
           }
-          summary={
-            <>
-              <span className={cn(atRisk && "text-accent-text")}>
-                {PROJECT_STATUS_LABEL[project.status]}
-                {summary.behindDays > 0 &&
-                  `, ${summary.behindDays} ${summary.behindDays === 1 ? "day" : "days"} behind`}
-                {project.archivedAt && ", archived"}
-              </span>
-              {", "}
-              {[
-                !isRoutine(project.status) && kpis.progress != null ? `${kpis.progress}% done` : null,
-                `${openCount} open ${openCount === 1 ? "task" : "tasks"}`,
-                kpis.due ? `due ${fmt(kpis.due)}` : null,
-              ]
-                .filter(Boolean)
-                .join(", ")}
-              {project.description && (
-                <>
-                  <br />
-                  {project.description}
-                </>
-              )}
-            </>
-          }
+          summary={project.description || undefined}
         />
 
         {/* Milestones: one row, scrolls sideways when there are more than fit. */}

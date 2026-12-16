@@ -6,7 +6,7 @@ import { CardRow, Page, PageTitle, ScrollArea } from "@/components/ui/layout";
 import { Card, EmptyState } from "@/components/ui/primitives";
 import { getDatePrefs } from "@/lib/date-prefs";
 import { requireModule } from "@/server/guards";
-import { getBook, listBooks, listHighlights, readingStats, goalStatus, type ReadingStats } from "@/server/reading/books";
+import { getBook, listBooks, listHighlights, readingStats, goalStatus } from "@/server/reading/books";
 import { maxUploadBytes } from "@/server/reading/upload";
 import { berlinTime } from "@/server/reading/time";
 import { UploadButton } from "@/components/reading/UploadButton";
@@ -34,7 +34,6 @@ export default async function ReadingPage({ searchParams }: PageProps<"/reading"
       <Page>
         <PageTitle
           title="Reading"
-          summary={summary(stats)}
           actions={<UploadButton maxMb={Math.round(maxBytes / 1024 / 1024)} />}
         />
 
@@ -133,19 +132,3 @@ export default async function ReadingPage({ searchParams }: PageProps<"/reading"
   );
 }
 
-/**
- * One line under the title instead of four stat cards (ux-rules 2.4). Uses the same numbers as the
- * goal panel, the reader ("page x / y") and the overview tile, so they never disagree.
- */
-function summary(s: ReadingStats) {
-  const b = s.pinned;
-  const streak = s.streak > 0 ? `${s.streak}-day streak` : null;
-  const book = !b
-    ? "Pin a book to see your progress"
-    : b.finished
-      ? `Pinned: ${b.title}, finished`
-      : b.pages
-        ? `Pinned: ${b.title}, page ${b.page} of ${b.pages} (${b.percent}%)`
-        : `Pinned: ${b.title}, page ${b.page}`;
-  return [book, streak].filter(Boolean).join(", ");
-}

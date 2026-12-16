@@ -17,7 +17,7 @@ import { CATEGORY_LABEL, getNewsItem, getNewsStats, getUrgent, listNews, listPro
 import { getUrgencySettings, type Category } from "@/server/news/config";
 import { IMPORTANT_MIN } from "@/server/news/scoring-core";
 import { scoringStatus } from "@/server/news/scoring";
-import { formatTime, toFeedRow } from "./format";
+import { toFeedRow } from "./format";
 
 const CATEGORIES = Object.keys(CATEGORY_LABEL) as Category[];
 const link = "text-text-soft hover:text-text text-[13px] underline-offset-2 hover:underline";
@@ -49,21 +49,11 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
   const quiet = stats.bySource.filter((s) => s.count === 0);
   const maxSource = Math.max(1, ...active.map((s) => s.count));
 
-  const updated = stats.lastFetchedAt ? await formatTime(stats.lastFetchedAt) : null;
-  const nextMin = stats.nextFetchAt ? minutesUntil(stats.nextFetchAt) : null;
-  const statusLine = [
-    updated ? `Updated ${updated}` : "Not fetched yet",
-    nextMin != null ? (nextMin <= 0 ? "next fetch is due now" : `next fetch in ${nextMin} min`) : null,
-  ]
-    .filter(Boolean)
-    .join(", ");
-
   return (
     <Shell crumbs={[{ label: "News" }]}>
       <Page>
         <PageTitle
           title="News"
-          summary={statusLine}
           actions={
             <>
               {hasSample && (
@@ -252,8 +242,4 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
       </Page>
     </Shell>
   );
-}
-
-function minutesUntil(d: Date) {
-  return Math.max(0, Math.round((d.getTime() - new Date().getTime()) / 60_000));
 }

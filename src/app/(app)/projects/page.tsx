@@ -17,7 +17,6 @@ import {
   dayInTz,
   dueTodayTasks,
   getPrefs,
-  getProjectStats,
   getTask,
   listProjects,
   projectOptions,
@@ -40,8 +39,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   }
 
   const now = new Date();
-  const [stats, allRows, due, options, prefs, datePrefs] = await Promise.all([
-    getProjectStats(now),
+  const [allRows, due, options, prefs, datePrefs] = await Promise.all([
     listProjects({ includeArchived: true }, now),
     dueTodayTasks(now),
     projectOptions(),
@@ -61,9 +59,6 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const today = dayInTz(now, prefs.tz);
   const projects = rows.filter((p) => !isRoutine(p.status));
   const routines = rows.filter((p) => isRoutine(p.status));
-  // Counted from the list below (routines apart), so the summary never contradicts the table.
-  const active = projects.filter((p) => p.status !== "done").length;
-  const atRisk = projects.filter((p) => p.status === "at_risk").length;
   const dueRows: DueRow[] = due.map((t) => {
     const d = t.dueAt ? dayInTz(t.dueAt, prefs.tz) : today;
     const overdue = d < today || (t.dueHasTime && !!t.dueAt && t.dueAt < now);
@@ -77,7 +72,6 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
     };
   });
   const overdueCount = dueRows.filter((r) => r.overdue).length;
-  const todayCount = dueRows.length - overdueCount;
   const archivedHref = showArchived ? "/projects" : "/projects?archived=1";
 
   return (
@@ -91,16 +85,6 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
               <>
                 <NewProjectButton />
                 <NewTaskButton projects={options} />
-              </>
-            }
-            summary={
-              <>
-                {active} active {active === 1 ? "project" : "projects"}
-                {atRisk > 0 && <span className="text-accent-text">, {atRisk} at risk</span>}
-                {", "}
-                {stats.openTasks} open {stats.openTasks === 1 ? "task" : "tasks"}
-                {overdueCount > 0 && <span className="text-accent-text">, {overdueCount} overdue</span>}
-                {todayCount > 0 && `, ${todayCount} due today`}
               </>
             }
           />
