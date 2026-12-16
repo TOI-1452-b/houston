@@ -57,6 +57,13 @@
       "when": 1797291798719,
       "tag": "0007_cloudy_norrin_radd",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797426576206,
+      "tag": "0008_youthful_vermin",
+      "breakpoints": true
     }
   ]
 }
