@@ -102,7 +102,7 @@ export function ReminderList({ items, selectedId }: { items: ReminderView[]; sel
             aria-label="Channel"
             value={channel}
             onChange={(e) => setChannel(e.target.value)}
-            className="bg-chip text-text-soft hover:text-text h-8 shrink-0 cursor-pointer rounded-full border-0 px-3 text-xs outline-none"
+            className="bg-inner border-border hover:border-border-strong text-text-soft hover:text-text rounded-inner h-8 shrink-0 cursor-pointer border px-2.5 text-[12px] transition-colors duration-150"
           >
             {CHANNEL_FILTERS.map((o) => (
               <option key={o.value} value={o.value}>
@@ -116,7 +116,7 @@ export function ReminderList({ items, selectedId }: { items: ReminderView[]; sel
             disabled={pending}
             aria-label="New reminder"
             title="New reminder"
-            className="text-muted hover:text-text hover:bg-inner grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full disabled:opacity-50"
+            className="text-muted hover:text-text hover:bg-card-hover rounded-inner grid h-8 w-8 shrink-0 cursor-pointer place-items-center transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Plus size={16} aria-hidden />
           </button>
@@ -141,7 +141,7 @@ export function ReminderList({ items, selectedId }: { items: ReminderView[]; sel
           if (!rows.length) return null;
           return (
             <div key={g.id} className="flex flex-col">
-              <span className={cn("lbl px-3 pt-3 pb-1", g.id === "overdue" && "text-accent")}>{g.name}</span>
+              <span className={cn("lbl px-3 pt-3 pb-1", g.id === "overdue" && "text-accent-text")}>{g.name}</span>
               {rows.map((r) => {
                 const isDone = r.group === "done" || ticking.includes(r.id);
                 const selected = r.id === selectedId;
@@ -149,13 +149,13 @@ export function ReminderList({ items, selectedId }: { items: ReminderView[]; sel
                   <div
                     key={r.id}
                     className={cn(
-                      "group/row flex items-start rounded-2xl transition-colors",
-                      selected ? "bg-chip" : "hover:bg-card-hover",
+                      "group/row rounded-inner flex items-start border-l-2 transition-colors duration-150",
+                      selected ? "bg-card-hover border-accent" : "hover:bg-card-hover border-transparent",
                     )}
                   >
                     {r.group === "done" ? (
                       <span aria-hidden className="grid h-11 w-9 shrink-0 place-items-center pl-1">
-                        <span className="border-ok bg-ok text-ground grid h-3.5 w-3.5 place-items-center rounded-full border-2">
+                        <span className="border-blue bg-blue text-card rounded-chip grid h-4 w-4 place-items-center border-[1.5px]">
                           <Check size={9} strokeWidth={3} />
                         </span>
                       </span>
@@ -166,16 +166,16 @@ export function ReminderList({ items, selectedId }: { items: ReminderView[]; sel
                         title={r.rrule ? "Done, move to the next time" : "Mark as done"}
                         disabled={ticking.includes(r.id)}
                         onClick={() => void tick(r)}
-                        className="group/tick grid h-11 w-9 shrink-0 cursor-pointer place-items-center rounded-xl pl-1 focus-visible:outline-2 focus-visible:outline-accent"
+                        className="group/tick rounded-inner grid h-11 w-9 shrink-0 cursor-pointer place-items-center pl-1"
                       >
                         <span
                           className={cn(
-                            "grid h-3.5 w-3.5 place-items-center rounded-full border-2 transition-colors",
+                            "rounded-chip grid h-4 w-4 place-items-center border-[1.5px] transition-colors duration-150",
                             isDone
-                              ? "border-ok bg-ok text-ground"
+                              ? "border-blue bg-blue text-card"
                               : r.group === "overdue"
-                                ? "border-accent text-transparent group-hover/tick:text-accent"
-                                : "border-faint text-transparent group-hover/tick:border-ok group-hover/tick:text-ok",
+                                ? "border-accent group-hover/tick:text-accent-text text-transparent"
+                                : "border-border-strong group-hover/tick:border-blue group-hover/tick:text-blue text-transparent",
                           )}
                         >
                           <Check size={9} strokeWidth={3} />
@@ -188,7 +188,7 @@ export function ReminderList({ items, selectedId }: { items: ReminderView[]; sel
                       scroll={false}
                       onClick={requestDetailScroll}
                       aria-current={selected ? "true" : undefined}
-                      className="text-text flex min-w-0 flex-1 items-start gap-3 rounded-2xl py-3 pr-3 pl-1 no-underline focus-visible:outline-2 focus-visible:outline-accent"
+                      className="text-text rounded-inner flex min-w-0 flex-1 items-start gap-3 py-3 pr-3 pl-1 no-underline"
                     >
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span
@@ -198,15 +198,15 @@ export function ReminderList({ items, selectedId }: { items: ReminderView[]; sel
                           {r.title || "Untitled reminder"}
                         </span>
                         <span className="text-muted flex flex-wrap gap-x-2.5 text-xs">
-                          <span className={cn("num", r.group === "overdue" && "text-accent")}>{r.whenText}</span>
-                          {r.late && <span className="text-accent">{r.late}</span>}
+                          <span className={cn("num font-mono", r.group === "overdue" && "text-accent-text")}>{r.whenText}</span>
+                          {r.late && <span className="text-accent-text">{r.late}</span>}
                           {r.rrule && <span>{r.repeatText}</span>}
                           {r.link && (
                             <span className="max-w-[16ch] truncate" title={r.link.label}>
                               {r.link.label}
                             </span>
                           )}
-                          {r.paused && <span className="text-accent">Paused</span>}
+                          {r.paused && <span className="text-accent-text">Paused</span>}
                           {r.snoozed && <span>Snoozed</span>}
                         </span>
                       </span>

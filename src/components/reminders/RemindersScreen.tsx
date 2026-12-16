@@ -52,7 +52,7 @@ function summaryLine(k: { overdue: number; dueToday: number; scheduled: number; 
           .join(", ")
       : "Nothing due today";
   const first = `${counts}, ${k.scheduled} scheduled`;
-  return k.deliveryRate == null ? first : `${first} · ${k.deliveryRate}% delivered in the last 30 days`;
+  return k.deliveryRate == null ? first : `${first}, ${k.deliveryRate}% delivered in the last 30 days`;
 }
 
 export async function RemindersScreen({ selectedId, isNew }: { selectedId?: number; isNew?: boolean }) {
@@ -82,7 +82,7 @@ export async function RemindersScreen({ selectedId, isNew }: { selectedId?: numb
         {banner && (
           <div
             role="status"
-            className="border-border bg-card flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border px-5 py-3 text-sm"
+            className="border-accent/45 bg-card rounded-card flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border px-5 py-3 text-sm"
           >
             <span className="text-text-soft min-w-0 flex-1 text-pretty">{banner.text}</span>
             <SettingsLink
