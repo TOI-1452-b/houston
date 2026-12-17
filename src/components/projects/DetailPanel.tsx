@@ -806,7 +806,7 @@ export function TaskPanel({
   );
 }
 
-/** Agent work on this task (VITA-154): composer and runs; hidden while Hermes is off and the task has none. */
+/** Agent work on this task (VITA-154): run state, "Run again" and runs; hidden while Hermes is off and the task has none. */
 function TaskAgents({ projectId, taskId, assignee, enabled }: { projectId: number; taskId: number; assignee: string | null; enabled: boolean }) {
   return (
     <AgentRuns

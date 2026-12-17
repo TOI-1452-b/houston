@@ -3,8 +3,8 @@
 // with status, agent, output and stop. No separate logs page. Polls only while a run is active and
 // the tab is visible.
 //
-// Task panel: assigning an agent (Agent row above) already starts a run with the ticket (dispatch v2);
-// the composer here is an optional extra run with added instructions.
+// Task panel: assigning an agent (Agent row above) starts a run with the ticket content (dispatch v2);
+// no instructions box, only "Run again" while nothing is running.
 // Project panel: pick who runs it (team first, default agent otherwise); a task is created for it.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -148,7 +148,7 @@ export function AgentRuns({
     <div className="flex flex-col gap-4">
       {state.enabled ? (
         taskId ? (
-          <TaskComposer projectId={projectId} taskId={taskId} assignee={assignee ?? null} onDone={onStarted} />
+          <TaskStart projectId={projectId} taskId={taskId} assignee={assignee ?? null} active={anyActive} onDone={onStarted} />
         ) : (
           <ProjectComposer projectId={projectId} onDone={onStarted} />
         )
@@ -351,37 +351,58 @@ function Composer({
   );
 }
 
-function TaskComposer({ projectId, taskId, assignee, onDone }: { projectId: number; taskId: number; assignee: string | null; onDone: (r: RunView) => void }) {
-  const id = `compose-${taskId}`;
+/** Task panel: assigning an agent starts it on the ticket, so there is no instructions box. Only a re-run when idle. */
+function TaskStart({
+  projectId,
+  taskId,
+  assignee,
+  active,
+  onDone,
+}: {
+  projectId: number;
+  taskId: number;
+  assignee: string | null;
+  active: boolean;
+  onDone: (r: RunView) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   if (!assignee)
     return (
       <p className="border-border text-muted rounded-inner m-0 border border-dashed px-3 py-3 text-[13px] leading-[1.5]">
-        Assign an agent in the <span className="text-text">Agent</span> row above, then tell it what to do here. Assigning doesn’t start anything.
+        Assign an agent in the <span className="text-text">Agent</span> row above. It starts working on this ticket right away, using the title,
+        description and checklist.
       </p>
     );
+  async function rerun() {
+    setBusy(true);
+    setMsg(null);
+    const r = await dispatchAgentAction({ projectId, taskId, work: null });
+    setBusy(false);
+    if (!r.ok) return setMsg({ ok: false, text: r.error });
+    onDone(r.data.run);
+    setMsg({ ok: true, text: r.data.message });
+  }
   return (
-    <Composer
-      id={id}
-      label={`Instructions for ${assignee}`}
-      placeholder={`What should ${assignee} do on this task? Optional…`}
-      agentLine={
-        <span className="flex items-center gap-2 text-[12px]">
-          <AgentMark name={assignee} size={18} />
-          <span className="text-muted">
-            Runs as <span translate="no" className="text-text font-medium">{assignee}</span>
-          </span>
+    <div className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center gap-2 text-[13px]">
+        <AgentMark name={assignee} size={18} />
+        <span className="text-muted">
+          <span translate="no" className="text-text font-medium">
+            {assignee}
+          </span>{" "}
+          {active ? "is working on this ticket." : "works from the ticket content."}
         </span>
-      }
-      startLabel={`Start ${assignee}`}
-      canStart
-      needsText={false}
-      onStart={async (work) => {
-        const r = await dispatchAgentAction({ projectId, taskId, work: work.trim() || null });
-        if (!r.ok) return { ok: false, text: r.error };
-        onDone(r.data.run);
-        return { ok: true, text: r.data.message };
-      }}
-    />
+        {!active && (
+          <PillButton type="button" size="sm" variant="outline" className="ml-auto" disabled={busy} onClick={() => void rerun()}>
+            {busy ? "Starting…" : "Run again"}
+          </PillButton>
+        )}
+      </div>
+      <p aria-live="polite" className={cn("m-0 text-[12px] empty:hidden", msg?.ok ? "text-muted" : "text-bad")}>
+        {msg?.text}
+      </p>
+    </div>
   );
 }
 
