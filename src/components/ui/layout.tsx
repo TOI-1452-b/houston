@@ -72,6 +72,29 @@ export function CardRow({ children, className }: { children: React.ReactNode; cl
 }
 
 /**
+ * Main card(s) + side detail panel below the page title (`Page full`): one row that fills the rest of
+ * the screen, so the main column and the panel share the same top and the same bottom in every state
+ * (panel open or not, short or long content, any window height). Nothing in it grows past the screen:
+ * the main column and the panel each scroll inside. Give the panel `SIDE_PANEL.inline` (a column
+ * next to the cards) or `SIDE_PANEL.overlay` (floats over the right edge of the cards).
+ */
+export function PanelRow({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div data-panel-row className={cn("relative flex min-h-0 min-w-0 flex-1 items-stretch", className)}>
+      {children}
+    </div>
+  );
+}
+
+/** Desktop (md+) placement of a side detail panel inside a `PanelRow`; phones keep their own (bottom sheet). */
+export const SIDE_PANEL = {
+  /** A card column next to the main column: full row height, content scrolls inside. */
+  inline: "md:relative md:inset-auto md:z-auto md:ml-3 md:h-auto md:max-h-none md:w-[400px] md:shrink-0 md:self-stretch",
+  /** Floats over the right edge of the row's cards: same top and bottom as them. */
+  overlay: "md:absolute md:inset-y-0 md:right-0 md:left-auto md:z-30 md:max-h-none",
+} as const;
+
+/**
  * Panels that are one tool (Mail's panes, a board and its detail panel) joined into one surface with 1px seams
  * (Mission theme, docs/design/hallmark-theme.md § 3). Children should be `bg-card` and carry no border or radius.
  */

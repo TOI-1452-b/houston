@@ -26,7 +26,7 @@ import {
   loadActivityAction,
   moveTaskAction,
 } from "@/app/(app)/projects/actions";
-import { PageTitle } from "@/components/ui/layout";
+import { PageTitle, PanelRow } from "@/components/ui/layout";
 import { useFormatDate, useFormatTime } from "@/components/ui/date";
 
 import { Board } from "./Board";
@@ -342,345 +342,348 @@ export function ProjectView({
   };
 
   return (
-    <div className="flex h-full min-h-0">
-      {/* Desktop: title, milestones and board fit the screen; the columns scroll inside. Short
-          screens and phones fall back to scrolling this pane. */}
-      <div data-scroll-root className="flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto pb-16 md:pb-0">
-        <PageTitle
-          title={project.name}
-          actions={
-            <>
+    <div className="flex h-full min-h-0 flex-col gap-6">
+      <PageTitle
+        title={project.name}
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={toggleActivity}
+              aria-pressed={activityOpen}
+              aria-label="Activity"
+              title={
+                lastAct ? `Last change ${relDay(lastAct.createdAt, today, fmt, fmtTime, prefs.tz)}` : "No changes yet"
+              }
+              className={cn(
+                "rounded-full inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-2 px-3 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 sm:px-3.5",
+                activityOpen ? "bg-chip text-text" : "text-muted hover:text-text hover:bg-chip",
+              )}
+            >
+              <History size={15} aria-hidden />
+              <span className="hidden sm:inline">Activity</span>
+            </button>
+            {inbox && (
               <button
                 type="button"
-                onClick={toggleActivity}
-                aria-pressed={activityOpen}
-                aria-label="Activity"
-                title={
-                  lastAct ? `Last change ${relDay(lastAct.createdAt, today, fmt, fmtTime, prefs.tz)}` : "No changes yet"
-                }
+                onClick={toggleInbox}
+                aria-pressed={inboxOpen}
+                aria-label={inbox.unread ? `Inbox, ${inbox.unread} unread` : "Inbox"}
+                title={inbox.unread ? `${inbox.unread} new from outside` : "Mail from this project's contacts"}
                 className={cn(
-                  "rounded-full inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-2 px-3 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 sm:px-3.5",
-                  activityOpen ? "bg-chip text-text" : "text-muted hover:text-text hover:bg-chip",
+                  "rounded-full relative inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-2 px-3 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 sm:px-3.5",
+                  inboxOpen ? "bg-chip text-text" : "text-muted hover:text-text hover:bg-chip",
                 )}
               >
-                <History size={15} aria-hidden />
-                <span className="hidden sm:inline">Activity</span>
-              </button>
-              {inbox && (
-                <button
-                  type="button"
-                  onClick={toggleInbox}
-                  aria-pressed={inboxOpen}
-                  aria-label={inbox.unread ? `Inbox, ${inbox.unread} unread` : "Inbox"}
-                  title={inbox.unread ? `${inbox.unread} new from outside` : "Mail from this project's contacts"}
-                  className={cn(
-                    "rounded-full relative inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-2 px-3 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 sm:px-3.5",
-                    inboxOpen ? "bg-chip text-text" : "text-muted hover:text-text hover:bg-chip",
-                  )}
-                >
-                  <Inbox size={15} aria-hidden />
-                  <span className="hidden sm:inline">Inbox</span>
-                  {inbox.unread > 0 && (
-                    <>
-                      <span className="bg-accent text-accent-ink num rounded-chip hidden min-w-5 px-1.5 text-center font-mono text-[11px] leading-5 sm:inline-block">
-                        {inbox.unread > 99 ? "99+" : inbox.unread}
-                      </span>
-                      <span aria-hidden className="bg-accent rounded-chip absolute top-1.5 right-1.5 size-2 sm:hidden" />
-                    </>
-                  )}
-                </button>
-              )}
-              {agents && (
-                <button
-                  type="button"
-                  onClick={toggleAgents}
-                  aria-pressed={agentsOpen}
-                  aria-label={agents.active ? `Agents, ${agents.active} running` : "Agents"}
-                  title={agents.active ? `${agents.active} agent ${agents.active === 1 ? "run" : "runs"} active` : "Agent team and runs"}
-                  className={cn(
-                    "rounded-full relative inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-2 px-3 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 sm:px-3.5",
-                    agentsOpen ? "bg-chip text-text" : "text-muted hover:text-text hover:bg-chip",
-                  )}
-                >
-                  <Bot size={15} aria-hidden />
-                  <span className="hidden sm:inline">Agents</span>
-                  {agents.active > 0 && (
-                    <span className="bg-blue-soft text-blue num rounded-chip hidden min-w-5 px-1.5 text-center font-mono text-[11px] leading-5 sm:inline-block">
-                      {agents.active}
+                <Inbox size={15} aria-hidden />
+                <span className="hidden sm:inline">Inbox</span>
+                {inbox.unread > 0 && (
+                  <>
+                    <span className="bg-accent text-accent-ink num rounded-chip hidden min-w-5 px-1.5 text-center font-mono text-[11px] leading-5 sm:inline-block">
+                      {inbox.unread > 99 ? "99+" : inbox.unread}
                     </span>
-                  )}
-                </button>
-              )}
-              {titleActions}
-            </>
-          }
-        />
-
-        {/* Milestones: one row, scrolls sideways when there are more than fit. */}
-        <section
-          aria-label="Milestones"
-          data-glass
-          className="bg-card border-border rounded-card flex shrink-0 flex-col gap-2 border px-5 pt-4 pb-3"
-        >
-          <div className="flex min-h-8 items-center justify-between gap-3">
-            <h2 className="tile-title m-0">Milestones</h2>
-            {newMs == null ? (
+                    <span aria-hidden className="bg-accent rounded-chip absolute top-1.5 right-1.5 size-2 sm:hidden" />
+                  </>
+                )}
+              </button>
+            )}
+            {agents && (
               <button
                 type="button"
-                onClick={() => setNewMs("")}
-                className="text-muted hover:text-text hover:bg-chip rounded-full -mr-2.5 flex h-8 cursor-pointer items-center gap-1 px-2.5 text-[12px] transition-colors duration-150"
+                onClick={toggleAgents}
+                aria-pressed={agentsOpen}
+                aria-label={agents.active ? `Agents, ${agents.active} running` : "Agents"}
+                title={agents.active ? `${agents.active} agent ${agents.active === 1 ? "run" : "runs"} active` : "Agent team and runs"}
+                className={cn(
+                  "rounded-full relative inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-2 px-3 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 sm:px-3.5",
+                  agentsOpen ? "bg-chip text-text" : "text-muted hover:text-text hover:bg-chip",
+                )}
               >
-                <Plus size={14} aria-hidden />
-                Add milestone
+                <Bot size={15} aria-hidden />
+                <span className="hidden sm:inline">Agents</span>
+                {agents.active > 0 && (
+                  <span className="bg-blue-soft text-blue num rounded-chip hidden min-w-5 px-1.5 text-center font-mono text-[11px] leading-5 sm:inline-block">
+                    {agents.active}
+                  </span>
+                )}
               </button>
-            ) : (
-              <input
-                autoFocus
-                value={newMs}
-                onChange={(e) => setNewMs(e.target.value)}
-                onBlur={() => !newMs.trim() && setNewMs(null)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") {
-                    e.stopPropagation();
-                    setNewMs(null);
-                  }
-                  if (e.key === "Enter" && newMs.trim()) void addMilestone(newMs.trim());
-                }}
-                placeholder="Milestone name, Enter saves"
-                aria-label="New milestone name"
-                className="bg-inner border-border text-text hover:border-border-strong rounded-inner h-8 w-[min(240px,60vw)] border px-3 text-[13px] transition-colors duration-150"
-              />
             )}
-          </div>
-          {data.milestones.length === 0 ? (
-            <p className="text-muted m-0 pb-1.5 text-[13px]">
-              No milestones yet. Add one to group tasks and track progress.
-            </p>
-          ) : (
-            <div className="-mx-2 flex snap-x gap-1 overflow-x-auto overscroll-x-contain pb-1">
-              {data.milestones.map((m) => {
-                const sel = selectedMilestoneId === m.id;
-                const late = m.state === "late";
-                const isDone = m.state === "done";
-                const planned = m.state === "planned";
-                const range =
-                  m.startDate && m.targetDate
-                    ? `${fmt(m.startDate)} – ${fmt(m.targetDate)}`
-                    : m.targetDate
-                      ? `Due ${fmt(m.targetDate)}`
-                      : m.startDate
-                        ? `From ${fmt(m.startDate)}`
-                        : "No dates";
-                // One short second line: what matters now (late, progress, done), else the dates.
-                const line = isDone
-                  ? m.completedAt
-                    ? `Done ${fmt(m.completedAt)}`
-                    : "Done"
-                  : late
-                    ? `${m.lateDays} ${m.lateDays === 1 ? "day" : "days"} late`
-                    : m.state === "in_progress" && m.tasksTotal > 0
-                      ? `${m.tasksDone} of ${m.tasksTotal} tasks done`
-                      : range;
-                return (
+            {titleActions}
+          </>
+        }
+      />
+
+      {/* Below the title: the cards column and the side panel share top and bottom (PanelRow). Desktop:
+          milestones and board fill the screen, the columns scroll inside. Very short screens and phones
+          fall back to scrolling the cards column. */}
+      <PanelRow>
+        <div data-scroll-root className="flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto pb-16 md:pb-0">
+          {/* Milestones: one row, scrolls sideways when there are more than fit. */}
+          <section
+            aria-label="Milestones"
+            data-glass
+            className="bg-card border-border rounded-card flex shrink-0 flex-col gap-2 border px-5 pt-4 pb-3"
+          >
+            <div className="flex min-h-8 items-center justify-between gap-3">
+              <h2 className="tile-title m-0">Milestones</h2>
+              {newMs == null ? (
+                <button
+                  type="button"
+                  onClick={() => setNewMs("")}
+                  className="text-muted hover:text-text hover:bg-chip rounded-full -mr-2.5 flex h-8 cursor-pointer items-center gap-1 px-2.5 text-[12px] transition-colors duration-150"
+                >
+                  <Plus size={14} aria-hidden />
+                  Add milestone
+                </button>
+              ) : (
+                <input
+                  autoFocus
+                  value={newMs}
+                  onChange={(e) => setNewMs(e.target.value)}
+                  onBlur={() => !newMs.trim() && setNewMs(null)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      e.stopPropagation();
+                      setNewMs(null);
+                    }
+                    if (e.key === "Enter" && newMs.trim()) void addMilestone(newMs.trim());
+                  }}
+                  placeholder="Milestone name, Enter saves"
+                  aria-label="New milestone name"
+                  className="bg-inner border-border text-text hover:border-border-strong rounded-inner h-8 w-[min(240px,60vw)] border px-3 text-[13px] transition-colors duration-150"
+                />
+              )}
+            </div>
+            {data.milestones.length === 0 ? (
+              <p className="text-muted m-0 pb-1.5 text-[13px]">
+                No milestones yet. Add one to group tasks and track progress.
+              </p>
+            ) : (
+              <div className="-mx-2 flex snap-x gap-1 overflow-x-auto overscroll-x-contain pb-1">
+                {data.milestones.map((m) => {
+                  const sel = selectedMilestoneId === m.id;
+                  const late = m.state === "late";
+                  const isDone = m.state === "done";
+                  const planned = m.state === "planned";
+                  const range =
+                    m.startDate && m.targetDate
+                      ? `${fmt(m.startDate)} – ${fmt(m.targetDate)}`
+                      : m.targetDate
+                        ? `Due ${fmt(m.targetDate)}`
+                        : m.startDate
+                          ? `From ${fmt(m.startDate)}`
+                          : "No dates";
+                  // One short second line: what matters now (late, progress, done), else the dates.
+                  const line = isDone
+                    ? m.completedAt
+                      ? `Done ${fmt(m.completedAt)}`
+                      : "Done"
+                    : late
+                      ? `${m.lateDays} ${m.lateDays === 1 ? "day" : "days"} late`
+                      : m.state === "in_progress" && m.tasksTotal > 0
+                        ? `${m.tasksDone} of ${m.tasksTotal} tasks done`
+                        : range;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      data-ms-id={m.id}
+                      onClick={() => select(`ms=${m.id}`)}
+                      title={`${m.name}\n${MILESTONE_STATE_LABEL[m.state]}, ${range}`}
+                      aria-label={`Edit milestone ${m.name}, ${MILESTONE_STATE_LABEL[m.state].toLowerCase()}, ${line === range ? range : `${line}, ${range}`}`}
+                      aria-current={sel || undefined}
+                      className={cn(
+                        "rounded-inner flex w-[188px] shrink-0 cursor-pointer snap-start flex-col gap-0.5 border-l-2 px-2 py-1.5 text-left transition-colors duration-150",
+                        sel ? "border-accent bg-card-hover" : "hover:bg-card-hover border-transparent",
+                      )}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        {isDone ? (
+                          <CircleCheck size={13} aria-hidden className="text-ok shrink-0" />
+                        ) : late ? (
+                          <CircleAlert size={13} aria-hidden className="text-accent-text shrink-0" />
+                        ) : m.state === "in_progress" ? (
+                          <CircleDot size={13} aria-hidden className="text-text-soft shrink-0" />
+                        ) : (
+                          <Circle size={13} aria-hidden className="text-faint shrink-0" />
+                        )}
+                        <span
+                          className={cn(
+                            "truncate text-[13px]",
+                            planned ? "text-text-soft" : late ? "text-accent-text" : "text-text",
+                          )}
+                        >
+                          {m.name}
+                        </span>
+                      </span>
+                      <span className={cn("num truncate pl-[21px] text-[12px]", late ? "text-accent-text" : "text-muted")}>
+                        {line}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Board */}
+          <section
+            aria-label="Board"
+            // Desktop: fills the rest of the screen, so its bottom lines up with the side panel's; columns scroll inside.
+            data-glass
+            className="bg-card border-border rounded-card flex flex-col gap-3 border px-4 pt-4 pb-4 sm:px-5 md:min-h-[280px] md:flex-1"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="tile-title m-0 mr-2">Board</h2>
+              {tasks.length > 0 && (
+                <>
+                  <FilterSelect
+                    label="Milestone"
+                    value={filters.milestone}
+                    onChange={(v) => setFilters({ ...filters, milestone: v })}
+                    options={[
+                      { value: "", label: "All milestones" },
+                      ...data.milestones.map((m) => ({ value: String(m.id), label: m.name })),
+                      { value: "none", label: "No milestone" },
+                    ]}
+                  />
+                  <FilterSelect
+                    label="Priority"
+                    value={filters.priority}
+                    onChange={(v) => setFilters({ ...filters, priority: v })}
+                    options={[
+                      { value: "", label: "Any priority" },
+                      { value: "high", label: "High priority" },
+                      { value: "medium", label: "Medium priority" },
+                      { value: "low", label: "Low priority" },
+                    ]}
+                  />
+                  <FilterSelect
+                    label="Due"
+                    value={filters.due}
+                    onChange={(v) => setFilters({ ...filters, due: v })}
+                    options={[
+                      { value: "", label: "Any due date" },
+                      { value: "overdue", label: "Overdue" },
+                      { value: "week", label: "Due this week" },
+                    ]}
+                  />
                   <button
-                    key={m.id}
                     type="button"
-                    data-ms-id={m.id}
-                    onClick={() => select(`ms=${m.id}`)}
-                    title={`${m.name}\n${MILESTONE_STATE_LABEL[m.state]}, ${range}`}
-                    aria-label={`Edit milestone ${m.name}, ${MILESTONE_STATE_LABEL[m.state].toLowerCase()}, ${line === range ? range : `${line}, ${range}`}`}
-                    aria-current={sel || undefined}
+                    aria-pressed={filters.claude}
+                    onClick={() => setFilters({ ...filters, claude: !filters.claude })}
                     className={cn(
-                      "rounded-inner flex w-[188px] shrink-0 cursor-pointer snap-start flex-col gap-0.5 border-l-2 px-2 py-1.5 text-left transition-colors duration-150",
-                      sel ? "border-accent bg-card-hover" : "hover:bg-card-hover border-transparent",
+                      "rounded-full h-8 cursor-pointer border px-3 text-[12px] font-medium transition-colors duration-150",
+                      filters.claude ? "bg-accent-soft border-accent/50 text-text" : "bg-card border-border text-text-soft hover:border-border-strong hover:text-text",
                     )}
                   >
-                    <span className="flex min-w-0 items-center gap-2">
-                      {isDone ? (
-                        <CircleCheck size={13} aria-hidden className="text-ok shrink-0" />
-                      ) : late ? (
-                        <CircleAlert size={13} aria-hidden className="text-accent-text shrink-0" />
-                      ) : m.state === "in_progress" ? (
-                        <CircleDot size={13} aria-hidden className="text-text-soft shrink-0" />
-                      ) : (
-                        <Circle size={13} aria-hidden className="text-faint shrink-0" />
-                      )}
-                      <span
-                        className={cn(
-                          "truncate text-[13px]",
-                          planned ? "text-text-soft" : late ? "text-accent-text" : "text-text",
-                        )}
-                      >
-                        {m.name}
-                      </span>
-                    </span>
-                    <span className={cn("num truncate pl-[21px] text-[12px]", late ? "text-accent-text" : "text-muted")}>
-                      {line}
-                    </span>
+                    Created by Claude
                   </button>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* Board */}
-        <section
-          aria-label="Board"
-          // As tall as its cards; shrinks to the screen (columns scroll inside) only when they don't fit (PROJ-3).
-          data-glass
-          className="bg-card border-border rounded-card flex flex-col gap-3 border px-4 pt-4 pb-4 sm:px-5 md:min-h-0"
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="tile-title m-0 mr-2">Board</h2>
-            {tasks.length > 0 && (
-              <>
-                <FilterSelect
-                  label="Milestone"
-                  value={filters.milestone}
-                  onChange={(v) => setFilters({ ...filters, milestone: v })}
-                  options={[
-                    { value: "", label: "All milestones" },
-                    ...data.milestones.map((m) => ({ value: String(m.id), label: m.name })),
-                    { value: "none", label: "No milestone" },
-                  ]}
-                />
-                <FilterSelect
-                  label="Priority"
-                  value={filters.priority}
-                  onChange={(v) => setFilters({ ...filters, priority: v })}
-                  options={[
-                    { value: "", label: "Any priority" },
-                    { value: "high", label: "High priority" },
-                    { value: "medium", label: "Medium priority" },
-                    { value: "low", label: "Low priority" },
-                  ]}
-                />
-                <FilterSelect
-                  label="Due"
-                  value={filters.due}
-                  onChange={(v) => setFilters({ ...filters, due: v })}
-                  options={[
-                    { value: "", label: "Any due date" },
-                    { value: "overdue", label: "Overdue" },
-                    { value: "week", label: "Due this week" },
-                  ]}
-                />
-                <button
-                  type="button"
-                  aria-pressed={filters.claude}
-                  onClick={() => setFilters({ ...filters, claude: !filters.claude })}
-                  className={cn(
-                    "rounded-full h-8 cursor-pointer border px-3 text-[12px] font-medium transition-colors duration-150",
-                    filters.claude ? "bg-accent-soft border-accent/50 text-text" : "bg-card border-border text-text-soft hover:border-border-strong hover:text-text",
+                  {filtered && (
+                    <button
+                      type="button"
+                      onClick={clearFilters}
+                      className="text-muted hover:text-text h-8 cursor-pointer px-1 text-[12px] underline-offset-4 hover:underline"
+                    >
+                      Clear filters
+                    </button>
                   )}
-                >
-                  Created by Claude
-                </button>
-                {filtered && (
-                  <button
-                    type="button"
-                    onClick={clearFilters}
-                    className="text-muted hover:text-text h-8 cursor-pointer px-1 text-[12px] underline-offset-4 hover:underline"
-                  >
-                    Clear filters
-                  </button>
-                )}
-              </>
-            )}
-            {(showHint || tasks.length === 0 || noMatch) && (
-              <span className="text-muted ml-auto text-[12px]">
-                {tasks.length === 0
-                  ? "No tasks yet. Use Add task in a column to start."
-                  : noMatch
-                    ? "No tasks match these filters."
-                    : "Drag cards between columns, click one to open it."}
-              </span>
-            )}
-          </div>
-          <Board
-            yearAlways={yearAlways}
-            tasks={tasks}
-            visible={visible}
-            selectedId={selectedId}
-            tz={prefs.tz}
-            now={now}
-            agentAssignees={agents?.assignees}
-            onOpen={(id) => select(`task=${id}`)}
-            onMove={move}
-            onAdd={add}
-          />
-        </section>
-      </div>
-
-      {selectedTask && (
-        <TaskPanel
-          key={selectedTask.id}
-          task={selectedTask}
-          milestones={msOptions}
-          projects={projects}
-          prefs={prefs}
-          onClose={close}
-          agents={agents ? { enabled: agents.enabled, assignee: agents.assignees[selectedTask.id] ?? null } : null}
-        />
-      )}
-      {!selectedTask && selectedMs && (
-        <MilestonePanel
-          key={selectedMs.id}
-          milestone={selectedMs}
-          projectName={project.name}
-          tasks={tasks.filter((t) => t.milestoneId === selectedMs.id)}
-          otherTasks={tasks.filter((t) => t.milestoneId !== selectedMs.id)}
-          prefs={prefs}
-          onClose={close}
-          onOpenTask={(id) => select(`task=${id}`)}
-        />
-      )}
-      {!selectedTask && !selectedMs && inboxOpen && inbox && (
-        <InboxPanel
-          projectId={project.id}
-          data={inbox}
-          onClose={close}
-          fmtWhen={(iso) => cap(relDay(iso, today, fmt, fmtTime, prefs.tz))}
-        />
-      )}
-      {!selectedTask && !selectedMs && agentsOpen && (
-        <PanelShell kind="Agents" code={String(agents?.team.length ?? 0)} onClose={close}>
-          <AgentTeam projectId={project.id} headingId={`project-${project.id}-team`} />
-          <AgentRuns projectId={project.id} showTask runsHeading="Runs" />
-        </PanelShell>
-      )}
-      {!selectedTask && !selectedMs && activityOpen && (
-        <PanelShell kind="Activity" code={String(data.activityCount)} onClose={close}>
-          {activityRows.length === 0 ? (
-            <p className="text-muted m-0 text-[13px]">No changes yet. Edits to tasks and milestones show up here.</p>
-          ) : (
-            <ol className="m-0 -mt-2 flex list-none flex-col p-0">
-              {activityRows.map((a) => (
-                <li key={a.id} className="border-line flex flex-col gap-0.5 border-t py-2.5 first:border-t-0">
-                  <span className="text-[13px] break-words">{a.text}</span>
-                  <span className="text-muted text-[12px]">
-                    <span className="num text-blue font-mono">{cap(relDay(a.createdAt, today, fmt, fmtTime, prefs.tz))}</span>,{" "}
-                    {a.actorLabel}
-                  </span>
-                </li>
-              ))}
-              {data.activityCount > activityRows.length && (
-                <li className="border-line border-t pt-2.5">
-                  <button
-                    type="button"
-                    onClick={loadMoreActivity}
-                    disabled={loadingMore}
-                    className="text-muted hover:text-text hover:bg-chip rounded-full -mx-0.5 h-8 cursor-pointer px-3 text-[13px] transition-colors duration-150"
-                  >
-                    {loadingMore ? "Loading…" : `Show ${data.activityCount - activityRows.length} older entries`}
-                  </button>
-                </li>
+                </>
               )}
-            </ol>
-          )}
-        </PanelShell>
-      )}
+              {(showHint || tasks.length === 0 || noMatch) && (
+                <span className="text-muted ml-auto text-[12px]">
+                  {tasks.length === 0
+                    ? "No tasks yet. Use Add task in a column to start."
+                    : noMatch
+                      ? "No tasks match these filters."
+                      : "Drag cards between columns, click one to open it."}
+                </span>
+              )}
+            </div>
+            <Board
+              yearAlways={yearAlways}
+              tasks={tasks}
+              visible={visible}
+              selectedId={selectedId}
+              tz={prefs.tz}
+              now={now}
+              agentAssignees={agents?.assignees}
+              onOpen={(id) => select(`task=${id}`)}
+              onMove={move}
+              onAdd={add}
+            />
+          </section>
+        </div>
+
+        {selectedTask && (
+          <TaskPanel
+            key={selectedTask.id}
+            task={selectedTask}
+            milestones={msOptions}
+            projects={projects}
+            prefs={prefs}
+            onClose={close}
+            agents={agents ? { enabled: agents.enabled, assignee: agents.assignees[selectedTask.id] ?? null } : null}
+          />
+        )}
+        {!selectedTask && selectedMs && (
+          <MilestonePanel
+            key={selectedMs.id}
+            milestone={selectedMs}
+            projectName={project.name}
+            tasks={tasks.filter((t) => t.milestoneId === selectedMs.id)}
+            otherTasks={tasks.filter((t) => t.milestoneId !== selectedMs.id)}
+            prefs={prefs}
+            onClose={close}
+            onOpenTask={(id) => select(`task=${id}`)}
+          />
+        )}
+        {!selectedTask && !selectedMs && inboxOpen && inbox && (
+          <InboxPanel
+            projectId={project.id}
+            data={inbox}
+            onClose={close}
+            fmtWhen={(iso) => cap(relDay(iso, today, fmt, fmtTime, prefs.tz))}
+          />
+        )}
+        {!selectedTask && !selectedMs && agentsOpen && (
+          <PanelShell kind="Agents" code={String(agents?.team.length ?? 0)} onClose={close}>
+            <AgentTeam projectId={project.id} headingId={`project-${project.id}-team`} />
+            <AgentRuns projectId={project.id} showTask runsHeading="Runs" />
+          </PanelShell>
+        )}
+        {!selectedTask && !selectedMs && activityOpen && (
+          <PanelShell kind="Activity" code={String(data.activityCount)} onClose={close}>
+            {activityRows.length === 0 ? (
+              <p className="text-muted m-0 text-[13px]">No changes yet. Edits to tasks and milestones show up here.</p>
+            ) : (
+              <ol className="m-0 -mt-2 flex list-none flex-col p-0">
+                {activityRows.map((a) => (
+                  <li key={a.id} className="border-line flex flex-col gap-0.5 border-t py-2.5 first:border-t-0">
+                    <span className="text-[13px] break-words">{a.text}</span>
+                    <span className="text-muted text-[12px]">
+                      <span className="num text-blue font-mono">{cap(relDay(a.createdAt, today, fmt, fmtTime, prefs.tz))}</span>,{" "}
+                      {a.actorLabel}
+                    </span>
+                  </li>
+                ))}
+                {data.activityCount > activityRows.length && (
+                  <li className="border-line border-t pt-2.5">
+                    <button
+                      type="button"
+                      onClick={loadMoreActivity}
+                      disabled={loadingMore}
+                      className="text-muted hover:text-text hover:bg-chip rounded-full -mx-0.5 h-8 cursor-pointer px-3 text-[13px] transition-colors duration-150"
+                    >
+                      {loadingMore ? "Loading…" : `Show ${data.activityCount - activityRows.length} older entries`}
+                    </button>
+                  </li>
+                )}
+              </ol>
+            )}
+          </PanelShell>
+        )}
+      </PanelRow>
     </div>
   );
 }

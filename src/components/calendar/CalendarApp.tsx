@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
-import { ScrollArea } from "@/components/ui/layout";
+import { PanelRow, ScrollArea } from "@/components/ui/layout";
 import { PillButton, Segmented } from "@/components/ui/primitives";
 import { Toggle } from "@/components/ui/controls";
 import { DateText } from "@/components/ui/date";
@@ -351,7 +351,8 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
 
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row md:gap-4">
+      {/* Calendars card, calendar card and the event panel share top and bottom (PanelRow). */}
+      <PanelRow className="flex-col gap-3 md:flex-row md:gap-4">
         <CalendarsCard
           calendars={calendars}
           palette={data.palette}
@@ -591,7 +592,23 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
             )}
           </div>
         </section>
-      </div>
+        {panel && (
+          <EventPanel
+            state={panel}
+            calendars={calendars}
+            occurrences={data.occurrences}
+            tz={tz}
+            targetRules={data.targetRules}
+            onClose={() => setPanel(null)}
+            onOpen={(o) => setPanel({ mode: "view", occ: o })}
+            onSaved={() => {
+              if (panel.mode === "new") setPanel(null);
+              refresh();
+            }}
+            notify={notify}
+          />
+        )}
+      </PanelRow>
 
       {hover && !panel && (
         <HoverCard
@@ -601,22 +618,6 @@ export function CalendarApp({ data }: { data: CalendarPageData }) {
           tz={tz}
           onEnter={clearHover}
           onLeave={() => setHover(null)}
-        />
-      )}
-      {panel && (
-        <EventPanel
-          state={panel}
-          calendars={calendars}
-          occurrences={data.occurrences}
-          tz={tz}
-          targetRules={data.targetRules}
-          onClose={() => setPanel(null)}
-          onOpen={(o) => setPanel({ mode: "view", occ: o })}
-          onSaved={() => {
-            if (panel.mode === "new") setPanel(null);
-            refresh();
-          }}
-          notify={notify}
         />
       )}
       <ConnectDialog

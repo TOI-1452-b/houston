@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { SIDE_PANEL } from "@/components/ui/layout";
 import { useFormatDate, useFormatTime } from "@/components/ui/date";
 import { MarkdownField } from "./Markdown";
 import {
@@ -377,8 +378,9 @@ export function PanelShell({
         "bg-card flex flex-col overflow-y-auto overscroll-contain outline-none!",
         // phone: bottom sheet
         "border-border-strong rounded-t-card shadow-overlay fixed inset-x-0 bottom-0 z-40 max-h-[85dvh] border-t",
-        // desktop: card column next to the board, same radius as the page cards
-        "md:rounded-card md:border-border md:relative md:z-auto md:ml-3 md:max-h-full md:self-start md:w-[400px] md:shrink-0 md:border",
+        // desktop: card column next to the board (inside a PanelRow): same top, bottom and radius as the page cards
+        "md:rounded-card md:border-border md:border",
+        SIDE_PANEL.inline,
       )}
     >
       <span aria-hidden className="bg-border-strong mx-auto mt-2 h-1 w-10 shrink-0 rounded-full md:hidden" />

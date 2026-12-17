@@ -3,6 +3,7 @@
 // Read-only (Proton) events show a lock and no edit actions.
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { cn } from "@/lib/cn";
+import { SIDE_PANEL } from "@/components/ui/layout";
 import { Chip, Field, PillButton, fieldClass } from "@/components/ui/primitives";
 import { pickTargetCalendar, type TargetRule } from "@/server/calendar/pure";
 import type { EventDetail } from "@/server/calendar/events";
@@ -60,7 +61,11 @@ export function EventPanel({
   return (
     <aside
       aria-label={state.mode === "new" ? "New event" : "Event details"}
-      className="bg-overlay border-border-strong fixed top-[76px] right-2 bottom-2 z-30 flex w-[min(420px,calc(100vw-16px))] rounded-card shadow-overlay flex-col gap-4 overflow-y-auto border p-6 sm:right-4 sm:bottom-4"
+      className={cn(
+        "bg-overlay border-border-strong fixed top-[76px] right-2 bottom-2 z-30 flex w-[min(420px,calc(100vw-16px))] rounded-card shadow-overlay flex-col gap-4 overflow-y-auto border p-6 sm:right-4 sm:bottom-4",
+        // desktop: over the right edge of the calendar card, same top and bottom as the cards (PanelRow)
+        SIDE_PANEL.overlay,
+      )}
     >
       <div className="flex items-center justify-between">
         <span className="lbl">{state.mode === "new" ? "New event" : "Event"}</span>
